@@ -1,0 +1,248 @@
+import {estimate,left,type Layer} from './btr'
+import {formatTime} from './raid-clock'
+import type {LootLevels} from './loot-levels'
+import type {LootMotion,Chip} from './loot-motion'
+import {mapSprite} from './sprites'
+import type {Badge} from './extracts'
+import {beacon,deck,floorName} from './model'
+import {groups,type Match,type Cluster,type Needs} from './loot'
+import type {Actor} from './types'
+import type {board} from './scene'
+
+type Anchor={station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
+export type Hit={sx:number;sy:number;w:number;h:number;anchor?:Anchor;group?:Cluster;alpha?:number}
+export type Exclusion={left:number;right:number;top:number;bottom:number}
+type Engine=ReturnType<typeof board>
+// Choose the nearest free vertical slot before displacing a label a full row.
+const labelOffsets=[0,...Array.from({length:16},(_,i)=>[-6*(i+1),6*(i+1)]).flat()]
+const iconSize=20,padX=7,padY=4,gap=5
+const iconHalf=iconSize/2+padX,chipHalf=iconSize/2+padY
+const countFont='bold 12px monospace'
+// Use the exact same extents for collision checks, hit testing and painting.
+// Round outwards to whole CSS pixels so a 1px border never steals text space.
+function badgeWidths(ctx:CanvasRenderingContext2D){
+ const widths=new Map<number,number>()
+ return (count:number)=>{
+  if(count<=1)return iconSize/2+2
+  const cached=widths.get(count)
+  if(cached!==undefined)return cached
+  const text=ctx.measureText('×'+count)
+  const width=Math.ceil((gap+Math.max(text.width,text.actualBoundingBoxRight))/2)+iconHalf
+  widths.set(count,width)
+  return width
+ }
+}
+export function describe(hit:Hit,required:Needs){
+ const c=hit.group
+ if(!c)return hit.anchor?.title||''
+ const pins=new Map<string,string>()
+ const names=new Map<string,number>(),items=new Map<string,string>()
+ for(const p of c.points){
+  names.set(p.name,(names.get(p.name)||0)+p.count)
+  for(const i of p.pinned)pins.set(i.itemId,i.name)
+  for(const i of p.items)items.set(i.itemId,i.name)
+ }
+ const title=c.points.length===1?c.points[0].name:groups[c.group]
+ const label=([id,n]:[string,string])=>n+(required.has(id)?required.get(id)?' [FIR]':' [任务]':'')
+ const first=pins.size?'\n已钉选  '+[...pins].map(label).join('、'):''
+ const list=c.group==='loose'?[...items].filter(([id])=>!pins.has(id)).sort(([a],[b])=>Number(required.has(b))-Number(required.has(a))).map(label):
+  [...names].map(([n,count])=>n+' ×'+count)
+ const limit=c.points.length===1?list.length:8
+ return title+(c.count>1?' ×'+c.count:'')+first+
+  (list.length&&(c.group==='loose'||names.size>1)?'\n'+list.slice(0,limit).join('、')+(list.length>limit?' 等 '+list.length+' 种':''):'')
+}
+
+export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[],loot:Match[],player:Actor|null,mode:string,floor:number,radius:number,blocks:Exclusion[],motion:LootMotion,t:number,reduce:boolean,levels:LootLevels,range:number,btr?:Layer,mini=false){
+ const {size:{x:width,y:height},project}=engine
+ const ratio=Math.min(1.5,devicePixelRatio),canvas=ctx.canvas
+ if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
+  canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio)
+ }
+ ctx.setTransform(ratio,0,0,ratio,0,0)
+ const leaders:number[][]=[]
+ ctx.textBaseline='middle';ctx.textAlign='center'
+ ctx.font='bold 12px "Microsoft YaHei UI",sans-serif'
+ const hits:Hit[]=[]
+ function ramp(t:number){
+  return t<=0?0:t>=1?1:t*t*(3-2*t)
+ }
+ const actor=player?project(player.x,player.h,player.z):null
+ // Keep the marker legible at radar scale, even on pale roofs and quest rings.
+ const ahead=mini&&player?project(player.x+Math.sin(player.yaw??0),player.h,player.z+Math.cos(player.yaw??0)):null
+ function crowded(sx:number,sy:number,w:number,h:number){
+  if(sx<w||sy<h||sx>width-w||sy>height-h)return true
+  for(const b of blocks)if(sx+w>b.left-3&&sx-w<b.right+3&&sy+h>b.top-3&&sy-h<b.bottom+3)return true
+  if(actor&&Math.abs(sx-actor[0])<w+14&&Math.abs(sy-actor[1])<h+14)return true
+  return hits.some(t=>(t.alpha??1)>.5&&Math.abs(t.sx-sx)<w+t.w+2&&Math.abs(t.sy-sy)<h+t.h+2)
+ }
+ // Reserve task and exit boxes before allocating space for loot.
+ function place(a:Anchor){
+  if(a.floor&&mode==='A'&&a.floor>floor)return
+  const task=a.type==='task'||a.type==='highlight'
+  const level=a.floor??1
+  const [x,y]=project(a.x,task?beacon(level,range,engine.surfaceY(level,a.x,a.z)+.04).tip:engine.surfaceY(level,a.x,a.z)+.4,a.z)
+  if(x<0||x>width||y<0||y>height)return
+  if(task)a={...a,label:a.label+'   '+floorName(level)}
+  const w=a.station?(btr?.sight?38:14):a.badge?15:a.label?Math.ceil(ctx.measureText(a.label).width/2)+padX:12
+  const h=a.type==='site'?10:a.badge?15:12
+  const sx=Math.round(x),sy=Math.round(y)-(task?h:0)
+  for(const dy of task?labelOffsets:a.type==='btr'?[0,30,-30,60,-60]:a.type==='extract'?[0,-33,33,-66,66]:[0]){
+   if(task&&(sy+dy<h||sy+dy>height-h))continue
+   if(crowded(sx,sy+dy,w,h))continue
+   if(task&&dy)leaders.push([sx,sy+h,sy+dy+(dy<0?h:-h)])
+   if(dy&&(a.badge||a.station)){
+    leaders.push([sx,sy,sy+dy])
+   }
+   hits.push({sx,sy:sy+dy,w,h,anchor:a});break
+  }
+ }
+ for(const a of anchors)if(a.type==='task'||a.type==='highlight'||a.type==='extract')place(a)
+ if(btr)for(const stop of btr.data.stops){
+  const active=btr.route.segments.some(k=>btr.data.legs[k].from===stop.id)
+  place({...stop,station:stop.id,floor:1,type:'btr',label:'',title:stop.name+(active?'':'（其他线路）')})
+ }
+ for(const a of anchors)if(a.type==='lock'||a.type==='stairs')place(a)
+ const start=performance.now()
+ const {clusters,level,changed,rebuilt,revision}=levels.select(loot,range,height,mode,floor,player,radius)
+ const clusterMs=performance.now()-start
+ ctx.save()
+ ctx.font=countFont;ctx.textAlign='left'
+ const halfWidth=badgeWidths(ctx)
+ let points=0
+ for(const c of clusters){
+  const [sx,sy]=project(c.x,engine.surfaceY(c.floor,c.x,c.z)+.35,c.z)
+  if(sx< -60||sy< -30||sx>width+60||sy>height+30)continue
+  const w=halfWidth(c.count),h=c.count>1?chipHalf:12
+  points+=c.points.length
+  // Occlusion affects alpha only. Never snap the anchor to another row,
+  // move members across groups, or drop children from an offscreen parent.
+  let alpha=Math.min(1,(sx-w)/12,(width-sx-w)/12,(sy-h)/12,(height-sy-h)/12)
+  function avoid(dx:number,dy:number){
+   alpha=Math.min(alpha,ramp((Math.max(dx,dy)+2)/11))
+  }
+  if(actor)avoid(Math.abs(sx-actor[0])-w-14,Math.abs(sy-actor[1])-h-14)
+  for(const b of blocks)avoid(Math.max(b.left-sx,sx-b.right)-w,Math.max(b.top-sy,sy-b.bottom)-h)
+  for(const m of hits){
+   if(m.alpha!==undefined&&m.alpha<=0)continue
+   const dx=Math.abs(sx-m.sx)-w-m.w,dy=Math.abs(sy-m.sy)-h-m.h
+   if(dx>=9||dy>=9)continue
+   const overlap=ramp((9-Math.max(dx,dy))/10)
+   alpha=Math.min(alpha,1-overlap*ramp((m.alpha??1)*2.5))
+   if(alpha<=0)break
+  }
+  hits.push({sx:Math.round(sx*ratio)/ratio,sy:Math.round(sy*ratio)/ratio,w,h,group:c,alpha:Math.max(0,alpha)})
+ }
+ ctx.restore()
+ for(const a of anchors)if(a.type==='site')place(a)
+ const focus=hits.some(m=>m.anchor?.type==='highlight')
+ const fixed=hits.filter(m=>m.anchor)
+ motion.layout(hits.filter((m):m is Chip=>!!m.group),t,reduce||rebuilt,changed)
+ function draw({sx,sy,w,h,anchor:a,group:g}:Hit){
+  const type=a?.type||g!.group,pin=type==='highlight',site=type==='site'
+  const exit=a?.badge&&mapSprite(a.badge)
+  if(exit){ctx.drawImage(exit,sx-15,sy-15,30,30);return}
+  const tile=g?mapSprite(g.pinned?'pinned':g.needed?'needs':g.group):type==='stairs'||type==='lock'?mapSprite(type):null
+  if(tile&&(!g||g.count===1)){
+   ctx.drawImage(tile,sx-iconSize/2,sy-iconSize/2,iconSize,iconSize)
+   return
+  }
+  const ink=pin?'#181710':g?(g.pinned?'#68ffce':g.needed?'#ffcf54':type==='medical'?'#ffac90':type==='loose'?'#c3d4df':'#ecd4a4'):
+   type==='extract'?'#b6e092':type==='task'?'#ffce5b':site?'#f2ecdf':'#ecc896'
+  ctx.fillStyle=pin?'#ffda7a':site?'#131411ce':g?.pinned?'#103f34':g?.needed?'#48391a':'#111510f2'
+  if(g){ctx.beginPath();ctx.roundRect(sx-w+.5,sy-h+.5,w*2-1,h*2-1,10);ctx.fill()}
+  else ctx.fillRect(sx-w,sy-h,w*2,h*2)
+  ctx.strokeStyle=ink
+  if(!site){
+   const alpha=ctx.globalAlpha
+   ctx.globalAlpha=alpha*(g&&!g.needed&&!g.pinned ? .65 : .92)
+   if(g)ctx.stroke()
+   else ctx.strokeRect(sx-w+.5,sy-h+.5,w*2-1,h*2-1)
+   ctx.globalAlpha=alpha
+  }
+  ctx.fillStyle=ink
+  if(a?.label)ctx.fillText(a.label,sx,sy+.5)
+  else if(g&&tile){
+   const left=sx-w+padX
+   ctx.drawImage(tile,left,sy-iconSize/2,iconSize,iconSize)
+   ctx.save();ctx.font=countFont;ctx.textAlign='left'
+   ctx.fillText('×'+g.count,left+iconSize+gap,sy+.5)
+   ctx.restore()
+  }
+ }
+ // Reuse the projected layout on tween-only frames. No DOM measurements,
+ // terrain redraw or projection work is required once the camera stops.
+ function redraw(now:number){
+  const {poses,moving,splits,merges,pulses}=motion.sample(now)
+  const interactive=fixed.slice()
+  ctx.clearRect(0,0,width,height)
+  ctx.strokeStyle='#dfdcc9ad'
+  for(const [x,y,end] of leaders){
+   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,end);ctx.stroke()
+  }
+  for(const {chip,x,y,opacity,scale,ghost} of poses){
+   const fade=(chip.alpha??1)*opacity
+   if(fade<=0)continue
+   const transformed=x!==chip.sx||y!==chip.sy||scale!==1||fade!==1
+   if(transformed){
+    ctx.save();ctx.globalAlpha=fade
+    ctx.translate(x,y);ctx.scale(scale,scale);ctx.translate(-chip.sx,-chip.sy)
+   }
+   draw(chip)
+   if(transformed)ctx.restore()
+   if(!ghost&&fade>.35)interactive.push(transformed?{...chip,sx:x,sy:y,w:chip.w*scale,h:chip.h*scale}:chip)
+  }
+  // Task and extraction labels stay in front even while chips converge.
+  const state=btr&&estimate(btr,now)
+  const upcoming=new Set(state?[...state.eta.keys()].slice(0,3):[])
+  const vehicle=state&&!(mode==='A'&&floor<1)?project(state.x,deck(1)+.28,state.z):null
+  for(const hit of fixed){
+   if(hit.anchor?.type==='task'||hit.anchor?.type==='highlight')continue
+   const id=hit.anchor?.station
+   if(!btr||!id){draw(hit);continue}
+   const {sx,sy}=hit
+   const eta=state?.eta.get(id)
+   const active=btr.route.segments.some(k=>btr.data.legs[k].from===id)
+   ctx.save()
+   if(!active&&id!==btr.selected)ctx.globalAlpha=.58
+   const near=vehicle&&Math.abs(vehicle[0]-sx)<49&&Math.abs(vehicle[1]-sy)<22
+   const showEta=eta!==undefined&&upcoming.has(id)&&!near
+   const x=sx-(showEta?23:0)
+   ctx.drawImage(mapSprite('btr'),x-13,sy-13,26,26)
+   if(id===btr.selected){
+    ctx.strokeStyle='#ffe2a1';ctx.lineWidth=2
+    ctx.beginPath();ctx.moveTo(x-7,sy-14);ctx.lineTo(x+7,sy-14);ctx.stroke()
+   }
+   if(showEta){
+    ctx.font=countFont
+    ctx.fillStyle='#081719ee';ctx.fillRect(sx-8,sy-9,44,18)
+    ctx.fillStyle='#a8efff';ctx.fillText(formatTime(eta),sx+14,sy+1)
+   }
+   ctx.restore()
+  }
+  if(vehicle){
+   const [x,y]=vehicle
+   if(x>=0&&x<=width&&y>=0&&y<=height){
+    ctx.save()
+    ctx.beginPath();ctx.arc(x,y,15,0,Math.PI*2)
+    ctx.fillStyle='#101b20';ctx.fill();ctx.strokeStyle='#f8d78c';ctx.lineWidth=2;ctx.stroke()
+    ctx.drawImage(mapSprite('btr'),x-12,y-12,24,24)
+    ctx.restore()
+   }
+  }
+  for(const hit of fixed)if(hit.anchor?.type==='task'||hit.anchor?.type==='highlight')draw(hit)
+  if(actor&&ahead){
+   ctx.save()
+   ctx.translate(actor[0],actor[1])
+   ctx.rotate(Math.atan2(ahead[0]-actor[0],actor[1]-ahead[1]))
+   ctx.beginPath()
+   ctx.moveTo(0,-12);ctx.lineTo(8,8);ctx.lineTo(0,4);ctx.lineTo(-8,8);ctx.closePath()
+   ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle='#10181a';ctx.stroke()
+   ctx.fillStyle='#b4fff2';ctx.fill()
+   ctx.restore()
+  }
+  const nextBtr=state&&btr?.clock?.paused===undefined&&left(btr?.clock??null,now)>0?
+   (state.waiting||reduce?1000:33):0
+  return {hits:interactive,moving,splits,merges,pulses,nextBtr}
+ }
+ return {redraw,focus,points,clusters:clusters.length,clusterMs,level,revision}
+}

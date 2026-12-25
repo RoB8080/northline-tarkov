@@ -1,0 +1,26 @@
+Northline
+Copyright (c) 2026 Northline contributors
+Required Notice: Copyright (c) 2026 Northline contributors
+
+一、软件
+
+Northline 权利人以 PolyForm Noncommercial License 1.0.0 授予对其自有软件源代码的许可。适用的完整条文以以下版本为准。
+https://polyformproject.org/licenses/noncommercial/1.0.0/
+https://spdx.org/licenses/PolyForm-Noncommercial-1.0.0.html
+
+分发时须保留上述 Required Notice、版权声明和许可全文或其网址。商业使用须另获相应权利人授权。
+
+二、自有视觉作品
+
+对 Northline 有权许可的实验室、迷宫及储备站新增楼层矢量制图、B2-2 标志、字标和派生应用图标，适用 Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International。
+https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.en
+
+署名 Northline contributors，保留作品链接与许可链接，注明修改，非商业使用，并依相同方式共享改编作品。各权利人保留其商业授权权利。此项许可不授予商标背书权。
+
+三、反作弊与项目使用政策
+
+本项目禁止将代码、地图、图标或衍生品用于外挂、内存或网络雷达、ESP 透视浮层、游戏自动化脚本或像素机器人。违反者立即失去项目额外给予的测试、合作和服务访问权限。标准许可授予的权利及其终止、恢复适用各自原文。本政策不增加对标准许可下游接收人的限制。
+
+四、第三方材料
+
+本许可仅涵盖贡献者有权许可的部分。第三方底图、游戏资料、商标、图标、字体和软件依各自许可与权利声明处理。参见 THIRD_PARTY_LICENSES.md，尤其注意上游对作弊工具的禁用和撤销声明。

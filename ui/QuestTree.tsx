@@ -1,0 +1,177 @@
+import {GateBadges} from './GateSettings'
+import type {Projection,Levels} from './advance'
+import {useLayoutEffect,useRef} from 'react'
+import {Expand,LocateFixed,ZoomIn,ZoomOut,ChevronRight,Check,Play} from 'lucide-react'
+import {Button} from './components/ui/button'
+import {TraderAvatar} from './TraderAvatar'
+import {W,H,DX,stage,tier,zoomAt,type layout,type Viewport} from './questGraph'
+import type {Task,Status} from './types'
+type Props={
+ projection?:Projection;levels:Levels;history:boolean;isolates:boolean;onFocus:()=>void;onHistory:()=>void;onIsolates:()=>void
+ expanded:boolean;fold:()=>void
+ graph:ReturnType<typeof layout>;match:Set<string>;current:Task;focus:number
+ get:(id:string)=>Status;select:(id:string)=>void;detail:()=>void;set:(s:Status)=>void;locked:boolean
+}
+export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,onIsolates,expanded,fold,graph,match,current,focus,get,select,detail,set,locked}:Props){
+ if(window.northlineProbe)window.northlineProbe.tree++
+ const front=!!projection&&!projection.summary,summary=projection?.summary
+ const headings=useRef<HTMLDivElement>(null)
+ const panel=useRef<HTMLDivElement>(null)
+ const drag=useRef<{x:number;y:number;view:Viewport}|null>(null)
+ const moved=useRef(false)
+ const currentView=useRef<Viewport>({x:0,y:0,scale:1})
+ const plane=useRef<HTMLDivElement>(null),percent=useRef<HTMLOutputElement>(null)
+ const size=useRef({w:0,h:0}),frame=useRef(0)
+ function move(next:Viewport){
+  currentView.current=next
+  if(frame.current)return
+  frame.current=requestAnimationFrame(()=>{
+   frame.current=0
+   if(!plane.current||!percent.current)return
+   const {x,y,scale}=currentView.current
+   plane.current.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+scale+')'
+   if(headings.current)headings.current.style.transform='translateX('+x+'px) scaleX('+scale+')'
+   const pct=Math.round(scale*100)+'%'
+   if(percent.current.value!==pct)percent.current.value=pct
+  })
+ }
+ const {cells,edges,width,height,lanes,sections,mode}=graph,center=cells.get(current.id)!
+ const chain=graph.chain(current.id)
+ const lane=lanes.find(l=>l.name===center.lane)
+ const split=mode!=='all'
+ const matrix=graph.matrix
+ const atLane=lanes.indexOf(lane!)
+ function visit(row:number,col:number){
+  const block=matrix[row][col]
+  if(!block.length)return
+  select(block[0].task.id)
+  jump(sections[col].x,lanes[row].y)
+ }
+ function jump(x:number,y:number){
+  move({scale:.82,x:26-x*.82,y:16-y*.82})
+ }
+ const cross=edges.filter(e=>e.a.lane!==e.b.lane||mode==='matrix'&&tier(e.a.task)!==tier(e.b.task)).length
+ function locate(all=false){
+  const {clientWidth:w,clientHeight:h}=panel.current!
+  if(!w||!h)return
+  if(!all&&front){
+   const col=projection!.columns.find(c=>c.label==='直接前置')!
+   const scale=Math.min(1.12,(w-70)/846)
+   const start=center.x<col.x||center.x>col.x+640?Math.max(0,center.x-320):col.x
+   move({scale,x:(w-846*scale)/2-start*scale,y:16-Math.max(0,center.y-208)*scale});return
+  }
+  if(!all&&summary){
+   const scale=Math.min(1.1,(w-70)/(width-DX+W),(h-44)/height)
+   move({scale,x:(w-(width-DX+W)*scale)/2,y:(h-height*scale)/2});return
+  }
+  const s=all?Math.min((w-38)/width,(h-38)/height):split?Math.min(.82,(w-26)/(DX*5)):Math.min(.96,w/1060)
+  const row=Array.from(cells.values()).filter(c=>c.component===center.component)
+  const mid=(Math.min(...row.map(c=>c.y))+Math.max(...row.map(c=>c.y))+H)/2
+  const anchor=Math.max(center.y+H/2-h*.23,Math.min(mid,center.y+H/2+h*.23))
+  if(!all&&lane){
+   const start=mode==='matrix'&&tier(current)>1?sections[1].x:0
+   const x=Math.max(start,center.x-DX*(mode==='matrix'?2:3))
+   const y=center.y+H+32<=lane.y+h/s?lane.y:Math.max(lane.y,center.y+H/2-h*.52/s)
+   move({scale:s,x:22-x*s,y:14-y*s});return
+  }
+  move({scale:s,x:all?(w-width*s)/2:w*.34-(center.x+W/2)*s,y:all?(h-height*s)/2:h/2-anchor*s})
+ }
+ useLayoutEffect(()=>{
+  const p=panel.current!
+  const observer=new ResizeObserver(()=>{size.current={w:p.clientWidth,h:p.clientHeight};move(currentView.current)})
+  observer.observe(p)
+  return ()=>{observer.disconnect();cancelAnimationFrame(frame.current);frame.current=0}
+ },[])
+ const lastFold=useRef({history,isolates,focus})
+ useLayoutEffect(()=>{
+  const prev=lastFold.current
+  lastFold.current={history,isolates,focus}
+  locate()
+  if(front&&prev.focus===focus){
+   const col=projection!.columns.filter(c=>c.label===(isolates&&!prev.isolates?'独立任务':history&&!prev.history?'完成历史':'')).at(-1)
+   if(col)jump(Math.max(0,col.x-(col.label==='独立任务'?960:320)),0)
+  }
+ },[focus,graph])
+ function zoom(f:number){const v=currentView.current;move(zoomAt(v,v.scale*f,size.current.w/2,size.current.h/2))}
+ const active=(id:string)=>match.has(id)
+ return <div className="treeView">
+ <div className="treeTools">
+  <Button title="缩小" id="zoom-out" onClick={()=>zoom(.82)}><ZoomOut/></Button><output ref={percent}/>
+  <Button title="放大" id="zoom-in" onClick={()=>zoom(1.22)}><ZoomIn/></Button>
+  <Button onClick={()=>locate(true)} id="fit"><Expand/>全部任务</Button>
+  <Button id="locate" onClick={()=>locate()}><LocateFixed/>定位选中</Button>
+  {front?<><Button id="tree-history" aria-pressed={history} onClick={onHistory}>{history?'折叠历史':'展开已完成历史'}</Button>
+   <Button id="tree-isolates" aria-pressed={isolates} onClick={onIsolates}>{isolates?'收起':'展开'}独立任务 {graph.singles.length}</Button></>:summary?
+  <Button className="leaveFocus" onClick={onFocus}>退出聚焦</Button>:split?<><select aria-label="跳转分区" value={lane?.name} onChange={e=>{
+   const l=lanes.find(v=>v.name===e.target.value)
+   if(l?.first){select(l.first);jump(0,l.y)}
+  }}>{lanes.map(l=><option key={l.name} value={l.name} disabled={!l.count}>{l.name}　{l.count}</option>)}</select>
+  {mode==='clusters'?<Button aria-pressed={expanded} onClick={fold}>{expanded?'收起':'展开'}独立任务 {graph.singles.length}</Button>:<small>{cross} 条跨区依赖</small>}</>:null}
+ </div>
+ {summary&&<div className="focusBar"><strong>目标　{summary.name}</strong><span>未完成前置 <b>{summary.remaining}</b></span><span>最高等级 <b>Lv.{summary.level}</b></span><span>最高好感 <b>LL{summary.ll}</b></span></div>}
+ {front&&<div className="advanceHead"><div ref={headings}>{projection!.columns.map(c=><span key={c.x} style={{left:c.x}}>{c.label}　<b>{c.count}</b></span>)}</div></div>}
+ {split&&<div className="laneNav">
+ {mode==='ll'?lanes.map(l=><Button key={l.name} disabled={!l.count} aria-pressed={l===lane} onClick={()=>{select(l.first);jump(0,l.y)}}>{l.name}　{l.count}</Button>):
+ mode==='matrix'?sections.map((b,i)=><Button key={b.name} disabled={!matrix[atLane][i].length} aria-pressed={matrix[atLane][i].includes(center)} onClick={()=>visit(atLane,i)}>{b.name}　{matrix[atLane][i].length}</Button>):
+ mode==='trader'?<span>纵向按商人分区　横向按前置深度展开</span>:<span>{lanes.length-Number(expanded)} 个依赖簇　{cells.size} 个展开任务</span>}
+ </div>}
+ <div ref={panel} className="graphArea" aria-label="全景任务关系画布"
+  onWheel={e=>{const r=e.currentTarget.getBoundingClientRect();const view=currentView.current;move(zoomAt(view,view.scale*Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top))}}
+  onPointerDown={e=>{moved.current=false;drag.current={x:e.clientX,y:e.clientY,view:currentView.current}}}
+  onPointerMove={e=>{
+   const d=drag.current;if(!d||!e.buttons)return
+   const dx=e.clientX-d.x,dy=e.clientY-d.y
+   if(Math.abs(dx)+Math.abs(dy)<4)return
+   moved.current=true
+   if(e.isTrusted&&!e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.setPointerCapture(e.pointerId)
+   move({...d.view,x:d.view.x+dx,y:d.view.y+dy})
+  }} onPointerUp={()=>drag.current=null} onPointerCancel={()=>drag.current=null}>
+  <div className="graphPlane" ref={plane} style={{willChange:'transform'}}>
+  {lanes.map((l,i)=><div key={l.name} className={'questBand '+(i%2?'odd':'')} style={{top:l.y,height:l.h,width}}>
+   {(sections.length?sections:[{name:'',x:0,w:width}]).map(b=><div className="bandBlock" key={b.x} style={{left:b.x,width:b.w}}>
+    {Array.from({length:Math.ceil(b.w/1080)},(_,j)=><b key={j} style={{left:j*1080}}>{(mode==='trader'||mode==='matrix')&&<TraderAvatar name={l.name}/>}{l.name}　{b.name||l.count+' 项'}</b>)}
+   </div>)}
+  </div>)}
+  {front&&projection!.columns.map(c=><div className={'advanceBand'+(c.label.startsWith('进行')?' hot':'')} key={c.x} style={{left:c.x-14,height:height+24}}/>)}
+  <svg className="connections"   style={{width,height}} viewBox={'0 0 '+width+' '+height}>
+   {edges.map(({a,b})=>{
+    const left=a.x+W,right=b.x,top=a.y+H/2,end=b.y+H/2
+    const highlight=!!summary||chain.has(a.task.id)&&chain.has(b.task.id)
+    const across=a.lane!==b.lane||mode==='matrix'&&tier(a.task)!==tier(b.task)
+    const route=across||right<left
+     ?'M'+left+','+top+' h24 V'+(b.y-12)+' H'+(right-20)+' V'+end+' H'+right
+     :'M'+left+','+top+' C'+(left+40)+','+top+' '+(right-40)+','+end+' '+right+','+end
+    return <g key={a.task.id+b.task.id} opacity={highlight?1:across?.15:.42} fill={highlight?'#d1ad68':'#807865'}>
+     <path fill="none" stroke={highlight?'#d1ad68':'#807865'} strokeWidth={highlight?2:1.7}
+      strokeDasharray={across&&!highlight?'6 8':undefined} d={route}/>
+     <path d={`M${right-7},${end-4}l7,4 -7,4z`}/>
+    </g>
+   })}
+  </svg>
+  {Array.from(cells.values(),c=>{
+    const t=c.task,state=stage(t,get)
+    return <button key={t.id} className={'qnode '+state+(projection?' gated':'')+(c===center?' chosen':'')+(chain.has(t.id)?' linked':active(t.id)||projection?'':' dim')}
+     aria-pressed={c===center} data-id={t.id} style={{width:W,height:H,left:c.x,top:c.y}}
+     onClick={e=>{if(!moved.current||!e.detail)select(t.id)}} onDoubleClick={detail} title={t.name}>
+     <small><TraderAvatar name={t.trader}/><span className="traderName">{t.trader}</span>{projection?<GateBadges task={t} levels={levels}/>:<b>{mode==='ll'||mode==='matrix'?'LL'+tier(t):'LV '+(t.level||1)}</b>}</small><strong>{t.name}</strong>
+    </button>
+  })}
+  </div>
+  {mode==='matrix'&&<details open className="crossIndex" onPointerDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()}>
+   <summary>商人门槛矩阵　/　全部任务</summary>
+   <table><thead><tr><th>商人</th>{sections.map(b=><th key={b.x}>{b.name}</th>)}</tr></thead>
+    <tbody>{lanes.map((l,row)=><tr key={l.name} className={row===atLane?'marked':''}><th><TraderAvatar name={l.name}/>{l.name}</th>
+     {matrix[row].map((block,col)=><td key={col}><button disabled={!block.length} aria-label={l.name+' '+sections[col].name}
+       aria-pressed={block.includes(center)} onClick={()=>visit(row,col)}>{block.length||'–'}</button></td>)}</tr>)}</tbody>
+   </table>
+  </details>}
+
+ </div>
+ <div className="actionbar">
+  <div><small><TraderAvatar name={current.trader}/>{current.trader}</small><strong>{current.name}</strong></div>
+  <Button id="focus-upstream" aria-pressed={!!summary} onClick={onFocus}>{summary?'退出聚焦':'聚焦前置链'}</Button>
+  <Button disabled={locked} onClick={()=>set('active')} aria-pressed={get(current.id)==='active'}><Play/>进行中</Button>
+  <Button disabled={locked} onClick={()=>set('done')} aria-pressed={get(current.id)==='done'}><Check/>完成</Button>
+  <Button id="view-detail" className="primary" onClick={detail}>查看详情 <ChevronRight/></Button>
+ </div></div>
+}

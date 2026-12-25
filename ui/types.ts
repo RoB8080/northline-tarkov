@@ -1,0 +1,31 @@
+export type Vec=number[]
+export interface Feature{connect?:string;tower?:string;altitude?:number;baseY?:number;topY?:number;kind:string;group:string;level:number;bid:number;rings:Vec[][]}
+export interface TerrainLayout{cuts?:[number,number,number,number][];landmarkRanges?:[number,number][];groundVertices:number;stairBodies?:[number,number,number,number,number][];hazards:[number,number][]}
+export interface World{raster?:{tileSize:number;transform:[number,number,number,number];floors:number[]};terrain?:TerrainLayout;key:string;features:Feature[];bounds:Vec[];author:string;labels:{text:string;position:Vec;size?:number}[];heights:{lo:number;hi:number;a:Vec;b:Vec;floor:number}[]}
+export interface Position{x:number;z:number;y:number;floor?:number;bid?:number;yaw?:number}
+export interface Actor extends Position{floor:number;bid:number;h:number}
+export interface Fix extends Actor{k:number;snap:number}
+export interface Goal extends Position{uid:string;task:string;objectives:string[];name:string;place:string;floor:number;bid:number;keys:string[];nearby:string[];candidate:boolean}
+export interface NavConfig{
+ frame:Vec;scale:number;generic:boolean;raster?:number[];bankDivider?:number
+ links:{a:Vec;b:Vec}[];fords:{a:Vec;b:Vec}[];portals:Vec[]
+ stairs:{bid:number;lower:number;upper:number;a:Vec;b:Vec;note:string}[]
+ landings:{bid:number;floor:number;a:Vec;b:Vec;note:string}[]
+ bridge?:{feature:number;minX:number;maxX:number}
+}
+export type Source=string|number|number[]|null
+export interface Edge{kind:string;source?:Source;bid:number;line:Vec[]}
+export interface Leg{edges:Edge[];cost:number;meters:number}
+export interface Result{
+ stops:(Fix|null)[];blocked:Goal[];exact:boolean;time:number
+ direct:{legs:(Leg&{from:number;to:number})[];meters:number}
+}
+export type MapEntry={key:string;name:string;scene:string;points:number;stairs:number}
+export type Bundle={btr?:import('./btr.ts').BtrData;lootCounts:import('./loot.ts').Counts;data:World;cfg:NavConfig;marks:Goal[];spawn:Position;pois:import('./extracts.ts').POI[]}
+export type Log={active:string[];done:string[];objectives:string[];at:string}
+export type Status='active'|'pending'|'done'
+export type State={tasks:Record<string,Status>;skip:string[]}
+export type TraderGate={trader:string;type:'level'|'reputation';value:number;op:string}
+export type Task={factionName:'BEAR'|'USEC'|'Any';gates?:TraderGate[];ll?:number;id:string;name:string;level:number;xp:number;trader:string;parents:{id:string;status:string[]}[];keys:{map:string;items:string[]}[];goals:{id:string;type:string;count?:number;items:string[];itemIds:string[];fir?:boolean;optional?:boolean;targets:string[];keys:string[];maps:string[]}[];maps:string[]}
+export type Message={bundle?:Bundle;position:Position;goals:Goal[];seq:number}
+export type Reply={seq:number;result?:Result;error?:string}

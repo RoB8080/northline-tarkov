@@ -1,0 +1,57 @@
+{
+  "BTR Driver": {
+    "file": "btr-driver.webp",
+    "url": "https://assets.tarkov.dev/656f0f98d80a697f855d34b1.webp",
+    "sha256": "2ab4b04d42c49c82e6e87d5d8e27f93c7f33e3d98059fac1c313d5a266823070"
+  },
+  "Fence": {
+    "file": "fence.webp",
+    "url": "https://assets.tarkov.dev/579dc571d53a0658a154fbec.webp",
+    "sha256": "6d76e36c0b82d4328fd9ff0619c4ea98f69ea17e30bfb75946ff300ae40a1c02"
+  },
+  "Jaeger": {
+    "file": "jaeger.webp",
+    "url": "https://assets.tarkov.dev/5c0647fdd443bc2504c2d371.webp",
+    "sha256": "5ce2554f8db99523dc9a77cbd980705e1abb21490f1c0d64528bacf15d5f3595"
+  },
+  "Lightkeeper": {
+    "file": "lightkeeper.webp",
+    "url": "https://assets.tarkov.dev/638f541a29ffd1183d187f57.webp",
+    "sha256": "e3dbd174b6a7813ef1e327164320ee56163671067c0d4c8b997d69f174d7f1ec"
+  },
+  "Mechanic": {
+    "file": "mechanic.webp",
+    "url": "https://assets.tarkov.dev/5a7c2eca46aef81a7ca2145d.webp",
+    "sha256": "13614b76d742fba23cb99e5cfd08f4bbd7f4c2118e4531cd9823207d35c0551f"
+  },
+  "Peacekeeper": {
+    "file": "peacekeeper.webp",
+    "url": "https://assets.tarkov.dev/5935c25fb3acc3127c3d8cd9.webp",
+    "sha256": "b7b3b8cc14fe387c94ddc9fd9027e85f8691abcbcf3ea888bc8137786ca84af3"
+  },
+  "Prapor": {
+    "file": "prapor.webp",
+    "url": "https://assets.tarkov.dev/54cb50c76803fa8b248b4571.webp",
+    "sha256": "9cbf1e9fbb520afc12ccf85fcde6a29045e206b830155cccedf9707a2ab5dfa0"
+  },
+  "Ragman": {
+    "file": "ragman.webp",
+    "url": "https://assets.tarkov.dev/5ac3b934156ae10c4430e83c.webp",
+    "sha256": "45abba143100e0c9c6db0b6100bb43e208728fc31e5d0cd70730344f4b827bce"
+  },
+  "Ref": {
+    "file": "ref.webp",
+    "url": "https://assets.tarkov.dev/6617beeaa9cfa777ca915b7c.webp",
+    "sha256": "d975d39f40452995cedfbbbb3c440753bc279ffbe61db233ce749d7f0b055bbc"
+  },
+  "Skier": {
+    "file": "skier.webp",
+    "url": "https://assets.tarkov.dev/58330581ace78e27b8b10cee.webp",
+    "sha256": "006208ca951eae2f7e961ebd7f1f483ce5ac015e0faf53fcb25028e6ca7c3023"
+  },
+  "Therapist": {
+    "file": "therapist.webp",
+    "url": "https://assets.tarkov.dev/54cb57776803fa99248b456e.webp",
+    "sha256": "d8e07f5f097852faf112bd70201565079d68fe64dc4e43be813309a3ebf039b7"
+  }
+}

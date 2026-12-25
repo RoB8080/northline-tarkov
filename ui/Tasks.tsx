@@ -1,0 +1,165 @@
+import {project} from './advance'
+import type {Levels} from './advance'
+import {useEffect,useMemo,useState} from 'react'
+import {Search,ChevronRight,Check,MapPin,GitFork,FolderOpen,RefreshCw,ClipboardList,KeyRound,Crosshair,PackageOpen,ArrowRight} from 'lucide-react'
+import {Button} from './components/ui/button'
+import {clean,condition,layout,matches,stage,type Stage,type Mode,type Filter} from './questGraph'
+import {TraderAvatar} from './TraderAvatar'
+import {QuestTree} from './QuestTree'
+import {floorName} from './model'
+import type {Bundle,Task,Status,Log,Goal} from './types'
+const statusName={active:'进行中',done:'已完成',pending:'未接取'}
+const action:Record<string,string>={shoot:'消灭目标',visit:'到达指定地点',giveItem:'提交物品',findItem:'找到物品',findQuestItem:'搜寻任务物品',giveQuestItem:'上交任务物品',extract:'成功撤离',plantItem:'放置物品',mark:'放置信标',skill:'提升技能',taskStatus:'完成指定任务',useItem:'使用物品',traderLevel:'提升商人等级',playerLevel:'提升等级',experience:'获得经验',buildWeapon:'组装武器',plantQuestItem:'放置任务物品',globalVariable:'满足任务条件',sellItem:'出售物品',traderStanding:'提升商人声望',dialogue:'对话'}
+type Props={levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;open:(key:string,uid?:string)=>void;maps:string[];sync:()=>Promise<void>;hidden:boolean}
+const stages={active:'进行中',available:'可接取',locked:'未解锁',done:'已完成'}
+type JournalMode=Mode|'frontier'
+const modes={frontier:'推进前沿',all:'全图',ll:'好感 × 深度',trader:'商人 × 深度',matrix:'商人 × 好感',clusters:'依赖链簇'}
+function flip<T,>(values:T[],v:T){return values.includes(v)?values.filter(x=>x!==v):[...values,v]}
+function Multi({label,options,chosen,change}:{label:string;options:[string,string,number][];chosen:string[];change:(v:string[])=>void}){
+ const [open,set]=useState(false)
+ return <div className="multi" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))set(false)}} onKeyDown={e=>{if(e.key==='Escape'){set(false);e.currentTarget.querySelector('button')?.focus()}}}>
+ <Button aria-label={label+'筛选'} aria-expanded={open} onClick={()=>set(!open)}>{label}　{chosen.length||'全部'} ▾</Button>
+ {open&&<div className="multiList"><Button onClick={()=>change([])}>清空{label}选择</Button>
+ {options.map(([k,n,count])=><label key={k}><input type="checkbox" checked={chosen.includes(k)} onChange={()=>change(flip(chosen,k))}/>{label==='商人'&&<TraderAvatar name={n}/>}{n}<small>{count}</small></label>)}</div>}</div>
+}
+export function Tasks(props:Props){
+ const {tasks,names,get,change,log,hidden,sync}=props
+ const [filter,update]=useState<Filter>(clean),[tree,toggle]=useState(true)
+ const [msg,setMsg]=useState('')
+ const [mode,switchMode]=useState<JournalMode>('frontier'),[expanded,expand]=useState(false)
+ const [history,showHistory]=useState(false),[isolates,showIsolates]=useState(false)
+ const [target,aim]=useState('')
+ const base=useMemo(()=>layout(tasks),[tasks])
+ const [id,select]=useState(()=>tasks.find(t=>get(t.id)==='active'&&t.parents.length&&base.children.get(t.id)!.length>=3)?.id||tasks[0].id)
+ const statuses=tasks.map(t=>get(t.id)).join(',')
+ const projection=useMemo(()=>target||mode==='frontier'?project(base,get,history,isolates,target):undefined,[base,target,mode,history,isolates,statuses])
+ const graph=useMemo(()=>projection?.graph??(mode==='frontier'||mode==='all'?base:layout(tasks,mode,expanded)),[projection,base,mode,tasks,expanded])
+ const [focus,recenter]=useState(0)
+ const [more,openMore]=useState(false)
+ const list=tasks.filter(t=>matches(t,filter,get)).sort((a,b)=>Number(get(b.id)==='active')-Number(get(a.id)==='active'))
+ const match=new Set(list.map(t=>t.id))
+ const current=tree&&!graph.cells.has(id)&&graph.cells.size
+  ?(Array.from(graph.cells.values()).find(c=>match.has(c.task.id))||graph.cells.values().next().value!).task
+  :base.cells.get(id)!.task
+ useEffect(()=>{
+  if(hidden){openMore(false);return}
+  const el=document.querySelector<HTMLElement>('.catalog .record[aria-pressed=true]')
+  el?.scrollIntoView({block:'nearest'})
+ },[hidden,current.id,filter,focus,statuses])
+ if(hidden)return null
+ function go(next:string){
+  if(target)aim(next)
+  else if(!graph.cells.has(next)){
+   if(mode==='clusters')expand(true)
+   else if(base.singles.includes(base.cells.get(next)!.task))showIsolates(true)
+   else if(get(next)==='done')showHistory(true)
+   else aim(next)
+  }
+  select(next);recenter(n=>n+1)
+ }
+ function apply(delta:Partial<Filter>){
+  const f={...filter,...delta};update(f)
+  if(!matches(current,f,get)){
+   const first=tasks.find(t=>matches(t,f,get))
+   if(first)go(first.id)
+  }
+ }
+ function viewButton(k:JournalMode){return <Button key={k} data-mode={k} aria-pressed={!target&&mode===k} onClick={()=>{
+  if(k==='clusters'&&!current.parents.length&&!base.children.get(current.id)?.length)expand(true)
+  openMore(false);aim('');select(current.id);switchMode(k);recenter(n=>n+1)
+ }}>{modes[k]}</Button>}
+ const locked=log.done.includes(current.id)
+ const set=(s:Status)=>{if(!locked)change(current.id,s)}
+ return <main className="journal">
+ <aside className="catalog">
+ <div className="pad"><h2><FolderOpen/> 任务目录 <small>{list.length} / {tasks.length}</small></h2>
+ <label className="search"><Search/><input id="task-search" placeholder="搜索任务、商人或 ID" value={filter.term} onChange={e=>apply({term:e.target.value})}/>
+ <Button aria-label="清除筛选" onClick={()=>apply(clean)}>重置</Button></label>
+ <div className="multirow">
+ <Multi label="地图" chosen={filter.maps} change={maps=>apply({maps})} options={[...new Set(tasks.flatMap(t=>t.maps))].map(k=>[k,names[k]||k,tasks.filter(t=>t.maps.includes(k)).length])}/>
+ <Multi label="商人" chosen={filter.traders} change={traders=>apply({traders})} options={[...new Set(tasks.map(t=>t.trader))].sort().map(k=>[k,k,tasks.filter(t=>t.trader===k).length])}/></div>
+ <div className="stageGrid">{(Object.keys(stages) as Stage[]).map(k=><Button key={k} data-stage={k} aria-pressed={filter.stages.includes(k)} onClick={()=>apply({stages:flip(filter.stages,k)})}>
+ <span className="checkBox" aria-hidden="true">{filter.stages.includes(k)&&<Check/>}</span>{stages[k]}<small>{tasks.filter(t=>matches(t,{...filter,stages:[k]},get)).length}</small></Button>)}</div>
+ </div>
+ <div className="scroll">{list.length?list.map(t=><Button key={t.id} data-id={t.id} className={'record '+stage(t,get)} aria-pressed={current.id===t.id} onClick={()=>go(t.id)}><TraderAvatar name={t.trader}/><span>{t.name}<small>{t.trader}　{stages[stage(t,get)]}</small></span>{get(t.id)==='done'?<Check/>:<ChevronRight/>}</Button>):<p className="pad">无匹配任务</p>}</div>
+ {log.at&&<div className="sync"><Button id="sync-log" onClick={async()=>{try{await sync();setMsg('已刷新，保留手工设置')}catch{setMsg('同步失败，保留当前进度')}}}><RefreshCw/>同步日志</Button><small>{msg||'已确认 '+log.done.length+' 项完成'}</small></div>}
+ </aside>
+ <article className="workspace">
+ <div className="viewbar"><Button id="tree-tab" aria-pressed={tree} onClick={()=>{toggle(true);go(current.id)}}><GitFork/>全景任务树</Button>
+ <Button id="detail-tab" aria-pressed={!tree} onClick={()=>toggle(false)}><ClipboardList/>任务详情</Button>
+ {tree&&<div className="compare">{(['frontier','all'] as const).map(k=>viewButton(k))}
+ <div className="moreViews" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))openMore(false)}} onKeyDown={e=>{if(e.key==='Escape'){openMore(false);e.currentTarget.querySelector('button')?.focus()}}}>
+ <Button id="more-views" aria-expanded={more} aria-pressed={!target&&!['frontier','all'].includes(mode)} onClick={()=>openMore(!more)}>{target||['frontier','all'].includes(mode)?'更多视图':modes[mode]} ▾</Button>
+ {more&&<div>{(['ll','trader','matrix','clusters'] as const).map(k=>viewButton(k))}</div>}</div></div>}</div>
+ {tree&&!graph.cells.size?<div className="pad"><Button onClick={()=>showHistory(true)}>显示历史</Button><Button onClick={()=>showIsolates(true)}>显示独立任务</Button></div>:tree?<QuestTree
+  levels={props.levels} projection={projection}
+  history={history} isolates={isolates} onHistory={()=>showHistory(!history)} onIsolates={()=>showIsolates(!isolates)}
+  onFocus={()=>{aim(target?'':current.id);select(target||current.id);recenter(n=>n+1)}}
+  expanded={expanded} fold={()=>{if(expanded&&graph.singles.includes(current))go(graph.lanes[0].first);expand(!expanded)}} {...{graph,match,current,focus,get,select,locked,set,detail:()=>toggle(false)}}/>:
+ <Detail key={current.id} {...{props,current,locked,set,go,parents:base.parents(current),children:base.children.get(current.id)!}}/>}
+ </article>
+ </main>
+}
+function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;current:Task;locked:boolean;set:(s:Status)=>void;go:(id:string)=>void;parents:Task[];children:Task[]}){
+ const {maps,open,names,get,log}=props
+ const [spots,load]=useState<Record<string,Goal[]>>({})
+ const [failed,error]=useState(false)
+ const linked=maps.filter(key=>t.maps.includes(key))
+ useEffect(()=>{
+  const abort=new AbortController()
+  Promise.all(linked.map(async k=>{
+   const r=await fetch('./maps/'+k+'.json',{signal:abort.signal})
+   if(!r.ok)throw Error(k)
+   const b:Bundle=await r.json()
+   return [k,b.marks.filter(g=>g.task===t.id)] as const
+  })).then(data=>{if(!abort.signal.aborted)load(Object.fromEntries(data))}).catch(()=>{if(!abort.signal.aborted)error(true)})
+  return ()=>abort.abort()
+ },[t.id])
+ const keys=[...new Set([...t.keys.flatMap(k=>k.items),...t.goals.flatMap(g=>g.keys)])]
+ const label=(m:string)=>names[m]||m
+ function chips(rows:Task[],before:boolean){
+  if(!rows.length)return null
+  return <div className="links"><small>{before?'前置任务':'后续任务'}</small>
+   {rows.map(u=>{
+    const rule=(before?t:u).parents.find(p=>p.id===(before?u.id:t.id))
+    return <Button key={u.id} className={'chip '+get(u.id)} onClick={()=>go(u.id)}><i/>{u.name}
+     {rule&&condition(rule.status)!=='完成'&&<small>需{condition(rule.status)}</small>}<ArrowRight/></Button>
+   })}</div>
+ }
+ return <div className="brief scroll">
+ <div className="sheet">
+ <div className="dossier"><div><div className="brow"><TraderAvatar name={t.trader}/>{t.trader}　/　 LV {t.level||1}</div><h1>{t.name}</h1>
+ <p><MapPin/>{t.maps.map(label).join('、')||'不限地图'} <span>+{(t.xp||0).toLocaleString()} EXP</span></p></div>
+ <div><div className="seg">{(['pending','active','done'] as const).map(s=><Button key={s} disabled={locked} aria-pressed={get(t.id)===s} onClick={()=>set(s)}>{statusName[s]}</Button>)}</div>
+ {locked&&<p>日志已完成</p>}</div></div>
+ <div className="cols">
+ <div><h2><Crosshair/>任务目标 <small>{t.goals.length}</small></h2>
+ {t.goals.map((g,i)=><div className="objective" key={g.id}>
+ <b>{String(i+1).padStart(2,'0')}</b><div>
+ <strong>{action[g.type]||g.type} {g.targets.map(v=>v==='Savage'?'Scav':v).join(' / ')} {g.optional?'（可选）':''}</strong>
+ {g.maps.length>0&&<p>{g.maps.map(label).join('、')}</p>}
+ {g.items.length>0&&<p>{g.items.length===1?g.items[0]:'可用 '+g.items.length+' 种物品'}</p>}
+ {g.fir===true&&<em>FIR 局内拾取</em>}
+ {g.fir===false&&<small>无需 FIR</small>}
+ </div><span>{g.count?'× '+g.count:''}{(log.objectives.includes(g.id)||locked&&!g.optional)&&<Check/>}</span>
+ </div>)}
+ {t.goals.some(g=>g.items.length)&&<h2><PackageOpen/>物品需求</h2>}
+ {t.goals.filter(g=>g.items.length).map(g=><div key={g.id} className="material"><div><strong>{action[g.type]} {g.count||1} 件</strong>{g.fir&&<em>FIR</em>}</div>
+ <div>{g.items.map(k=><span key={k}>{k}</span>)}</div></div>)}
+ </div>
+ <div>{linked.length>0&&<h2><MapPin/>地图位置</h2>}
+ {failed&&<p className="warning">暂时无法加载地图</p>}
+ 
+ {linked.map(k=><div key={k} className="locations">
+ <Button onClick={()=>open(k)}>{label(k)} <small>{k.toUpperCase()}</small><ChevronRight/></Button>
+ {spots[k]?.map(p=><Button key={p.uid} className="spot" onClick={()=>open(k,p.uid)}>
+ <Crosshair/><span>{p.place}　{floorName(p.floor)} {p.candidate?'候选点':''}
+ <small>X {p.x.toFixed(1)}　Y {p.y.toFixed(1)}　Z {p.z.toFixed(1)}</small></span><ArrowRight/></Button>)}
+ </div>)}
+ {keys.length>0&&<h2><KeyRound/>钥匙要求</h2>}
+ {keys.map(k=><div className="keyitem" key={k}><KeyRound/>{k}</div>)}
+ </div></div>
+ {(parents.length>0||children.length>0)&&<footer>{chips(parents,true)}{chips(children,false)}</footer>}
+ </div>
+ </div>
+}

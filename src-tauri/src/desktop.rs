@@ -1,0 +1,241 @@
+use crate::{monitor::Watch,paths::{Paths,home}};
+use serde_json::{json,Value};
+use std::{path::PathBuf, sync::{Arc,Mutex,atomic::{AtomicUsize,Ordering}},time::Duration,fs};
+use tauri::{Manager,WebviewWindowBuilder};
+
+struct MonitorState{
+    paths:Paths,
+    watch:Watch,
+}
+impl MonitorState{
+    fn new(paths:Paths)->Self{
+        let watch=Watch::new(paths.logs.clone(),paths.screens.clone());
+        Self{paths,watch}
+    }
+}
+type Shared=Arc<Mutex<MonitorState>>;
+
+#[tauri::command]
+fn path_settings(state:tauri::State<'_,Shared>)->Result<Value,String>{
+    Ok(state.lock().map_err(|_|"monitor unavailable")?.paths.info())
+}
+#[tauri::command]
+async fn change_path(state:tauri::State<'_,Shared>,window:tauri::WebviewWindow,field:String,automatic:bool)->Result<Value,String>{
+    if !matches!(field.as_str(),"logs"|"screens"){return Err("未知路径".into())}
+    let dir=if automatic{None}else{
+        let title=if field=="logs"{"选择游戏安装目录或 Logs 文件夹"}else{"选择 Escape from Tarkov 截图目录"};
+        let choice=tauri::async_runtime::spawn_blocking(move||rfd::FileDialog::new().set_parent(&window).set_title(title).pick_folder())
+            .await.map_err(|_|"目录选择失败")?;
+        if choice.is_none(){return path_settings(state)}
+        choice
+    };
+    let mut guard=state.lock().map_err(|_|"monitor unavailable")?;
+    guard.paths.update(&field,dir)?;
+    guard.watch=Watch::new(guard.paths.logs.clone(),guard.paths.screens.clone());
+    Ok(guard.paths.info())
+}
+
+#[link(name="user32")]
+extern "system" {
+ fn ShowWindow(hwnd:*mut std::ffi::c_void,cmd:i32)->i32;
+}
+
+#[tauri::command]
+async fn observe(state: tauri::State<'_, Shared>) -> Result<Value, String> {
+    let shared=state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || observe_once(&shared))
+        .await.map_err(|e|e.to_string())?
+}
+fn observe_once(shared:&Shared)->Result<Value,String>{
+    let mut guard=shared.lock().map_err(|_|"monitor unavailable")?;
+    let w=&mut guard.watch;
+    w.poll(true);
+    let s = &w.session;
+    let phase = if s.active {
+        "战局中"
+    } else if !s.scene.is_empty() {
+        "载入中"
+    } else {
+        "待机"
+    };
+    Ok(
+        json!({"mapId":crate::monitor::region(&s.scene),"scene":s.scene,"phase":phase,"session":s.start,"position":w.position,"capturedAt":w.captured_ms(),"message":w.status}),
+    )
+}
+
+#[tauri::command]
+fn raid_clock(state: tauri::State<'_, Shared>) -> Result<Value, String> {
+    let mut guard=state.lock().map_err(|_| "monitor unavailable")?;
+    let w=&mut guard.watch;
+    w.poll(false);
+    Ok(json!(w.clock))
+}
+
+// Fixed read-only progress export. Do not expose arbitrary filesystem access.
+#[tauri::command]
+fn mission_progress() -> Result<Value, String> {
+    let path = std::env::var_os("NORTHLINE_PROGRESS_FILE").map(PathBuf::from)
+        .or_else(|| std::env::current_exe().ok()?.parent().map(|p| p.join("NorthlineData/task_progress_from_logs.json")))
+        .ok_or("progress unavailable")?;
+    let raw = std::fs::read(path).map_err(|_| "progress unavailable")?;
+    let p: Value = serde_json::from_slice(&raw).map_err(|_| "invalid progress")?;
+    if p["game_mode"] != "pve" || p["enabled"] != true || !p["active_task_ids"].is_array()
+        || !p["direct_completed_task_ids"].is_array()
+    {
+        return Err("no verified PvE snapshot".into());
+    }
+    Ok(json!({
+        "active": p["active_task_ids"],
+        "done": p["direct_completed_task_ids"],
+        "at": p["generated_at"],
+        "objectives": p["completed_objective_ids"].as_array().cloned().unwrap_or_default()
+    }))
+}
+
+
+// Only the latest WebView subscription survives a reload. Never navigate or focus the window.
+static SUBSCRIPTION:[AtomicUsize;2]=[AtomicUsize::new(0),AtomicUsize::new(0)];
+#[tauri::command]
+fn subscribe_clock(window:tauri::WebviewWindow,state:tauri::State<'_,Shared>,channel:tauri::ipc::Channel<Value>){
+    let state=Arc::downgrade(state.inner());
+    let sub=&SUBSCRIPTION[usize::from(window.label()=="minimap")];
+    let id=sub.fetch_add(1,Ordering::Relaxed)+1;
+    std::thread::spawn(move||{
+        let mut last=None;
+        let mut sent=std::time::Instant::now();
+        while sub.load(Ordering::Relaxed)==id {
+            let Some(shared)=state.upgrade() else { break };
+            let changed={
+                let Ok(mut guard)=shared.lock() else {break};
+                let watch=&mut guard.watch;
+                watch.poll(false);
+                // A quiet raid is normal. Heartbeats distinguish it from a dead IPC stream.
+                if last.as_ref()==Some(&watch.clock)&&sent.elapsed()<Duration::from_secs(3){None}else{
+                    sent=std::time::Instant::now();
+                    last=Some(watch.clock.clone());
+                    Some(json!(watch.clock))
+                }
+            };
+            if let Some(rows)=changed {
+                if channel.send(rows).is_err(){break}
+            }
+            drop(shared);
+            std::thread::sleep(Duration::from_millis(800));
+        }
+    });
+}
+
+fn visible_on([x,y,w,h]:[i32;4], [mx,my,mw,mh]:[i32;4])->bool{
+    w>=480 && h>=320 && w<=16384 && h<=16384 &&
+    x.saturating_add(w)>=mx+120 && x<=mx+mw-120 && y>=my && y<=my+mh-64
+}
+
+fn restore(window:&tauri::WebviewWindow)->tauri::Result<()>{
+    let file=home().join("window.json");
+    let rect=fs::read(&file).ok().and_then(|b|serde_json::from_slice::<[i32;4]>(&b).ok());
+    if let Some(r @ [x,y,w,h])=rect{
+        if window.available_monitors()?.iter().any(|m|{
+            let a=m.position();let b=m.size();
+            visible_on(r,[a.x,a.y,b.width as i32,b.height as i32])
+        }){
+            window.set_position(tauri::PhysicalPosition::new(x,y))?;
+            window.set_size(tauri::PhysicalSize::new(w as u32,h as u32))?;
+        }
+    }
+    unsafe {ShowWindow(window.hwnd()?.0 as _,4);} // SW_SHOWNOACTIVATE, once on launch only.
+    Ok(())
+}
+#[derive(Default)]
+struct Mirror{snapshot:Option<Value>,sink:Option<tauri::ipc::Channel<Value>>}
+#[tauri::command]
+fn publish_map(window:tauri::WebviewWindow,state:tauri::State<'_,Mutex<Mirror>>,frame:Value){
+ if window.label()!="main"{return}
+ if let Ok(mut m)=state.lock(){
+  if let Some(c)=&m.sink{let _=c.send(frame.clone());}
+  m.snapshot=Some(frame);
+ }
+}
+#[tauri::command]
+fn listen_map(window:tauri::WebviewWindow,state:tauri::State<'_,Mutex<Mirror>>,sink:tauri::ipc::Channel<Value>){
+ if window.label()!="minimap"{return}
+ if let Ok(mut m)=state.lock(){
+    if let Some(f)=&m.snapshot{let _=sink.send(f.clone());}
+    m.sink=Some(sink);
+ }
+}
+fn tray(app:&tauri::App)->tauri::Result<()>{
+ use tauri::{menu::MenuBuilder,tray::{TrayIconBuilder,TrayIconEvent,MouseButton,MouseButtonState}};
+ let menu=MenuBuilder::new(app).text("main","显示主窗口").text("radar","显示 / 隐藏小地图").separator().text("exit",format!("退出 {}",app.package_info().name)).build()?;
+ fn bring(app:&tauri::AppHandle){
+   if let Some(w)=app.get_webview_window("main"){let _=w.unminimize();let _=w.show();let _=w.set_focus();}
+ }
+ let mut icon=TrayIconBuilder::new().menu(&menu).tooltip(&app.package_info().name).show_menu_on_left_click(false);
+ if let Some(i)=app.default_window_icon(){icon=icon.icon(i.clone())}
+ icon.on_menu_event(|app,e|match e.id.as_ref(){
+   "main"=>bring(app),
+   "radar"=>if let Some(w)=app.get_webview_window("minimap"){let _=crate::overlay::overlay_mode(w,app.state(),"hide".into());},
+   "exit"=>app.exit(0),_=>{}
+ }).on_tray_icon_event(|t,e|if matches!(e,TrayIconEvent::Click{button:MouseButton::Left,button_state:MouseButtonState::Up,..}){bring(t.app_handle())}).build(app)?;
+ Ok(())
+}
+pub fn launch(){
+    let result=tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(crate::updates::Pending::default())
+        .manage(Arc::new(Mutex::new(MonitorState::new(Paths::load()))))
+        .manage(Mutex::new(Mirror::default()))
+        .invoke_handler(tauri::generate_handler![crate::credits::open_credit,crate::updates::update_info,crate::updates::check_update,crate::updates::install_update,publish_map,listen_map,crate::displays::displays,observe,mission_progress,raid_clock,subscribe_clock,path_settings,change_path,
+            crate::overlay::overlay_connect,crate::overlay::overlay_mode,
+            crate::overlay::overlay_config,crate::overlay::overlay_drag,crate::overlay::overlay_record])
+        .setup(|app|{
+            let cache=home().join("WebView2");
+            fs::create_dir_all(&cache)?;
+            let window=WebviewWindowBuilder::from_config(app,&app.config().app.windows[0])?
+                .data_directory(cache.clone()).build()?;
+            let mini=WebviewWindowBuilder::new(app,"minimap",tauri::WebviewUrl::App("index.html".into()))
+                .initialization_script("window.__NORTHLINE_MINIMAP__=true;")
+                .title(format!("{} Radar", app.package_info().name)).data_directory(cache).inner_size(360.,360.)
+                .visible(false).focused(false).decorations(false).transparent(true)
+                .always_on_top(true).skip_taskbar(true).shadow(false).build()?;
+            if let Some(icon)=app.default_window_icon(){
+                window.set_icon(icon.clone())?;
+                mini.set_icon(icon.clone())?;
+            }
+            mini.set_ignore_cursor_events(true)?;
+            crate::overlay::init(&mini)?;
+            tray(app)?;
+            restore(&window)?;
+            let main=window.clone();
+            window.on_window_event(move|e|if let tauri::WindowEvent::CloseRequested{api,..}=e{
+                api.prevent_close();
+                if let (Ok(p),Ok(s))=(main.outer_position(),main.inner_size()){
+                    let _=fs::write(home().join("window.json"),json!([p.x,p.y,s.width,s.height]).to_string());
+                }
+                let _=main.hide();
+            });
+            let shared=app.state::<Shared>().inner().clone();
+            std::thread::spawn(move||{
+                let mut ids=vec![];
+                for n in 0u64..{
+                    if n%8==0{ids=crate::displays::games()}
+                    let screens=crate::displays::snapshot(&ids);
+                    let has_clock=mini.state::<Mutex<Mirror>>().lock().is_ok_and(|m|m.snapshot.as_ref().is_some_and(|f|f["clock"].is_object()));
+                    let raid=has_clock&&shared.lock().is_ok_and(|s|s.watch.session.active);
+                    let w=mini.clone();
+                    if mini.run_on_main_thread(move||crate::overlay::refresh(&w,screens,raid)).is_err(){break}
+                    std::thread::sleep(Duration::from_millis(300));
+                }
+            });
+            Ok(())
+        })
+        .run(tauri::generate_context!());
+    if let Err(e)=result {eprintln!("Northline startup: {e}");}
+}
+
+#[test]
+fn reject_unreachable_saved_windows(){
+    let left=[-2560,0,2560,1440];
+    assert!(visible_on([-2080,40,1250,850],left));
+    assert!(!visible_on([-2080,40,1250,850],[0,0,1920,1080]));
+    assert!(!visible_on([-32000,-32000,1250,850],left));
+}

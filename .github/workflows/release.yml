@@ -1,0 +1,86 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Configure isolated checkout
+        env:
+          PRODUCT_NAME: ${{ vars.PRODUCT_NAME }}
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: node scripts/release-config.mjs
+      - name: Build and validate web assets
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          node --test tests/release.mjs
+          cargo test --locked --manifest-path src-tauri/Cargo.toml --features custom-protocol
+      - name: Build signed NSIS installer and draft release
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: ${{ vars.PRODUCT_NAME || 'Northline' }} ${{ github.ref_name }}
+          releaseDraft: true
+          prerelease: false
+          args: --target x86_64-pc-windows-msvc --bundles nsis
+          updaterJsonPreferNsis: true
+          uploadUpdaterJson: true
+      - name: Attach portable binary and verify update metadata in draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $exe = 'src-tauri/target/x86_64-pc-windows-msvc/release/northline.exe'
+          gh release upload $tag $exe --clobber
+          if ($LASTEXITCODE) { throw 'Portable upload failed' }
+          gh release download $tag --pattern latest.json --dir release-check
+          if ($LASTEXITCODE) { throw 'No updater manifest' }
+          $manifest = Get-Content release-check/latest.json -Raw | ConvertFrom-Json
+          $target = $manifest.platforms.'windows-x86_64'
+          $assets = (gh release view $tag --json assets | ConvertFrom-Json).assets
+          if ($LASTEXITCODE -or $assets.name -notcontains 'northline.exe') { throw 'Missing portable executable' }
+          $setup = @($assets | Where-Object { $_.name -like '*x64-setup.exe' })
+          if ($setup.Count -ne 1) { throw 'Expected one Windows installer' }
+          $installer = $setup[0]
+          $apiUrl = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/assets/$($installer.apiUrl.Split('/')[-1])"
+          if ($installer.apiUrl -cne $apiUrl -or $apiUrl -notmatch '/[0-9]+$') { throw 'Unexpected asset identity' }
+          $publicUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$($installer.name)"
+          gh release download $tag --pattern "$($installer.name).sig" --dir release-check
+          if ($LASTEXITCODE) { throw 'No detached installer signature' }
+          $sig = (Get-Content "release-check/$($installer.name).sig" -Raw).Trim()
+          if ($manifest.version.TrimStart('v') -ne $tag.Substring(1) -or !$sig -or $target.signature -cne $sig -or $target.url -cnotin @($apiUrl,$publicUrl)) { throw 'Invalid Windows update metadata' }
+          if ((gh release view $tag --json isDraft --jq '.isDraft') -ne 'true') { throw 'Expected draft release' }
+          foreach ($platform in @('windows-x86_64','windows-x86_64-nsis')) {
+            $record = $manifest.platforms.$platform
+            if ($null -eq $record) { continue }
+            if ($record.signature -cne $sig -or $record.url -cnotin @($apiUrl,$publicUrl)) { throw 'Installer identity mismatch' }
+            $record.url = $publicUrl
+          }
+          $manifest | ConvertTo-Json -Depth 20 | Set-Content release-check/latest.json -Encoding utf8NoBOM
+          gh release upload $tag release-check/latest.json --clobber
+          if ($LASTEXITCODE) { throw 'Manifest upload failed' }
+          $verified = gh release download $tag --pattern latest.json --output - | ConvertFrom-Json
+          if ($LASTEXITCODE -or $verified.platforms.'windows-x86_64'.url -cne $publicUrl -or $verified.platforms.'windows-x86_64'.signature -cne $sig) { throw 'Manifest readback failed' }

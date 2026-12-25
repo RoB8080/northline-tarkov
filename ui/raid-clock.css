@@ -1,0 +1,24 @@
+.raidClock{position:relative;display:flex;align-items:center;color:#c7b289;--signal:#81b686;background:#0e100ff0;border:1px solid #454338;border-radius:5px}
+.raidClock[data-urgency=warn]{--signal:#e8ad50;color:#ffc165}
+.raidClock[data-urgency=danger]{--signal:#eb6257;color:#ff8679}
+#raid-map,#raid-toggle{height:34px;border:0;background:none;color:inherit;gap:9px;padding:0 12px}
+#raid-map{font-size:13px;font-weight:600}
+#raid-toggle{position:relative}
+#raid-toggle::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:1px;background:#595445}
+#raid-toggle b{font:600 19px var(--mono);font-variant-numeric:tabular-nums;letter-spacing:.03em}
+#raid-toggle:hover,#raid-map:hover{background:#c7b28912}
+.raidSignal{display:block;color:var(--signal);width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;animation:raidPulse 3.6s ease-in-out infinite}
+.raidClock[data-urgency=danger] .raidSignal{animation-duration:1.8s}
+.raidClock[data-paused=true] .raidSignal{animation:none;box-shadow:none;background:transparent;border:1px solid currentColor}
+.raidProgress{position:absolute;bottom:0;left:3px;right:3px;height:1px;background:var(--signal);transform-origin:left;transition:transform 1s linear;opacity:.8;pointer-events:none}
+@keyframes raidPulse{0%,100%{opacity:.55}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.raidSignal{animation:none}.raidProgress{transition:none}}
+#raid-controls{color:#e3ddcf;position:absolute;right:0;top:calc(100% + 10px);width:286px;padding:15px;background:#151617;border:1px solid #655a43;box-shadow:0 14px 30px #0009;display:grid;gap:12px}
+.clockHeading,.clockAdjust,#raid-controls form{display:flex;gap:6px;align-items:center;justify-content:space-between}
+.clockHeading{color:#d1bb8f;font-weight:600}
+#raid-controls p{color:#b3b1a5;line-height:1.6;font-size:12px}
+#raid-controls button{flex:1;height:34px;font-size:12px;background:#222422;white-space:nowrap}
+#raid-controls button:hover{border-color:#c3aa78;color:#efd499}
+#raid-controls input{width:62%;padding:6px 10px;border:1px solid #504e44;background:#0c0d0d;font:16px var(--mono)}
+#raid-controls input[aria-invalid=true]{border-color:#b56953}
+#raid-controls button[type=submit]:enabled{color:#171915;background:#c7b289;font-weight:bold}

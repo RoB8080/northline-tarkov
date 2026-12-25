@@ -1,0 +1,13 @@
+.btr{margin-top:6px}
+#btr-toggle{display:flex;gap:6px;justify-content:flex-start;width:100%;font-size:12px;padding:6px 9px;border:1px solid #414442;background:#191b1b}
+#btr-toggle[aria-pressed=true],.btrActions [aria-pressed=true]{background:#162c31;color:#98e7fb;border-color:#50808e}
+.btr small{margin-left:auto;font-size:11px}
+.btrMenu{border:1px solid #37464a;background:#101516;border-top:0;display:grid;gap:8px;padding:10px;font-size:12px}
+.btrStatus,.btrActions,.btrTimes div{display:flex;align-items:center;gap:5px;justify-content:space-between}
+.btrStatus strong,.btrTimes b{color:#95e6fb}
+.btrMenu select,.btrActions button{background:#1c2325;border:1px solid #42494b;height:29px}
+.btrActions button{flex:1}
+.btrTimes{display:grid;gap:4px;border-top:1px solid #363f41;padding-top:6px}
+.btrTimes b{font:12px var(--mono)}
+.btrMenu p{font-size:11px;line-height:1.6;color:#b2b2a8}
+.btrEta{font-size:11px;color:#9aacae}

@@ -1,0 +1,266 @@
+import type {Layer} from './btr'
+import {LootLevels} from './loot-levels'
+import {LootMotion} from './loot-motion'
+import {mapLabels} from './extracts'
+import {useEffect,useMemo,useRef} from 'react'
+import {paint,describe,type Hit,type Exclusion} from './overlay'
+import type {Match,Needs} from './loot'
+import {mapKey,advance,shift} from './controls'
+import {board} from './scene'
+import {lines} from './ribbon'
+import {clamp,dampAngle} from './model'
+import {visibleTrail} from './trail'
+import type {Actor,Goal,Fix,Bundle,Result} from './types'
+
+export type View={x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode:string;floor:number;trail:boolean;pois:string[]}
+type Props={mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
+const translations:Record<string,string>={'Big Red':'大红仓库',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'骷髅楼','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'要塞',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
+
+export function MapCanvas(props:Props){
+ if(window.northlineProbe)window.northlineProbe.map++
+ const canvas=useRef<HTMLCanvasElement>(null),layer=useRef<HTMLCanvasElement>(null),tip=useRef<HTMLDivElement>(null)
+ const hits=useRef<Hit[]>([]),wake=useRef(()=>{}),hover=useRef<Hit|null>(null)
+ const gesture=useRef<Partial<View>>({}),timer=useRef(0)
+ const height=useRef(1),moved=useRef(false)
+ const {view,bundle,binary,goals,route,update}=props
+ const frame=useRef(props)
+ if(frame.current.mini!==props.mini){
+  gesture.current={}
+  clearTimeout(timer.current)
+ }
+ frame.current=props
+ const path=useMemo(()=>props.routing&&route?.direct.legs.length?lines(route):null,[route,props.routing])
+ const overlay=useRef(path)
+ overlay.current=path
+ const visible=useMemo(()=>new Set([...goals.map(g=>g.uid),props.pin?.uid||'']),[goals,props.pin])
+ const active=useRef(visible);active.current=visible
+ const drag=useRef<{x:number;z:number;u:number;v:number}|null>(null)
+ const labels=useMemo(()=>{
+  const tasks=goals.filter(g=>g.uid!==props.pin?.uid).map((g,i)=>{
+   const idx=props.routing&&route?route.direct.legs.findIndex(l=>(route.stops[l.to] as Goal&Fix).uid===g.uid):i
+   return {...g,type:'task',label:(props.routing?(idx<0?'!':String(idx+1).padStart(2,'0'))+'  ':'')+g.name+(g.candidate?' ?':''),title:g.place+' / '+g.name+(g.candidate?' (候选位置)':'')}
+  }).sort((a,b)=>a.label.localeCompare(b.label))
+  const sites=bundle.data.labels.filter(l=>!l.size).map(({text,position:[x,z]})=>({x,z,type:'site',floor:1,title:text,label:translations[text]||text}))
+  return [...(props.pin?[{...props.pin,type:'highlight',title:props.pin.place,label:props.pin.name}]:[]),...tasks,...mapLabels(bundle.pois,view.pois),...sites]
+ },[bundle,route,goals,props.pin,props.routing,view.pois])
+ const anchors=useRef(labels);anchors.current=labels
+ useEffect(()=>{
+  const raster=!!bundle.data.raster
+  let lastFloor=0,lastLoot:Match[]|undefined,filtered:Match[]=[]
+  const c=canvas.current!,engine=board(c,bundle.data,bundle.marks,binary,invalidate)
+  const top=layer.current!,ctx=top.getContext('2d')!
+  const v={...frame.current.view}
+  let id=0,last=0,blocks:Exclusion[]=[]
+  const levels=new LootLevels(),motion=new LootMotion(),reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  let btrTimer=0
+  let dirty=true,layout:ReturnType<typeof paint>|undefined
+  function schedule(){if(!id)id=requestAnimationFrame(tick)}
+  function invalidate(){dirty=true;schedule()}
+  reduced.addEventListener('change',invalidate)
+  wake.current=invalidate
+  const keys=new Set<string>()
+  let stamp=0
+  function integrate(){
+   if(frame.current.mini){keys.clear();drag.current=null;return}
+   const now=performance.now(),dt=clamp((now-stamp)/1000,0,.08)
+   stamp=now
+   if(!keys.size||!dt)return
+   const {actor,view}=frame.current
+   const base={...view,...gesture.current}
+   if(base.follow&&actor)Object.assign(base,{x:actor.x,z:actor.z,yaw:actor.yaw??0})
+   Object.assign(gesture.current,advance(base,keys,dt))
+  }
+  function press(e:KeyboardEvent){
+   if(frame.current.hidden||frame.current.mini||drag.current)return
+   const key=mapKey(e,e.target instanceof HTMLElement?e.target:document.activeElement as HTMLElement|null)
+   if(!key||((gesture.current.follow??frame.current.view.follow)&&'wasd'.includes(key)))return
+   e.preventDefault()
+   if(e.repeat||keys.has(key))return
+   clearTimeout(timer.current)
+   integrate();keys.add(key);invalidate()
+  }
+  function stop(){
+   if(!keys.size)return
+   integrate();keys.clear();commit();invalidate()
+  }
+  function release(e:KeyboardEvent){
+   const key=e.key.toLowerCase()
+   if(!keys.has(key))return
+   integrate();keys.delete(key)
+   if(!keys.size)commit()
+   invalidate()
+  }
+  window.addEventListener('keydown',press)
+  window.addEventListener('keyup',release)
+  window.addEventListener('blur',stop)
+  window.addEventListener('pointerdown',stop,true)
+  document.addEventListener('focusin',stop)
+  document.addEventListener('visibilitychange',stop)
+  function tick(t:number){
+   clearTimeout(btrTimer)
+   id=0
+   const p=frame.current,player=p.actor
+   if(p.hidden||!engine.size.y){motion.clear();layout=undefined;stop();return}
+   const start=performance.now()
+   if(!dirty&&layout){
+    const next=layout.redraw(t)
+    hits.current=next.hits
+    if(window.northlineProbe){
+     const {splits,merges,pulses}=next
+     window.northlineProbe.frames.push({calls:0,triangles:0,duration:performance.now()-start,splits,merges,pulses,overlayOnly:true})
+    }
+    if(next.moving)schedule()
+    else if(next.nextBtr)btrTimer=window.setTimeout(schedule,next.nextBtr)
+    return
+   }
+   dirty=false
+   integrate()
+   const view={...p.view,...gesture.current}
+   height.current=engine.size.y
+   const k=1-Math.exp(-clamp(t-last,10,34)/67);last=t
+   const track=player&&view.follow
+   const target={x:track?player.x:view.x,z:track?player.z:view.z,pitch:view.pitch,range:view.range}
+   let moving=false
+   for(const key of ['x','z','range','pitch'] as const){
+    const delta=target[key]-v[key]
+    if(Math.abs(delta)<.015||(drag.current||keys.size)&&(key==='x'||key==='z'))v[key]=target[key]
+    else{v[key]+=delta*k;moving=true}
+   }
+   const yaw=track?(player.yaw??0):view.yaw
+   if(keys.size||Math.abs(dampAngle(v.yaw,yaw,1)-v.yaw)<.0002)v.yaw=yaw
+   else{v.yaw=dampAngle(v.yaw,yaw,k);moving=true}
+   const floor=view.floor||player?.floor||1,radius=23
+   const mode=!player&&view.floor?'A':view.mode
+   const singleFloor=raster||(bundle.data.key==='the-lab'&&!!view.floor)
+   if(singleFloor&&(lastFloor!==floor||lastLoot!==p.loot)){
+    lastFloor=floor;lastLoot=p.loot;filtered=p.loot.filter(item=>item.floor===floor)
+   }
+   const loot=singleFloor?filtered:p.loot
+   engine.draw({view:v,mode,floor,override:view.floor,bid:player?.bid||0,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail)},t/1000,loot,p.btr)
+   layout=paint(ctx,engine,singleFloor?anchors.current.filter(a=>a.floor===floor):anchors.current,loot,player,mode,floor,radius,blocks,motion,t,reduced.matches,levels,v.range,p.btr,p.mini)
+   const result=layout.redraw(t)
+   hits.current=result.hits
+   hover.current=null
+   if(tip.current&&!tip.current.hidden){tip.current.hidden=true;c.style.cursor=''}
+   if(window.northlineProbe)top.dataset.highlight=String(layout.focus)
+   if(window.northlineProbe){
+    window.northlineProbe.camera={...v}
+    const {calls,triangles}=engine.stats()
+    const {clusterMs,points,clusters,level,revision}=layout
+    const {splits,merges,pulses}=result
+    window.northlineProbe.frames.push({calls,triangles,duration:performance.now()-start,clusterMs,points,clusters,level,revision,splits,merges,pulses})
+    window.northlineProbe.exits=result.hits.flatMap(h=>h.anchor?.badge?[{x:h.sx,y:h.sy,badge:h.anchor.badge,title:h.anchor.title}]:[])
+    const example=result.hits.find(h=>h.group&&h.group.count>1&&(h.alpha??1)>.9)
+    const pinned=result.hits.find(h=>h.group?.pinned&&(h.alpha??1)>.75)
+    top.dataset.stations=JSON.stringify(result.hits.filter(h=>h.anchor?.station).map(h=>[h.sx,h.sy,h.anchor?.station]))
+    top.dataset.pinned=pinned?[pinned.sx,pinned.sy].join(','):''
+    top.dataset.example=example?[example.sx,example.sy].join(','):''
+   }
+   if(moving||keys.size)invalidate()
+   else if(result.moving)schedule()
+   else if(result.nextBtr)btrTimer=window.setTimeout(schedule,result.nextBtr)
+  }
+  // HUD geometry only changes on resize, sidebar changes or mounting a panel.
+  const viewport=c.parentElement!
+  const observer=new ResizeObserver(()=>{
+   blocks=Array.from(viewport.children).flatMap(item=>{
+    if(!(item instanceof HTMLDivElement)||item===tip.current)return []
+    const left=item.offsetLeft,top=item.offsetTop
+    return [{left,top,right:left+item.offsetWidth,bottom:top+item.offsetHeight}]
+   })
+   invalidate()
+  })
+  const observePanels=()=>{
+   observer.disconnect()
+   for(const item of Array.from(viewport.children))if(item!==tip.current)observer.observe(item)
+  }
+  const changes=new MutationObserver(observePanels)
+  changes.observe(viewport,{childList:true})
+  observePanels();invalidate()
+  return ()=>{
+   motion.clear();reduced.removeEventListener('change',invalidate)
+   window.removeEventListener('keydown',press);window.removeEventListener('keyup',release)
+   window.removeEventListener('blur',stop);window.removeEventListener('pointerdown',stop,true)
+   document.removeEventListener('focusin',stop);document.removeEventListener('visibilitychange',stop)
+   clearTimeout(btrTimer);clearTimeout(timer.current);changes.disconnect();observer.disconnect();cancelAnimationFrame(id);engine.dispose()
+  }
+ },[binary,bundle])
+ useEffect(()=>wake.current(),[view,labels,path,props.actor,props.history,props.hidden,props.loot,props.btr])
+ function commit(){
+  clearTimeout(timer.current)
+  if(Object.keys(gesture.current).length)frame.current.update(gesture.current)
+  gesture.current={}
+ }
+ function defer(){
+  clearTimeout(timer.current);timer.current=window.setTimeout(commit,115);wake.current()
+ }
+ function end(){drag.current=null;commit()}
+ function hit(e:MouseEvent){
+  return hits.current.find(t=>Math.abs(t.sx-e.offsetX)<=t.w&&Math.abs(t.sy-e.offsetY)<=t.h)||null
+ }
+ function hint(h:Hit|null){
+  if(hover.current===h)return
+  hover.current=h
+  const box=tip.current!
+  box.hidden=!h
+  canvas.current!.style.cursor=h?'zoom-in':''
+  if(!h)return
+  const content=describe(h,props.required)
+  box.classList.toggle('exitTip',!!h.anchor?.badge)
+  if(h.anchor?.badge){
+   const lines=content.split('\n')
+   box.replaceChildren(...lines.map((line,index)=>{
+    const el=document.createElement(index%2?'span':'strong')
+    el.textContent=line
+    el.dataset.side=line.startsWith('PMC')?'pmc':line.startsWith('SCAV')?'scav':'shared'
+    return el
+   }))
+  }else if(h.group?.pinned){
+   const [title,first,...rest]=content.split('\n')
+   const mark=document.createElement('strong')
+   mark.className='pinnedItems'
+   mark.textContent=first
+   box.replaceChildren(title,mark,rest.join('\n'))
+  }else box.textContent=content
+  const x=h.sx+330>canvas.current!.clientWidth?h.sx-320:h.sx+18
+  box.style.left=Math.max(0,x)+'px'
+  box.style.top=clamp(h.sy-16,5,height.current-235)+'px'
+ }
+ return <>
+ <canvas ref={canvas} aria-label="三维战术地图"
+  onPointerDown={e=>{
+   if(props.mini)return
+   if(e.isTrusted)e.currentTarget.setPointerCapture(e.pointerId)
+   moved.current=false
+   drag.current={u:e.clientX,v:e.clientY,x:view.follow&&props.actor?props.actor.x:view.x,z:view.follow&&props.actor?props.actor.z:view.z}
+  }}
+  onPointerUp={end} onPointerCancel={end} onPointerLeave={()=>hint(null)}
+  onPointerMove={e=>{
+   if(props.mini)return
+   const d=drag.current
+   if(!d||!e.buttons){hint(hit(e.nativeEvent));return}
+   if(Math.hypot(e.clientX-d.u,e.clientY-d.v)<2&&!moved.current)return
+   moved.current=true;hint(null)
+   const k=(gesture.current.range??view.range)/height.current,u=(e.clientX-d.u)*k,v=(e.clientY-d.v)*k
+   const yaw=view.follow?props.actor?.yaw??view.yaw:view.yaw
+   const delta=shift(yaw,view.pitch,-u,v)
+   Object.assign(gesture.current,{x:d.x+delta.x,z:d.z+delta.z,yaw,follow:false})
+   wake.current()
+  }}
+  onWheel={e=>{
+   if(e.shiftKey&&!props.mini)gesture.current.pitch=clamp((gesture.current.pitch??view.pitch)-(e.deltaY||e.deltaX)*.055,22,89)
+   else gesture.current.range=clamp((gesture.current.range??view.range)*Math.exp(e.deltaY*.001),18,2400)
+   defer()
+  }}
+  onClick={e=>{
+   if(props.mini||moved.current)return
+   const h=hit(e.nativeEvent)
+   if(h?.anchor?.station){props.station(h.anchor.station);return}
+   const target=h?.group??h?.anchor
+   if(target)update({x:target.x,z:target.z,range:h?.group?Math.max(18,view.range*.42):92,follow:false,floor:target.floor||0})
+  }}
+  />
+ <canvas ref={layer} className="drawLayer" aria-hidden="true"/>
+ <div className="lootTip" ref={tip} role="tooltip" hidden/>
+ </>
+}

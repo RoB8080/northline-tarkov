@@ -1,0 +1,156 @@
+import {compileBtr,type Station} from './btr.ts'
+import {compileExits} from './extracts.ts'
+import type {ExitRecord,POI} from '../ui/extracts.ts'
+import {compileLoot,type LootSource,type ContainerNames} from './loot.ts'
+import {readFileSync,writeFileSync,existsSync,mkdirSync,renameSync} from 'node:fs'
+import {pathToFileURL} from 'node:url'
+import {spawnSync} from 'node:child_process'
+import {model,markers,box} from '../ui/model.ts'
+import type {Anchor} from '../ui/model.ts'
+import type {World,Task,Position,Feature,Vec,NavConfig,MapEntry,Log} from '../ui/types.ts'
+interface Region extends LootSource{btrStops?:Station[];normalizedName:string;id:string;scenePath:string;spawns:{sides:string[];categories:string[];position:Position}[];extracts:ExitRecord[];locks:{key:string;position:Position}[]}
+type Zone={map:string;positions?:Position[];position?:Position}
+interface Catalog{itemNames:Record<string,string>;tasks:{id:string;factionName:Task['factionName'];name:string;trader:string;minPlayerLevel:number;traderRequirements?:{requirementType:'level'|'reputation';value:number;compareMethod:string;trader:string}[];experience:number;taskRequirements:{task:string;status:string[]}[];map?:string;neededKeys?:{map:string;keys:string[]}[];objectives:{id:string;type:string;count?:number;items?:string[];questItem?:string;foundInRaid?:boolean;optional?:boolean;targetNames?:string[];requiredKeys?:(string|string[])[];zones?:Zone[];possibleLocations?:Zone[];maps?:string[]}[]}[]}
+type Input={features:Feature[];viewbox:Vec;meta:{raster?:World['raster'];layers:{name:string;extents?:{bounds:[Vec,Vec,string][];height:Vec}[]}[];bounds:Vec[];svgBounds?:Vec[];labels:World['labels'];coordinateRotation:number;author:string}}
+type Override=Partial<NavConfig>&{spawn?:number}
+
+import {network} from '../ui/grid.ts'
+import {geometry} from '../ui/geometry.ts'
+const read=<T>(p:string):T=>JSON.parse(readFileSync(p,'utf8').replace(/^\uFEFF/,''))
+function save(p:string,data:unknown){
+ const tmp=p+'.tmp'
+ const bytes=Buffer.isBuffer(data)?data:Buffer.from(JSON.stringify(data))
+ if(existsSync(p)&&readFileSync(p).equals(bytes))return
+ writeFileSync(tmp,bytes)
+ // Windows readers may briefly hold the old package during a hot reload.
+ for(let i=0;;i++){
+  try{return renameSync(tmp,p)}
+  catch(e){
+   if(i===8||!['EPERM','EBUSY','EACCES'].includes((e as NodeJS.ErrnoException).code||''))throw e
+   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,50*(i+1))
+  }
+ }
+}
+const source='../tarkov-stash-engine/progress_sync/'
+const titles:Record<string,string>={customs:'海关',woods:'森林',shoreline:'海岸线',factory:'工厂（日间）','night-factory':'工厂（夜间）','the-labyrinth':'迷宫',lighthouse:'灯塔',reserve:'储备站',interchange:'立交桥','ground-zero':'中心区','ground-zero-21':'中心区 21+','streets-of-tarkov':'塔科夫街区',terminal:'终点站','the-lab':'实验室'}
+const traders:Record<string,string>={'54cb5777':'Therapist','54cb50c7':'Prapor','58330581':'Skier','5a7c2eca':'Mechanic','5935c25f':'Peacekeeper','5c0647fd':'Jaeger','6617beea':'Ref','579dc571':'Fence','5ac3b934':'Ragman','638f541a':'Lightkeeper','656f0f98':'BTR Driver'}
+export function progress():Log{
+ const p=read<{game_mode:string;enabled:boolean;active_task_ids:string[];direct_completed_task_ids:string[];completed_objective_ids?:string[];generated_at:string}>(source+'task_progress_from_logs.json')
+ if(p.game_mode!=='pve'||!p.enabled)throw Error('Invalid PvE log snapshot')
+ return {active:p.active_task_ids,done:p.direct_completed_task_ids||[],objectives:p.completed_objective_ids||[],at:p.generated_at}
+}
+export function tasksFrom(cat:Catalog,worlds:Region[]){
+ const maps=new Map(worlds.map(w=>[w.id,w.normalizedName]))
+ const tasks:Task[]=[],byMap:Record<string,Anchor[]>={}
+ const item=(k:string)=>cat.itemNames[k]||'未知物品'
+ for(const t of cat.tasks){
+  const ids=new Set<string>(t.map?[t.map]:[]),goals:Task['goals']=[]
+  for(const o of t.objectives){
+   for(const id of o.maps||[])ids.add(id)
+   const items=o.items??(o.questItem?[o.questItem]:[])
+   goals.push({id:o.id,type:o.type,count:o.count,items:items.map(item),itemIds:items,fir:o.foundInRaid,optional:o.optional,
+    targets:o.targetNames||[],keys:[...new Set((o.requiredKeys||[]).flat().map(item))],
+    maps:[...new Set([...(o.maps||[]),...(o.zones||[]).map(z=>z.map),...(o.possibleLocations||[]).map(z=>z.map)])].map(m=>maps.get(m)||m)})
+   for(const field of ['zones','possibleLocations'] as const)for(const zone of o[field]||[]){
+    ids.add(zone.map)
+    const keys=new Set((t.neededKeys||[]).filter(k=>k.map===zone.map).flatMap(k=>k.keys))
+    for(const k of (o.requiredKeys||[]).flat())keys.add(k)
+    for(const pos of zone.positions||[zone.position]){
+     if(!pos||![pos.x,pos.y,pos.z].every(Number.isFinite))throw Error('Invalid coordinate '+o.id)
+     ;(byMap[zone.map]??=[]).push({...pos,name:t.name,task:t.id,objective:o.id,keys:[...keys].map(item),candidate:field==='possibleLocations'})
+    }
+   }
+  }
+  tasks.push({id:t.id,factionName:t.factionName,name:t.name,trader:traders[t.trader.slice(0,8)]||t.trader,level:t.minPlayerLevel,
+   gates:(t.traderRequirements||[]).map(r=>({trader:traders[r.trader.slice(0,8)]||r.trader,type:r.requirementType,op:r.compareMethod,value:r.value})),ll:Math.max(0,...(t.traderRequirements||[]).filter(r=>r.requirementType==='level').map(r=>r.value)),xp:t.experience,
+   keys:(t.neededKeys||[]).map(k=>({map:maps.get(k.map)||k.map,items:k.keys.flat().map(item)})),parents:t.taskRequirements.map(r=>({id:r.task,status:r.status})),goals,maps:[...ids].map(i=>maps.get(i)).filter(k=>k!==undefined)})
+ }
+ return {tasks,byMap}
+}
+export function raster(cost:Uint8Array){
+ const runs=[]
+ for(let i=0,j=0;i<cost.length;i=j){
+  for(j=i+1;j<cost.length&&cost[j]===cost[i];j++);
+  runs.push((j-i)*16+cost[i])
+ }
+ return runs
+}
+export function compile(key:string,input:Input,world:Region,cat:Catalog,points:Anchor[],overrides:Override={}){
+ const {features,viewbox,meta}=input
+ for(const f of features)if(!f.level&&f.kind==='building'&&!f.group.startsWith('Buildings/'))f.group='Buildings/'+f.group
+ const bounds=meta.svgBounds||meta.bounds,heights=[]
+ for(const layer of meta.layers||[])for(const ext of layer.extents||[]){
+  const floor=['Underground','Garage','Technical','Tunnels','Bunkers'].includes(layer.name)?-1:layer.name==='Second Level'?2:parseInt(layer.name)
+  if(floor)for(const [a,b,name] of ext.bounds??((key.startsWith('ground-zero')||['factory','night-factory','the-lab','shoreline'].includes(key))?[[bounds[0],bounds[1],layer.name] as [Vec,Vec,string]]:[]))heights.push({floor,lo:ext.height[0],hi:ext.height[1],a,b,name})
+ }
+ const data={raster:meta.raster,labels:meta.labels||[],key,id:world.id,features,viewbox,bounds,heights,rotation:meta.coordinateRotation,author:meta.author}
+ const geo=model(data)
+ const frame=box(bounds).map((n,i)=>i<2?Math.floor(n)-4:Math.ceil(n)+4)
+ const cfg:NavConfig={frame,scale:(frame[2]-frame[0])*(frame[3]-frame[1])>850000?.5:1,generic:true,links:[],fords:[],stairs:[],landings:[],portals:[],...overrides}
+ const graph=network(data,geo,cfg)
+ cfg.raster=raster(graph.outside.cost)
+ const locks=(world.locks||[]).filter(l=>l.key&&l.position).map(l=>({...l.position,key:cat.itemNames[l.key]||'锁房'}))
+ const marks=markers({locks,points},geo).map(p=>({...p,uid:[p.task,p.x,p.y,p.z].join('/')}))
+ const spawn=world.spawns[overrides.spawn??-1]||world.spawns.find(s=>(s.sides.includes('pmc')||s.sides.includes('all'))&&s.categories.includes('player'))
+ if(!spawn)throw Error('No spawn')
+ const exits=compileExits(key,world.extracts,cat.itemNames)
+ const ground=key.startsWith('ground-zero')
+ const [xmin,zmin,xmax,zmax]=box(bounds)
+ const pois:POI[]=[
+ ...locks.map(p=>({...p,type:'lock' as const,name:p.key,floor:geo.elevation(p)})),
+ ...exits.filter(p=>!ground||p.x>=xmin&&p.x<=xmax&&p.z>=zmin&&p.z<=zmax).map(p=>({...p,floor:ground&&p.exits.some(e=>e.name==='Nakatani_stairs_free_exit')?-1:geo.elevation(p)})),
+ // The named stair exit is the only explicit stair landmark in this source.
+ // Do not invent an upward edge or a landing in the navigation mesh.
+ ...ground?world.extracts.filter(e=>e.name==='Nakatani_stairs_free_exit').map(e=>({
+  type:'stairs' as const,x:e.position.x,z:e.position.z,floor:-1,name:'中谷地下楼梯撤离口'
+ })):[],
+ ...features.filter(f=>f.kind==='stairs').map(f=>({x:f.rings[0][0][0],z:f.rings[0][0][1],type:'stairs' as const,name:'楼梯',floor:f.level}))]
+ const geo3=geometry(features)
+ const mesh=Buffer.concat(['position','tint','info'].map(k=>Buffer.from(geo3.getAttribute(k).array.buffer)))
+ geo3.dispose()
+ return {mesh,bundle:{data:{...data,terrain:geo3.userData.terrain},cfg,marks,pois,btr:compileBtr(data,world.btrStops),spawn:{...spawn.position,floor:key==='the-lab'?geo.elevation(spawn.position):1,yaw:Math.PI}},
+  entry:{key,name:titles[key]||key,scene:world.scenePath.split('/').at(-1)!.toLowerCase(),features:features.length,stairs:graph.stairLinks.length,points:marks.length,nodes:graph.total,vertexCount:mesh.length/32}}
+}
+export function inheritGroundFactions(records:ExitRecord[],base:ExitRecord[]){
+ return records.map(e=>{
+  if(e.faction)return e
+  const p=e.position
+  const matches=base.filter(r=>r.name===e.name&&r.faction&&Math.hypot(r.position.x-p.x,r.position.y-p.y,r.position.z-p.z)<.01)
+  return matches.length===1?{...e,faction:matches[0].faction}:e
+ })
+}
+export function main(args:string[]){
+ for(const p of ['.local','maps','sources','overrides'])mkdirSync(p,{recursive:true})
+ const p=spawnSync(process.env.PYTHON||'python',['-B','-X','utf8','scripts/download.py',...args.map(k=>k==='ground-zero-21'?'ground-zero':k==='night-factory'?'factory':k)],{windowsHide:true,stdio:'inherit'})
+ if(p.error||p.status)throw p.error||Error('Map source failed')
+ const job=read<{pve:string;keys:string[]}>('.local/downloads.json'),pve=read<{data:{maps:Record<string,Region>;lootContainers:ContainerNames}}>(job.pve).data,worlds=Object.values(pve.maps)
+ const cat=read<{data:Catalog}>(source+'catalog.json').data,{tasks,byMap}=tasksFrom(cat,worlds)
+ const manifest:{maps:MapEntry[]}=existsSync('maps/manifest.json')?read<{maps:MapEntry[]}>('maps/manifest.json'):{maps:[]}
+ const log=progress()
+ const standard=worlds.find(w=>w.normalizedName==='ground-zero')
+ const keys=job.keys.flatMap(k=>k==='ground-zero'?['ground-zero','ground-zero-21']:k==='factory'?['factory','night-factory']:[k])
+ for(const key of keys){
+  const raw=worlds.find(w=>w.normalizedName===key)!
+  const high=key==='ground-zero-21'
+  const base=high?standard:key==='night-factory'?worlds.find(m=>m.normalizedName==='factory'):undefined
+  const w=base?{...raw,extracts:inheritGroundFactions(raw.extracts,base.extracts)}:raw
+  const override='overrides/'+key+'.shortcuts.json'
+  const {mesh,bundle,entry}=compile(key,read('.local/'+(high?'ground-zero':key==='night-factory'?'factory':key)+'.geo.json'),w,cat,byMap[w.id]||[],existsSync(override)?read<Override>(override):{})
+  // Some PvE packets include detached loot clusters far beyond the surveyed footprint.
+  // Keep edge markers (including exits) at their actual coordinates, never snap to an edge.
+  const [x0,z0,x1,z1]=box(bundle.data.bounds)
+  const within=({position:{x,z}}:{position:Position})=>Math.hypot(Math.max(0,x0-x,x-x1),Math.max(0,z0-z,z-z1))<=25
+  const lootSource=['factory','night-factory','reserve'].includes(key)?
+    {...w,lootContainers:w.lootContainers.filter(within),lootLoose:w.lootLoose.filter(within)}:w
+  const loot=compileLoot(bundle.data,lootSource,pve.lootContainers,cat.itemNames)
+  save('maps/'+key+'.loot.json',loot)
+  save('maps/'+key+'.bin',mesh);save('maps/'+key+'.json',{...bundle,lootCounts:loot.counts})
+  console.log(key,'loot',loot.points.length,loot.counts)
+  manifest.maps=manifest.maps.filter(m=>m.key!==key).concat(entry)
+  console.log(entry, 'selected',bundle.marks.filter(m=>log.active.includes(m.task)).length)
+ }
+ manifest.maps.sort((a,b)=>a.key.localeCompare(b.key))
+ save('maps/tasks.json',tasks);save('maps/progress.json',log);save('maps/manifest.json',manifest)
+ console.log(tasks.length,'tasks',log.active.length,'active',log.done.length,'confirmed')
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main(process.argv.slice(2))

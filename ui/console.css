@@ -1,0 +1,192 @@
+header nav button{min-width:124px;padding:0 20px}
+header .brand{padding-right:24px}
+.consolePage{background:radial-gradient(ellipse at top,#20211e,#101112 75%);padding:36px 5vw;display:block}
+.accountGrid,.accountGrid#paths{display:grid;grid-template-columns:minmax(355px, .82fr) minmax(462px,1.18fr);gap:22px;max-width:1160px;margin:0 auto;width:100%;align-items:start;max-height:none;overflow:visible;background:none;padding:0;border:0;box-shadow:none}
+.accountGrid>section,.accountGrid>div>section,.settingsPage>div,#paths.settingsPage .hudOptions{background:#171819;border:1px solid #3c3b35;border-top:2px solid #8c7752;padding:22px 26px;margin:0 0 18px}
+.accountGrid h2,#paths .hudOptions h2{font-size:18px;margin:0 0 18px;gap:10px;color:#e8d2aa}
+.accountGrid h2 svg{width:20px;height:20px}
+.accountGrid h2 small{color:#bca47c}
+.accountGrid label,.accountGrid time,.evidence,.totals{font-size:13px;color:#b9b4a8}
+.accountGrid .seg{margin:9px 0 18px}
+.accountGrid .seg button,.hudOptions button{padding:6px 12px;min-height:34px;font-size:13px}
+.accountGrid .seg button[aria-pressed=true],.hudOptions button[aria-pressed=true]{color:#f9db9e;background:#433927;border-color:#ad9058}
+.evidence,.numbers,.totals,.traderRow{display:flex;align-items:center;gap:18px}
+.evidence b{font:14px var(--mono);color:#d7c49e}
+.numbers,.totals{border-top:1px solid #353531;padding-top:16px;margin:18px 0 0}
+.numbers label,.totals>div{flex:1}
+.numbers input{display:block;margin-top:8px;padding:9px 10px;width:100%;border:1px solid #46443d;color:#f0d397;background:#101112}
+.totals b{display:block;font:26px var(--mono);color:#ead2a2;margin-bottom:4px}
+.resync{margin-top:20px;width:100%;height:37px;border:1px solid #61543d;color:#ebd4a7;background:#2a261e}
+.traderRow{padding:9px 0;border-top:1px solid #32322e;gap:12px}
+.traderRow .seg{margin:0 0 0 auto;width:48%}
+.traderRow .traderAvatar{width:37px;height:37px;flex:0 0 37px}
+.traderRow img{width:100%;height:100%}
+.traderRow strong{font-weight:500}
+#paths section span{float:none}
+#paths>div section span{float:right}
+#paths>div section button{margin-top:14px;padding:6px 11px;border:1px solid #544d40}
+#paths .hudOptions h2:nth-of-type(2){border-top:1px solid var(--line);margin:24px 0 8px;padding-top:20px}
+#paths .hudOptions>div{margin:14px 0;grid-template-columns:auto 1fr}
+#paths .hudOptions>div>*{justify-self:end}
+#paths .hudOptions select{padding:8px}
+#paths .hudOptions article{gap:9px;margin:15px 0}
+#paths .hudOptions article button{margin:0;height:52px;border:1px solid #44423b;background:#101112}
+#paths .hudOptions article button[aria-pressed=true]{border-color:#c7a25c}
+#paths .hudOptions footer button{border:1px solid #504a3a}
+.rail .hudOptions>div{grid-template-columns:1fr auto}
+.rail .hudOptions>div span{display:flex;gap:3px}
+.rail .hudOptions select{width:auto;margin:0}
+.rail .hudOptions button,#paths .hudOptions>div button{padding:4px 8px;border:1px solid #46453d;font-size:12px;min-height:28px}
+.rail .hudOptions h2{margin:0 0 10px}
+.rail .hudOptions h2 button{margin-left:auto}
+.rail .hudOptions label{grid-template-columns:100px 1fr 45px;gap:5px}
+.rail .hudOptions b{text-align:right}
+@media(max-width:1190px){header nav button{min-width:96px;padding:0 10px}header .right{gap:8px}header .status{display:none}header .brand{padding:0 14px}.consolePage{padding:20px}.accountGrid,.accountGrid#paths{gap:14px}.accountGrid .seg button{padding:5px 7px}}
+@media(max-width:880px){.accountGrid,.accountGrid#paths{grid-template-columns:1fr}}
+
+#paths.settingsPage>div section{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:16px 9px;margin:12px 0 24px;padding:20px 0 0;border:0;border-top:1px solid #393934}
+#paths.settingsPage>div section strong{grid-column:1/3}
+#paths.settingsPage>div section span{justify-self:end;white-space:nowrap}
+#paths.settingsPage>div section p{grid-column:1/-1;margin:0}
+#paths.settingsPage>div section button{margin:0}
+#paths.settingsPage>div section button:first-of-type{grid-column:1}
+#paths.settingsPage .hudOptions{padding:24px 26px}
+#paths.settingsPage .hudOptions article{grid-template-columns:1fr}
+#paths.settingsPage .hudOptions article button{height:44px;padding:10px 15px}
+#paths.settingsPage button:disabled{opacity:.55}
+
+/* Shared controls and keyboard states */
+:where(.rail,.accountGrid,.journal,header) button:enabled:not(.qnode){transition:color .12s,background-color .12s,border-color .12s}
+#paths .hudOptions article button:hover,.rail .hudOptions button:hover,.accountGrid .seg button:hover,.stageGrid button:hover,.multi>button:hover,.compare button:hover{border-color:#ab9469;background-color:#302c23;color:#f4dbab}
+#paths .hudOptions article button[aria-invalid=true]{border-color:#b16044;background:#2d211e}
+#paths .hudOptions article button[aria-pressed=true]{background:#342e20;border-color:#d0ab64}
+#paths .hudOptions article button[aria-pressed=true] b{color:#ffe4a9}
+#paths .hudOptions footer [role=alert]{color:#ffb79c;font-family:inherit}
+#paths .hudOptions article b{font-size:13px;padding:3px 8px;border:1px solid #544935;border-radius:3px;background:#27241d}
+#paths.settingsPage .hudOptions footer{min-height:44px}
+#paths.settingsPage .hudOptions footer p{margin:4px 0}
+.accountGrid time,.evidence b,.totals b,.hudOptions b{font-variant-numeric:tabular-nums}
+.accountGrid time{font:14px var(--mono);color:#d1c7b4}
+.accountGrid h2 small{font:13px var(--mono)}
+.accountGrid :is(section,div)>label{display:block}
+.accountGrid .traderRow:hover{background:#ffffff04}
+.traderRow .seg button[aria-pressed=true],#auto-radar[aria-pressed=true],#radar-switch[aria-pressed=true]{color:#c0e1a6;border-color:#758b60;background:#263124}
+#auto-radar,#radar-switch{min-width:70px}
+.rail .hudOptions>div,.rail .hudOptions label{margin:12px 0;min-height:26px}
+.rail .hudOptions label:last-child{margin-bottom:0}
+.rail .hudOptions input{width:100%;cursor:pointer}
+.rail .hudOptions select{font-size:13px;min-width:122px}
+.rail .hudOptions b{font-size:13px}
+.rail .hudOptions>div span button{min-width:42px}
+body :is(button,input,select):focus-visible{outline:2px solid #f4d699;outline-offset:-2px}
+body button:disabled{cursor:not-allowed}
+.multiList label:has(input:checked){background:#372f21;color:#ffe2af}
+.stageGrid .checkBox{display:grid;place-items:center;width:13px;height:13px;border:1px solid #777466;border-radius:2px}
+.stageGrid button[aria-pressed=true] .checkBox{border-color:#d5b57c;background:#d5b57c;color:#171613}
+.stageGrid .checkBox svg{width:11px;height:11px;stroke-width:3}
+.treeTools #profile-link{margin-left:auto;color:#e4c99b}
+.viewbar,.treeTools,.actionbar,.advanceHead,.focusBar{flex-shrink:0}
+.actionbar>div{min-width:0}
+.actionbar strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.focusBar strong{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.focusBar span{flex-shrink:0}
+@media(max-width:1130px){
+ .workspace .viewbar{flex-wrap:wrap;min-height:0;height:auto}
+ .workspace .viewbar>button{height:37px;font-size:13px}
+ .workspace .compare{justify-content:space-between;width:100%;margin:0 8px 6px;gap:2px;overflow-x:auto}
+ .workspace .compare button{padding:0 7px;height:29px;font-size:12px}
+ .treeTools{padding:7px 9px;gap:4px}
+ .treeTools button,.actionbar button:not(.primary){padding:0 7px;font-size:12px}
+ .treeTools output{width:36px}
+ .focusBar{gap:10px;padding-inline:12px}
+ .actionbar{padding:8px 12px;min-height:61px}
+ .catalog .pad{padding:12px}
+}
+@media(max-width:360px){.miniTools{gap:3px;padding:3px 4px}.miniTools button{width:26px}.miniTools .grip{width:30px}}
+@media(prefers-reduced-motion:reduce){body button{transition:none!important}.raidSignal{animation:none}}
+
+/* Independent minimap and persistent global identity */
+header .right{gap:9px}
+header .right .pve,header .right .status{display:inline-flex;justify-content:center;align-items:center;border:1px solid #645840;background:#221f19;color:#ddc596;font:600 12px var(--mono);height:27px;letter-spacing:.06em;padding:0 10px;border-radius:4px;min-width:55px}
+header .mapNotice{position:absolute;top:70px;left:50%;transform:translateX(-50%);background:#111e;padding:5px 10px;color:#e6d6ba;font-size:12px;pointer-events:none}
+.rail .hudOptions h2{margin:0}
+.rail #radar-switch,#paths #auto-radar{border:none;background:none;display:inline-flex;align-items:center;gap:10px;color:#bab5a8}
+.trailtools .switch[role=switch],#radar-switch i,#auto-radar:after{content:"";display:block;width:34px;height:18px;background:radial-gradient(circle at 9px 50%,#d0cbbc 5px,transparent 6px),#363733;box-shadow:inset 0 0 0 1px #676357;border-radius:10px}
+.trailtools .switch[role=switch][data-checked],#radar-switch[aria-pressed=true] i,#auto-radar[aria-pressed=true]:after{background:radial-gradient(circle at 25px 50%,#171610 5px,transparent 6px),#dbbc82}
+.trailtools #clear-trail{border-left:1px solid #504d43;padding:2px 9px 2px 16px}
+.navbox.summary{min-width:0;width:max-content;padding:8px 14px;border-radius:22px;background:#131513e8;border:1px solid #554c3b}
+.navbox.summary h2{color:#e2ca9d;margin:0;font-size:13px;line-height:20px}
+.catalog .scroll{padding-bottom:28px;scroll-padding-block:12px}
+.moreViews{position:relative}
+.moreViews>div{position:absolute;top:calc(100% + 5px);right:0;z-index:90;width:166px;background:#1b1c1a;border:1px solid #736345;box-shadow:0 10px 24px #0009;padding:5px;display:grid}
+.moreViews>div button{justify-content:flex-start}
+.workspace .viewbar,.workspace .compare{overflow:visible;position:relative;z-index:5}
+@media(max-width:1130px){.workspace .compare{width:auto;margin:0 8px 0 auto}}
+.accountGrid{align-items:stretch}
+.accountGrid>div>section:last-child,.accountGrid>.merchantSheet{margin-bottom:0}
+.numbers input{border-bottom:2px solid #867350;background:#101112;color:#f5ddac;font:16px var(--mono)}
+.numbers input:focus{outline:1px solid #deb775;background:#28231c}
+.totals{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+.totals>div{text-align:center}
+.totals>div+div{border-left:1px solid var(--line)}
+.accountGrid .resync{width:auto;padding:0 16px}
+.merchantSheet{display:flex;flex-direction:column}
+.batchLL{display:flex;margin-left:auto;gap:6px}
+.batchLL button{font-size:13px;border:1px solid #63563f;color:#dec391;height:31px;padding:0 12px}
+.batchLL button:disabled{opacity:.48}
+.batchLL button:not(:disabled):hover{background:#362e1f}
+.merchantGrid{display:grid;flex:1;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.merchantGrid .traderRow{background:#1d1e1e;padding:14px 16px;display:grid;grid-template-columns:auto 1fr;border:1px solid #393933;align-content:center;gap:14px}
+.merchantGrid .seg{grid-column:1/-1;width:100%;display:grid;grid-template-columns:repeat(4,1fr)}
+.merchantGrid .seg button{padding:6px 2px}
+#paths.settingsPage{align-items:stretch;grid-template-columns:1fr 1fr}
+#paths.settingsPage>.settingsLeft{padding:0;margin:0;background:none;border:none;display:grid;gap:18px;min-width:0}
+#paths .directories{background:#171819;border:1px solid #3c3b35;border-top:2px solid #8c7752;padding:22px 26px 10px;min-width:0}
+#paths.settingsPage .hudOptions{margin:0}
+#paths.settingsPage .windowRules>div:last-of-type{margin-bottom:0}
+#paths .pathValue{grid-column:1/-1;display:block;white-space:pre-line;color:#c7bfaf;font:13px/1.5 var(--mono);overflow-wrap:anywhere;border:1px solid #413f36;padding:9px 12px;background:#101112}
+#paths.settingsPage .directories section{grid-template-columns:auto auto minmax(0,1fr);gap:11px}
+#paths.settingsPage .keyBindings{display:flex;flex-direction:column}
+#paths.settingsPage .keyBindings article{flex:1;grid-template-rows:repeat(5,1fr);gap:0;margin:0}
+.binding{display:flex;align-items:center;gap:10px;border-top:1px solid #383833;min-height:66px}
+.binding>span{margin-right:auto;font-size:14px}
+#paths.settingsPage .binding button[data-record]{font:600 14px var(--mono);min-width:118px;height:38px;border:1px solid #736244;border-bottom-width:3px;border-radius:6px;background:#292720;color:#f2d8a6;padding:4px 10px}
+#paths.settingsPage .binding button[data-record]:hover{border-color:#daba7a}
+#paths.settingsPage .binding button[data-record][aria-pressed=true]{animation:recordPulse 1.3s infinite alternate;background:#453824}
+#paths.settingsPage .binding button[data-record][aria-invalid=true]{border-color:#c47658}
+#paths.settingsPage .binding button[data-clear]{min-width:32px;height:32px;justify-content:center;padding:0;border:none;background:transparent;color:#b2ac9c}
+#paths.settingsPage .binding button[data-clear]:hover{background:#393127;color:#ffe4ad}
+@keyframes recordPulse{to{border-color:#f7d590;box-shadow:0 0 12px #ba91434d}}
+@media(prefers-reduced-motion:reduce){#paths.settingsPage .binding button[data-record][aria-pressed=true]{animation:none;border-color:#f7d590}}
+@media(max-width:1100px){.merchantGrid .traderRow{padding:10px;gap:9px}.merchantGrid{gap:8px}.accountGrid>.merchantSheet{padding:18px}.binding{gap:5px}#paths.settingsPage .binding button[data-record]{min-width:96px}}
+@media(max-width:880px){#paths.settingsPage{grid-template-columns:1fr}}
+
+#radar-switch i{transform:none}
+.trailtools .switch[role=switch]{border:0;padding:0;cursor:pointer}
+.trailtools .switch[role=switch]>span{display:none}
+.trailtools .switch[role=switch]:hover{outline:1px solid #cdaf77}
+#paths.settingsPage .settingsLeft .windowRules{display:block}
+#paths.settingsPage .settingsLeft .windowRules>div{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+#paths.settingsPage .settingsLeft .windowRules select{max-width:68%;text-overflow:ellipsis}
+#paths.settingsPage .binding>span{font-size:14px;color:#e2dccf;float:none}
+#paths.settingsPage .directories section>span{grid-column:3}
+#paths.settingsPage .directories section>strong{grid-column:1/3}
+#paths.settingsPage .directories section>output{min-width:0}
+#paths.settingsPage .keyBindings footer button{white-space:nowrap}
+#paths.settingsPage #hud-reset{min-height:34px;padding:4px 12px}
+
+#paths .settingsLeft .versionPanel{border:1px solid #3c3b35;border-top:2px solid #8c7752;padding:18px 26px;background:#171819;display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}
+#paths .versionPanel h2{margin:0 0 8px;font-size:16px}
+#paths .versionLine{font-size:13px;display:flex;gap:12px;flex-wrap:wrap;color:#c1bdb1}
+#paths .versionLine b{font:14px var(--mono);color:#e9ce99}
+#paths #check-update{height:34px;padding:0 12px;background:#302a20;color:#eed4a1;border:1px solid #86704a;font-size:13px}
+#paths #check-update:not(:disabled):hover{background:#443724;border-color:#d5b883}
+#paths #check-update:disabled{cursor:not-allowed}
+#paths #check-update svg{width:15px;height:15px}
+.versionPanel progress{width:100%;grid-column:1/-1;accent-color:#d4b87c;height:5px}
+
+@media(max-width:960px){header .brand small,.wordmark>span{display:none}header .wordmark svg{height:24px;margin:0}}
+#paths .versionPanel .credits{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:5px 14px;border-top:1px solid #353531;padding-top:10px;margin-top:2px;font-size:12px;color:#b9b4a8}
+.credits a{color:#d9bf8e;white-space:nowrap;text-decoration:none;text-underline-offset:3px}
+.credits a:hover,.credits a:focus-visible{color:#ffe4af;text-decoration:underline}
+.credits [role=alert]{color:#ffb79c}

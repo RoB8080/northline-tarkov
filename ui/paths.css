@@ -1,0 +1,10 @@
+#paths{margin:auto;padding:20px 24px;color:#ded7c8;background:#151617;border:1px solid #706044;width:min(520px,90vw);box-shadow:0 18px 70px #0009}
+#paths::backdrop{background:#08090bbb}
+.path-head{display:flex;align-items:center;justify-content:space-between}
+#paths section{border-top:1px solid #413d33;padding:16px 0}
+#paths section span{float:right;color:#de9b64;font-size:12px}
+#paths section span[data-ready=true]{color:#9eb788}
+#paths p{margin:10px 0;white-space:pre-line;overflow-wrap:anywhere;color:#b8ad95;font:13px/1.6 var(--mono)}
+#paths button+button{margin-left:10px}
+@media(max-width:1230px){header:has(#paths-open) .right{gap:9px}header:has(#paths-open) .right>small,header:has(#paths-open) .pve{display:none}}
+@media(max-width:1100px){header:has(#paths-open) .status{display:none}}

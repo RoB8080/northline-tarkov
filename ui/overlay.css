@@ -1,0 +1,59 @@
+#paths{max-height:90dvh;overflow-y:auto;overscroll-behavior:contain}
+#paths-open[data-conflict=true],.hudAlert{color:#ffbf86;border:1px solid #ac6335}
+.hudAlert{position:fixed;top:48px;right:12px;z-index:40;background:#211b15;padding:9px}
+.hudOptions label,.hudOptions>div{display:grid;grid-template-columns:1fr 128px 55px;align-items:center;gap:10px;margin:8px 0;font-size:13px}
+.hudOptions h2{margin:12px 0 8px}
+.hudOptions b,.miniTools small{font:12px var(--mono);color:#ddc596}
+.hudOptions select{padding:4px;background:#202121;border:1px solid #534b3d}
+.miniTools input,.hudOptions input{accent-color:#c7b289;min-width:0}
+.miniGoal{display:none}
+.grip{cursor:move;user-select:none}
+body:is([data-hud=mini],[data-hud=edit]) header{position:fixed;inset:9px auto auto 9px;background:none;border:0;height:auto;pointer-events:none;z-index:9}
+body[data-hud=edit] header{top:51px}
+body:is([data-hud=mini],[data-hud=edit]) header>:not(.right),
+body:is([data-hud=mini],[data-hud=edit]) header .right>:not(.raidClock),
+body:is([data-hud=mini],[data-hud=edit]) .raidClock [aria-label="校时面板"],
+body:is([data-hud=mini],[data-hud=edit]) #raid-controls,
+body:is([data-hud=mini],[data-hud=edit]) .atlas>.rail,
+body:is([data-hud=mini],[data-hud=edit]) .viewport>:not(canvas,.miniGoal){display:none!important}
+body:is([data-hud=mini],[data-hud=edit]) main.atlas{height:100dvh}
+body:is([data-hud=mini],[data-hud=edit]) .miniGoal{position:absolute;bottom:10px;left:10px;max-width:calc(100% - 20px);display:flex;gap:12px;align-items:center;background:#111315e8;border-left:2px solid #d4ae60;padding:6px 10px;color:#eed08e;font-size:12px;z-index:5;pointer-events:none}
+.miniGoal strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.miniGoal b{white-space:nowrap;font-family:var(--mono)}
+.miniTools{position:fixed;display:flex;top:6px;left:6px;right:6px;padding:2px 6px;gap:6px;align-items:center;background:#141517f5;z-index:20;border:1px solid #746441}
+.miniTools input{flex:1}
+.miniTools button{padding:4px;border:0;background:none;color:#d0b989;display:flex;align-items:center;justify-content:center;width:29px;height:29px}
+.miniTools button:hover{background:#433c2e}
+.miniTools .grip{width:42px}
+.miniTools svg{width:16px;height:16px}
+.hudEdge{position:fixed;z-index:25;touch-action:none}
+.edge-n,.edge-s{height:6px;left:10px;right:10px;cursor:ns-resize}
+.edge-w,.edge-e{width:6px;top:10px;bottom:10px;cursor:ew-resize}
+.edge-sw,.edge-se,.edge-ne,.edge-nw{width:10px;height:10px;cursor:nwse-resize}
+.edge-sw,.edge-ne{cursor:nesw-resize}
+.edge-n,.edge-nw,.edge-ne{top:0}
+.edge-s,.edge-sw,.edge-se{bottom:0}
+.edge-w,.edge-sw,.edge-nw{left:0}
+.edge-e,.edge-se,.edge-ne{right:0}
+
+#paths:has(.hudOptions){padding:15px 20px}
+#paths:has(.hudOptions) section{padding:11px 0}
+#paths:has(.hudOptions) p{margin:7px 0}
+#paths .hudOptions h2{margin:7px 0}
+#paths .hudOptions label,#paths .hudOptions>div{margin:6px 0}
+
+.freshness,.idleTimer{font:11px var(--mono);background:#0a0b0ed9;color:#d5c7a5;border-radius:3px;padding:5px 7px}
+.freshness{position:fixed;z-index:11;right:9px;top:12px;pointer-events:none;transition:opacity .5s}
+.freshness.fresh{color:#a5e1a3}.freshness.old,.freshness.waiting{opacity:.65}
+body[data-hud=edit] .freshness{top:54px}
+body:is([data-hud=mini],[data-hud=edit]) #raid-toggle{padding:3px 6px;gap:5px}
+@media(max-width:310px){.miniTools{gap:1px;padding:2px}.miniTools small{display:none}.miniTools .grip{width:28px}.miniTools button{width:23px}.freshness{font-size:10px;right:6px;padding:5px 3px}}
+#paths .hudOptions>div{grid-template-columns:1fr auto}
+#paths .hudOptions>div span{display:flex;gap:3px}
+#paths .hudOptions button{font-size:12px;padding:4px 9px;min-height:26px}
+#paths .hudOptions button[aria-pressed=true]{color:#f2dcaa;background:#483e2b;border-color:#be9b60}
+.hudOptions select{color:#e2d5b6}
+.hudOptions article{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.hudOptions article button,.hudOptions footer{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.hudOptions footer{margin-top:8px}
+.hudOptions footer p{color:#dcc494}

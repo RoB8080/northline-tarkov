@@ -1,0 +1,34 @@
+{
+  "name": "northline-tarkov",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "icons": "node scripts/icons.mjs",
+    "map:sync": "node scripts/sync.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
+    "test": "node --test --test-concurrency=1 tests/map.mjs tests/nav.mjs tests/atlas.mjs tests/raid-clock.mjs tests/btr.mjs tests/terrain.mjs tests/lab.mjs tests/release.mjs",
+    "dev": "vite --host 127.0.0.1"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.0.0",
+    "@types/three": "^0.180.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.562.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwind-merge": "^3.4.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "@tailwindcss/vite": "^4.1.18",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "tailwindcss": "^4.1.18",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0"
+  }
+}
