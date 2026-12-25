@@ -188,7 +188,7 @@ export function network(data:World,geo:ReturnType<typeof model>,cfg:NavConfig){
    for(const f of floors)area.fill(f.rings,11)
    for(const f of features.filter(f=>f.kind==='stairs'&&(f.level===floor||
      (f.connect==='B1:1F'&&floor===1)||(f.connect==='1F:2F'&&floor===2))))area.fill(f.rings,12)
-   for(const f of floorFeatures)if(f.kind==='walls'){
+   for(const f of floorFeatures)if(f.kind==='walls'||f.kind==='half_wall'){
      area.fill(f.rings,0)
      area.stroke(f.rings,0)
    }

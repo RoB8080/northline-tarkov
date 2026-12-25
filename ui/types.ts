@@ -1,5 +1,5 @@
 export type Vec=number[]
-export interface Feature{connect?:string;tower?:string;altitude?:number;baseY?:number;topY?:number;kind:string;group:string;level:number;bid:number;rings:Vec[][]}
+export interface Feature{extrudeM?:number;connect?:string;tower?:string;altitude?:number;baseY?:number;topY?:number;kind:string;group:string;level:number;bid:number;rings:Vec[][]}
 export interface TerrainLayout{cuts?:[number,number,number,number][];landmarkRanges?:[number,number][];groundVertices:number;stairBodies?:[number,number,number,number,number][];hazards:[number,number][]}
 export interface World{raster?:{tileSize:number;transform:[number,number,number,number];floors:number[]};terrain?:TerrainLayout;key:string;features:Feature[];bounds:Vec[];author:string;labels:{text:string;position:Vec;size?:number}[];heights:{lo:number;hi:number;a:Vec;b:Vec;floor:number}[]}
 export interface Position{x:number;z:number;y:number;floor?:number;bid?:number;yaw?:number}

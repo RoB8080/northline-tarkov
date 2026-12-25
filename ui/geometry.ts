@@ -45,6 +45,8 @@ function dashed(rings:Vec[][],on:number,off:number,close=false){
  return result
 }
 export interface Emission {index:number;start:number;count:number;style:string}
+const wallSide='#717576', wallTop='#ebe4cd'
+
 export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
   const points:Vec=[],colors:Vec=[],attrs:Vec=[]
   const put=(p:Vec,h:number,c:Vec,f:number,id:number)=>{
@@ -126,10 +128,17 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
       ribbon(rings,y+.045,.35,'#83adb2',f,bid)
       return 'passage'
     }
+    if(k==='half_wall'&&item.baseY!=null){
+      const h=item.extrudeM
+      if(h==null||!Number.isFinite(h)||h<=0)throw new Error('Invalid sill height')
+      for(const loop of rings)ribbon([loop],y,.04,wallSide,f,bid,h)
+      face(rings,y+h,wallTop,f,bid)
+      return k
+    }
     if(item.baseY!=null&&(k==='landmark'||k==='walls')){
       const wall=k==='walls',h=wall?(item.topY!=null?item.topY-y:1.12):.38,start=points.length/3
-      for(const loop of rings)ribbon([loop],y,.04,wall?'#717576':'#3c4243',f,bid,h)
-      face(rings,y+h-(wall&&item.topY!=null?.008:0),wall?'#ebe4cd':'#363e42',f,bid)
+      for(const loop of rings)ribbon([loop],y,.04,wall?wallSide:'#3c4243',f,bid,h)
+      face(rings,y+h-(wall&&item.topY!=null?.008:0),wall?wallTop:'#363e42',f,bid)
       if(wall&&h>1.12)cuts.push([start,points.length/3,y,h-1.12])
       return k
     }

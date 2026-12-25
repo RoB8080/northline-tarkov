@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {geometry} from '../ui/geometry.ts'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {router} from '../ui/atlas.ts'
@@ -79,5 +80,26 @@ test('Surveyed floors and walls meet; cutaway clips the walls and shafts of the 
    for(let i=start;i<edge;i++)top=Math.max(top,bin.readFloatLE(i*12+4))
    assert.ok([.95,1.12].some(cap=>Math.abs(top-trim-base-cap)<1e-5))
   }
+ }
+})
+
+test('Sills rise exactly 68 cm above each surveyed deck and never enter full-wall cuts',()=>{
+ for(const [key,expected] of [['the-lab',230],['reserve',575],['the-labyrinth',0]]){
+  const {features}=read(key+'.json').data
+  const rows=[]
+  const mesh=geometry(features,row=>rows.push(row))
+  const positions=mesh.getAttribute('position')
+  const sills=rows.filter(row=>features[row.index].kind==='half_wall')
+  assert.equal(sills.length,expected)
+  for(const {index,start,count} of sills){
+   const item=features[index]
+   assert.equal(item.extrudeM,.68)
+   assert.equal(item.topY,undefined)
+   const heights=Array.from({length:count},(_,i)=>positions.getY(start+i))
+   assert.ok(Math.abs(Math.min(...heights)-item.baseY)<1e-5)
+   assert.ok(Math.abs(Math.max(...heights)-item.baseY-.68)<1e-5)
+   assert.ok(!mesh.userData.terrain.cuts?.some(([a,b])=>a<start+count&&b>start))
+  }
+  mesh.dispose()
  }
 })

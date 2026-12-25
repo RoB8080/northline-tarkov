@@ -3,6 +3,18 @@ from xml.etree import ElementTree as ET
 import re
 
 
+def wall_layer(section, feature):
+    layer = section.get('data-layer')
+    if layer == 'full_wall':
+        feature['kind'] = 'walls'
+    elif layer == 'half_wall':
+        height = float(section.attrib['data-extrude-m'])
+        if height != .68 or height >= feature.get('topY', float('inf')) - feature['baseY']:
+            raise ValueError('Invalid sill height')
+        feature.pop('topY', None)
+        feature.update(kind='half_wall', extrudeM=height)
+
+
 def laboratory(layer):
     """Compile Northline's metre-based, closed M/Z plan, with +Z pointing up."""
     doc = ET.parse(Path('overrides/TheLab.svg')).getroot()
@@ -26,6 +38,7 @@ def laboratory(layer):
                 item_y={-1:-4.05,1:.05,2:4.15}
                 feature.update(baseY=item_y[level],altitude=item_y[level])
                 if level!=2: feature['topY']=item_y[1 if level==-1 else 2]
+                wall_layer(section, feature)
                 if kind == 'stairs':
                     link = path.get('data-connect')
                     if link != {-1:'B1:1F', 1:'1F:2F'}[level]:
@@ -65,6 +78,7 @@ def indoors(reserve, base, layer):
                             tower=key,level=level,altitude=y,baseY=round(y-origin+.04,3))
                 if (key,level+1) in heights:
                     item['topY']=round(heights[key,level+1]-origin+.04,3)
+                wall_layer(section, item)
                 if kind=='stairs':
                     if 'topY' not in item: raise ValueError('Missing upper storey')
                     item.update(kind='shaft',connect=path.get('data-connect'))
