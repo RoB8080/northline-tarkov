@@ -2,6 +2,7 @@
 import json,sys,urllib.request,urllib.parse
 from pathlib import Path
 from svg_map import parse
+from survey import attach_stairs
 
 offline='--offline' in sys.argv
 def source(name,url,legacy,validate):
@@ -36,15 +37,24 @@ def main():
         key=entry['normalizedName']
         if key not in ids and '--all' not in sys.argv:continue
         layer=next((s for s in entry['maps'] if s.get('svgPath')),None)
+        if key=='factory':
+            from survey import survey
+            plan=survey(key,[],layer)
+            attach_stairs(key,plan['features'])
+            Path('.local/factory.geo.json').write_text(json.dumps(plan),encoding='utf8')
+            built.append(key)
+            continue
         if key=='the-lab':
             from lab import laboratory
             plan=laboratory(next(m for m in entry['maps'] if m.get('tilePath')))
+            attach_stairs(key,plan['features'])
             Path('.local/the-lab.geo.json').write_text(json.dumps(plan),encoding='utf8')
             built.append(key)
             continue
         if key=='the-labyrinth':
             from lab import indoors
             plan=indoors(False,[],next(m for m in entry['maps'] if m.get('tilePath')))
+            attach_stairs(key,plan['features'])
             Path('.local/the-labyrinth.geo.json').write_text(json.dumps(plan),encoding='utf8')
             built.append(key)
             continue
@@ -60,11 +70,11 @@ def main():
             if key=='reserve':
                 from lab import indoors
                 features=indoors(True,features,layer)
-            if key=='factory':
-                (x,z),(u,v)=layer['svgBounds']
-                features.insert(0,dict(kind='land',group='Base',level=0,rings=[[[x,z],[u,z],[u,v],[x,v],[x,z]]]))
+            if key in ('customs','shoreline','interchange','ground-zero','streets-of-tarkov'):
+                from survey import survey
+                features=survey(key,features,layer)
             if not any(f['kind']=='land' for f in features):raise ValueError('No land mask')
-            Path('.local',key+'.geo.json').write_text(json.dumps(dict(features=features,viewbox=viewbox,meta=layer,audit=audit),separators=(',',':')),encoding='utf8')
+            Path('.local',key+'.geo.json').write_text(json.dumps(dict(features=attach_stairs(key,features),viewbox=viewbox,meta=layer,audit=audit),separators=(',',':')),encoding='utf8')
             built.append(key)
         except Exception as e:
             if key in ids:raise

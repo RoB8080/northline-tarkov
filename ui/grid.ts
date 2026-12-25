@@ -172,7 +172,8 @@ export function network(data:World,geo:ReturnType<typeof model>,cfg:NavConfig){
   trace([pos(u),pos(v)],.1,(x,z)=>{if(wet([x,z]))throw Error('no shortcut across water')})
   link(u,v,type)
  }
- const indoor=fs.filter(f=>f.level&&f.bid)
+ const factory=data.key?.endsWith('factory')
+ const indoor=fs.filter(f=>f.level&&f.bid&&!((['customs','shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(data.key))&&f.tower))
  const stairs=indoor.filter(f=>f.kind==='stairs')
  const bids=new Set(stairs.map(f=>f.bid).concat(cfg.stairs.map(s=>s.bid)))
  if(data.key==='the-labyrinth')bids.add(1)
@@ -181,13 +182,13 @@ export function network(data:World,geo:ReturnType<typeof model>,cfg:NavConfig){
   for(const floor of new Set(features.map(f=>f.level))){
    const floorFeatures=features.filter(f=>f.level===floor)
    const outline=geo.buildings[bid-1].ring
-   const area=add(box([...outline,...floorFeatures.flatMap(f=>f.rings.flat())]),data.key?.startsWith('the-lab')?4:[19,27,37,51].includes(bid)?4:2,floor,bid)
-   if(!data.key?.startsWith('the-lab'))area.blocked=wallTest(floorFeatures)
+   const area=add(box([...outline,...floorFeatures.flatMap(f=>f.rings.flat())]),factory||data.key?.startsWith('the-lab')?4:[19,27,37,51].includes(bid)?4:2,floor,bid)
+   if(!factory&&!data.key?.startsWith('the-lab'))area.blocked=wallTest(floorFeatures)
    const floors=floorFeatures.filter(f=>f.kind==='floor')
    if(!floors.length&&floor===1)area.fill([outline],12)
    for(const f of floors)area.fill(f.rings,11)
    for(const f of features.filter(f=>f.kind==='stairs'&&(f.level===floor||
-     (f.connect==='B1:1F'&&floor===1)||(f.connect==='1F:2F'&&floor===2))))area.fill(f.rings,12)
+     f.upperLevel===floor||(f.connect==='B1:1F'&&floor===1)||(f.connect==='1F:2F'&&floor===2))))area.fill(f.rings,12)
    for(const f of floorFeatures)if(f.kind==='walls'||f.kind==='half_wall'){
      area.fill(f.rings,0)
      area.stroke(f.rings,0)
@@ -206,14 +207,14 @@ export function network(data:World,geo:ReturnType<typeof model>,cfg:NavConfig){
    let best=-1,score=Infinity
    for(let x=Math.ceil(l*g.scale);x<=r*g.scale;x++)for(let z=Math.ceil(t*g.scale);z<=b*g.scale;z++){
     const pt=[x/g.scale,z/g.scale],i=g.at(pt[0],pt[1])
-    if(!g.cost[i]||!contains(pt,f.rings[0])||f.rings.slice(1).some(r=>contains(pt,r)))continue
+    if(!g.cost[i]||!f.rings.reduce((inside,r)=>inside!==contains(pt,r),false))continue
     const d=dist(pt,p)
     if(d<score){score=d;best=i}
    }
    if(best<0)throw Error('No accessible landing at '+p)
    return g.offset+best
   }
-  link(landing(layer(f.bid,f.level)),landing(layer(f.bid,f.connect==='B1:1F'?1:2)),'stairs',[],fs.indexOf(f))
+  link(landing(layer(f.bid,f.level)),landing(layer(f.bid,f.upperLevel??(f.connect==='B1:1F'?1:2))),'stairs',[],fs.indexOf(f))
  }
  for(const f of stairs.filter(f=>!f.connect&&f.level!==1)){
   const lower=stairs.find(g=>g.bid===f.bid&&g.level===floorOf(f)&&dist(center(f),center(g))<.45)

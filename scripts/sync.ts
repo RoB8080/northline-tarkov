@@ -1,3 +1,4 @@
+import {gzipSync} from 'node:zlib'
 import {compileBtr,type Station} from './btr.ts'
 import {compileExits} from './extracts.ts'
 import type {ExitRecord,POI} from '../ui/extracts.ts'
@@ -104,11 +105,11 @@ export function compile(key:string,input:Input,world:Region,cat:Catalog,points:A
  ...ground?world.extracts.filter(e=>e.name==='Nakatani_stairs_free_exit').map(e=>({
   type:'stairs' as const,x:e.position.x,z:e.position.z,floor:-1,name:'中谷地下楼梯撤离口'
  })):[],
- ...features.filter(f=>f.kind==='stairs').map(f=>({x:f.rings[0][0][0],z:f.rings[0][0][1],type:'stairs' as const,name:'楼梯',floor:f.level}))]
+ ...features.filter(f=>!f.navOnly&&(f.kind==='stairs'||(['customs','shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(key)&&f.kind==='shaft'))).map(f=>({x:f.rings[0][0][0],z:f.rings[0][0][1],type:'stairs' as const,name:'楼梯',floor:f.level}))]
  const geo3=geometry(features)
  const mesh=Buffer.concat(['position','tint','info'].map(k=>Buffer.from(geo3.getAttribute(k).array.buffer)))
  geo3.dispose()
- return {mesh,bundle:{data:{...data,terrain:geo3.userData.terrain},cfg,marks,pois,btr:compileBtr(data,world.btrStops),spawn:{...spawn.position,floor:key==='the-lab'?geo.elevation(spawn.position):1,yaw:Math.PI}},
+ return {mesh,bundle:{data:{...data,terrain:geo3.userData.terrain},cfg,marks,pois,btr:compileBtr(data,world.btrStops),spawn:{...spawn.position,floor:key==='the-lab'||key.endsWith('factory')?geo.elevation(spawn.position):1,yaw:Math.PI}},
   entry:{key,name:titles[key]||key,scene:world.scenePath.split('/').at(-1)!.toLowerCase(),features:features.length,stairs:graph.stairLinks.length,points:marks.length,nodes:graph.total,vertexCount:mesh.length/32}}
 }
 export function inheritGroundFactions(records:ExitRecord[],base:ExitRecord[]){
@@ -144,7 +145,7 @@ export function main(args:string[]){
     {...w,lootContainers:w.lootContainers.filter(within),lootLoose:w.lootLoose.filter(within)}:w
   const loot=compileLoot(bundle.data,lootSource,pve.lootContainers,cat.itemNames)
   save('maps/'+key+'.loot.json',loot)
-  save('maps/'+key+'.bin',mesh);save('maps/'+key+'.json',{...bundle,lootCounts:loot.counts})
+  save('maps/'+key+'.bin',['shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(key)?gzipSync(mesh,{level:9}):mesh);save('maps/'+key+'.json',{...bundle,lootCounts:loot.counts})
   console.log(key,'loot',loot.points.length,loot.counts)
   manifest.maps=manifest.maps.filter(m=>m.key!==key).concat(entry)
   console.log(entry, 'selected',bundle.marks.filter(m=>log.active.includes(m.task)).length)

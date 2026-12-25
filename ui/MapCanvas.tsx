@@ -131,7 +131,7 @@ export function MapCanvas(props:Props){
    else{v.yaw=dampAngle(v.yaw,yaw,k);moving=true}
    const floor=view.floor||player?.floor||1,radius=23
    const mode=!player&&view.floor?'A':view.mode
-   const singleFloor=raster||(bundle.data.key==='the-lab'&&!!view.floor)
+   const singleFloor=raster||((bundle.data.key==='the-lab'||bundle.data.key?.endsWith('factory'))&&!!view.floor)
    if(singleFloor&&(lastFloor!==floor||lastLoot!==p.loot)){
     lastFloor=floor;lastLoot=p.loot;filtered=p.loot.filter(item=>item.floor===floor)
    }

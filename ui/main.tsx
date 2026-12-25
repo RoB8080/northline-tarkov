@@ -109,7 +109,12 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  useEffect(()=>{
   let stale=false
   fail('');setPack(undefined)
-  Promise.all([file<Bundle>(key),fetch('./maps/'+key+'.bin').then(r=>{if(!r.ok)throw Error('白模未生成');return r.arrayBuffer()})])
+  Promise.all([file<Bundle>(key),fetch('./maps/'+key+'.bin').then(async r=>{
+    if(!r.ok)throw Error('白模未生成')
+    const bytes=await r.arrayBuffer(),magic=new Uint8Array(bytes,0,2)
+    if(magic[0]!==31||magic[1]!==139)return bytes
+    return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  })])
    .then(([bundle,binary])=>{if(!stale)setPack({bundle,binary})}).catch(e=>{if(!stale)fail(String(e))})
   return ()=>{stale=true}
  },[key])
@@ -233,7 +238,7 @@ function MapPage({dockControl,side,sample,pve,hud,clock,target,session,pack,entr
  <div className="tool"><Button title="显示全图" onClick={()=>{focusPin(undefined);update(home)}}><ScanLine/></Button><Button title="回到玩家" disabled={!actor} onClick={()=>actor&&point(actor)}><LocateFixed/></Button>
  {shell&&<Button id="local-position" aria-pressed={live} onClick={toggle}><Radio/> 本地坐标</Button>}
  <Button disabled={!!data.raster} title={data.raster?"瓦片底图缺少可通行边界":undefined} id="plan" onClick={()=>plan(!routing)} aria-pressed={routing}><Route/>{routing?'收起路线':'规划路线'}</Button>{dockControl}</div>
- <div className="levels">{[0,...floors].map(f=><Button key={f} aria-pressed={view.floor===f} onClick={()=>update({floor:f})}>{f?(key==='reserve'&&f===5?'平台':floorName(f)):'自动'}</Button>)}</div>
+ <div className="levels">{[0,...floors].map(f=><Button key={f} aria-pressed={view.floor===f} onClick={()=>update({floor:f})}>{f?(key==='shoreline'&&f>=4?(f===4?'屋顶':'高屋面'):key==='reserve'&&f===5?'平台':floorName(f)):'自动'}</Button>)}</div>
  {pin&&<div className="inspect"><Button onClick={()=>focusPin(undefined)} aria-label="关闭目标详情">×</Button><small>{pin.place}　{floorName(pin.floor)}{pin.candidate?'　候选':''}</small><h2>{pin.name}</h2>
  {pin.keys.length||pin.nearby.length?<p>{pin.keys.length?'需要 '+pin.keys.join('、'):'附近锁房 '+pin.nearby.join('、')}</p>:null}
  <small>X {pin.x.toFixed(1)}　Y {pin.y.toFixed(1)}　Z {pin.z.toFixed(1)}</small></div>}

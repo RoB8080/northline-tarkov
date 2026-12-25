@@ -1,4 +1,4 @@
-import {terrainPasses} from './terrain-passes.ts'
+import {terrainPasses,storeyBatches,clusterIndex} from './terrain-passes.ts'
 import {Line2} from 'three/addons/lines/Line2.js'
 import {LineGeometry} from 'three/addons/lines/LineGeometry.js'
 import {LineMaterial} from 'three/addons/lines/LineMaterial.js'
@@ -10,7 +10,7 @@ import {beacon,deck,box,model} from './model.ts'
 import type {Goal,World} from './types.ts'
 export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:ArrayBuffer,invalidate:()=>void=()=>{}) {
   const surfaceY=model(data).height
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power',alpha:true})
+  const renderer=new T.WebGLRenderer({canvas,stencil:true,antialias:true,powerPreference:'low-power',alpha:true})
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,2,6000)
   const patrol=new Line2(new LineGeometry(),new LineMaterial({
     color:0x74d9f3,linewidth:2.4,dashed:true,dashSize:10,gapSize:6,
@@ -32,6 +32,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   const ground=data.terrain?.groundVertices??0
   const coverage=new Uint8Array(n).fill(255)
   // Precompute the distance from a shaft's top to the cutaway wall cap.
+  for(const [start,end] of data.terrain?.flightRanges??[])coverage.fill(216,start,end)
   const trim=new Float32Array(n),positions=geo.getAttribute('position')
   for(const [start,edge,end,lower,upper] of data.terrain?.stairBodies??[]){
     coverage.fill(208,start,edge)
@@ -54,7 +55,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       opacity=coverage;col=tint;p=vec4(position.xz,info);
       vec3 pos=position;
       if(trimHeight>0.){
-        float upper=info.x<0.?1.:info.x+1.;
+        float upper=info.x<0.?1.:floor(info.x)+1.;
         bool sliced=cut.x<.5||(cut.x>1.5&&cut.z>0.&&abs(info.y-cut.z)<.1)
           ||(cut.x>.5&&cut.x<1.5&&distance(pos.xz,actor)<cut.w);
         if(sliced&&upper>cut.y)pos.y-=trimHeight;
@@ -66,7 +67,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     void main(){
       float dist=distance(p.xy,actor);
       // Interpolated floor IDs can differ from an integer by a few ulps.
-      float level=floor(p.z+.5);
+      float level=floor(p.z*2.+.5)*.5;
       bool upper=level>cut.y;
       if(upper && (cut.x<0.5 || (cut.x>1.5 && cut.z>0. && abs(p.w-cut.z)<.1)))discard;
       if(cut.x>1.5 && cut.y<0. && cut.z>0. && upper && p.w<.5){
@@ -77,6 +78,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       if(upper && cut.x>.5 && cut.x<1.5){
         if(dist<cut.w)discard;
         alpha*=smoothstep(cut.w,cut.w+3.,dist);
+        if(alpha<=0.)discard;
       }
       if(level>1.)alpha*=.87;
       vec3 c=col;
@@ -86,15 +88,48 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     }`
   })
   const info=geo.getAttribute('info').array as Float32Array
-  for(const pass of terrainPasses(info,ground)){
-    // Share the GPU buffers, but give each pass explicit sorting and depth state.
+  const wallRanges=data.terrain?.wallRanges
+  const groups:{level:number;body:T.Mesh;depth?:T.Mesh;cluster?:ReturnType<typeof clusterIndex>}[]=[]
+  const frustum=new T.Frustum(),clipMatrix=new T.Matrix4()
+  function partGeometry(){
     const part=new T.BufferGeometry()
     for(const [key,attr] of Object.entries(geo.attributes))part.setAttribute(key,attr)
+    return part
+  }
+  function addTerrain(part:T.BufferGeometry,mat:T.ShaderMaterial,order:number){
+    const obj=new T.Mesh(part,mat)
+    obj.renderOrder=order
+    obj.frustumCulled=false
+    scene.add(obj)
+    return obj
+  }
+  for(const pass of terrainPasses(info,ground)){
+    if(wallRanges&&pass.depth)continue
+    const part=partGeometry()
     part.setDrawRange(pass.start,pass.count)
-    const terrain=new T.Mesh(part,surface(pass.depth))
-    terrain.renderOrder=pass.order
-    terrain.frustumCulled=false
-    scene.add(terrain)
+    addTerrain(part,surface(pass.depth),pass.order)
+  }
+  if(wallRanges){
+    let ref=0
+    for(const {indices,order,level,wall} of storeyBatches(info,ground,wallRanges)){
+      const part=partGeometry()
+      const cluster=indices.length>=4096?clusterIndex(indices,positions.array as Float32Array):undefined
+      part.setIndex(new T.BufferAttribute(cluster?.indices??indices,1).setUsage(T.DynamicDrawUsage))
+      const paint=surface(true)
+      const body=addTerrain(part,paint,order)
+      if(!wall){groups.push({level,body,cluster});continue}
+      // Both passes share geometry, trim, cutaway discard and depth transform.
+      // The per-storey stencil also resolves coplanar faces at exactly equal depth.
+      const pre=surface(true)
+      pre.colorWrite=false
+      pre.depthWrite=true
+      const depth=addTerrain(part,pre,order-.01)
+      paint.depthFunc=T.LessEqualDepth
+      paint.stencilRef=++ref
+      paint.stencilFunc=T.NotEqualStencilFunc
+      paint.stencilZPass=T.ReplaceStencilOp
+      groups.push({level,body,depth,cluster})
+    }
   }
   const sheets=new Map<number,T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>>()
   let disposed=false
@@ -149,32 +184,46 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     mesh.frustumCulled=false;mesh.renderOrder=order;scene.add(mesh)
     return mesh
   }
-  const capacity=Math.max(1,marks.length)
-  // Two depth-tested draws for the entire map. The inner halo is static at rest.
-  const rings=new T.InstancedMesh(new T.PlaneGeometry(2.5,2.5),new T.ShaderMaterial({
-    transparent:true,depthTest:true,depthWrite:false,
-    vertexShader:`varying vec2 local;
-      void main(){local=position.xy;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 local;
-      void main(){
-        float r=length(local),px=max(fwidth(r),.001);
-        float rim=1.-smoothstep(.18*px,1.12*px,abs(r-1.));
-        float inner=1.-smoothstep(.12*px,1.08*px,abs(r-.54));
-        float dotAlpha=1.-smoothstep(.10,.17+px,r);
-        float alpha=max(rim,max(inner*.58,dotAlpha*.88));
-        gl_FragColor=vec4(1.,.69,.22,alpha);
-        #include <colorspace_fragment>
-      }`
-  }),capacity)
-  rings.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  rings.frustumCulled=false;rings.renderOrder=4
-  const stems=new T.BufferGeometry()
-  const ends=new T.BufferAttribute(new Float32Array(capacity*6),3).setUsage(T.DynamicDrawUsage)
-  const fade=new T.BufferAttribute(new Float32Array(capacity*8),4)
-  for(let i=0;i<capacity*2;i++)fade.setXYZW(i,1,.69,.22,i%2?.90:.34)
-  stems.setAttribute('position',ends);stems.setAttribute('color',fade)
-  const lines=new T.LineSegments(stems,new T.LineBasicMaterial({vertexColors:true,transparent:true,depthTest:true,depthWrite:false,linewidth:1}))
-  lines.frustumCulled=false;lines.renderOrder=5;scene.add(rings,lines)
+  // Composite each floor's beacons after its own solids, before higher translucent walls.
+  function beaconBatch(goals:Goal[],order:number){
+    const capacity=goals.length
+    const rings=new T.InstancedMesh(new T.PlaneGeometry(2.5,2.5),new T.ShaderMaterial({
+      transparent:true,depthTest:true,depthWrite:false,
+      vertexShader:`varying vec2 local;
+        void main(){local=position.xy;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec2 local;
+        void main(){
+          float r=length(local),px=max(fwidth(r),.001);
+          float rim=1.-smoothstep(.18*px,1.12*px,abs(r-1.));
+          float inner=1.-smoothstep(.12*px,1.08*px,abs(r-.54));
+          float dotAlpha=1.-smoothstep(.10,.17+px,r);
+          float alpha=max(rim,max(inner*.58,dotAlpha*.88));
+          gl_FragColor=vec4(1.,.69,.22,alpha);
+          #include <colorspace_fragment>
+        }`
+    }),capacity)
+    rings.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    rings.frustumCulled=false;rings.renderOrder=order
+    const stems=new T.BufferGeometry()
+    const ends=new T.BufferAttribute(new Float32Array(capacity*6),3).setUsage(T.DynamicDrawUsage)
+    const fade=new T.BufferAttribute(new Float32Array(capacity*8),4)
+    for(let i=0;i<capacity*2;i++)fade.setXYZW(i,1,.69,.22,i%2?.90:.34)
+    stems.setAttribute('position',ends);stems.setAttribute('color',fade)
+    const lines=new T.LineSegments(stems,new T.LineBasicMaterial({vertexColors:true,transparent:true,depthTest:true,depthWrite:false,linewidth:1}))
+    lines.frustumCulled=false;lines.renderOrder=order+.001;scene.add(rings,lines)
+    return {goals,rings,lines,stems,ends}
+  }
+  const byOrder=new Map<number,Goal[]>()
+  for(const m of marks){
+    let order=4
+    if(wallRanges){
+      order=m.floor<0?-3.95:-1.98
+      for(const group of groups)if(group.level<=m.floor)order=group.body.renderOrder+.01
+    }
+    if(!byOrder.has(order))byOrder.set(order,[])
+    byOrder.get(order)!.push(m)
+  }
+  const beacons=Array.from(byOrder,([order,goals])=>beaconBatch(goals,order))
   const goods=batch(new T.BoxGeometry(.32,.2,.32),'white',.86,1,1024)
   const mint=new T.Color('#68ffce'),gold=new T.Color('#ffcd67'),silver=new T.Color('#d2dccd')
   const size=new T.Vector2()
@@ -225,6 +274,26 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       for(const p of ring)ctx.lineTo((p[0]-x)*256/(right-x),(p[1]-z)*256/(bottom-z))
       ctx.closePath();ctx.fill();maskTexture.needsUpdate=true;masked=bid
     }
+    frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    for(const {level,body,depth,cluster} of groups){
+      body.visible=mode!=='A'||level<=floor
+      if(cluster&&body.visible){
+        const n=cluster.update(frustum.planes)
+        if(n!=null){
+          const index=body.geometry.getIndex()!
+          index.clearUpdateRanges()
+          if(n){index.addUpdateRange(0,n);index.needsUpdate=true}
+          body.geometry.setDrawRange(0,n)
+        }
+        body.visible=body.geometry.drawRange.count!==0
+      }
+      if(!depth)continue
+      const blend=level>1||(mode==='B'&&level>floor)
+      depth.visible=body.visible&&blend
+      const mat=body.material as T.ShaderMaterial
+      mat.depthWrite=!blend
+      mat.stencilWrite=blend
+    }
     uniforms.cut.value.set('ABC'.indexOf(mode),floor,bid,radius)
     uniforms.actor.value.set(-p.x,p.z)
     group.position.set(-p.x,(p.h)+.24,p.z)
@@ -242,19 +311,21 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
      if(tail.visible)tail.computeLineDistances()
     }
     cutRing.visible=mode==='B';cutRing.scale.setScalar(radius)
-    let n=0
-    for(const m of marks){
-      if(((data.raster||(data.key==='the-lab'&&s.override))&&m.floor!==floor)||!s.active.has(m.uid)||(mode==='A'&&m.floor>floor))continue
-      const {base,tip,radius}=beacon(m.floor,v.range,surfaceY(m.floor,m.x,m.z)+.04)
-      stamp.position.set(-m.x,base,m.z)
-      stamp.rotation.x=-Math.PI/2;stamp.scale.setScalar(radius);stamp.updateMatrix()
-      rings.setMatrixAt(n,stamp.matrix)
-      ends.setXYZ(2*n,-m.x,base,m.z);ends.setXYZ(2*n+1,-m.x,tip,m.z)
-      n++
+    for(const {goals,rings,stems,lines,ends} of beacons){
+      let n=0
+      for(const m of goals){
+        if(((data.raster||((data.key==='the-lab'||data.key?.endsWith('factory'))&&s.override))&&m.floor!==floor)||!s.active.has(m.uid)||(mode==='A'&&m.floor>floor))continue
+        const {base,tip,radius}=beacon(m.floor,v.range,surfaceY(m.floor,m.x,m.z)+.04)
+        stamp.position.set(-m.x,base,m.z)
+        stamp.rotation.x=-Math.PI/2;stamp.scale.setScalar(radius);stamp.updateMatrix()
+        rings.setMatrixAt(n,stamp.matrix)
+        ends.setXYZ(2*n,-m.x,base,m.z);ends.setXYZ(2*n+1,-m.x,tip,m.z)
+        n++
+      }
+      rings.count=n;stems.setDrawRange(0,n*2)
+      lines.visible=rings.visible=n>0
+      if(n){rings.instanceMatrix.needsUpdate=true;ends.needsUpdate=true}
     }
-    rings.count=n;stems.setDrawRange(0,n*2)
-    lines.visible=rings.visible=n>0
-    if(n){rings.instanceMatrix.needsUpdate=true;ends.needsUpdate=true}
     goods.count=0
     if(v.range<80){
       stamp.rotation.x=0;stamp.scale.setScalar(1)

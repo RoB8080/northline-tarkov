@@ -1,4 +1,4 @@
-import type {Feature,Vec} from './types.ts'
+import type {Feature,Vec,StairPart} from './types.ts'
 import * as T from 'three'
 import {deck,contains} from './model.ts'
 function area(r:Vec[]) {
@@ -45,7 +45,49 @@ function dashed(rings:Vec[][],on:number,off:number,close=false){
  return result
 }
 export interface Emission {index:number;start:number;count:number;style:string}
+// Clip each lock triangle to the measured slab triangles, including courtyard cutouts.
+// The legacy lock footprints can extend several metres past the new facade.
+function triangles(rings:Vec[][],emit:(tri:Vec[])=>void){
+  for(const {r,holes} of surfaces(rings)){
+    const loop=(ring:Vec[])=>ring.map(([x,z])=>new T.Vector2(x,z))
+    const shell=loop(r),inner=holes.map(loop)
+    const faces=T.ShapeUtils.triangulateShape(shell,inner)
+    const vertices=shell.concat(...inner)
+    for(const tri of faces)emit(tri.map(k=>vertices[k].toArray()))
+  }
+}
+function clipToTriangle(poly:Vec[],tri:Vec[]){
+  for(let i=0;i<3&&poly.length;i++){
+    const [x,z]=tri[i],[u,v]=tri[(i+1)%3]
+    const cross=([a,b]:Vec)=>(u-x)*(b-z)-(v-z)*(a-x)
+    const sign=Math.sign(cross(tri[(i+2)%3]))
+    if(!sign)return []
+    const next:Vec[]=[]
+    let a=poly.at(-1)!,da=sign*cross(a)
+    for(const b of poly){
+      const db=sign*cross(b)
+      if((da<0)!==(db<0)){
+        const t=da/(da-db)
+        next.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])])
+      }
+      if(db>=0)next.push(b)
+      a=b;da=db
+    }
+    poly=next
+  }
+  return poly
+}
 const wallSide='#717576', wallTop='#ebe4cd'
+
+// Points are world XZ. Mirror X only when writing the final GPU vertex.
+export function stairHeight(part:StairPart,p:Vec){
+  if('y' in part)return part.y
+  const {low:a,high:b}=part,dx=b[0]-a[0],dz=b[1]-a[1]
+  const length2=dx*dx+dz*dz
+  if(!length2||b[2]<=a[2])throw Error('Invalid flight axis')
+  const t=Math.min(1,Math.max(0,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/length2))
+  return a[2]+(b[2]-a[2])*t
+}
 
 export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
   const points:Vec=[],colors:Vec=[],attrs:Vec=[]
@@ -55,13 +97,26 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
   const color=(hex:string)=>new T.Color(hex).toArray()
   function face(rings:Vec[][],y:number,c:string,f:number,id:number){
     const rgb=color(c)
-    for(const {r,holes} of surfaces(rings)){
-      const loop=(ring:Vec[])=>ring.map(([x,z])=>new T.Vector2(x,z))
-      const shell=loop(r),inner=holes.map(loop)
-      const faces=T.ShapeUtils.triangulateShape(shell,inner)
-      const vertices=shell.concat(...inner)
-      for(const tri of faces)for(const k of tri)put(vertices[k].toArray(),y,rgb,f,id)
+    triangles(rings,tri=>{for(const p of tri)put(p,y,rgb,f,id)})
+  }
+  const slabs=new Map<string,Vec[][]>()
+  function lockedFloor(item:Feature,y:number){
+    const {bid,level}=item,key=bid+'/'+level
+    let deckTriangles=slabs.get(key)
+    if(!deckTriangles){
+      deckTriangles=[]
+      for(const floor of features)if(floor.tower&&floor.bid===bid&&floor.level===level&&floor.kind==='floor'){
+        triangles(floor.rings,tri=>deckTriangles!.push(tri))
+      }
+      slabs.set(key,deckTriangles)
     }
+    const rgb=color('#be9266')
+    triangles(item.rings,lock=>{
+      for(const floor of deckTriangles){
+        const poly=clipToTriangle(lock,floor)
+        for(let i=2;i<poly.length;i++)for(const p of [poly[0],poly[i-1],poly[i]])put(p,y+.025,rgb,level,bid)
+      }
+    })
   }
   function ribbon(rings:Vec[][],h:number,w:number,c:string,f:number,id:number,rise=0){
     const rgb=color(c),shade=rgb.map(a=>a*.61)
@@ -84,9 +139,11 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
     }
   }
   let building=0
+  const flightRanges:[number,number][]=[]
+  const wallRanges:[number,number][]=[]
   const landmarkRanges:[number,number][]=[]
   const cuts:[number,number,number,number][]=[]
-  const surveyed=new Set(features.filter(x=>x.tower&&x.kind==='walls').map(x=>x.bid))
+  const surveyed=new Set(features.filter(x=>x.tower&&x.kind==='walls'&&x.bid).map(x=>x.bid))
   const stairBodies:[number,number,number,number,number][]=[]
   const levels=new Map<number,Set<number>>()
   const footprints=new Set<string>()
@@ -146,11 +203,35 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
       face(rings,y,f<0?'#5c564e':f===1?'#736e62':'#858477',f,bid)
       return k
     }
+    if(item.parts?.length){
+      const origin=y-item.altitude!
+      for(const part of item.parts){
+        const start=points.length/3
+        const flight='low' in part
+        const top=color(flight?'#59a3be':f<0?'#5c564e':f===1?'#736e62':'#858477')
+        const side=color(flight?'#245570':'#514f49')
+        for(const paths of part.paths){
+          const height=(p:Vec)=>origin+stairHeight(part,p)
+          triangles(paths,tri=>{
+            for(const p of tri)put(p,height(p),top,f,bid)
+            for(const p of tri)put(p,height(p)-.105,side,f,bid)
+          })
+          for(const loop of paths)for(let i=0;i<loop.length;i++){
+            const a=loop[i],b=loop[(i+1)%loop.length]
+            const ha=height(a),hb=height(b)
+            put(a,ha,side,f,bid);put(b,hb,side,f,bid);put(b,hb-.105,side,f,bid)
+            put(b,hb-.105,side,f,bid);put(a,ha-.105,side,f,bid);put(a,ha,side,f,bid)
+          }
+        }
+        if(flight)flightRanges.push([start,points.length/3])
+      }
+      return 'stair-parts'
+    }
     if(k==='stairs'||k==='shaft'){
       const next=f<0?1:f+1,prev=f===1?-1:f-1
       const up=item.topY!=null||f<0||!!levels.get(bid)?.has(next)
       const down=!up&&(f>1||!!levels.get(bid)?.has(prev))
-      const lower=down?prev:f,upper=up?next:f
+      const lower=down?prev:f,upper=item.upperLevel??(up?next:f)
       const base=item.baseY??(deck(lower)+.04),top=item.topY??(up||down?deck(upper)+.04:base+.95)
       const start=points.length/3
       const loops=rings.map(r=>r[0][0]===r.at(-1)![0]&&r[0][1]===r.at(-1)![1]?r:[...r,r[0]])
@@ -169,6 +250,10 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
       ribbon(loops,top+.012,.048,'#a6e5ef',lower,bid)
       if(item.topY!=null)cuts.push([start,points.length/3,base,top-base-.95])
       stairBodies.push([start,edge,points.length/3,lower,upper])
+      return k
+    }
+    if(k==='locked'&&item.baseY!=null){
+      lockedFloor(item,y)
       return k
     }
     if(k==='wall'||k==='building wall'){
@@ -209,9 +294,14 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
   const ground=(a:Feature)=>!a.level&&a.kind!=='building'
   function emit(a:Feature,index:number){
     // Extents are for hit testing. The floor paths already exclude voids.
-    if(a.kind==='extent'||a.kind==='void')return
+    if(a.navOnly||a.kind==='extent'||a.kind==='void')return
     const start=points.length/3,style=paint(a),count=points.length/3-start
     if(!count)throw Error(`No triangles for SVG element ${index}: ${a.kind} / ${a.group}`)
+    if(a.kind==='half_wall'||a.kind==='walls'){
+      const last=wallRanges.at(-1)
+      if(last&&last[1]===start)last[1]+=count
+      else wallRanges.push([start,start+count])
+    }
     if(a.kind==='landmark')landmarkRanges.push([start,start+count])
     audit?.({index,start,count,style})
   }
@@ -219,7 +309,7 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
   const groundVertices=points.length/3
   features.forEach((a,i)=>{if(!ground(a))emit(a,i)})
   const g=new T.BufferGeometry()
-  g.userData.terrain={groundVertices,hazards,...(cuts.length?{cuts}:{}),...(landmarkRanges.length?{landmarkRanges}:{}),...(stairBodies.length?{stairBodies}:{})}
+  g.userData.terrain={groundVertices,hazards,...(flightRanges.length?{flightRanges}:{}),...(wallRanges.length?{wallRanges}:{}),...(cuts.length?{cuts}:{}),...(landmarkRanges.length?{landmarkRanges}:{}),...(stairBodies.length?{stairBodies}:{})}
   g.setAttribute('position',new T.Float32BufferAttribute(points,3))
   g.setAttribute('tint',new T.Float32BufferAttribute(colors,3))
   g.setAttribute('info',new T.Float32BufferAttribute(attrs,2))

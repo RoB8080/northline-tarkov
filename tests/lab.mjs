@@ -1,5 +1,5 @@
 import test from 'node:test'
-import {geometry} from '../ui/geometry.ts'
+import {geometry,stairHeight} from '../ui/geometry.ts'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {router} from '../ui/atlas.ts'
@@ -19,12 +19,15 @@ test('Lab vector topology, independent floors, props and shafts',()=>{
  assert.equal(features('void').filter(f=>f.level===2).length,30)
  const links=features('stairs')
  assert.deepEqual(['B1:1F','1F:2F'].map(c=>links.filter(f=>f.connect===c).length),[6,23])
- const mesh=readFileSync('maps/the-lab.bin')
- assert.equal(data.terrain.stairBodies.length,29)
- for(const [start,edge,,lo,hi] of data.terrain.stairBodies){
-  const ys=Array.from({length:edge-start},(_,i)=>mesh.readFloatLE((start+i)*12+4))
-  assert.ok(Math.abs(Math.min(...ys)-({[-1]:-4.05,1:.05})[lo])<1e-5)
-  assert.ok(Math.abs(Math.max(...ys)-({1:.05,2:4.15})[hi])<1e-5)
+ assert.equal(data.terrain.stairBodies?.length??0,0)
+ assert.equal(links.filter(f=>f.parts?.length).length,29)
+ const directions=JSON.parse(readFileSync('overrides/StairDirections.json','utf8'))
+ for(const link of links){
+  const flights=link.parts.filter(p=>p.low)
+  assert.deepEqual(link.parts,directions['the-lab'][link.stairId].parts)
+  assert.ok(flights.length>0)
+  assert.equal(link.baseY,link.level<0?-4.05:.05)
+  assert.equal(link.topY,link.level<0?.05:4.15)
  }
 })
 test('Lab world anchors use original coordinates on the elevation grid',()=>{
@@ -73,9 +76,9 @@ test('Surveyed floors and walls meet; cutaway clips the walls and shafts of the 
    assert.ok(Math.abs(next.altitude-f.altitude-(f.topY-f.baseY))<1e-6)
   }
   const mesh=read(key+'.json').data.terrain,bin=readFileSync('maps/'+key+'.bin')
-  assert.equal(mesh.cuts.length,survey.filter(f=>f.topY!=null&&['walls','stairs','shaft'].includes(f.kind)).length)
+  assert.equal(mesh.cuts.length,survey.filter(f=>f.topY!=null&&!f.parts?.length&&['walls','stairs','shaft'].includes(f.kind)).length)
   for(const [start,end,base,trim] of mesh.cuts){
-   const edge=mesh.stairBodies.find(row=>row[0]===start)?.[1]??end
+   const edge=mesh.stairBodies?.find(row=>row[0]===start)?.[1]??end
    let top=base
    for(let i=start;i<edge;i++)top=Math.max(top,bin.readFloatLE(i*12+4))
    assert.ok([.95,1.12].some(cap=>Math.abs(top-trim-base-cap)<1e-5))
@@ -102,4 +105,116 @@ test('Sills rise exactly 68 cm above each surveyed deck and never enter full-wal
   }
   mesh.dispose()
  }
+})
+
+for(const [key,sills,objects,flights,sites,sheets] of [
+ ['factory',233,108,26,1,4],['customs',441,239,28,12,32]
+])test(key+' V2 plates, concrete sills, measured connections and locked rooms',()=>{
+ const {data}=read(key+'.json')
+ const survey=data.features.filter(f=>f.tower)
+ assert.equal(new Set(survey.map(f=>f.tower)).size,sites)
+ const levels=new Map(survey.filter(f=>f.kind==='floor').map(f=>[f.tower+'/'+f.level,f.baseY]))
+ assert.equal(levels.size,sheets)
+ assert.equal(survey.filter(f=>f.kind==='landmark').length,objects)
+ assert.equal(survey.filter(f=>f.connect).length,flights)
+ assert.ok(survey.every(f=>!['walking','candidate','unknown'].includes(f.kind)))
+ for(const f of survey){
+  assert.equal(f.baseY,levels.get(f.tower+'/'+f.level))
+  if(f.topY!=null)assert.equal(f.topY,levels.get(f.tower+'/'+f.upperLevel))
+ }
+ const rows=[],mesh=geometry(data.features,r=>rows.push(r))
+ const attr=mesh.getAttribute('position'),colors=mesh.getAttribute('tint')
+ let palette,seen=0,locks=0
+ for(const {index,start,count} of rows){
+  const f=data.features[index]
+  assert.ok(!f.navOnly)
+  if(f.kind==='locked'&&[26,27].includes(f.bid)){
+   locks++
+   assert.ok(Math.abs(attr.getY(start)-f.baseY-.025)<1e-5)
+  }
+  if(!f.tower||!['walls','half_wall'].includes(f.kind))continue
+  let min=Infinity,max=-Infinity
+  const tints=new Set()
+  for(let k=start;k<start+count;k++){
+   min=Math.min(min,attr.getY(k));max=Math.max(max,attr.getY(k))
+   tints.add([colors.getX(k),colors.getY(k),colors.getZ(k)].join('/'))
+  }
+  if(f.kind==='half_wall'){
+   seen++
+   assert.ok(Math.abs(max-min-.68)<1e-5)
+  }
+  assert.ok(Math.abs(min-f.baseY)<1e-5)
+  palette??=tints
+  assert.deepEqual(tints,palette)
+ }
+ assert.equal(seen,sills)
+ if(key==='customs')assert.equal(locks,18)
+ mesh.dispose()
+})
+
+test('Factory shares day/night geometry and routes through all three storey changes',()=>{
+ assert.ok(readFileSync('maps/factory.bin').equals(readFileSync('maps/night-factory.bin')))
+ const bundle=read('factory.json'),{data,cfg}=bundle
+ const g=model(data),nav=network(data,g,cfg)
+ assert.equal(nav.stairLinks.length,26)
+ const exit=name=>bundle.pois.find(p=>p.name===name)
+ const solve=router(bundle)
+ for(const name of ['camera bunker door','factory secret ark']){
+  const result=solve(exit(name),[exit('office window')])
+  assert.equal(result.blocked.length,0)
+  assert.deepEqual(result.direct.legs[0].edges.filter(e=>e.kind==='stairs').map(e=>e.line.map(p=>p[2])),[[-1,1],[1,2],[2,3]])
+ }
+ assert.equal(g.height(3,17.83,39.89),8.14)
+ assert.equal(g.height(-1,48,-29),-2.63)
+})
+
+test('Unique survey stairs render only measured parts, preserve endpoints and flat landings',()=>{
+ const ids=new Set()
+ const counts={collider:0,navmesh_fallback:0}
+ const definitions=JSON.parse(readFileSync('overrides/StairDirections.json','utf8'))
+ let flights=0,landings=0,wells=0
+ for(const key of ['factory','customs','interchange','reserve','shoreline','the-lab','ground-zero','streets-of-tarkov']){
+  const {features,terrain}=read(key+'.json').data
+  const rows=[]
+  const g=geometry(features,row=>rows.push(row)),pos=g.getAttribute('position')
+  let batch=0
+  for(const {index,start,count,style} of rows){
+   const f=features[index]
+   if(!f.stairId)continue
+   const source=definitions[key][f.stairId]
+   assert.equal(f.stairSource,source.source)
+   assert.deepEqual(f.parts,source.parts)
+   counts[f.stairSource]++
+   const keyId=key+'/'+f.stairId
+   assert.ok(!ids.has(keyId));ids.add(keyId)
+   if(!f.parts.length){
+    assert.ok(terrain.stairBodies.some(b=>b[0]===start));wells++;continue
+   }
+   assert.equal(style,'stair-parts')
+   const vertices=new Set()
+   const vertex=(x,y,z)=>[x,y,z].map(n=>Math.round(Math.fround(n)*1000)).join(',')
+   for(let i=start;i<start+count;i++)vertices.add(vertex(-pos.getX(i),pos.getY(i),pos.getZ(i)))
+   for(const p of f.parts){
+    if(p.low){
+     flights++
+     assert.equal(stairHeight(p,p.low),p.low[2])
+     assert.ok(Math.abs(stairHeight(p,p.high)-p.high[2])<1e-6)
+     const [a,b]=terrain.flightRanges[batch++]
+     assert.ok(a>=start&&b>a&&b<=start+count)
+    }else landings++
+    for(const rings of p.paths){
+
+     for(const ring of rings)for(const point of ring){
+      const expected=stairHeight(p,point)+f.baseY-f.altitude
+      assert.ok(vertices.has(vertex(point[0],expected,point[1])),keyId)
+     }
+
+    }
+   }
+
+  }
+  assert.equal(terrain.flightRanges.length,batch)
+ }
+ assert.deepEqual([ids.size,flights,landings,wells],[210,418,200,10])
+ assert.deepEqual(counts,{collider:134,navmesh_fallback:76})
 })

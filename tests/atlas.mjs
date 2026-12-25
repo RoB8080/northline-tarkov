@@ -635,5 +635,5 @@ test('new regions preserve PvE extractions, independent task sets and local floo
   assert.ok(read('maps/'+key+'.loot.json').points.length>0)
  }
  assert.deepEqual(pack('factory').data.features,pack('night-factory').data.features)
- assert.deepEqual([...new Set(pack('interchange').data.features.map(f=>f.level))].sort(),[0,2,3])
+ assert.deepEqual([...new Set(pack('interchange').data.features.map(f=>f.level))].sort(),[-1,0,1,2])
 })

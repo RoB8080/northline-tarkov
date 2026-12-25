@@ -1,4 +1,5 @@
-import {terrainPasses} from '../ui/terrain-passes.ts'
+import {gunzipSync} from 'node:zlib'
+import {terrainPasses,storeyBatches,clusterIndex} from '../ui/terrain-passes.ts'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -14,11 +15,12 @@ for(const {key,vertexCount} of read('maps/manifest.json').maps){
   const emitted=[]
   const g=geometry(features,row=>emitted.push(row))
   assert.deepEqual(terrain,g.userData.terrain)
-  const drawable=features.flatMap((f,i)=>['the-lab','the-labyrinth','reserve'].includes(key)&&['extent','void'].includes(f.kind)?[]:[i])
+  const drawable=features.flatMap((f,i)=>f.navOnly||['extent','void'].includes(f.kind)?[]:[i])
   assert.deepEqual(emitted.map(e=>e.index).sort((a,b)=>a-b),drawable)
   const pos=g.getAttribute('position')
   assert.equal(pos.count,vertexCount)
-  const packed=readFileSync('maps/'+key+'.bin')
+  const file=readFileSync('maps/'+key+'.bin')
+  const packed=['shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(key)?gunzipSync(file):file
   let offset=0
   for(const k of ['position','tint','info']){
    const bytes=Buffer.from(g.getAttribute(k).array.buffer)
@@ -26,6 +28,27 @@ for(const {key,vertexCount} of read('maps/manifest.json').maps){
    offset+=bytes.length
   }
   assert.equal(offset,packed.length)
+  if(terrain.wallRanges){
+   const bins=storeyBatches(g.getAttribute('info').array,terrain.groundVertices,terrain.wallRanges)
+   const seen=new Uint8Array(vertexCount),walls=new Uint8Array(vertexCount)
+   for(const [a,b] of terrain.wallRanges)walls.fill(1,a,b)
+   for(const bin of bins){
+    for(const i of bin.indices){
+     assert.equal(walls[i],Number(bin.wall))
+     assert.equal(seen[i]++,0)
+    }
+    const c=clusterIndex(bin.indices,g.getAttribute('position').array)
+    assert.equal(c.update([{normal:{x:1,y:0,z:0},constant:-1e6}]),0)
+    assert.equal(c.update([]),bin.indices.length)
+    assert.deepEqual(c.indices,bin.indices)
+   }
+   assert.ok(seen.subarray(terrain.groundVertices).every(n=>n===1))
+  }
+  if(['shoreline','interchange'].includes(key)){
+   const parts=features.filter(f=>f.tower)
+   assert.deepEqual(['half_wall','landmark','shaft'].map(kind=>parts.filter(f=>f.kind===kind).length),
+    key==='shoreline'?[563,432,14]:[358,3166,14])
+  }
   const passes=terrainPasses(g.getAttribute('info').array,terrain.groundVertices)
   const paint=passes.filter(p=>!p.depth)
   assert.deepEqual(paint,terrain.groundVertices?[{start:0,count:terrain.groundVertices,order:-2,depth:false}]:[])
