@@ -102,3 +102,15 @@ test('Document buttons count pools, multi-select returns each pool once and list
   }
  }
 })
+
+test('Chinese document labels agree in filters and candidate lists',()=>{
+ const names=new Map(documentKinds(map.seasonal).map(k=>[k.id,k.zh]))
+ assert.ok([...names.values()].includes('蓝图'))
+ assert.ok([...names.values()].includes('PMC 档案'))
+ for(const p of map.seasonal){
+  assert.deepEqual(seasonalTitle(p,false).split('\n').slice(1),p.items.map(i=>names.get(i.itemId)))
+ }
+ for(const id of names.keys()){
+  assert.ok(selectedPools(map.seasonal,[docKey(id)]).every(p=>p.matched===1))
+ }
+})

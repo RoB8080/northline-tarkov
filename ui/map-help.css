@@ -33,8 +33,7 @@
 .toolRule{width:1px;height:17px;background:#ffffff24;margin:0 3px}
 .tool #map-help{font:bold 17px var(--mono)}
 .tool .legendIcon,.mapDock .trailtools .legendIcon{width:19px;height:19px;object-fit:contain}
-#map-btr{position:relative}
-#map-btr[data-active=true][aria-expanded=false]:after{content:"";position:absolute;top:1px;right:1px;width:6px;height:6px;border-radius:50%;background:#d4af6a;box-shadow:0 0 0 1px #151718}
+#map-btr[data-active=true]{color:#f0d398;border-color:var(--lit);background:#d4af6a21}
 .viewport :is(.mapDock,#map-guide,.qa-box){position:absolute;right:16px;top:var(--panelTop);max-height:calc(100% - var(--panelTop) - 72px);z-index:9}
 .viewport #map-guide{width:min(260px,calc(100% - 32px));overflow:auto;padding:9px 13px 12px;font:13px system-ui}
 .mapDock{width:min(336px,calc(100% - 32px))}
@@ -46,7 +45,10 @@
 .mapDock .trailtools{margin:0}
 .mapDock .trailtools>span:first-child{margin-right:auto}
 #filter-panel .exitOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-#exit-transit{--faction:#B8C4D0}
+#exit-transit{--faction:#f08a7b}
+#exit-transit[aria-pressed=true]{background:rgba(214,62,42,.14);border-color:rgba(214,62,42,.55);color:var(--faction)}
+#exit-unknown[aria-pressed=true]{border-color:#aaa99e;color:#e0dfd6}
+#filter-panel :is(#exit-transit,#exit-unknown):hover{border-color:var(--faction)}
 #filter-panel .exitOptions button{padding-inline:3px;gap:3px;font-size:11px}
 #filter-panel .exitOptions .legendIcon{width:16px;height:17px}
 #filter-panel .lootOptions button{min-width:0;padding-inline:5px;gap:4px;white-space:normal;font-size:12px}
@@ -79,6 +81,7 @@
 .viewport #north span{padding:0;align-content:center}
 .guideRow>span:last-child small{margin-top:2px}
 #filter-panel .poi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#filter-panel .poi button:only-child{grid-column:1/-1}
 #filter-panel .poi button{min-width:0;width:100%;padding-inline:3px;gap:3px;white-space:nowrap}
 #filter-panel .poi .legendIcon{width:16px;height:17px}
 #filter-panel #seasonal-docs .lootOptions{grid-template-columns:repeat(2,minmax(0,1fr))}

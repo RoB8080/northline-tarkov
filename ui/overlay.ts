@@ -152,7 +152,18 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  function draw({sx,sy,w,h,anchor:a,group:g}:Hit){
   const type=a?.type||g!.group,pin=type==='highlight',site=type==='site'
   const exit=type==='seasonal'?documentTile(a?.icon):type==='transit'?mapSprite('transit'):a?.badge&&mapSprite(a.badge)
-  if(exit){ctx.drawImage(exit,sx-15,sy-15,30,30);return}
+  if(exit){
+   ctx.drawImage(exit,sx-15,sy-15,30,30)
+   if(a?.type==='seasonal'&&a.matched&&a.matched>1){
+    ctx.save()
+    ctx.fillStyle='#101214'
+    ctx.beginPath();ctx.roundRect(sx,sy+4,16,12,3);ctx.fill()
+    ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
+    ctx.fillStyle='#f2d299';ctx.fillText('+'+(a.matched-1),sx+8,sy+10)
+    ctx.restore()
+   }
+   return
+  }
   const tile=g?mapSprite(g.pinned?'pinned':g.needed?'needs':g.group):type==='lock'?mapSprite(type):null
   if(tile&&(!g||g.count===1)){
    if(g?.pinned){ctx.save();ctx.shadowColor='#68ffce';ctx.shadowBlur=7}

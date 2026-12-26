@@ -22,7 +22,7 @@ import {LegendIcon} from './LegendIcon'
 import {LootFilters,useLoot} from './LootFilters'
 import {useState,useEffect,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Map as MapIcon,Settings,UserRound,NotebookTabs,ChevronDown,RadarIcon,Layers3,Search,ScanLine,RefreshCw,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
+import {Map as MapIcon,Settings,UserRound,NotebookTabs,ChevronDown,RadarIcon,Truck,Layers3,Search,ScanLine,RefreshCw,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {Switch} from '@base-ui/react/switch'
 import {Tasks} from './Tasks'
@@ -214,7 +214,7 @@ function DocumentFilters({points,pois,toggle}:{points:NonNullable<Bundle['season
  const en=useLocale()==='en'
  const kinds=useMemo(()=>documentKinds(points),[points])
  useDocumentIcons(kinds.map(i=>i.id))
- const short:Record<string,string>={'Blueprints and technical documentation':'Blueprints','PMC personnel files':'PMC files','Project documentation':'Project docs','Financial documents':'Financial docs','User documentation':'User docs','Medical documents':'Medical docs','Technical documentation':'Tech docs','Test documentation':'Test docs','蓝图与技术文档':'蓝图文档','PMC 个人档案':'PMC 档案'}
+ const short:Record<string,string>={'Blueprints and technical documentation':'Blueprints','PMC personnel files':'PMC files','Project documentation':'Project docs','Financial documents':'Financial docs','User documentation':'User docs','Medical documents':'Medical docs','Technical documentation':'Tech docs','Test documentation':'Test docs'}
  return <div className="layerGroup lootFilter" id="seasonal-docs">
   <h3>{en?'Seasonal docs':'赛季文件'} <small>{kinds.filter(i=>pois.includes(docKey(i.id))).length} / {kinds.length}</small></h3>
   <div className="lootOptions">{kinds.map(i=>{
@@ -312,7 +312,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  <div className="tool" role="group" aria-label={english?'Map tools':'地图工具'}>
  <Button id="dock" title={uiText("图层筛选")+'  ]'} aria-expanded={layers} onClick={()=>togglePanel('layers')}><Layers3/></Button>
  <Button id="map-radar" title={english?'Minimap / Trail':'小地图 / 历史足迹'} aria-expanded={panel==='radar'} onClick={()=>togglePanel('radar')}><RadarIcon/></Button>
- {network&&<Button id="map-btr" aria-label={english?'BTR routes':'BTR 线路'} title={english?'BTR routes  [':'BTR 线路  ['} data-active={!!btr.layer?.roads.length} aria-expanded={btrOpen} onClick={()=>togglePanel('btr')}><LegendIcon name="btr"/></Button>}
+ {network&&<Button id="map-btr" aria-label={english?'BTR routes':'BTR 线路'} title={english?'BTR routes  [':'BTR 线路  ['} data-active={!!btr.layer?.roads.length} aria-expanded={btrOpen} onClick={()=>togglePanel('btr')}><Truck/></Button>}
  <span className="toolRule"/>
  <Button title={uiText("显示全图")} onClick={()=>{focusPin(undefined);update({...home,mode:'D',floor:0,exterior:performance.now()})}}><ScanLine/></Button>
  <Button title={uiText("回到玩家")} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,mode:'D',floor:0,exterior:performance.now(),range:Math.min(80,view.range)})}><LocateFixed/></Button>

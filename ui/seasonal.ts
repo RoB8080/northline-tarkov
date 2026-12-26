@@ -51,12 +51,16 @@ export function ordinaryLoot(points:LootPoint[]){
  return result
 }
 export const docKey=(id:string)=>'doc:'+id
+function documentName(zh:string){
+ const name=zh.replace(/（第[一二]赛季）$/,'')
+ return name==='蓝图与技术文档'?'蓝图':name==='PMC 个人档案'?'PMC 档案':name
+}
 export function documentKinds(points:Seasonal[]){
  const kinds=new Map<string,{id:string;zh:string;en:string;count:number}>()
  for(const point of points)for(const item of point.items){
   const found=kinds.get(item.itemId)
   if(found)found.count++
-  else kinds.set(item.itemId,{id:item.itemId,zh:item.name.replace(/（第[一二]赛季）$/,''),en:item.en.replace(/ \(Season \d+\)$/,''),count:1})
+  else kinds.set(item.itemId,{id:item.itemId,zh:documentName(item.name),en:item.en.replace(/ \(Season \d+\)$/,''),count:1})
  }
  return Array.from(kinds.values()).sort((a,b)=>b.count-a.count||a.id.localeCompare(b.id))
 }
@@ -74,5 +78,5 @@ export function seasonalTitle(p:Seasonal,en:boolean){
  const historical='referenceOnly' in p&&p.referenceOnly
  const heading=en?'Season '+season:(season===1?'第一赛季':'第二赛季')
  const status=historical?(en?'Historical location':'历史记录'):(en?'Possible spawn':'候选刷点')
- return [heading+'  '+status+'  '+p.floor_label,...p.items.map(i=>en?i.en.replace(/ \(Season \d+\)$/,''):i.name.replace(/（第[一二]赛季）$/,''))].join('\n')
+ return [heading+'  '+status+'  '+p.floor_label,...p.items.map(i=>en?i.en.replace(/ \(Season \d+\)$/,''):documentName(i.name))].join('\n')
 }
