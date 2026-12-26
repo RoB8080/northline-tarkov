@@ -322,7 +322,14 @@ export function MapCanvas(props:Props){
   if(!h)return
   const content=describe(h,props.required).split('\n').map(line=>uiText(line)).join('\n')
   box.classList.toggle('exitTip',!!h.anchor?.badge)
-  if(h.anchor?.badge){
+  const docs=h.anchor?.type==='seasonal'
+  box.classList.toggle('docsTip',docs)
+  if(docs){
+   const [title,...items]=content.split('\n')
+   const heading=document.createElement('strong')
+   heading.textContent=title
+   box.replaceChildren(heading,items.join('\n'))
+  }else if(h.anchor?.badge){
    const lines=content.split('\n')
    box.replaceChildren(...lines.map((line,index)=>{
     const el=document.createElement(index%2?'span':'strong')

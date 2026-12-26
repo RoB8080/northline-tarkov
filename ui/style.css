@@ -135,6 +135,8 @@ section{padding-block:15px}
 #exit-scav{--faction:#ffa362}
 #exit-shared{--faction:#69d7ef;flex:1.24}
 
+.lootTip.docsTip{background:rgba(16,18,20,.94);backdrop-filter:blur(8px)}
+.lootTip.docsTip strong{display:block;padding-bottom:5px;margin-bottom:5px;border-bottom:1px solid rgba(255,255,255,.08);color:#f5d58d}
 .lootTip.exitTip{border-left:1px solid #887857;background:#111310fa;min-width:162px}
 .exitTip strong,.exitTip span{display:block}
 .exitTip strong{font-size:13px;color:#69d7ef}

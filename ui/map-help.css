@@ -78,6 +78,9 @@
 .viewport #north{padding:0;display:inline-flex;align-items:center;justify-content:center}
 .viewport #north span{padding:0;align-content:center}
 .guideRow>span:last-child small{margin-top:2px}
-#filter-panel .poi button{flex:0 0 auto;width:auto;min-width:102px}
+#filter-panel .poi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#filter-panel .poi button{min-width:0;width:100%;padding-inline:3px;gap:3px;white-space:nowrap}
+#filter-panel .poi .legendIcon{width:16px;height:17px}
+html[lang=en] #filter-panel .poi button{font-size:11px}
 #radar-panel .radarOptions>div>select,#radar-panel .radarOptions>div>span{width:180px;max-width:100%;flex:none}
 #radar-panel .radarOptions>div>span button{flex:1;padding-inline:3px}
