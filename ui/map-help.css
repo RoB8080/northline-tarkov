@@ -46,7 +46,7 @@
 .mapDock .trailtools{margin:0}
 .mapDock .trailtools>span:first-child{margin-right:auto}
 #filter-panel .exitOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-#exit-transit{--faction:#bba3ff}
+#exit-transit{--faction:#B8C4D0}
 #filter-panel .exitOptions button{padding-inline:3px;gap:3px;font-size:11px}
 #filter-panel .exitOptions .legendIcon{width:16px;height:17px}
 #filter-panel .lootOptions button{min-width:0;padding-inline:5px;gap:4px;white-space:normal;font-size:12px}

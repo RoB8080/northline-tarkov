@@ -206,6 +206,11 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
       ribbon(rings,y+.045,.35,'#83adb2',f,bid)
       return 'passage'
     }
+    if(item.triangles&&(k==='deck'||k==='incline'||k==='pool')){
+      const rgb=color(k==='pool'?'#204654':f<0?'#5c564e':f===1?'#736e62':'#858477')
+      for(const tri of item.triangles)for(const [x,h,z] of tri)put([x,z],h,rgb,f,bid)
+      return k==='incline'?'stair-parts':k
+    }
     if(k==='cover'&&item.triangles){
       const cap=color(wallTop),side=color(wallSide)
       for(const tri of item.triangles){

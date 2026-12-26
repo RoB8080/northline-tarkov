@@ -35,7 +35,7 @@ export function timerValues(value:string){
 const alias:Record<string,string>={city:'streets-of-tarkov',rezerv_base:'reserve',shopping_mall:'interchange',
  factory_day:'factory',factory_event:'factory',factory_night:'night-factory',bigmap:'customs',
  laboratory:'the-lab',laboratory_event:'the-lab',laboratory_dark:'the-lab-dark',sandbox:'ground-zero',
- sandbox_high:'ground-zero-21',sandbox_start:'ground-zero-tutorial',labyrinth:'the-labyrinth'}
+ sandbox_high:'ground-zero-21',sandbox_start:'ground-zero-tutorial',labyrinth:'the-labyrinth',end_of_line:'end-of-the-line'}
 export function pairRaid(rows:ClockRow[],minutes:Durations,now:number,game:"PvE"|"PvP"="PvE"):Sample|null{
  let matchesMode=false,scene='',sceneAt=0,start=0,previous=0,profile=0,list=0
  const timers:{at:number;value:string}[]=[]

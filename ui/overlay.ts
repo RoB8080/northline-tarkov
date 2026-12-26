@@ -94,6 +94,16 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    if(dy&&(a.badge||a.station||a.type==='transit')){
     leaders.push([sx,sy,sy+dy])
    }
+   // Keep surveyed pins in place. A neutral leader identifies a road snap,
+   // never a drivable extension of the dotted patrol route.
+   if(a.station&&btr){
+    const leg=btr.roads.find(l=>l.from===a.station||l.to===a.station)
+    const node=leg&&(leg.from===a.station?leg.path[0]:leg.path.at(-1))
+    if(node&&Math.hypot(node[0]-a.x,node[1]-a.z)>3){
+     const [u,v]=project(node[0],engine.surfaceY(1,node[0],node[1])+.28,node[1])
+     if(Number.isFinite(u+v))leaders.push([sx,sy,v,u])
+    }
+   }
    hits.push({sx,sy:sy+dy,w,h,anchor:a});break
   }
  }
@@ -177,8 +187,9 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   const interactive=fixed.slice()
   ctx.clearRect(0,0,width,height)
   ctx.strokeStyle='#dfdcc9ad'
-  for(const [x,y,end] of leaders){
-   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,end);ctx.stroke()
+  for(const [x,y,end,u] of leaders){
+   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u??x,end);ctx.stroke()
+   if(u!=null){ctx.beginPath();ctx.arc(u,end,3,0,2*Math.PI);ctx.stroke()}
   }
   for(const {chip,x,y,opacity,scale,ghost} of poses){
    const fade=(chip.alpha??1)*opacity

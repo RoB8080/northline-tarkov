@@ -9,9 +9,9 @@ const levels=[-2,-1,1,2].map((ordinal,i)=>({ordinal,label:String(ordinal),floor_
 const meta={buildings:[{building_id:'wing',levels}],surfaces:[{id:'roof',building_id:'wing',bottom_y:6,top_y:7,is_cap:true,footprint}]}
 const sites=sitesOf({features:[]},meta),site=sites[0]
 const point=(x,range=80)=>({x,z:5,range})
-test('13 compiled entrances each expose independently surveyed rooms',()=>{
+test('14 compiled entrances each expose independently surveyed rooms',()=>{
  const maps=read('manifest').maps
- assert.equal(maps.length,13)
+ assert.equal(maps.length,14)
  for(const {key} of maps){
   const b=sitesOf(read(key).data)
   assert.ok(b.length,key)
@@ -207,5 +207,20 @@ test('underground-only focus stays on surface until explicit descent',()=>{
   s.choose(-1);s.step(1);assert.equal(s.cuts.size,0)
   s.follow({...point(5),y:1});assert.equal(s.cuts.size,0)
   s.follow({...point(5),y:-2});assert.equal(s.cuts.get(b.id),-1)
+ }
+})
+
+test('indoor collision pack uses two independent stacks, no terrain or duplicate slabs',()=>{
+ const {data,triggers,pois}=read('end-of-the-line')
+ const sites=sitesOf(data)
+ assert.deepEqual(sites.map(s=>s.levels.length),[7,13])
+ assert.equal(data.terrain.groundVertices,0)
+ assert.equal(data.features.filter(f=>f.kind==='floor'&&!f.navOnly).length,0)
+ for(const [kind,n] of Object.entries({cover:20,incline:317,pool:4,deck:20}))assert.equal(data.features.filter(f=>f.kind===kind).length,n)
+ assert.equal(triggers.length,31);assert.equal(pois.length,2)
+ const s=new Slicer(sites)
+ for(const site of sites){
+  s.lock(site)
+  for(const level of site.levels){s.choose(level.ordinal);assert.equal(s.cuts.get(site.id),level.ordinal)}
  }
 })

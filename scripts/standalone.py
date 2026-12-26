@@ -64,8 +64,8 @@ def extra_runs(svg,x,z,site,y):
                 stairSource='collider',stairId=group.get('data-stair-id'),parts=parts,rings=parts[0]['paths'][0])
 
 def build(name,layer,d2=None):
-    if name not in MAPS:raise ValueError('Unsupported standalone map')
-    code='streets' if name=='streets-of-tarkov' else name.replace('-','_')
+    if name!='end-of-the-line' and name not in MAPS:raise ValueError('Unsupported standalone map')
+    code='end_of_line' if name=='end-of-the-line' else 'streets' if name=='streets-of-tarkov' else name.replace('-','_')
     base=Path('.local/map-packs')/name
     if not (base/'active').exists():base=base.with_name(code)
     key=(base/'active').read_text().strip()
@@ -84,6 +84,9 @@ def build(name,layer,d2=None):
         elif a['role'] in paths: raise ValueError('Duplicate map role')
         else: paths[a['role']]=file
     def get(role):return json.loads(paths[role].read_bytes())
+    if code=='end_of_line':
+        from indoor_pack import build as indoor
+        return indoor(get,floors)
     buildings=get('building_metadata')
     dem=get('dem')
     for role in ['heights','holes']:
@@ -285,12 +288,25 @@ def build(name,layer,d2=None):
     meta=dict(bounds=[[dem['maxX'],dem['minZ']],[dem['minX'],dem['maxZ']]],coordinateRotation=180,
               layers=[dict(name=a['name'],extents=a.get('extents',[])) for a in layer['layers']],labels=labels,author='Northline')
     compile_map(root,code,pack)
+    if name in ('woods','streets-of-tarkov'):
+        # Inflate the actual wet area by more than half a diagonal grid step.
+        from shapely import union_all
+        def planar(tris):
+            return union_all([Polygon([(x,z) for x,y,z in tri]) for tri in tris]).buffer(0)
+        wet=planar(t for _,tris in pack['water'] for t in tris)
+        decks=planar(t for b in pack['surfaces'] if b['kind']=='bridge' for t in b['slopes_xyz'])
+        mask=wet.difference(decks).buffer(.85).simplify(.03)
+        meta['btrWet']=[[list(r.coords) for r in [p.exterior,*p.interiors]] for p in getattr(mask,'geoms',[mask])]
     return dict(features=fs,meta=meta,viewbox=[0,0,dem['cols']*2,dem['rows']*2])
 
 if __name__=='__main__':
     # Rebuild from the imported pack plus the existing public POI packet.
     import sys
     name=sys.argv[1] if len(sys.argv)>1 else 'reserve'
+    if name=='end-of-the-line':
+        plan=build(name,{'layers':[]})
+        Path('.local/'+name+'.geo.json').write_text(json.dumps(plan,separators=(',',':')),encoding='utf8')
+        sys.exit(0)
     if name not in MAPS: raise ValueError('Unsupported map')
     packet=json.loads(Path(f'maps/{name}.json').read_bytes())
     d2=next((e for group in packet['pois'] for e in group.get('exits',[]) if e['name']=='EXFIL_Bunker_D2'),None)

@@ -21,7 +21,7 @@ export const profiles:Record<string,Profile>={
   approx:[[105,-932],[74,-608],[-157,-746],[-87,-251],[1,-185],[11,118],[-4,300],[-257,430]]}
 }
 
-function roadway(world:World){
+function roadway(world:World,wet:Vec[][][],stops:Station[]){
  const grid=new Grid(box(world.bounds),1,1,0,0)
  const {cost,w}=grid
  for(const f of world.features){
@@ -35,15 +35,61 @@ function roadway(world:World){
  for(let pass=1;pass<=5;pass++){
   for(let i=w;i<cost.length-w;i++)if(distance[i]===pass&&distance[i-1]>=pass&&distance[i+1]>=pass&&distance[i-w]>=pass&&distance[i+w]>=pass)distance[i]++
  }
- for(let i=0;i<cost.length;i++)if(cost[i])cost[i]=7-distance[i]
- if(world.key==='woods'&&world.author==='Northline'){
-  // Gaps in mapped roads: allow costly overland connectors, never cross a lake.
-  const passable=new Grid(box(world.bounds),1,1,0,0)
-  for(const f of world.features)if(f.kind==='land')passable.fill(f.rings,1)
-  for(const f of world.features)if(['water','danger','danger_small','extent'].includes(f.kind))passable.fill(f.rings,0)
-  for(let k=0;k<cost.length;k++)if(!cost[k]&&passable.cost[k])cost[k]=95
- }
+ for(let i=0;i<cost.length;i++)if(cost[i])cost[i]=Math.min(20,(7-distance[i])**2)
+ const blocked=new Grid(box(world.bounds),1,1,0,0)
+ for(const polygon of wet)blocked.fill(polygon,1)
+ function seal(){for(let i=0;i<cost.length;i++)if(blocked.cost[i])cost[i]=0}
+ seal()
+ // Prefer the medial ridge. Once a spine is established, attract subsequent
+ // legs to its exact nodes instead of independently rounding parallel paths.
+ const spine=new Uint8Array(cost.length)
  const dirs=[1,-1,w,-w,w+1,w-1,-w+1,-w-1]
+ // Keep the connected public road network; isolated paving islands cannot
+ // serve as access nodes. Thin it symmetrically without severing junctions.
+ if(!profiles[world.key].approx){
+  // Close sub-cell cracks at polygon joins before constructing the medial graph.
+  widen(1)
+  seal()
+  const component=new Int32Array(cost.length)
+  let biggest=0,size=0
+  for(let seed=0;seed<cost.length;seed++)if(cost[seed]&&!component[seed]){
+   const q=[seed];component[seed]=seed+1
+   for(let head=0;head<q.length;head++)for(const step of dirs){
+    const i=q[head]+step
+    if(cost[i]&&!component[i]){component[i]=seed+1;q.push(i)}
+   }
+   if(q.length>size){biggest=seed+1;size=q.length}
+  }
+  const cells:number[]=[]
+  for(let i=0;i<cost.length;i++){
+   if(component[i]!==biggest)cost[i]=0
+   else cells.push(i)
+  }
+  const terminals=new Set(stops.filter(s=>s.name.includes('/p')).map(s=>grid.nearest([s.x,s.z],80)))
+  const around=[-w,1-w,1,w+1,w,w-1,-1,-w-1]
+  // Zhang-Suen two-pass thinning, retaining line endpoints and branch points.
+  let removed=true
+  while(removed){
+   removed=false
+   for(const reverse of [false,true]){
+    const erase:number[]=[]
+    for(const k of cells)if(cost[k]&&!terminals.has(k)){
+     let n=0,rises=0,prev=cost[k-w-1]
+     for(const offset of around){
+      const next=cost[k+offset]
+      if(next){n++;if(!prev)rises++}
+      prev=next
+     }
+     if(n<2||n>6||rises!==1)continue
+     const a=cost[k-w],b=cost[k+1],c=cost[k+w],d=cost[k-1]
+     if(reverse?(a&&d&&(b||c)):(b&&c&&(a||d)))continue
+     erase.push(k)
+    }
+    for(const k of erase)cost[k]=0
+    if(erase.length)removed=true
+   }
+  }
+ }
  const prev=new Int32Array(cost.length),best=new Float64Array(cost.length)
  function connect(a:number,b:number){
   const heap=new Heap()
@@ -55,7 +101,8 @@ function roadway(world:World){
    for(let j=0;j<8;j++){
     const n=k+dirs[j]
     if(!cost[n]||Math.abs(k%w-n%w)>1)continue
-    const d=g+(j<4?1:Math.SQRT2)*cost[n]
+    const weight=(i:number)=>spine[i]?cost[i]*.53:cost[i]
+    const d=g+(j<4?1:Math.SQRT2)*(weight(n)+weight(k))*.5
     if(d>=best[n])continue
     best[n]=d;prev[n]=k;heap.push(n,d,d)
    }
@@ -64,7 +111,8 @@ function roadway(world:World){
   const path=[b]
   while(path.at(-1)!==a)path.push(prev[path.at(-1)!])
   path.reverse()
-  return path.filter((_,i)=>i%4===0||i===path.length-1).map(i=>grid.pos(i).slice(0,2))
+  for(const k of path)spine[k]=1
+  return path.map(i=>grid.pos(i).slice(0,2))
  }
  function widen(radius:number){
   const original=cost.slice()
@@ -75,29 +123,29 @@ function roadway(world:World){
    }
   }
  }
- return {grid,connect,widen}
+ return {grid,connect,widen,seal}
 }
-export function compileBtr(world:World,raw:Station[]=[]):BtrData|undefined{
+export function compileBtr(world:World,raw:Station[]=[],wet:Vec[][][]=world.features.filter(f=>f.kind==="water").map(f=>f.rings)):BtrData|undefined{
  const config=profiles[world.key]
  if(!config)return
- const {grid,connect,widen}=roadway(world)
+ const {grid,connect,widen,seal}=roadway(world,config.approx?[]:wet,raw)
  const stops=config.names.map((name,i)=>{
   const id=i+1
   const source=raw.find(p=>p.name.endsWith('/p'+id+'/Name'))
   const estimate=config.approx?.[i]
   if(!source&&!estimate)throw Error('Missing BTR stop '+world.key+' '+id)
   const [x,z]=source?[source.x,source.z]:estimate!
-  const k=grid.nearest([x,z],source?16:80)
+  const k=grid.nearest([x,z],80)
   const [rx,rz]=grid.pos(k)
   return {id,name,x:source?.x??rx,z:source?.z??rz,y:source?.y??null,source:source?.name??null}
  })
- const nodes=stops.map(s=>grid.nearest([s.x,s.z],16))
- widen(3)
+ const nodes=stops.map(s=>grid.nearest([s.x,s.z],80))
+ if(config.approx)widen(3)
+ seal()
  const legs:Record<string,Leg>={}
  const road=roadCache((from,to)=>{
   const path=connect(nodes[from-1],nodes[to-1])
-  path[0]=[stops[from-1].x,stops[from-1].z]
-  path[path.length-1]=[stops[to-1].x,stops[to-1].z]
+  // Stop metadata is surveyed separately. Do not append off-road chords.
   let length=0
   for(let k=0;k<path.length;k++){
    if(k)length+=Math.hypot(path[k][0]-path[k-1][0],path[k][1]-path[k-1][1])

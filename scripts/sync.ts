@@ -12,7 +12,7 @@ import type {Goal,World,Task,Position,Feature,Vec,NavConfig,MapEntry,Log} from '
 interface Region extends LootSource{btrStops?:Station[];normalizedName:string;id:string;scenePath:string;spawns:{sides:string[];categories:string[];position:Position}[];extracts:ExitRecord[];locks:{key:string;position:Position}[]}
 type Zone={map:string;positions?:Position[];position?:Position}
 interface Catalog{itemNames:Record<string,string>;tasks:{id:string;wikiLink?:string;factionName:Task['factionName'];name:string;trader:string;minPlayerLevel:number;traderRequirements?:{requirementType:'level'|'reputation';value:number;compareMethod:string;trader:string}[];experience:number;taskRequirements:{task:string;status:string[]}[];map?:string;neededKeys?:{map:string;keys:string[]}[];objectives:{id:string;type:string;count?:number;items?:string[];questItem?:string;foundInRaid?:boolean;optional?:boolean;targetNames?:string[];requiredKeys?:(string|string[])[];zones?:Zone[];possibleLocations?:Zone[];maps?:string[]}[]}[]}
-type Input={features:Feature[];viewbox:Vec;meta:{raster?:World['raster'];layers:{name:string;extents?:{bounds:[Vec,Vec,string][];height:Vec}[]}[];bounds:Vec[];svgBounds?:Vec[];labels:World['labels'];coordinateRotation:number;author:string}}
+type Input={features:Feature[];viewbox:Vec;meta:{btrWet?:Vec[][][];raster?:World['raster'];layers:{name:string;extents?:{bounds:[Vec,Vec,string][];height:Vec}[]}[];bounds:Vec[];svgBounds?:Vec[];labels:World['labels'];coordinateRotation:number;author:string}}
 type Override=Partial<NavConfig>&{spawn?:number}
 
 import {network} from '../ui/grid.ts'
@@ -128,7 +128,7 @@ export function compile(key:string,input:Input,world:Region,cat:Catalog,points:A
  const geo3=geometry(features)
  const mesh=Buffer.concat(['position','tint','info'].map(k=>Buffer.from(geo3.getAttribute(k).array.buffer)))
  geo3.dispose()
- return {mesh,bundle:{data:{...data,terrain:geo3.userData.terrain},cfg,marks,pois,btr:compileBtr(data,world.btrStops),spawn:{...spawn.position,floor:key==='the-lab'||key.endsWith('factory')?geo.elevation(spawn.position):1,yaw:Math.PI}},
+ return {mesh,bundle:{data:{...data,terrain:geo3.userData.terrain},cfg,marks,pois,btr:compileBtr(data,world.btrStops,meta.btrWet),spawn:{...spawn.position,floor:key==='the-lab'||key.endsWith('factory')?geo.elevation(spawn.position):1,yaw:Math.PI}},
   entry:{key,name:titles[key]||key,scene:world.scenePath.split('/').at(-1)!.toLowerCase(),features:features.length,stairs:graph.stairLinks.length,points:marks.length,nodes:graph.total,vertexCount:mesh.length/32}}
 }
 export function inheritGroundFactions(records:ExitRecord[],base:ExitRecord[]){
@@ -139,10 +139,36 @@ export function inheritGroundFactions(records:ExitRecord[],base:ExitRecord[]){
   return matches.length===1?{...e,faction:matches[0].faction}:e
  })
 }
+function indoor(key:string){
+ const src=read<Input & {sections:NonNullable<World['sections']>;triggers:{kind:string;name:string;ordinal:number;center_xyz:Vec;enabled:boolean;trigger:boolean;scope?:string}[]}>('.local/'+key+'.geo.json')
+ const {features,sections,triggers}=src
+ const data:World={key,author:'Northline',features,sections,labels:src.meta.labels,bounds:src.meta.bounds,heights:[]}
+ const g=geometry(features)
+ data.terrain=g.userData.terrain
+ const mesh=Buffer.concat(['position','tint','info'].map(k=>Buffer.from(g.getAttribute(k).array.buffer)))
+ g.dispose()
+ const [x,z,u,v]=box(data.bounds)
+ const cfg:NavConfig={frame:[Math.floor(x),Math.floor(z),Math.ceil(u),Math.ceil(v)],scale:1,generic:true,links:[],fords:[],portals:[],stairs:[],landings:[]}
+ const pois=triggers.filter(t=>t.kind==='exit'&&t.enabled&&t.trigger&&t.scope!=='non_trigger').map(t=>{
+  const [x,y,z]=t.center_xyz,position={x,y,z,floor:t.ordinal}
+  return {...position,type:'extract',name:t.name,exits:[{position,id:t.name,name:t.name,label:t.name==='eol_water_exit'?'Water exit':'Secret exit',switch:false,switches:[],outline:[],coop:false}]}
+ })
+ const lootCounts=Object.fromEntries(['safe','jacket','computer','weapon','medical','tools','cache','drawer','bags','other','loose'].map(k=>[k,0]))
+ const packet={data,cfg,pois,marks:[],triggers,lootCounts,spawn:{x:(x+u)/2,z:(z+v)/2,y:5.32,floor:1,yaw:Math.PI}}
+ const manifest=read<{maps:MapEntry[]}>('maps/manifest.json')
+ const entry={key,name:'终点站',scene:'end_of_line_preset.bundle',features:features.length,stairs:features.filter(f=>f.kind==='incline').length,points:0,nodes:0,vertexCount:mesh.length/32}
+ manifest.maps=manifest.maps.filter(m=>m.key!==key).concat(entry)
+ save('maps/'+key+'.bin',mesh)
+ save('maps/'+key+'.json',packet)
+ save('maps/'+key+'.loot.json',{key,points:[],counts:lootCounts})
+ save('maps/manifest.json',manifest)
+ console.log(entry)
+}
 function packOnly(name='reserve'){
- if(!['reserve','customs','woods','shoreline','interchange','ground-zero','lighthouse','streets-of-tarkov'].includes(name))throw Error('Unknown standalone map')
+ if(!['end-of-the-line','reserve','customs','woods','shoreline','interchange','ground-zero','lighthouse','streets-of-tarkov'].includes(name))throw Error('Unknown standalone map')
  const job=spawnSync(process.env.PYTHON||'python',['-B','scripts/standalone.py',name,'--stage-relief'],{stdio:'inherit',windowsHide:true})
  if(job.error||job.status)throw job.error||Error('Standalone adapter failed')
+ if(name==='end-of-the-line')return indoor(name)
  const input=read<Input>(`.local/${name}.geo.json`)
  const relief=readFileSync('.local/'+name+'.relief.bin')
  const manifest=read<{maps:MapEntry[]}>('maps/manifest.json')
@@ -166,7 +192,7 @@ function packOnly(name='reserve'){
  }
  if(['woods','lighthouse','streets-of-tarkov'].includes(name)){
    const w=packet as typeof packet & {btr:NonNullable<ReturnType<typeof compileBtr>>}
-   w.btr=compileBtr(data,w.btr.stops.filter(s=>s.source).map(s=>({x:s.x,y:s.y!,z:s.z,name:s.source!})))!
+   w.btr=compileBtr(data,w.btr.stops.filter(s=>s.source).map(s=>({x:s.x,y:s.y!,z:s.z,name:s.source!})),input.meta.btrWet)!
  }
  const [x,z,u,v]=box(data.bounds)
  packet.cfg.frame=[Math.floor(x)-4,Math.floor(z)-4,Math.ceil(u)+4,Math.ceil(v)+4]

@@ -5,7 +5,7 @@ from xml.etree import ElementTree as ET
 
 MAX=64<<20
 ROLES={key:'.json' for key in ('ground','structures','walls','zones','labels','dem',
-    'native_openings','rock_metadata','building_metadata','prop_metadata','boundary_clip','underground','surfaces','street_mesh','water','building_sections')}
+    'native_openings','rock_metadata','building_metadata','prop_metadata','boundary_clip','underground','surfaces','street_mesh','water','building_sections','triggers')}
 ROLES.update({key:'.bin.gz' for key in ('heights','holes','rock_mesh','prop_mesh')})
 ROLES.update(floor_svg='.svg',underground_svg='.svg',binary='.bin')
 def check(ok,why):
@@ -50,12 +50,16 @@ def validate_water(key,data):
         for tri in body['triangles_xyz']:
             check(len(tri)==3 and all(len(p)==3 and all(type(v) in (int,float) and math.isfinite(v) and abs(v)<5000 for v in p)
                   and body['min_y_m']-.001<=p[1]<=body['max_y_m']+.001 and any(p) for p in tri),'water XYZ')
-            check(max(math.dist(p,tri[j-1]) for j,p in enumerate(tri))<={'customs':46,'woods':248,'shoreline':134,'lighthouse':235,'streets':53}[key],'water edge')
+            check(max(math.dist(p,tri[j-1]) for j,p in enumerate(tri))<={'customs':46,'woods':248,'shoreline':134,'lighthouse':235,'streets':53,'end_of_line':256}[key],'water edge')
 def validate_pack(m,files):
     key=m['map_id']
     counts={'reserve':28,'customs':37,'woods':74,'shoreline':31,'interchange':5,'ground_zero':4,'lighthouse':44,'streets':46}
     v2=m.get('building_sections_version')==2
     if v2:counts.update(woods=96,lighthouse=126,customs=95,ground_zero=17,shoreline=120,streets=201,reserve=51,interchange=72)
+    indoor=key=='end_of_line'
+    if indoor:
+        check(v2 and m.get('profile')=='indoor_collision_v1' and m.get('draw_terrain') is False,'indoor contract')
+        counts[key]=20
     if key not in counts:
         check(not any(a['role'] in ('water','street_mesh') for a in m['files']),'street mesh map')
         return
@@ -69,6 +73,11 @@ def validate_pack(m,files):
     for role,prefix in [('prop',key+'_props_lowpoly'),('rock','rocks/'+key+'_rocks_lowpoly')]:
         paths[prefix+'.json']=role+'_metadata'
         paths[prefix+'.bin.gz']=role+'_mesh'
+    if indoor:
+        paths={key+'_'+r+'.json':r for r in ('ground','structures','walls','zones','labels','boundary_clip','triggers','street_mesh')}
+        paths['terrain/end_of_line_terrain_dem.json']='dem'
+        paths['buildings/end_of_line_buildings.json']='building_metadata'
+        check(json.loads(files['terrain/end_of_line_terrain_dem.json'])['native_terrain'] is False,'native terrain')
     if key=='reserve':
         for n in ('aa','b1','d2','south'):paths['reserve_'+n+'.svg']='underground_svg'
     if key!='reserve' or v2:paths[key+'_surfaces.json']='surfaces'
@@ -81,7 +90,7 @@ def validate_pack(m,files):
         for group in street['surfaces']:
             for tri in group['triangles_xyz']:
                 check(len(tri)==3 and all(len(p)==3 and all(map(math.isfinite,p)) and p[1]!=-15.5 and any(p) for p in tri),'street XYZ')
-    if key in ('customs','woods','shoreline','streets','lighthouse'):
+    if indoor or key in ('customs','woods','shoreline','streets','lighthouse'):
         fn=key+'_water.json'
         paths[fn]='water'
         check(fn in files,'missing water')
@@ -129,6 +138,9 @@ def validate_pack(m,files):
         check(path==row['path'],'floor name')
         paths[path]='floor_svg'
     check(paths=={a['path']:a['role'] for a in m['files']},'map path contract')
+    if indoor:
+        check(len(seen)==len(surfaces),'indoor cover references')
+        return
     if v2:
         basement={l['sheet'] for b in sections['buildings'] for l in b['levels'] if l['ordinal']<0}
         underground=json.loads(files[key+'_underground.json'])
@@ -182,6 +194,7 @@ def install(source,base):
         for row in m['files']:
             name=safe(row['path'])
             role=row.get('role')
+            check(role!='triggers' or key=='end_of_line','trigger profile')
             check(role in ROLES and name.endswith(ROLES[role]),'role extension mismatch')
             check(role in ('floor_svg','underground_svg','binary') or role not in roles,'duplicate role')
             roles.add(role)

@@ -1,3 +1,4 @@
+import {uniqueEdges} from './btr'
 import {planeTarget,settleY} from './camera-plane.ts'
 import {pixelRatio} from './performance.ts'
 import {cutRegion} from './sections.ts'
@@ -272,7 +273,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     }
   }
   const grid=new T.GridHelper(2400,120,0x453f33,0x262621)
-  grid.position.y=relief?Math.min(-24,relief.m.minY-10):-4.4
+  grid.position.y=data.sections?Math.min(...sites.flatMap(b=>b.levels.map(l=>l.floor_y)))-10:relief?Math.min(-24,relief.m.minY-10):-4.4
   scene.add(grid)
   const group=new T.Group()
   group.renderOrder=8;scene.add(group)
@@ -381,13 +382,8 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       roads=btr.roads
       const vertices:number[]=[]
       // Disconnected legs must not acquire straight connectors across the map.
-      for(const {path} of roads){
-        for(let i=1;i<path.length;i++){
-          for(let j=i-1;j<=i;j++){
-            const [x,z]=path[j]
-            vertices.push(-x,surfaceY(1,x,z)+.28,z)
-          }
-        }
+      for(const edge of uniqueEdges(roads))for(const [x,z] of edge){
+        vertices.push(-x,surfaceY(1,x,z)+.28,z)
       }
       patrol.geometry.dispose()
       patrol.geometry=new LineSegmentsGeometry().setPositions(vertices)

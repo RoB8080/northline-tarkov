@@ -49,6 +49,7 @@ pub fn region(scene:&str)->Option<&'static str>{
         "shoreline_preset.bundle" => Some("shoreline"),
         "rezerv_base_preset.bundle" => Some("reserve"),
         "laboratory_preset.bundle" => Some("the-lab"),
+        "end_of_line_preset.bundle" => Some("end-of-the-line"),
         "labyrinth_preset.bundle" => Some("the-labyrinth"),
         "city_preset.bundle" => Some("streets-of-tarkov"),
         "woods_preset.bundle" => Some("woods"),

@@ -35,7 +35,7 @@ import {identity,scope,profileKey,loadProfile,type Game,type Side} from './profi
 import {useMirror,publish,floating} from './mirror'
 import './console.css'
 const emptyLog:Log={active:[],done:[],objectives:[],at:''}
-const names:Record<string,string>={customs:'海关',woods:'森林',factory:'工厂','night-factory':'夜间工厂','ground-zero':'中心区','ground-zero-21':'中心区 21+',shoreline:'海岸线',interchange:'立交桥',reserve:'储备站',lighthouse:'灯塔','the-lab':'实验室','streets-of-tarkov':'塔科夫街区','the-labyrinth':'迷宫',terminal:'终点站'}
+const names:Record<string,string>={customs:'海关',woods:'森林',factory:'工厂','night-factory':'夜间工厂','ground-zero':'中心区','ground-zero-21':'中心区 21+',shoreline:'海岸线',interchange:'立交桥',reserve:'储备站',lighthouse:'灯塔','the-lab':'实验室','streets-of-tarkov':'塔科夫街区','the-labyrinth':'迷宫',terminal:'终点站','end-of-the-line':'终点站'}
 async function file<T>(key:string):Promise<T>{
  const r=await fetch('./maps/'+key+'.json',{cache:'no-store'})
  if(!r.ok)throw Error(key+' 数据未同步')
@@ -212,7 +212,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  const {bundle,binary}=pack,{data,marks}=bundle,key=data.key
  const network=key==='woods'||key==='streets-of-tarkov'?bundle.btr:undefined
  const btr=useBtr(network,clock?.raidMapId===key?clock:null)
- const title=uiText(names[key]||key)
+ const title=key==='end-of-the-line'&&locale()==='en'?'End of the Line':uiText(names[key]||key)
  const loot=useLoot(key,tasks,log,get,pack.revision)
  const [[a,b],[c,d]]=data.bounds
  const home=key==='the-labyrinth'?{x:0,z:26,range:116,pitch:62,yaw:Math.PI,follow:false}:key==='the-lab'?{x:-180,z:-312,range:276,pitch:58,yaw:Math.PI,follow:false}:{x:(a+c)/2,z:(b+d)/2+Math.abs(b-d)*.135,range:Math.max(Math.abs(c-a)*.9,Math.abs(d-b)*1.1),pitch:45,yaw:Math.PI,follow:false}
@@ -287,7 +287,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  <div className="viewport">
  {routing&&next&&leg&&<div className="miniGoal"><strong>{uiText(next.name)}</strong><b>{Math.round(leg.meters)} m</b></div>}
  <MapCanvas mini={mini} btr={btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={loot.matches} required={loot.required} {...{routing,bundle,binary,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history,hidden}}/>
- <div className="mapRegion"><label className="mapCapsule"><MapIcon/><strong>{title}</strong><ChevronDown/><select id="region" aria-label={uiText("地图")} value={key} onChange={e=>open(e.target.value)}>{entries.map(m=><option key={m.key} value={m.key}>{uiText(m.name)}</option>)}</select></label>
+ <div className="mapRegion"><label className="mapCapsule"><MapIcon/><strong>{title}</strong><ChevronDown/><select id="region" aria-label={uiText("地图")} value={key} onChange={e=>open(e.target.value)}>{entries.map(m=><option key={m.key} value={m.key}>{m.key==='end-of-the-line'&&english?'End of the Line':uiText(m.name)}</option>)}</select></label>
  {hud.state.enabled&&<button className="radarBadge" aria-label={english?'Minimap on':'小地图已开启'} title={english?'Minimap on':'小地图已开启'} onClick={()=>togglePanel('radar')}><RadarIcon/></button>}
  {!goalCount&&<Button id="map-tasks" title={uiText("任务标记")} aria-expanded={panel==='tasks'} onClick={()=>togglePanel('tasks')}><Flag/></Button>}</div>
  <div className="tool" role="group" aria-label={english?'Map tools':'地图工具'}>

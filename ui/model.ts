@@ -131,6 +131,7 @@ export function model(data:World) {
   const district=terrain?.city?data.features.filter(f=>f.kind==='floor'&&f.tower==='gz'&&f.level===1&&f.altitude!==22.8)
    .map(f=>({f,bounds:box(f.rings[0])})):[]
   const height=(floor:number,x:number,z:number,sourceY?:number)=>{
+    if(data.sections&&sourceY!=null)return sourceY
     if(terrain){
       const pinned=terrain.anchor(x,z,sourceY)
       if(pinned!=null)return pinned

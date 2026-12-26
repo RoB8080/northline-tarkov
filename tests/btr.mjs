@@ -127,3 +127,17 @@ test('exclusion and restoration are independent of sightings and station filters
  assert.deepEqual(visibleRoads(data,[]),[])
  assert.equal(estimate({...layer,route:undefined},10),undefined)
 })
+
+import {uniqueEdges} from '../ui/btr.ts'
+test('shared edges across different legs draw once in either direction',()=>{
+ const a=[0,0,0],b=[1,1,2],c=[2,1,3],d=[1,2,3]
+ assert.deepEqual(uniqueEdges([{path:[a,b,c]},{path:[d,b,[0,0,4]]}]),[[a,b],[b,c],[d,b]])
+})
+test('forest patrol stays off water, including segments between nodes',()=>{
+ const wet=new Grid(box(woods.data.bounds),2,1,0,0)
+ for(const f of woods.data.features)if(f.kind==='water')wet.fill(f.rings,1)
+ assert.ok(wet.cost.some(Boolean))
+ for(const [a,b] of uniqueEdges(Object.values(data.legs))){
+  for(let j=0;j<=4;j++)assert.equal(wet.cost[wet.at(a[0]+(b[0]-a[0])*j/4,a[1]+(b[1]-a[1])*j/4)],0)
+ }
+})

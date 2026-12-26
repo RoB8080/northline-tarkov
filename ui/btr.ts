@@ -44,6 +44,18 @@ export function visibleRoads(data:BtrData,routes:Loop[]){
  return [...roads.values()]
 }
 
+// Split into the actual shared centreline edges, independent of station pairs.
+export function uniqueEdges(roads:Pick<Leg,'path'>[]){
+ const seen=new Set<string>(),edges:[Vec,Vec][]=[]
+ for(const {path} of roads)for(let i=1;i<path.length;i++){
+  const p=path[i-1],q=path[i],a=p[0]+','+p[1],b=q[0]+','+q[1]
+  const key=a<b?a+'|'+b:b+'|'+a
+  if(a===b||seen.has(key))continue
+  seen.add(key);edges.push([p,q])
+ }
+ return edges
+}
+
 export function toggleRoute(visible:Loop[],route:Loop){
  return visible.includes(route)?visible.filter(r=>r!==route):[...visible,route]
 }

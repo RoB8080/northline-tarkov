@@ -16,7 +16,7 @@ export function ringsOf(raw:unknown):Vec[][]{
  if(typeof raw[0]?.[0]==='number')return raw.length>=3?[raw]:[]
  return raw.flatMap(ringsOf)
 }
-export function sitesOf(data:World,meta?:Sections,underground?:import("./reserve-detail").Underground){
+export function sitesOf(data:World,meta:Sections|undefined=data.sections,underground?:import("./reserve-detail").Underground){
  const hosts=data.features.filter(f=>f.group.startsWith('Buildings/'))
  const defs=[...meta?.buildings??[],...meta?.underground_facilities??[]]
  const sites:Site[]=[]

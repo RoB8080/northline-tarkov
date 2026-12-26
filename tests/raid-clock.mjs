@@ -195,7 +195,15 @@ test('all published bundle names resolve to the selected map and duration',async
  const maps=Object.values(JSON.parse(await readFile('sources/atlas-pve.json','utf8')).data.maps)
  const durations=Object.fromEntries(maps.map(m=>[m.normalizedName,m.raidDuration]))
  for(const {key,scene} of manifest.maps){
-  const clock=pairRaid([entry[0],row(-1000,'scene',scene),entry[2]],durations,epoch)
+  const events=[entry[0],row(-1000,'scene',scene),entry[2]]
+  if(key==='end-of-the-line'&&!durations[key]){
+   assert.equal(pairRaid(events,durations,epoch),null)
+   const measured=pairRaid([...events,row(0,'timer',timer())],durations,epoch)
+   assert.equal(measured.raidMapId,key)
+   assert.equal(measured.duration,901000)
+   continue
+  }
+  const clock=pairRaid(events,durations,epoch)
   assert.equal(clock.raidMapId,key)
   assert.equal(clock.duration,durations[key]*60000)
   assert.equal(clock.id,scene.replace(/(?:_preset)?\.bundle$/,'')+'@'+epoch)
