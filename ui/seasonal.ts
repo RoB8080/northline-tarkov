@@ -64,6 +64,16 @@ export function documentKinds(points:Seasonal[]){
  }
  return Array.from(kinds.values()).sort((a,b)=>b.count-a.count||a.id.localeCompare(b.id))
 }
+const seasonLabel=(season:number)=>'S'+season
+export function documentGroups(points:Seasonal[]){
+ const groups=new Map<number,Seasonal[]>()
+ for(const point of points){
+  const season=point.season??2
+  if(!groups.has(season))groups.set(season,[])
+  groups.get(season)!.push(point)
+ }
+ return [...groups].sort(([a],[b])=>a-b).map(([season,rows])=>({label:seasonLabel(season),kinds:documentKinds(rows)}))
+}
 export function selectedPools(points:Seasonal[],keys:string[]){
  const selected=new Set(keys)
  return points.flatMap(point=>{
@@ -76,7 +86,7 @@ export function selectedPools(points:Seasonal[],keys:string[]){
 export function seasonalTitle(p:Seasonal,en:boolean){
  const season=p.season??2
  const historical='referenceOnly' in p&&p.referenceOnly
- const heading=en?'Season '+season:(season===1?'第一赛季':'第二赛季')
+ const heading=seasonLabel(season)
  const status=historical?(en?'Historical location':'历史记录'):(en?'Possible spawn':'候选刷点')
  return [heading+'  '+status+'  '+p.floor_label,...p.items.map(i=>en?i.en.replace(/ \(Season \d+\)$/,''):documentName(i.name))].join('\n')
 }

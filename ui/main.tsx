@@ -1,5 +1,5 @@
 import {documentURL,useDocumentIcons} from './document-icons'
-import {historicalPoints,ordinaryCount,documentKinds,docKey} from './seasonal'
+import {historicalPoints,ordinaryCount,documentGroups,docKey} from './seasonal'
 import {transitsFor,type TransitPack} from './transit'
 import {refreshKey} from './map-refresh'
 import {MapHelp,useMapPanel} from './MapHelp'
@@ -212,17 +212,21 @@ type Props={side:Side;pve:boolean;sample?:{raid:string;point:Position;capturedAt
 import {WikiGuide} from './WikiGuide'
 function DocumentFilters({points,pois,toggle}:{points:NonNullable<Bundle['seasonal']>;pois:string[];toggle:(key:string)=>void}){
  const en=useLocale()==='en'
- const kinds=useMemo(()=>documentKinds(points),[points])
+ const groups=useMemo(()=>documentGroups(points),[points])
+ const kinds=groups.flatMap(group=>group.kinds)
  useDocumentIcons(kinds.map(i=>i.id))
  const short:Record<string,string>={'Blueprints and technical documentation':'Blueprints','PMC personnel files':'PMC files','Project documentation':'Project docs','Financial documents':'Financial docs','User documentation':'User docs','Medical documents':'Medical docs','Technical documentation':'Tech docs','Test documentation':'Test docs'}
  return <div className="layerGroup lootFilter" id="seasonal-docs">
   <h3>{en?'Seasonal docs':'赛季文件'} <small>{kinds.filter(i=>pois.includes(docKey(i.id))).length} / {kinds.length}</small></h3>
-  <div className="lootOptions">{kinds.map(i=>{
+  {groups.map(group=><div key={group.label} role="group" aria-label={group.label}>
+   <div className="seasonLabel">{group.label}</div>
+   <div className="lootOptions">{group.kinds.map(i=>{
    const title=en?i.en:i.zh,key=docKey(i.id)
    return <Button key={i.id} data-document={i.id} title={title} aria-label={title+' '+i.count} aria-pressed={pois.includes(key)} onClick={()=>toggle(key)}>
     <img className="legendIcon" src={documentURL(i.id)} alt=""/><span>{short[title]??title}</span><small>{i.count}</small>
    </Button>
-  })}</div>
+   })}</div>
+  </div>)}
  </div>
 }
 function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,get,change,log,state,setState,open,hidden,apply,live,toggle,fix}:Props){

@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {sitesOf} from '../ui/sections.ts'
-import {docKey,documentKinds,selectedPools,historicalPoints,ordinaryCount,ordinaryLoot,seasonalPoints,seasonalTitle} from '../ui/seasonal.ts'
+import {docKey,documentGroups,documentKinds,selectedPools,historicalPoints,ordinaryCount,ordinaryLoot,seasonalPoints,seasonalTitle} from '../ui/seasonal.ts'
 import {loadMapPrefs,saveLayers} from '../ui/map-preferences.ts'
 
 const json=file=>JSON.parse(readFileSync(file))
@@ -61,8 +61,8 @@ test('All 14 entries retain every ordinary item while separating seasonal pools'
    const doc=docs.find(x=>x.index===index)
    assert.deepEqual([...doc.item_ids].sort(),season.map(i=>i.itemId).sort())
    assert.equal(doc.season,1)
-   assert.ok(doc.floor_label&&seasonalTitle(doc,true).startsWith('Season 1'))
-   assert.match(seasonalTitle(doc,false),/^第一赛季/)
+   assert.ok(doc.floor_label&&seasonalTitle(doc,true).startsWith('S1'))
+   assert.match(seasonalTitle(doc,false),/^S1/)
    if(doc.referenceOnly)reference++
    if(season.length===2)dual++
   }
@@ -112,5 +112,18 @@ test('Chinese document labels agree in filters and candidate lists',()=>{
  }
  for(const id of names.keys()){
   assert.ok(selectedPools(map.seasonal,[docKey(id)]).every(p=>p.matched===1))
+ }
+})
+
+test('Dock and tooltip share short season labels without mixing pools',()=>{
+ const gz=historicalPoints('ground-zero')
+ const eol=map.seasonal
+ assert.deepEqual(documentGroups([]),[])
+ assert.deepEqual(documentGroups([...eol,...gz]),[
+  {label:'S1',kinds:documentKinds(gz)},{label:'S2',kinds:documentKinds(eol)}
+ ])
+ for(const en of [true,false]){
+  assert.match(seasonalTitle(eol[0],en),/^S2 /)
+  assert.match(seasonalTitle(gz[0],en),/^S1 /)
  }
 })
