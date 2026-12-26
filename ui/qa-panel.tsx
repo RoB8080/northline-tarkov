@@ -9,7 +9,8 @@ import {pick,screenshot,type Board} from './qa-pick'
 import {mergePins,tags,imageName,type Pin} from './qa-data'
 import type {View} from './MapCanvas'
 import './qa.css'
-const local=import.meta.env.DEV&&['127.0.0.1:5179','localhost:5179'].includes(location.host)
+import {desktop} from './wiki'
+const devServer=import.meta.env.DEV&&['127.0.0.1:5179','localhost:5179'].includes(location.host)
 type Params={c:HTMLCanvasElement;engine:Board;update:(v:Partial<View>)=>void;tool:HTMLElement}
 function photo(a:Pin,op:'get'|'put'|'delete',image?:string){
  return new Promise<string|undefined>((resolve,reject)=>{
@@ -33,7 +34,16 @@ export function mount(c:HTMLCanvasElement,engine:Board,update:Params['update']){
  return ()=>{engine.qa.onFrame=()=>{};queueMicrotask(()=>{root.unmount();el.remove()})}
 }
 function Panel({c,engine,tool,update}:Params){
- const pinLabel=useLocale()==='en'?'Pins':'标记'
+ const en=useLocale()==='en'
+ const core=desktop()
+ const [local,enable]=useState(!core&&devServer)
+ useLayoutEffect(()=>{
+  if(!core)return
+  let alive=true
+  void core.invoke<boolean>('qa_enabled',{}).then(on=>{if(alive)enable(on)}).catch(()=>{})
+  return ()=>{alive=false}
+ },[core])
+ const pinLabel=en?'Pins':'标记'
  const {qa}=engine,mapId=qa.data.key,key='northline.annotations.'+mapId
  const [rows,setRows]=useState<Pin[]>(()=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}})
  const [open,toggle]=useState(false),[draft,edit]=useState<Pin>(),[confirm,clear]=useState(false)
@@ -98,7 +108,7 @@ function Panel({c,engine,tool,update}:Params){
   const click=(e:MouseEvent)=>{if(open&&(e.shiftKey||draft))e.stopImmediatePropagation()}
   window.addEventListener('keydown',keys,true);c.addEventListener('pointerdown',down,true);c.addEventListener('click',click,true)
   return ()=>{window.removeEventListener('keydown',keys,true);c.removeEventListener('pointerdown',down,true);c.removeEventListener('click',click,true)}
- },[open,rows,draft,confirm,busy])
+ },[open,rows,draft,confirm,busy,local])
  const shown=draft?[...rows.filter(a=>a.id!==draft.id),draft]:rows
  useLayoutEffect(()=>{
   qa.onFrame=()=>{
@@ -113,11 +123,31 @@ function Panel({c,engine,tool,update}:Params){
   return ()=>{qa.onFrame=()=>{}}
  },[shown,open])
  const payload={version:1,mapId,annotations:rows}
- function download(){
-  const link=document.createElement('a')
-  link.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}))
-  link.download='northline-qa-'+mapId+'-'+Date.now()+'.json'
-  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+ function failed(){
+  toast(en?'Save failed. Check folder permissions and file size.':'保存失败，请检查目录权限与文件大小')
+ }
+ async function download(){
+  wait(true);setPath('')
+  try{
+   if(core){
+    setPath(await core.invoke<string>('export_pins',{agent:false,data:payload}))
+    return
+   }
+   const link=document.createElement('a')
+   link.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}))
+   link.download='northline-qa-'+mapId+'-'+Date.now()+'.json'
+   document.body.append(link);link.click();link.remove()
+   setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+   toast(en?'Download requested':'已发起下载')
+  }catch{failed()}finally{wait(false)}
+ }
+ async function copyPath(){
+  try{await navigator.clipboard.writeText(path);toast(en?'Path copied':'路径已复制')}
+  catch{
+   const text=document.querySelector('.qa-box output code')
+   if(text)window.getSelection()?.selectAllChildren(text)
+   toast(en?'Press Ctrl+C to copy':'按 Ctrl+C 复制路径')
+  }
  }
  // Imported JSON intentionally omits screenshots. Redraw a clean frame at
  // the saved pose when an original is unavailable on this device.
@@ -133,7 +163,7 @@ function Panel({c,engine,tool,update}:Params){
   }finally{restore()}
  }
  async function send(){
-  wait(true)
+  wait(true);setPath('')
   try{
    const images=await Promise.all(rows.map(a=>photo(a,'get')))
    const annotations=rows.map((a,i)=>{
@@ -141,11 +171,15 @@ function Panel({c,engine,tool,update}:Params){
     if(!captured)images[i]=recapture(a)
     return {...a,screenshotSource:captured?'original':'replayed'}
    })
-   const r=await fetch('/__dev/qa-annotations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,annotations,images})})
-   if(!r.ok)throw Error()
-   const {path,dir}=await r.json()
-   toast(dir);setPath(path)
-  }catch{toast('保存失败，请检查开发服务与文件大小')}finally{wait(false)}
+   const data={...payload,annotations,images}
+   if(core){
+    setPath(await core.invoke<string>('export_pins',{agent:true,data}))
+   }else if(import.meta.env.DEV&&devServer){
+    const r=await fetch('/__dev/qa-annotations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+    if(!r.ok)throw Error()
+    setPath((await r.json()).path)
+   }
+  }catch{failed()}finally{wait(false)}
  }
  return <>
  {createPortal(<button className="qa-toggle" title={pinLabel} aria-label={pinLabel} aria-pressed={open} onClick={()=>open?close():toggle(true)}><MapPin/></button>,tool)}
@@ -175,10 +209,13 @@ function Panel({c,engine,tool,update}:Params){
   }catch(e){toast(e instanceof SyntaxError?'JSON 格式错误':(e as Error).message)}
  }}/>
  <button disabled={busy} onClick={()=>file.current?.click()}><Upload/>{uiText("导入 JSON")}</button>
- <button disabled={!rows.length} onClick={download}><Download/>{uiText("导出 JSON")}</button>
+ <button disabled={busy||!rows.length} onClick={download}><Download/>{uiText("导出 JSON")}</button>
  </div>
- {local&&<div className="qa-actions"><button className="qa-gold" disabled={busy||!rows.length} onClick={send}>{uiText("保存给 Agent")}</button>
- {path&&<button onClick={()=>navigator.clipboard.writeText(path).then(()=>toast('路径已复制'),()=>toast(path))}><Copy/>{uiText("复制路径")}</button>}</div>}
+ {(local||path)&&<div className="qa-actions">
+ {local&&<button className="qa-gold" disabled={busy||!rows.length} onClick={send}>{en?'Save to Agent':'保存给 Agent'}</button>}
+ {path&&<button onClick={copyPath}><Copy/>{en?'Copy path':'复制路径'}</button>}
+ </div>}
+ {path&&<output>{en?'Saved':'已保存'}<code>{path}</code></output>}
  </>}
  {msg&&<output>{uiText(msg)}</output>}
  </section></>}

@@ -29,3 +29,4 @@
 .qa-pins button:before{top:100%;height:16px;width:2px}
 .qa-pins button:after{top:calc(100% + 12px);width:9px;height:9px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 4px #ff553366}
 .qa-pins button[aria-current=true]{background:#cc422d;border-color:white}
+.qa-box output code{display:block;user-select:text;white-space:normal;color:#ddd;margin-top:4px}
