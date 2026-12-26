@@ -1,3 +1,4 @@
+import {transitsFor,type TransitPack} from './transit'
 import {refreshKey} from './map-refresh'
 import {MapHelp,useMapPanel} from './MapHelp'
 import {loadMapPrefs,saveCut,saveLayers} from './map-preferences'
@@ -128,12 +129,13 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
     const entry=manifest?.maps.find(m=>m.key===key)
     if(manifest&&!entry)throw Error('Missing map')
     if(id!==revision)return
-    const [bundle,binary,relief]=await Promise.all([file<Bundle>(key),fetch('./maps/'+key+'.bin',{cache:'no-store'}).then(async r=>{
+    const [bundle,binary,relief,transit]=await Promise.all([file<Bundle>(key),fetch('./maps/'+key+'.bin',{cache:'no-store'}).then(async r=>{
      if(!r.ok)throw Error('白模未生成')
      const bytes=await r.arrayBuffer(),magic=new Uint8Array(bytes,0,2)
      if(magic[0]!==31||magic[1]!==139)return bytes
      return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-    }),reliefKey(key)?loadRelief(key):undefined])
+    }),reliefKey(key)?loadRelief(key):undefined,file<TransitPack>('transit')])
+    bundle.transits=transitsFor(transit,key)
     if(id!==revision)return
     if(bundle.data.key!==key||!binary.byteLength||binary.byteLength%32||entry&&entry.vertexCount*32!==binary.byteLength||!Array.isArray(bundle.data.features))throw Error('Map version mismatch')
     if(relief){reliefFor(relief);bundle.data.relief=relief}
@@ -334,7 +336,8 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  <div className="row exitOptions" role="group" aria-label={uiText("按阵营显示撤离点")}>{sides.map(({key:k,count})=>
   <Button key={k} id={'exit-'+k} aria-pressed={view.pois.includes(k)} onClick={()=>showPoi(k)}>
    <LegendIcon name={k}/>{uiText(k==='shared'?'公共/合作':k==='unknown'?'未标注':k.toUpperCase())} <small>{count}</small>
-  </Button>)}</div>
+  </Button>)}
+  <Button id="exit-transit" aria-pressed={view.pois.includes('transit')} onClick={()=>showPoi('transit')}><LegendIcon name="transit"/>{english?'Transit':'转移'} <small>{bundle.transits?.length??0}</small></Button></div>
  </div>
  <div className="layerGroup">
  <div className="row poi"><Button aria-pressed={view.pois.includes('lock')} onClick={()=>showPoi('lock')}><LegendIcon name="lock"/>{uiText('锁门')}</Button></div>

@@ -267,6 +267,11 @@ test('profiled 38–70 cm walls fill the exact footprint, including corners and 
   assert.ok(Math.abs(capArea(g)-(24-(6-2*w)*(4-2*w)))<.00001)
   const p=g.attributes.position
   for(let i=0;i<p.count;i+=3){
+   const tint=g.attributes.tint
+   for(const channel of ['getX','getY','getZ']){
+    assert.equal(tint[channel](i),tint[channel](i+1))
+    assert.equal(tint[channel](i),tint[channel](i+2))
+   }
    const x=[0,1,2].reduce((n,j)=>n+p.getX(i+j),0)/-3,z=[0,1,2].reduce((n,j)=>n+p.getZ(i+j),0)/3
    assert.ok(x<=w+1e-6||x>=6-w-1e-6||z<=w+1e-6||z>=4-w-1e-6)
   }

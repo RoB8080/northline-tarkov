@@ -3,7 +3,7 @@
 import type {Badge} from './extracts'
 import type {Group} from './loot'
 
-export type IconKey=Group|Badge|'lock'|'stairs'|'needs'|'trail'|'pinned'|'btr'
+export type IconKey=Group|Badge|'transit'|'lock'|'stairs'|'needs'|'trail'|'pinned'|'btr'
 const artwork={
  pmc:'extract_pmc',scav:'extract_scav',shared:'extract_shared',lock:'lock',
  safe:'container_safe',jacket:'container_jacket',computer:'container_pc-block',
@@ -52,6 +52,7 @@ async function prepare(){
  bodies.set('dual','<clipPath id="l"><rect width="30" height="60"/></clipPath><clipPath id="r"><rect x="30" width="30" height="60"/></clipPath>'+
   '<g clip-path="url(#l)">'+bodies.get('pmc')+'</g><g clip-path="url(#r)">'+bodies.get('scav')+'</g>')
  bodies.set('unknown',fallback)
+ bodies.set('transit','<g stroke-linejoin="round"><path fill="#241c39" stroke="#100e17" stroke-width="5" d="M30 3L54 10V34Q52 46 30 57Q8 46 6 34V10Z"/><path fill="none" stroke="#bc9aff" stroke-width="4" d="M30 6L51 12V33Q49 44 30 54Q11 44 9 33V12Z"/><path fill="none" stroke="#f0eaff" stroke-width="5" stroke-linecap="round" d="M17 23H43L36 16M43 34H17L24 41"/></g>')
  bodies.set('stairs',outline('M5 51H18V37H31V23H44V9H55','#f6dfaa'))
  bodies.set('trail','<path stroke="#bcd5d1" stroke-width="5" stroke-dasharray="12 8" d="M2 30H58"/>')
  bodies.set('btr','<g fill="#79dcf4" stroke="#0c191c" stroke-width="3.5" stroke-linejoin="round"><path d="M3 22H19V14H34V18H53V23H37V27H46L57 37L52 43H8L3 36Z"/><circle cx="12" cy="44" r="6"/><circle cx="25" cy="44" r="6"/><circle cx="38" cy="44" r="6"/><circle cx="51" cy="44" r="6"/></g>')

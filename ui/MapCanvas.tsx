@@ -1,3 +1,5 @@
+import {undergroundOnly} from './sections'
+import {transitTitle} from './transit'
 import {restoreSlice,cameraFrame} from './map-refresh'
 import {demandFrames} from './performance.ts'
 import {LockKeyhole,ChevronDown} from 'lucide-react'
@@ -58,8 +60,11 @@ export function MapCanvas(props:Props){
    const idx=props.routing&&route?route.direct.legs.findIndex(l=>(route.stops[l.to] as Goal&Fix).uid===g.uid):i
    return {...g,type:'task',label:(props.routing?(idx<0?'!':String(idx+1).padStart(2,'0'))+'  ':'')+taskName(g.task,g.name)+(g.candidate?' ?':''),title:uiText(g.place)+' / '+taskName(g.task,g.name)+(g.candidate?' (候选位置)':'')}
   }).sort((a,b)=>a.label.localeCompare(b.label))
+  const transits=view.pois.includes('transit')?(bundle.transits??[]).map(p=>({
+   x:p.x,y:p.y,z:p.z,floor:p.floor??undefined,type:'transit',label:'',title:transitTitle(p,language==='en')
+  })):[]
   const sites=bundle.data.labels.filter(l=>!l.size).map(({text,zh,position:[x,z]})=>({x,z,type:'site',floor:1,title:text,label:language==='en'?text:zh||translations[text]||text}))
-  return [...(props.pin?[{...props.pin,type:'highlight',title:uiText(props.pin.place),label:taskName(props.pin.task,props.pin.name)}]:[]),...tasks,...mapLabels(bundle.pois,view.pois),...sites]
+  return [...(props.pin?[{...props.pin,type:'highlight',title:uiText(props.pin.place),label:taskName(props.pin.task,props.pin.name)}]:[]),...transits,...tasks,...mapLabels(bundle.pois,view.pois),...sites]
  },[bundle,route,goals,props.pin,props.routing,view.pois,language])
  const anchors=useRef(labels);anchors.current=labels
  useEffect(()=>{
@@ -189,11 +194,16 @@ export function MapCanvas(props:Props){
    if(compass.current&&v.yaw!==lastBearing){
     lastBearing=v.yaw;compass.current.style.transform='rotate('+northBearing(v.yaw)+'rad)'
    }
-   const dynamic=view.mode==='D'&&!p.mini
+   const groundView=view.mode==='A'&&view.floor===1&&!p.mini&&!track
+   let dynamic=view.mode==='D'&&!p.mini
    const radius=dynamic?view.cutRadius??20:23
-   if(oldMode!==view.mode){if(oldMode==='D')slicer.reset();oldMode=view.mode}
+   const baseline=groundView?'ground':view.mode
+   if(oldMode!==baseline){
+    if(oldMode==='D'||oldMode==='ground'&&(!slicer.locked||baseline!=='D'))slicer.reset()
+    oldMode=baseline
+   }
    clearTimeout(focusTimer)
-   if(dynamic){
+   if(dynamic||groundView){
     if(lastExterior!==view.exterior){
      lastExterior=view.exterior;slicer.reset();pause=track?undefined:view
     }
@@ -204,13 +214,16 @@ export function MapCanvas(props:Props){
      slicer.cuts=new Map(view.replayCuts)
     }
     if(track&&player)slicer.follow(player,radius)
-    else if(!pause)slicer.free({...v,range:v.range/(2*Math.tan(engine.qa.camera.fov*Math.PI/360))},t)
+    else if(!pause)slicer.free({...v,range:v.range/(2*Math.tan(engine.qa.camera.fov*Math.PI/360))},t,groundView)
     if(slicer.pending)focusTimer=window.setTimeout(invalidate,Math.max(1,181-t+slicer.since))
    }
+   if(groundView&&slicer.cuts.size)dynamic=true
+   const cuts=dynamic?new Map(slicer.cuts):undefined
+   if(groundView&&cuts)for(const b of engine.sites)if(!cuts.has(b.id))cuts.set(b.id,1)
    const bid=slicer.active?.id??0
    const floor=dynamic?slicer.cuts.get(bid)??1:view.floor||player?.floor||1
    const mode=dynamic?'D':(!player&&view.floor)||(bundle.data.author==='Northline'&&view.floor===-1)?'A':view.mode
-   const sig=bid?[bid,floor,+slicer.locked,+!!track,slicer.manual.size,...slicer.cuts].join('/'):''
+   const sig=bid?[bid,floor,+slicer.locked,+!!track,slicer.manual.size,...slicer.auto.keys(),...slicer.cuts].join('/'):''
    if(sig!==signature){signature=sig;setPanel(sig)}
    const allowed=(a:{bid?:number;floor?:number})=>!dynamic||!a.bid||!a.floor||a.floor<=(slicer.cuts.get(a.bid)??99)
    const singleFloor=raster||((bundle.data.key==='the-lab'||bundle.data.key?.endsWith('factory'))&&!!view.floor)
@@ -222,13 +235,14 @@ export function MapCanvas(props:Props){
    }
    const loot=singleFloor?filtered:dynamic&&bid?localLoot:p.loot
    const labels=singleFloor?anchors.current.filter(a=>a.floor===floor):dynamic&&bid?anchors.current.filter(allowed):anchors.current
-   engine.draw({following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts:dynamic?new Map(slicer.cuts):undefined,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail)},t/1000,loot,p.btr)
+   engine.draw({following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail)},t/1000,loot,p.btr)
    layout=paint(ctx,engine,labels,loot,player,mode,floor,radius,blocks,motion,t,reduced.matches,levels,v.range,p.btr,p.mini)
    if(import.meta.env.DEV&&window.northlineProbe){
     Object.assign(window.northlineProbe,{sceneId:engine.qa.camera.uuid,matrix:engine.qa.camera.matrixWorld.toArray(),aim:engine.qa.target.toArray(),cuts:[...slicer.cuts],locked:slicer.locked,resources:{...engine.renderer.info.memory},model:binary.byteLength})
    }
    const result=layout.redraw(t)
    hits.current=result.hits
+   if(import.meta.env.DEV&&window.northlineProbe)Object.assign(window.northlineProbe,{transits:result.hits.filter(h=>h.anchor?.type==='transit').map(h=>[h.sx,h.sy,h.anchor?.title])})
    hover.current=null
    if(tip.current&&!tip.current.hidden){tip.current.hidden=true;c.style.cursor=''}
    if(window.northlineProbe)top.dataset.highlight=String(layout.focus)
@@ -296,7 +310,7 @@ export function MapCanvas(props:Props){
   hover.current=h
   const box=tip.current!
   box.hidden=!h
-  canvas.current!.style.cursor=h?'zoom-in':''
+  canvas.current!.style.cursor=h?.anchor?.type==='transit'?'pointer':h?'zoom-in':''
   if(!h)return
   const content=describe(h,props.required).split('\n').map(line=>uiText(line)).join('\n')
   box.classList.toggle('exitTip',!!h.anchor?.badge)
@@ -355,6 +369,7 @@ export function MapCanvas(props:Props){
   onClick={e=>{
    if(props.mini||moved.current)return
    const h=hit(e.nativeEvent)
+   if(h?.anchor?.type==='transit'){hint(h);return}
    if(h?.anchor?.station){props.station(h.anchor.station);return}
    const target=h?.group??h?.anchor
    if(target){restore();update({x:target.x,z:target.z,range:h?.group?Math.max(18,view.range*.42):92,follow:false,floor:target.floor||0,mode:'A'})}
@@ -375,16 +390,16 @@ export function MapCanvas(props:Props){
    </svg></span>
  </button></div>}
  {!props.mini&&panel&&site&&ctrl&&<div className="localFloors" data-count={ctrl.cuts.size}>
-  {view.follow&&ctrl.cuts.size>1?<label className="buildingPicker">
+  {view.follow&&ctrl.auto.size>1?<label className="buildingPicker">
    <span>{en?site.en:site.name}</span><ChevronDown size={13} aria-hidden="true"/>
-   <select aria-label={en?'Building':'建筑'} value={site.id} onChange={e=>{ctrl.preferred=Number(e.target.value);wake.current()}}>{ctrl.sites.filter(s=>ctrl.cuts.has(s.id)).map(s=><option value={s.id} key={s.id}>{en?s.en:s.name}</option>)}</select>
+   <select aria-label={en?'Building':'建筑'} value={site.id} onChange={e=>{ctrl.preferred=Number(e.target.value);wake.current()}}>{ctrl.sites.filter(s=>ctrl.auto.has(s.id)).map(s=><option value={s.id} key={s.id}>{en?s.en:s.name}</option>)}</select>
   </label>:<strong>{en?site.en:site.name}</strong>}
   <small className={!view.follow&&ctrl.locked?'cutLocked':undefined}>{view.follow
-   ?ctrl.manual.size?(en?'Manual':'手动'):ctrl.cuts.size>1?(en?`Following (${ctrl.cuts.size})`:`跟随 ${ctrl.cuts.size} 栋`):(en?'Following':'自动跟随')
+   ?ctrl.manual.size?(en?'Manual':'手动'):ctrl.auto.size>1?(en?`Following (${ctrl.auto.size})`:`跟随 ${ctrl.auto.size} 栋`):(en?'Following':'自动跟随')
    :ctrl.locked?<><LockKeyhole size={11} aria-hidden="true"/>{en?'Locked':'已锁定'}</>:(en?'Focus':'聚焦')}</small>
   {!view.follow&&ctrl.linkedCount>1&&<small>{en?`Linked (${ctrl.linkedCount})`:`联动 ${ctrl.linkedCount} 栋`}</small>}
   {!view.follow&&site.levels.some(l=>l.subsurface&&l.ordinal<ctrl.cuts.get(site.id)!)&&<small>{en?'Linked underground':'联动地下通道'}</small>}
-  <div>{site.levels.slice().reverse().map(l=><button key={l.ordinal} aria-pressed={ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>{ctrl.choose(l.ordinal);wake.current()}}>{l.ordinal===1.5?(en?'M':'夹层'):l.label}</button>)}</div>
+  <div>{undergroundOnly(site)&&<button aria-pressed={!ctrl.cuts.has(site.id)} onClick={()=>{ctrl.surface();wake.current()}}>{en?'Surface':'地面'}</button>}{site.levels.slice().reverse().map(l=><button key={l.ordinal} aria-pressed={ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>{ctrl.choose(l.ordinal);wake.current()}}>{l.ordinal===1.5?(en?'M':'夹层'):l.label}</button>)}</div>
   {view.follow?ctrl.manual.size>0&&<button onClick={restore}>{en?'Resume auto':'恢复自动'}</button>:<button onClick={()=>{if(ctrl.locked)props.update({exterior:performance.now()});ctrl.lock(ctrl.locked?undefined:site);wake.current()}}>{ctrl.locked?(en?'Unlock':'解锁'):(en?'Lock':'锁定')}</button>}
  </div>}
  <div className="lootTip" ref={tip} role="tooltip" hidden/>

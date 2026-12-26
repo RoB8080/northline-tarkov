@@ -1,4 +1,4 @@
-import {Slicer,type Site} from './sections.ts'
+import {Slicer,undergroundOnly,type Site} from './sections.ts'
 import type {View} from './MapCanvas'
 
 export function refreshKey(e:Pick<KeyboardEvent,'ctrlKey'|'shiftKey'|'altKey'|'metaKey'|'code'>){
@@ -20,7 +20,7 @@ export function restoreSlice(prev:Slicer,sites:Site[]){
  remap(prev.manual,next.manual,v=>v.level)
  remap(prev.auto,next.auto,v=>v)
  next.active=prev.active&&lookup.get(prev.active.id)
- if(next.active&&!next.cuts.has(next.active.id))next.active=undefined
+ if(next.active&&!undergroundOnly(next.active)&&!next.cuts.has(next.active.id))next.active=undefined
  next.locked=!!next.active&&prev.locked
  next.preferred=lookup.get(prev.preferred)?.id??0
  next.player=prev.player

@@ -100,3 +100,26 @@ test('map panel shortcuts ignore focused fields, rich editors, composition and m
   for(const flag of ['ctrlKey','altKey','metaKey','defaultPrevented','isComposing'])assert.equal(panelKey({key,[flag]:true},null),undefined)
  }
 })
+
+import {transitsFor,transitTitle} from '../ui/transit.ts'
+import {readFileSync} from 'node:fs'
+test('Transit resolves only declared map bindings and keeps out-of-frame positions',()=>{
+ const raw=readFileSync('maps/transit.json','utf8'),p=JSON.parse(raw)
+ assert.doesNotMatch(raw,/excluded_components|Assets\/|[A-Z]:\\\\/)
+ const counts=Object.fromEntries(Object.keys(p.by_map).map(k=>[k,transitsFor(p,k).length]))
+ assert.deepEqual(counts,{woods:6,customs:4,lighthouse:4,shoreline:4,factory:3,'night-factory':3,reserve:3,'streets-of-tarkov':3,'ground-zero':2,'ground-zero-21':2,interchange:2,'the-lab':1,'the-labyrinth':0})
+ assert.equal(Object.values(counts).reduce((a,b)=>a+b),37)
+ assert.equal(transitsFor(p,'interchange').find(a=>a.id.endsWith(':6')).z.toFixed(2),'435.08')
+ const eol=transitsFor(p,'woods').find(a=>a.target_map_id==='end-of-the-line')
+ assert.match(transitTitle(eol,false),/终点站/)
+ assert.equal(transitTitle({...eol,target_map_id:null,name_en:'Gate'},true),'Gate')
+ p.variant_points.push({...eol,id:'variant'});p.by_map.woods=['variant']
+ assert.equal(transitsFor(p,'woods')[0].id,'variant')
+})
+test('Transit is separately persisted',()=>{
+ const s=store()
+ assert.ok(loadMapPrefs(s).pois.includes('transit'))
+ for(const pois of [['transit'],['pmc']]){
+  saveLayers({pois,trail:false},s);assert.deepEqual(loadMapPrefs(s).pois,pois)
+ }
+})

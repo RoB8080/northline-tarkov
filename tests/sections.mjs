@@ -121,6 +121,8 @@ for(const [k,n,total,count,limit] of [['woods',91,96,164,48],['lighthouse',91,12
    assert.equal(hangar.levels[0].floor_y,-12.2506)
    const slicer=new Slicer(sites)
    slicer.lock(hangar)
+   assert.equal(slicer.cuts.size,0)
+   slicer.step(-1)
    assert.deepEqual(undergroundCuts(hangar,slicer.cuts.get(hangar.id)).map(l=>l.sheet),['south-006'])
    for(const l of hangar.levels){
     slicer.choose(l.ordinal)
@@ -192,4 +194,18 @@ test('map swap keeps camera, lock, linked cuts and manual floors across renumber
  assert.deepEqual(cameraFrame(v,-11),{...v,pivotY:-11})
  assert.ok(refreshKey({code:'KeyR',ctrlKey:true,shiftKey:true}))
  assert.ok(!refreshKey({code:'KeyR',ctrlKey:true}))
+})
+
+test('underground-only focus stays on surface until explicit descent',()=>{
+ const b={...site,levels:site.levels.filter(l=>l.ordinal<0)}
+ for(const ground of [true,false]){
+  const s=new Slicer([b])
+  s.free(point(5),0,ground);s.free(point(5),200,ground)
+  assert.equal(s.active,b);assert.equal(s.cuts.size,0)
+  s.step(-1);assert.equal(s.cuts.get(b.id),-1)
+  s.surface();assert.equal(s.cuts.size,0)
+  s.choose(-1);s.step(1);assert.equal(s.cuts.size,0)
+  s.follow({...point(5),y:1});assert.equal(s.cuts.size,0)
+  s.follow({...point(5),y:-2});assert.equal(s.cuts.get(b.id),-1)
+ }
 })

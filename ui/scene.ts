@@ -122,7 +122,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     defines:solid?{SOLID_STAIR:1}:wall?{OPAQUE_WALL:1}:{},
     depthWrite:depth,depthTest:depth,
     side:T.DoubleSide,uniforms,transparent:depth&&!solid&&!wall,forceSinglePass:true,
-    vertexShader:`uniform highp sampler2D ceilings;varying float limitY;varying vec3 surfacePoint;attribute float coverage;varying float opacity;attribute vec3 tint;attribute vec2 info;varying vec3 col;varying vec4 p;
+    vertexShader:`uniform highp sampler2D ceilings;varying float limitY;varying vec3 surfacePoint;attribute float coverage;varying float opacity;attribute vec3 tint;attribute vec2 info;${wall?'flat ':''}varying vec3 col;varying vec4 p;
     attribute float trimHeight;uniform vec4 cut;uniform vec2 actor;
     void main(){
       opacity=coverage;col=tint;p=vec4(position.xz,info);
@@ -138,7 +138,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
       if(trimHeight>0.)gl_Position.z-=.000001*gl_Position.w;
     }`,
-    fragmentShader:`uniform vec2 localClip;varying float limitY;varying vec3 surfacePoint;varying float opacity;uniform vec4 cut;uniform vec2 actor;uniform sampler2D footprint;uniform vec4 rect;varying vec3 col;varying vec4 p;
+    fragmentShader:`uniform vec2 localClip;varying float limitY;varying vec3 surfacePoint;varying float opacity;uniform vec4 cut;uniform vec2 actor;uniform sampler2D footprint;uniform vec4 rect;${wall?'flat ':''}varying vec3 col;varying vec4 p;
     void main(){
       float dist=distance(p.xy,actor);
       // Interpolated floor IDs can differ from an integer by a few ulps.

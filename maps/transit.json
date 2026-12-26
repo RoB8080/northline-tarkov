@@ -1,0 +1,451 @@
+{
+  "by_map": {
+    "customs": [
+      "transit:customs:9",
+      "transit:customs:10",
+      "transit:customs:11",
+      "transit:customs:42"
+    ],
+    "factory": [
+      "transit:factory:12",
+      "transit:factory:13",
+      "transit:factory:14"
+    ],
+    "ground-zero": [
+      "transit:ground-zero:1",
+      "transit:ground-zero:2"
+    ],
+    "ground-zero-21": [
+      "transit:ground-zero:1",
+      "transit:ground-zero:2"
+    ],
+    "interchange": [
+      "transit:interchange:6",
+      "transit:interchange:7"
+    ],
+    "lighthouse": [
+      "transit:lighthouse:21",
+      "transit:lighthouse:22",
+      "transit:lighthouse:23",
+      "transit:lighthouse:51"
+    ],
+    "night-factory": [
+      "transit:factory:12",
+      "transit:factory:13",
+      "transit:factory:14"
+    ],
+    "reserve": [
+      "transit:reserve:18",
+      "transit:reserve:19",
+      "transit:reserve:20"
+    ],
+    "shoreline": [
+      "transit:shoreline:24",
+      "transit:shoreline:25",
+      "transit:shoreline:43",
+      "transit:shoreline:51"
+    ],
+    "streets-of-tarkov": [
+      "transit:streets-of-tarkov:3",
+      "transit:streets-of-tarkov:4",
+      "transit:streets-of-tarkov:5"
+    ],
+    "the-lab": [
+      "transit:the-lab:8"
+    ],
+    "the-labyrinth": [],
+    "woods": [
+      "transit:woods:15",
+      "transit:woods:16",
+      "transit:woods:17",
+      "transit:woods:41",
+      "transit:woods:101",
+      "transit:woods:102"
+    ]
+  },
+  "points": [
+    {
+      "id": "transit:customs:9",
+      "x": 650.644956,
+      "y": 1.590421,
+      "z": 124.937357,
+      "floor": null,
+      "name_en": "Transit to Reserve",
+      "name_zh": "转移至储备站",
+      "target_map_id": "reserve"
+    },
+    {
+      "id": "transit:customs:10",
+      "x": 354.309998,
+      "y": 2.31,
+      "z": -190.100006,
+      "floor": null,
+      "name_en": "Transit to Factory",
+      "name_zh": "转移至工厂",
+      "target_map_id": "factory"
+    },
+    {
+      "id": "transit:customs:11",
+      "x": -334.215775,
+      "y": 2.11,
+      "z": -211.94882,
+      "floor": null,
+      "name_en": "Transit to Interchange",
+      "name_zh": "转移至立交桥",
+      "target_map_id": "interchange"
+    },
+    {
+      "id": "transit:customs:42",
+      "x": 20.944307,
+      "y": -0.327794,
+      "z": 139.60586,
+      "floor": null,
+      "name_en": "Transit to Shoreline",
+      "name_zh": "转移至海岸线",
+      "target_map_id": "shoreline"
+    },
+    {
+      "id": "transit:factory:12",
+      "x": 24.356352,
+      "y": 2.241717,
+      "z": 60.222314,
+      "floor": 1,
+      "name_en": "Transit to Woods",
+      "name_zh": "转移至森林",
+      "target_map_id": "woods"
+    },
+    {
+      "id": "transit:factory:13",
+      "x": 17.337944,
+      "y": 0.577,
+      "z": -49.617575,
+      "floor": 1,
+      "name_en": "Transit to Customs",
+      "name_zh": "转移至海关",
+      "target_map_id": "customs"
+    },
+    {
+      "id": "transit:factory:14",
+      "x": -27.007822,
+      "y": -3.085,
+      "z": -42.752985,
+      "floor": -1,
+      "name_en": "Transit to The Lab (Dark)",
+      "name_zh": "转移至实验室（暗场）",
+      "target_map_id": "the-lab-dark"
+    },
+    {
+      "id": "transit:ground-zero:1",
+      "x": 229.600693,
+      "y": 16.993,
+      "z": 65.363415,
+      "floor": null,
+      "name_en": "Transit to Streets of Tarkov",
+      "name_zh": "转移至塔科夫街区",
+      "target_map_id": "streets-of-tarkov"
+    },
+    {
+      "id": "transit:ground-zero:2",
+      "x": -59.90658,
+      "y": 25.254327,
+      "z": 36.615274,
+      "floor": null,
+      "name_en": "Transit to The Lab",
+      "name_zh": "转移至实验室",
+      "target_map_id": "the-lab"
+    },
+    {
+      "id": "transit:interchange:6",
+      "x": 280.262599,
+      "y": 23.279999,
+      "z": 435.076933,
+      "floor": null,
+      "name_en": "Transit to Customs",
+      "name_zh": "转移至海关",
+      "target_map_id": "customs"
+    },
+    {
+      "id": "transit:interchange:7",
+      "x": 271.850006,
+      "y": 24.1,
+      "z": -453.649994,
+      "floor": null,
+      "name_en": "Transit to Streets of Tarkov",
+      "name_zh": "转移至塔科夫街区",
+      "target_map_id": "streets-of-tarkov"
+    },
+    {
+      "id": "transit:lighthouse:21",
+      "x": -338.34667,
+      "y": 17.53969,
+      "z": -165.530864,
+      "floor": null,
+      "name_en": "Transit to Shoreline",
+      "name_zh": "转移至海岸线",
+      "target_map_id": "shoreline"
+    },
+    {
+      "id": "transit:lighthouse:22",
+      "x": -293.339335,
+      "y": 15.298804,
+      "z": -780.710255,
+      "floor": null,
+      "name_en": "Transit to Reserve",
+      "name_zh": "转移至储备站",
+      "target_map_id": "reserve"
+    },
+    {
+      "id": "transit:lighthouse:23",
+      "x": 110.593877,
+      "y": 6.77969,
+      "z": -962.795661,
+      "floor": null,
+      "name_en": "Transit to Woods",
+      "name_zh": "转移至森林",
+      "target_map_id": "woods"
+    },
+    {
+      "id": "transit:lighthouse:51",
+      "x": 147.369995,
+      "y": 0.3,
+      "z": -182.550003,
+      "floor": null,
+      "name_en": "Transit to Icebreaker",
+      "name_zh": "转移至破冰船",
+      "target_map_id": "icebreaker"
+    },
+    {
+      "id": "transit:reserve:18",
+      "x": -195.851282,
+      "y": -4.544204,
+      "z": -115.656591,
+      "floor": null,
+      "name_en": "Transit to Customs",
+      "name_zh": "转移至海关",
+      "target_map_id": "customs"
+    },
+    {
+      "id": "transit:reserve:19",
+      "x": 215.985215,
+      "y": -6.344204,
+      "z": -202.35982,
+      "floor": null,
+      "name_en": "Transit to Woods",
+      "name_zh": "转移至森林",
+      "target_map_id": "woods"
+    },
+    {
+      "id": "transit:reserve:20",
+      "x": 238.746231,
+      "y": -6.254204,
+      "z": -124.282478,
+      "floor": null,
+      "name_en": "Transit to Lighthouse",
+      "name_zh": "转移至灯塔",
+      "target_map_id": "lighthouse"
+    },
+    {
+      "id": "transit:shoreline:24",
+      "x": 416.782005,
+      "y": -56.060308,
+      "z": -214.147317,
+      "floor": null,
+      "name_en": "Transit to Lighthouse",
+      "name_zh": "转移至灯塔",
+      "target_map_id": "lighthouse"
+    },
+    {
+      "id": "transit:shoreline:25",
+      "x": -965.558773,
+      "y": -57.48031,
+      "z": 373.790388,
+      "floor": null,
+      "name_en": "Transit to Terminal",
+      "name_zh": "转移至终点站（Terminal）",
+      "target_map_id": "terminal"
+    },
+    {
+      "id": "transit:shoreline:43",
+      "x": -195.125942,
+      "y": -9.82731,
+      "z": -82.92747,
+      "floor": null,
+      "name_en": "Transit to The Labyrinth",
+      "name_zh": "转移至迷宫",
+      "target_map_id": "the-labyrinth"
+    },
+    {
+      "id": "transit:shoreline:51",
+      "x": -315.700012,
+      "y": -63.66,
+      "z": 525.710022,
+      "floor": null,
+      "name_en": "Transit to Icebreaker",
+      "name_zh": "转移至破冰船",
+      "target_map_id": "icebreaker"
+    },
+    {
+      "id": "transit:streets-of-tarkov:3",
+      "x": -258.043389,
+      "y": 3.185001,
+      "z": 104.689163,
+      "floor": null,
+      "name_en": "Transit to Ground Zero 21+",
+      "name_zh": "转移至中心区 21+",
+      "target_map_id": "ground-zero-21"
+    },
+    {
+      "id": "transit:streets-of-tarkov:4",
+      "x": 290.552929,
+      "y": 4.393511,
+      "z": 501.984078,
+      "floor": null,
+      "name_en": "Transit to Interchange",
+      "name_zh": "转移至立交桥",
+      "target_map_id": "interchange"
+    },
+    {
+      "id": "transit:streets-of-tarkov:5",
+      "x": 209.517401,
+      "y": -7.382,
+      "z": 82.401394,
+      "floor": null,
+      "name_en": "Transit to The Lab (Dark)",
+      "name_zh": "转移至实验室（暗场）",
+      "target_map_id": "the-lab-dark"
+    },
+    {
+      "id": "transit:the-lab:8",
+      "x": -170.138176,
+      "y": 1.181993,
+      "z": -420.555893,
+      "floor": 1,
+      "name_en": "Transit to Streets of Tarkov",
+      "name_zh": "转移至塔科夫街区",
+      "target_map_id": "streets-of-tarkov"
+    },
+    {
+      "id": "transit:woods:15",
+      "x": -362.054524,
+      "y": 1.283586,
+      "z": 361.179117,
+      "floor": null,
+      "name_en": "Transit to Factory",
+      "name_zh": "转移至工厂",
+      "target_map_id": "factory"
+    },
+    {
+      "id": "transit:woods:16",
+      "x": 254.291544,
+      "y": -8.705099,
+      "z": 362.622394,
+      "floor": null,
+      "name_en": "Transit to Reserve",
+      "name_zh": "转移至储备站",
+      "target_map_id": "reserve"
+    },
+    {
+      "id": "transit:woods:17",
+      "x": 496.039462,
+      "y": -16.73031,
+      "z": 348.290103,
+      "floor": null,
+      "name_en": "Transit to Lighthouse",
+      "name_zh": "转移至灯塔",
+      "target_map_id": "lighthouse"
+    },
+    {
+      "id": "transit:woods:41",
+      "x": -150.374147,
+      "y": 1.10969,
+      "z": 403.414917,
+      "floor": null,
+      "name_en": "Transit to Customs",
+      "name_zh": "转移至海关",
+      "target_map_id": "customs"
+    },
+    {
+      "id": "transit:woods:101",
+      "x": -268.22582,
+      "y": 7.985157,
+      "z": -411.441275,
+      "floor": null,
+      "name_en": "Transit to End of the Line 01",
+      "name_zh": "转移至终点站（EOL） 01",
+      "target_map_id": "end-of-the-line"
+    },
+    {
+      "id": "transit:woods:102",
+      "x": -156.911556,
+      "y": 52.80969,
+      "z": -271.651935,
+      "floor": null,
+      "name_en": "Transit to End of the Line 02",
+      "name_zh": "转移至终点站（EOL） 02",
+      "target_map_id": "end-of-the-line"
+    }
+  ],
+  "variant_points": [],
+  "maps": {
+    "customs": {
+      "name_en": "Customs",
+      "name_zh": "海关"
+    },
+    "end-of-the-line": {
+      "name_en": "End of the Line",
+      "name_zh": "终点站（EOL）"
+    },
+    "factory": {
+      "name_en": "Factory",
+      "name_zh": "工厂"
+    },
+    "ground-zero-21": {
+      "name_en": "Ground Zero 21+",
+      "name_zh": "中心区 21+"
+    },
+    "icebreaker": {
+      "name_en": "Icebreaker",
+      "name_zh": "破冰船"
+    },
+    "interchange": {
+      "name_en": "Interchange",
+      "name_zh": "立交桥"
+    },
+    "lighthouse": {
+      "name_en": "Lighthouse",
+      "name_zh": "灯塔"
+    },
+    "reserve": {
+      "name_en": "Reserve",
+      "name_zh": "储备站"
+    },
+    "shoreline": {
+      "name_en": "Shoreline",
+      "name_zh": "海岸线"
+    },
+    "streets-of-tarkov": {
+      "name_en": "Streets of Tarkov",
+      "name_zh": "塔科夫街区"
+    },
+    "terminal": {
+      "name_en": "Terminal",
+      "name_zh": "终点站（Terminal）"
+    },
+    "the-lab": {
+      "name_en": "The Lab",
+      "name_zh": "实验室"
+    },
+    "the-lab-dark": {
+      "name_en": "The Lab (Dark)",
+      "name_zh": "实验室（暗场）"
+    },
+    "the-labyrinth": {
+      "name_en": "The Labyrinth",
+      "name_zh": "迷宫"
+    },
+    "woods": {
+      "name_en": "Woods",
+      "name_zh": "森林"
+    }
+  }
+}

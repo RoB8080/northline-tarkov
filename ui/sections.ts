@@ -85,7 +85,8 @@ export function matchLevel(site:Site,y:number,previous?:number,p?:XZ){
  const gap=(l:Level)=>Math.max(l.floor_y-y,y-l.ceiling_y,0)
  return levels.reduce((a,b)=>gap(b)<=gap(a)?b:a).ordinal
 }
-const initial=(s:Site)=>s.levels.find(l=>l.ordinal===1)?.ordinal??s.levels.at(-1)!.ordinal
+export const undergroundOnly=(s:Site)=>s.levels.every(l=>l.ordinal<0)
+const initial=(s:Site)=>undergroundOnly(s)?undefined:s.levels.find(l=>l.ordinal===1)?.ordinal??s.levels.at(-1)!.ordinal
 export function undergroundCuts(site:Site,ordinal:number){
  return site.levels.filter(l=>l.subsurface&&l.ordinal<=ordinal)
 }
@@ -104,7 +105,7 @@ export class Slicer{
  locked=false
  cuts=new Map<number,number>()
  auto=new Map<number,number>()
- manual=new Map<number,{level:number;origin:XZ}>()
+ manual=new Map<number,{level:number;origin:XZ;surface?:boolean}>()
  player?:XZ
  preferred=0
  pending=0
@@ -124,7 +125,8 @@ export class Slicer{
  get linkedCount(){
   return this.sites.filter(b=>this.cuts.has(b.id)&&!b.levels.find(l=>l.ordinal===this.cuts.get(b.id))?.connector).length
  }
- sync(site:Site,ordinal:number){
+ sync(site:Site,ordinal?:number){
+  if(ordinal===undefined){this.cuts.clear();return}
   this.cuts=new Map(site.levels.find(l=>l.ordinal===ordinal)?.links??[[site.id,ordinal]])
  }
  lock(site?:Site){
@@ -132,12 +134,12 @@ export class Slicer{
   this.pending=0;this.locked=true;this.active=site
   this.sync(site,this.cuts.get(site.id)??initial(site))
  }
- free(p:XZ&{range:number},now:number){
+ free(p:XZ&{range:number},now:number,onlyBelow=false){
   if(this.player)this.reset()
   if(this.locked)return
   // Prefer an annex inside a larger upper-level footprint after the usual dwell.
   const area=({bounds:[x,z,u,v]}:Site)=>(u-x)*(v-z)
-  const nearby=p.range<140?this.near(p,4):[]
+  const nearby=p.range<140?this.near(p,4).filter(({b})=>!onlyBelow||undergroundOnly(b)):[]
   const b=nearby.filter(a=>a.d===0).sort((a,b)=>area(a.b)-area(b.b))[0]?.b??nearby[0]?.b
   if(this.active&&p.range<140&&distance(this.active,p)<=8){
    if(!b||area(b)>=area(this.active)||distance(b,p)>0){this.pending=0;return}
@@ -157,7 +159,13 @@ export class Slicer{
    next.set(b.id,level)
    const o=this.manual.get(b.id)
    if(o&&Math.hypot(p.x-o.origin.x,p.z-o.origin.z)>8)this.manual.delete(b.id)
-   this.cuts.set(b.id,this.manual.get(b.id)?.level??level)
+   const override=this.manual.get(b.id)
+   if(override?.surface)continue
+   if(!override&&undergroundOnly(b)){
+    const roof=Math.max(...b.levels.map(l=>localLevel(l,p).ceiling_y))
+    if(p.y>=roof)continue
+   }
+   this.cuts.set(b.id,override?.level??level)
   }
   const gap=(b:Site)=>{
    const l=localLevel(b.levels.find(a=>a.ordinal===next.get(b.id))!,p)
@@ -176,10 +184,20 @@ export class Slicer{
   else return this.sync(site,level)
   this.cuts.set(site.id,level)
  }
+ surface(){
+  const b=this.active
+  if(!b||!undergroundOnly(b))return
+  if(this.player){
+   this.manual.set(b.id,{level:b.levels.at(-1)!.ordinal,surface:true,origin:{...this.player}})
+   this.cuts.delete(b.id)
+  }else this.cuts.clear()
+ }
  step(by:number){
   const b=this.active
   if(!b)return
-  const next=b.levels[b.levels.findIndex(l=>l.ordinal===this.cuts.get(b.id))+by]
+  const idx=this.cuts.has(b.id)?b.levels.findIndex(l=>l.ordinal===this.cuts.get(b.id)):b.levels.length
+  if(idx+by===b.levels.length)return this.surface()
+  const next=b.levels[idx+by]
   if(next)this.choose(next.ordinal)
  }
 }

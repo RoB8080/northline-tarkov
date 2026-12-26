@@ -149,7 +149,7 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
       }
       if(rise){
         for(const [pt,y] of [[p,h],[q,h],[p,h+rise],[q,h],[q,h+rise],[p,h+rise]] as [Vec,number][])
-          put(pt,y,y===h?shade:rgb,f,id)
+          put(pt,y,y===h&&c!==wallSide?shade:rgb,f,id)
       } else for(const pt of [a,b,d,b,d,e])put(pt,h,rgb,f,id)
     }
   }

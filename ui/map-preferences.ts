@@ -11,7 +11,7 @@ function write(key:string,value:unknown,store?:Store){
 export function helpInitiallyOpen(store?:Store){return read('dismissed',store)!==true}
 export function dismissHelp(store?:Store){write('dismissed',true,store)}
 
-const exits=['pmc','scav','shared','unknown']
+const exits=['pmc','scav','shared','unknown','transit']
 function choices<T extends string>(list:unknown,allowed:T[],fallback:T[]){
  return Array.isArray(list)?allowed.filter(k=>list.includes(k)):fallback
 }
