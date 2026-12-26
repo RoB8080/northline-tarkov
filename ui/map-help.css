@@ -1,6 +1,6 @@
 .tool #map-help{font:bold 17px var(--mono);width:34px;color:#ddc490}
 .tool #map-help[aria-expanded=true]{background:#392f20;border-color:#9a8866}
-#map-guide{position:absolute;right:22px;top:68px;width:min(292px,calc(100vw - 48px));max-height:calc(100dvh - 158px);overflow:auto;z-index:10;padding:9px 13px 12px;background:#131416fa;color:#ddd7c9;border:1px solid #514a3b;border-top:2px solid #c7b289;box-shadow:0 10px 26px #0006;font:13px system-ui}
+#map-guide{position:absolute;right:22px;top:68px;width:min(316px,calc(100vw - 48px));max-height:calc(100dvh - 158px);overflow:auto;z-index:10;padding:9px 13px 12px;background:#131416fa;color:#ddd7c9;border:1px solid #514a3b;border-top:2px solid #c7b289;box-shadow:0 10px 26px #0006;font:13px system-ui}
 .guideTitle,.guideRow,.guideRow>span:first-child{display:flex;align-items:center;gap:5px}
 .guideTitle,.guideRow{justify-content:space-between}
 .guideTitle{font-weight:600;color:#dfc595;padding-bottom:6px;border-bottom:1px solid #383631;margin-bottom:5px}

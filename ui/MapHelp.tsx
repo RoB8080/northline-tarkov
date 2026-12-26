@@ -15,6 +15,13 @@ export function useMapPanel(mini:boolean,hidden:boolean){
  useEffect(()=>{
   if(!panel||hidden)return
   function hide(){set(null)}
+  function canvasClick(e:MouseEvent){
+   if(panel==='help'&&e.target instanceof HTMLCanvasElement&&e.target.closest('.viewport')){
+    dismissHelp()
+    hide()
+   }
+  }
+  window.addEventListener('click',canvasClick,true)
   function escape(e:KeyboardEvent){
    if(e.key!=='Escape'||e.isComposing||e.defaultPrevented)return
    if(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]'))return
@@ -25,6 +32,7 @@ export function useMapPanel(mini:boolean,hidden:boolean){
   window.addEventListener('keydown',escape,true)
   window.addEventListener('northline-open-pins',hide)
   return ()=>{
+   window.removeEventListener('click',canvasClick,true)
    window.removeEventListener('keydown',escape,true)
    window.removeEventListener('northline-open-pins',hide)
   }
@@ -35,25 +43,24 @@ export function useMapPanel(mini:boolean,hidden:boolean){
 type Row=[string[],string]
 export function MapHelp({close,screenshot,altReserved}:{close:()=>void;screenshot:string;altReserved:boolean}){
  const en=useLocale()==='en'
- const left=en?'LMB':'左键',wheel=en?'Wheel':'滚轮'
+ const left=en?'LMB':'左键',wheel=en?'Scroll':'滚轮'
  const rows:Row[]=[
-  [[left,en?'Drag':'拖拽'],en?'Pan':'平移'],
-  [[en?'RMB':'右键',en?'Drag':'拖拽'],en?'Rotate':'旋转'],
+  [[en?'Left drag':'左键拖拽'],en?'Pan view':'平移视角'],
+  [[en?'Right drag':'右键拖拽'],en?'Orbit view':'旋转视角'],
   [[wheel],en?'Zoom':'缩放'],
-  [[en?'Click building':'单击建筑'],en?'Lock cut':'锁定剖切'],
-  [['Alt',wheel],en?'Floor':'切楼层'],
-  [['PgUp','/','PgDn'],en?'Floor':'切楼层'],
-  [['Esc'],en?'Unlock / Close':'解锁/关闭'],
+  [[en?'Click building':'单击建筑'],en?'Lock cutaway':'锁定楼层剖切'],
+  [['Alt',wheel,'/','PgUp / PgDn'],en?'Switch floor':'切换楼层'],
+  [['Esc'],en?'Unlock / Close':'解锁 / 关闭'],
   [altReserved?[en?'Pins button':'标记按钮']:['Alt','M'],en?'Toggle pins':'开关标记'],
   [['Shift',left],en?'Place pin':'放置标记'],
-  [screenshot?keyLabel(screenshot).split('+'):[en?'Screenshot':'游戏截图键'],en?'Locate':'局内定位']
+  [[en?'Screenshot key':'游戏截图键'],en?'Locate in raid':'局内定位']
  ]
  const title=en?'Map controls':'地图操作'
  return <div id="map-guide" role="region" aria-label={title}>
    <div className="guideTitle">{title}<button type="button" aria-label={en?'Close':'关闭'} onClick={()=>{close();document.getElementById('map-help')?.focus()}}>×</button></div>
    {rows.map(([keys,label],i)=><div className="guideRow" key={i}>
-    <span>{keys.map((k,j)=>k==='/'?<small key={k}>/</small>:<kbd key={j}>{k}</kbd>)}</span>
-    <span>{label}{i===rows.length-1&&<small>{en?'Borderless':'无边框窗口'}</small>}</span>
+    <span>{keys.map((k,j)=>k==='/'?<small key={k}>/</small>:<kbd key={j} title={i===rows.length-1&&screenshot?keyLabel(screenshot):undefined}>{k}</kbd>)}</span>
+    <span>{label}{i===rows.length-1&&<small>{en?'Borderless':'需无边框'}</small>}</span>
    </div>)}
  </div>
 }
