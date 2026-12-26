@@ -70,7 +70,7 @@ test('Section-only B2 buildings and solid caps are associated by building_id',()
 })
 import {gunzipSync} from 'node:zlib'
 import {decodeRelief} from '../ui/relief.ts'
-for(const [k,n,total,count,limit] of [['woods',91,96,164,48],['lighthouse',91,126,377,57],['customs',64,95,450,70],['ground-zero',38,56,611,220],['reserve',28,51,195,82],['interchange',69,72,1207,251],['shoreline',88,120,344,63],['streets-of-tarkov',123,201,1169,107]]){
+for(const [k,n,total,count,limit] of [['woods',91,96,164,48],['lighthouse',91,126,377,57],['customs',64,95,450,70],['ground-zero',38,56,611,220],['reserve',28,51,195,82],['interchange',69,72,1207,251],['shoreline',125,157,381,63],['streets-of-tarkov',123,201,1169,107]]){
  test(k+' section v2 ownership, wall profiles, floor numbering and cover edge bounds',()=>{
   const r=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/'+k+'.relief.bin'))).buffer)
   const {buildings}=r.m.building_sections
@@ -222,5 +222,18 @@ test('indoor collision pack uses two independent stacks, no terrain or duplicate
  for(const site of sites){
   s.lock(site)
   for(const level of site.levels){s.choose(level.ordinal);assert.equal(s.cuts.get(site.id),level.ordinal)}
+ }
+})
+
+test('Shoreline garden shelter roofs retain their supports and measured height bands',()=>{
+ const features=read('shoreline').data.features
+ const garden=features.filter(f=>f.kind==='cover'&&f.group==='Cover/roof'&&f.triangles.some(tri=>
+  tri.some(([x,y,z])=>x>=-345&&x<=-309&&z>=-170&&z<=-133&&y>-4&&y<0)))
+ assert.equal(garden.filter(f=>f.triangles.length===78).length,3)
+ assert.ok(garden.length>=7)
+ for(const roof of garden){
+  assert.ok(features.some(f=>f.tower===roof.tower&&['walls','low_wall','mid_wall'].includes(f.kind)))
+  for(const tri of roof.triangles)for(const [,y] of tri)
+   assert.ok(y>=roof.baseY-.001&&y<=roof.topY+.001)
  }
 })

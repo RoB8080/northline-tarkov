@@ -55,7 +55,7 @@ def validate_pack(m,files):
     key=m['map_id']
     counts={'reserve':28,'customs':37,'woods':74,'shoreline':31,'interchange':5,'ground_zero':4,'lighthouse':44,'streets':46}
     v2=m.get('building_sections_version')==2
-    if v2:counts.update(woods=96,lighthouse=126,customs=95,ground_zero=17,shoreline=120,streets=201,reserve=51,interchange=72)
+    if v2:counts.update(woods=96,lighthouse=126,customs=95,ground_zero=17,shoreline=157,streets=201,reserve=51,interchange=72)
     indoor=key=='end_of_line'
     if indoor:
         check(v2 and m.get('profile')=='indoor_collision_v1' and m.get('draw_terrain') is False,'indoor contract')
