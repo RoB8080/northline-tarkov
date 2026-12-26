@@ -78,20 +78,20 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  }
  // Reserve task and exit boxes before allocating space for loot.
  function place(a:Anchor){
-  if(a.floor&&mode==='A'&&a.floor>floor)return
+  if(a.floor&&mode==='A'&&(a.type==='seasonal'?a.floor!==floor:a.floor>floor))return
   const task=a.type==='task'||a.type==='highlight'
   const level=a.floor??1
-  const [x,y]=project(a.x,a.type==='transit'&&a.y!=null?a.y:task?beacon(level,range,engine.surfaceY(level,a.x,a.z,a.y??undefined)+.04).tip:engine.surfaceY(level,a.x,a.z,a.y??undefined)+.4,a.z)
+  const [x,y]=project(a.x,(a.type==='transit'||a.type==='seasonal')&&a.y!=null?a.y:task?beacon(level,range,engine.surfaceY(level,a.x,a.z,a.y??undefined)+.04).tip:engine.surfaceY(level,a.x,a.z,a.y??undefined)+.4,a.z)
   if(x<0||x>width||y<0||y>height)return
   if(task)a={...a,label:a.label+'   '+floorName(level)}
   const w=a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(ctx.measureText(a.label).width/2)+padX:12
   const h=a.type==='site'?10:a.badge||a.type==='transit'?15:12
   const sx=Math.round(x),sy=Math.round(y)-(task?h:0)
-  for(const dy of task?labelOffsets:a.type==='btr'?[0,30,-30,60,-60]:(a.type==='extract'||a.type==='transit')?[0,-33,33,-66,66]:[0]){
+  for(const dy of task?labelOffsets:a.type==='seasonal'?[0,26,-26,52,-52,78,-78,104,-104]:a.type==='btr'?[0,30,-30,60,-60]:(a.type==='extract'||a.type==='transit')?[0,-33,33,-66,66]:[0]){
    if(task&&(sy+dy<h||sy+dy>height-h))continue
    if(crowded(sx,sy+dy,w,h))continue
    if(task&&dy)leaders.push([sx,sy+h,sy+dy+(dy<0?h:-h)])
-   if(dy&&(a.badge||a.station||a.type==='transit')){
+   if(dy&&(a.badge||a.station||a.type==='seasonal'||a.type==='transit')){
     leaders.push([sx,sy,sy+dy])
    }
    // Keep surveyed pins in place. A neutral leader identifies a road snap,
@@ -107,7 +107,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    hits.push({sx,sy:sy+dy,w,h,anchor:a});break
   }
  }
- for(const a of anchors)if(a.type==='task'||a.type==='highlight'||a.type==='extract'||a.type==='transit')place(a)
+ for(const a of anchors)if(a.type==='task'||a.type==='highlight'||a.type==='extract'||a.type==='transit'||a.type==='seasonal')place(a)
  if(btr)for(const stop of btr.data.stops){
   const active=btr.roads.some(leg=>leg.from===stop.id||leg.to===stop.id)
   place({...stop,station:stop.id,floor:1,type:'btr',label:'',title:stop.name+(active?'':'（其他线路）')})
@@ -150,7 +150,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  motion.layout(hits.filter((m):m is Chip=>!!m.group),t,reduce||rebuilt,changed)
  function draw({sx,sy,w,h,anchor:a,group:g}:Hit){
   const type=a?.type||g!.group,pin=type==='highlight',site=type==='site'
-  const exit=type==='transit'?mapSprite('transit'):a?.badge&&mapSprite(a.badge)
+  const exit=type==='seasonal'?mapSprite('seasonal'):type==='transit'?mapSprite('transit'):a?.badge&&mapSprite(a.badge)
   if(exit){ctx.drawImage(exit,sx-15,sy-15,30,30);return}
   const tile=g?mapSprite(g.pinned?'pinned':g.needed?'needs':g.group):type==='stairs'||type==='lock'?mapSprite(type):null
   if(tile&&(!g||g.count===1)){

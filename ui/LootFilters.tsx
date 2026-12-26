@@ -35,7 +35,8 @@ export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status,
   return ()=>ctrl.abort()
  },[key,enabled,pack,revision])
  const language=useLocale()
- const points=useMemo(()=>language==='en'?pack?.points.map(p=>({...p,name:uiText(p.name),items:p.items.map(i=>({...i,name:uiText(i.name)}))})):pack?.points,[pack,language])
+ const ordinary=useMemo(()=>pack?.points.filter(p=>p.type!=='seasonal'),[pack])
+ const points=useMemo(()=>language==='en'?ordinary?.map(p=>({...p,name:uiText(p.name),items:p.items.map(i=>({...i,name:uiText(i.name)}))})):ordinary,[ordinary,language])
  const catalog=useMemo(()=>looseCatalog(points||[]),[points])
  // Typing into a closed layer only updates suggestions, not the render cache.
  const {enabled:groups,highlight,pins}=filter

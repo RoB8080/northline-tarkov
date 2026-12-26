@@ -19,7 +19,7 @@ export function loadMapPrefs(store?:Store){
  const p=read('layers',store),cut=read('cut',store)
  const floor=cut?.floor===1||cut?.floor===-1?Number(cut.floor):0
  return {
-  pois:choices(p?.pois,[...exits,'lock'],[...exits]),
+  pois:choices(p?.pois,[...exits,'lock','seasonal'],[...exits]),
   trail:p?.trail!==false,
   floor,mode:floor?'A':'D',
   cutRadius:Number.isInteger(p?.cutRadius)?Math.min(25,Math.max(18,p.cutRadius)):20

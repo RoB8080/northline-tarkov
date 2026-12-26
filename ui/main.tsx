@@ -340,9 +340,10 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
   <Button id="exit-transit" aria-pressed={view.pois.includes('transit')} onClick={()=>showPoi('transit')}><LegendIcon name="transit"/>{english?'Transit':'转移'} <small>{bundle.transits?.length??0}</small></Button></div>
  </div>
  <div className="layerGroup">
- <div className="row poi"><Button aria-pressed={view.pois.includes('lock')} onClick={()=>showPoi('lock')}><LegendIcon name="lock"/>{uiText('锁门')}</Button></div>
+ <div className="row poi"><Button aria-pressed={view.pois.includes('lock')} onClick={()=>showPoi('lock')}><LegendIcon name="lock"/>{uiText('锁门')}</Button>
+  {!!bundle.seasonal?.length&&<Button id="seasonal-docs" aria-pressed={view.pois.includes('seasonal')} onClick={()=>showPoi('seasonal')}><LegendIcon name="seasonal"/>{english?'Seasonal docs':'赛季文件'} <small>{bundle.seasonal.length}</small></Button>}</div>
  </div>
- <LootFilters control={loot} counts={bundle.lootCounts}/>
+ <LootFilters control={loot} counts={bundle.seasonal?{...bundle.lootCounts,loose:bundle.lootCounts.loose-bundle.seasonal.length}:bundle.lootCounts}/>
  </section>
  </div>}
  {panel==='tasks'&&<div className="mapDock rail scroll" id="task-panel"><section><h2><Flag/>{uiText("任务标记")} <small>{goals.length}</small></h2>

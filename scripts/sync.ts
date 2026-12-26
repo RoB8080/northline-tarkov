@@ -139,6 +139,8 @@ export function inheritGroundFactions(records:ExitRecord[],base:ExitRecord[]){
   return matches.length===1?{...e,faction:matches[0].faction}:e
  })
 }
+import {sitesOf} from '../ui/sections.ts'
+import {seasonalPoints} from '../ui/seasonal.ts'
 function indoor(key:string){
  const src=read<Input & {sections:NonNullable<World['sections']>;triggers:{kind:string;name:string;ordinal:number;center_xyz:Vec;enabled:boolean;trigger:boolean;scope?:string}[]}>('.local/'+key+'.geo.json')
  const {features,sections,triggers}=src
@@ -154,13 +156,15 @@ function indoor(key:string){
   return {...position,type:'extract',name:t.name,exits:[{position,id:t.name,name:t.name,label:t.name==='eol_water_exit'?'Water exit':'Secret exit',switch:false,switches:[],outline:[],coop:false}]}
  })
  const lootCounts=Object.fromEntries(['safe','jacket','computer','weapon','medical','tools','cache','drawer','bags','other','loose'].map(k=>[k,0]))
- const packet={data,cfg,pois,marks:[],triggers,lootCounts,spawn:{x:(x+u)/2,z:(z+v)/2,y:5.32,floor:1,yaw:Math.PI}}
+ const seasonal=seasonalPoints(read('overrides/end-of-the-line.docs.json'),sitesOf(data))
+ lootCounts.loose=seasonal.length
+ const packet={data,cfg,pois,marks:[],triggers,seasonal,lootCounts,spawn:{x:(x+u)/2,z:(z+v)/2,y:5.32,floor:1,yaw:Math.PI}}
  const manifest=read<{maps:MapEntry[]}>('maps/manifest.json')
  const entry={key,name:'终点站',scene:'end_of_line_preset.bundle',features:features.length,stairs:features.filter(f=>f.kind==='incline').length,points:0,nodes:0,vertexCount:mesh.length/32}
  manifest.maps=manifest.maps.filter(m=>m.key!==key).concat(entry)
  save('maps/'+key+'.bin',mesh)
  save('maps/'+key+'.json',packet)
- save('maps/'+key+'.loot.json',{key,points:[],counts:lootCounts})
+ save('maps/'+key+'.loot.json',{key,points:seasonal,counts:lootCounts})
  save('maps/manifest.json',manifest)
  console.log(entry)
 }

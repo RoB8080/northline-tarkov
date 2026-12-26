@@ -22,7 +22,7 @@ export interface Result{
  direct:{legs:(Leg&{from:number;to:number})[];meters:number}
 }
 export type MapEntry={key:string;name:string;scene:string;points:number;stairs:number}
-export type Bundle={transits?:ReturnType<typeof import("./transit.ts").transitsFor>;btr?:import('./btr.ts').BtrData;lootCounts:import('./loot.ts').Counts;data:World;cfg:NavConfig;marks:Goal[];spawn:Position;pois:import('./extracts.ts').POI[]}
+export type Bundle={seasonal?:import('./seasonal.ts').Seasonal[];transits?:ReturnType<typeof import("./transit.ts").transitsFor>;btr?:import('./btr.ts').BtrData;lootCounts:import('./loot.ts').Counts;data:World;cfg:NavConfig;marks:Goal[];spawn:Position;pois:import('./extracts.ts').POI[]}
 export type Log={active:string[];done:string[];objectives:string[];at:string}
 export type Status='active'|'pending'|'done'
 export type State={tasks:Record<string,Status>;skip:string[]}

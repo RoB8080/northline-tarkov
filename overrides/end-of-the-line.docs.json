@@ -1,0 +1,852 @@
+{
+ "items": {
+  "6aede7f3179ad57c2e08dc67": {
+   "name_zh": "财务文件（第二赛季）",
+   "name_en": "Financial documents (Season 2)"
+  },
+  "6aede7f459cabf487f9259ad": {
+   "name_zh": "PMC 个人档案（第二赛季）",
+   "name_en": "PMC personnel files (Season 2)"
+  },
+  "6aede7f52510c33996f99bd6": {
+   "name_zh": "项目文件（第二赛季）",
+   "name_en": "Project documentation (Season 2)"
+  },
+  "6aede7f6c40bc141ae6e05f8": {
+   "name_zh": "蓝图与技术文档（第二赛季）",
+   "name_en": "Blueprints and technical documentation (Season 2)"
+  },
+  "6aede7f7493dd60fdd6aec84": {
+   "name_zh": "测试文档（第二赛季）",
+   "name_en": "Test documentation (Season 2)"
+  },
+  "6aede7f80d6d8715ffecbd7d": {
+   "name_zh": "用户文档（第二赛季）",
+   "name_en": "User documentation (Season 2)"
+  },
+  "6aede7f95a386fe500765966": {
+   "name_zh": "医疗文件（第二赛季）",
+   "name_en": "Medical documents (Season 2)"
+  },
+  "6aede7fa93dc8cb89cdfb5df": {
+   "name_zh": "技术文档（第二赛季）",
+   "name_en": "Technical documentation (Season 2)"
+  }
+ },
+ "points": [
+  {
+   "id": "seasonal_docs:end-of-the-line:3290eee0-2678-4572-aeb5-7f6eb625b3ff",
+   "x": 58.919968,
+   "y": -11.801156,
+   "z": 0.350007,
+   "building_id": "auto_0fa228a3fe82",
+   "floor": 4,
+   "floor_label": "M3",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:64b5f134-22bb-49ce-9205-2f85fcdc2050",
+   "x": 8.85437,
+   "y": 9.519996,
+   "z": 17.273811,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 3,
+   "floor_label": "2F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:0da3669d-677d-4ff4-9059-a5b126d73503",
+   "x": -39.608772,
+   "y": 6.907761,
+   "z": 54.917625,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:91b1be6b-0700-46e3-9cb7-8617cee542be",
+   "x": 8.717278,
+   "y": 6.099613,
+   "z": 8.599368,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:90af32d4-13c6-4be2-95a4-ee160c807443",
+   "x": -7.449074,
+   "y": 6.152844,
+   "z": 62.512772,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:cf9e4727-cb0b-4e9d-b202-120b3928c948",
+   "x": 9.207529,
+   "y": 6.104841,
+   "z": 13.298401,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:de0053a3-afeb-46d1-be27-6c870e7b24bd",
+   "x": 3.365371,
+   "y": 5.803708,
+   "z": 25.997269,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:14960e66-b72a-4b1c-a566-bf0cce243cdb",
+   "x": 5.437521,
+   "y": 6.143799,
+   "z": 7.058402,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:1a57a451-35ca-4d22-a5bc-3dad06c41788",
+   "x": -14.059978,
+   "y": 5.340459,
+   "z": 48.944992,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:7a122e36-0f82-4af6-9372-f9e624635ce6",
+   "x": -8.23464,
+   "y": 5.960293,
+   "z": 51.945354,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:a7dfef7b-5985-402d-9be2-f3009092f954",
+   "x": 13.909983,
+   "y": 6.233466,
+   "z": 9.81002,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:346c46d4-4d9d-4112-94d8-e380466e86b1",
+   "x": 20.009991,
+   "y": 6.233466,
+   "z": 9.410004,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:357cb1d0-9119-44ce-b9a6-caaddf6615cc",
+   "x": 38.340179,
+   "y": 5.773834,
+   "z": 34.834854,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:81626c27-f8ae-4483-88c0-fe85e2182f9f",
+   "x": 34.870224,
+   "y": 6.410329,
+   "z": 26.364868,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:55ae1858-c81c-48be-8a58-b1dc69738bbb",
+   "x": 25.296946,
+   "y": 5.355694,
+   "z": 66.171295,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:2afb495f-53ba-4f4e-99d8-4d45729e43a2",
+   "x": 12.005373,
+   "y": 5.433904,
+   "z": 23.307262,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:cb0d393a-6547-4d76-ba31-ee5e9445d6d0",
+   "x": 15.704786,
+   "y": 9.748786,
+   "z": 39.193466,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 3,
+   "floor_label": "2F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:3eefd2de-a4c9-4f29-b82d-8b2adc17db60",
+   "x": 10.693231,
+   "y": 9.534991,
+   "z": 51.099712,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 3,
+   "floor_label": "2F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:7e56bf9b-52c2-4824-a002-02dcccecbe52",
+   "x": 13.250001,
+   "y": 10.195266,
+   "z": 6.180004,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 3,
+   "floor_label": "2F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:71289fc4-16be-49e3-8839-4b156edb6567",
+   "x": 10.663679,
+   "y": 6.151931,
+   "z": 76.909111,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:762347f4-527d-4181-aa78-d57047fc12fd",
+   "x": 8.524373,
+   "y": 9.520967,
+   "z": 14.073812,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 3,
+   "floor_label": "2F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:1999f1ec-a889-4736-9981-bae6acc6b592",
+   "x": -48.047829,
+   "y": 6.909836,
+   "z": 56.885563,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:00384ada-4e29-4a48-9ae9-598b9f61466a",
+   "x": 29.793482,
+   "y": 10.735999,
+   "z": 42.831837,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 3,
+   "floor_label": "2F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:e2f687aa-d679-4efd-b55d-49bea762be0c",
+   "x": 30.619999,
+   "y": 9.813822,
+   "z": 47.749989,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 3,
+   "floor_label": "2F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:ef9480c6-9ad2-4cd0-ab3d-1e1d6b02e5d0",
+   "x": 21.196693,
+   "y": 18.376144,
+   "z": 22.73501,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 7,
+   "floor_label": "3F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:e0f42825-78d0-465a-9e66-41e796fdb9be",
+   "x": 14.235026,
+   "y": 18.02528,
+   "z": 30.421715,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 7,
+   "floor_label": "3F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:6463dafa-85d5-4089-b9d5-01bb363d6132",
+   "x": 33.113411,
+   "y": 10.901594,
+   "z": 15.808688,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 3,
+   "floor_label": "2F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:a16a33d8-19e1-419f-b824-9a2b090fc772",
+   "x": -12.790052,
+   "y": 6.161087,
+   "z": 62.646496,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:aec842fa-fcf0-42db-8227-47dad5844ca9",
+   "x": 8.510011,
+   "y": 18.022829,
+   "z": 29.929995,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 7,
+   "floor_label": "3F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:2de5ccaf-087c-4230-8978-247ba661e947",
+   "x": 22.936687,
+   "y": 18.291065,
+   "z": 14.924994,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 7,
+   "floor_label": "3F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:7650c602-8359-4170-a83e-021bb7e1971b",
+   "x": -39.816227,
+   "y": 6.29323,
+   "z": 72.998146,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:8b99e50c-a43e-4a80-b262-7b8d6a6c880f",
+   "x": 0.307942,
+   "y": 6.249277,
+   "z": 61.938885,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:3d800af4-6e50-4d6a-aa90-7c8408d3c64b",
+   "x": 7.119954,
+   "y": 6.21096,
+   "z": 53.307819,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:8e730227-25e7-49c2-9607-f1bb2f57b689",
+   "x": 8.378861,
+   "y": 18.115046,
+   "z": 5.412294,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 7,
+   "floor_label": "3F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:16cc957c-4a78-46bc-b2f2-96d55edc9b8b",
+   "x": 18.016239,
+   "y": 18.023727,
+   "z": 34.452042,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 7,
+   "floor_label": "3F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:e3b75999-5ff2-40bb-b29d-f2b7150a44be",
+   "x": 10.781693,
+   "y": 5.817966,
+   "z": 70.468117,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:b920386e-c392-46a0-a21f-d21a87c62bea",
+   "x": -17.758064,
+   "y": 7.00278,
+   "z": 76.610336,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:7cc0666b-3248-411c-9680-7634ea9f410a",
+   "x": 16.20668,
+   "y": 6.151931,
+   "z": 75.820114,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:d4ff0548-51cb-4bc9-966c-33c7530061d4",
+   "x": 7.209786,
+   "y": 6.249277,
+   "z": 63.141521,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:35c28e6c-d4f8-4fb4-8699-d48be436df03",
+   "x": 15.621848,
+   "y": 1.704272,
+   "z": -15.741966,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": -1,
+   "floor_label": "B1",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:b10ad918-5cd1-4bd9-92b2-13c49dc64578",
+   "x": -38.979259,
+   "y": 6.896978,
+   "z": 59.761486,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:ee8328b6-8413-4979-970f-8eed3b2044f0",
+   "x": 14.323291,
+   "y": 5.030491,
+   "z": 28.367697,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:1a4fe562-e191-40fe-a1bc-4ecc871633d2",
+   "x": 15.087917,
+   "y": 4.49275,
+   "z": 1.470188,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:fa52bfc5-433a-458a-878f-3c6b19706717",
+   "x": -11.262006,
+   "y": 6.232057,
+   "z": 42.096447,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:e9b33dcb-b500-4497-a96f-bcd99357e90a",
+   "x": 10.689071,
+   "y": 5.040618,
+   "z": 28.667694,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:e5864889-c045-4ea7-ac42-af4e31ab72af",
+   "x": -36.773998,
+   "y": 6.909836,
+   "z": 67.855003,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 1,
+   "floor_label": "1F",
+   "item_ids": [
+    "6aede7f95a386fe500765966",
+    "6aede7f459cabf487f9259ad",
+    "6aede7f6c40bc141ae6e05f8",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  },
+  {
+   "id": "seasonal_docs:end-of-the-line:77402d1f-77f5-418e-86db-a8a0441402a9",
+   "x": 26.424143,
+   "y": 10.37958,
+   "z": 14.399591,
+   "building_id": "auto_313d44d4ce9c",
+   "floor": 3,
+   "floor_label": "2F",
+   "item_ids": [
+    "6aede7f459cabf487f9259ad",
+    "6aede7f7493dd60fdd6aec84",
+    "6aede7f80d6d8715ffecbd7d",
+    "6aede7f3179ad57c2e08dc67",
+    "6aede7fa93dc8cb89cdfb5df"
+   ]
+  }
+ ]
+}
