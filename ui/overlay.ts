@@ -10,7 +10,7 @@ import {groups,type Match,type Cluster,type Needs} from './loot'
 import type {Actor} from './types'
 import type {board} from './scene'
 
-type Anchor={y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
+type Anchor={mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
 export type Hit={sx:number;sy:number;w:number;h:number;anchor?:Anchor;group?:Cluster;alpha?:number}
 export type Exclusion={left:number;right:number;top:number;bottom:number}
 type Engine=ReturnType<typeof board>
@@ -87,7 +87,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   const w=a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(ctx.measureText(a.label).width/2)+padX:12
   const h=a.type==='site'?10:a.badge||a.type==='transit'?15:12
   const sx=Math.round(x),sy=Math.round(y)-(task?h:0)
-  for(const dy of task?labelOffsets:a.type==='seasonal'?[0,26,-26,52,-52,78,-78,104,-104]:a.type==='btr'?[0,30,-30,60,-60]:(a.type==='extract'||a.type==='transit')?[0,-33,33,-66,66]:[0]){
+  for(const dy of task?labelOffsets:a.type==='seasonal'?(a.mixed&&loot.length?[34,-34,62,-62,90,-90,0]:[0,26,-26,52,-52,78,-78,104,-104]):a.type==='btr'?[0,30,-30,60,-60]:(a.type==='extract'||a.type==='transit')?[0,-33,33,-66,66]:[0]){
    if(task&&(sy+dy<h||sy+dy>height-h))continue
    if(crowded(sx,sy+dy,w,h))continue
    if(task&&dy)leaders.push([sx,sy+h,sy+dy+(dy<0?h:-h)])

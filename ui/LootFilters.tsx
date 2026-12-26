@@ -6,6 +6,7 @@ import {floating,useMirror} from './mirror'
 import {Search} from 'lucide-react'
 import {LegendIcon} from './LegendIcon'
 import {Button} from './components/ui/button'
+import {ordinaryLoot} from './seasonal'
 import {looseCatalog,suggestions,categories,groups,filterLoot,needs,questItems,type Counts,type Group,type Filter,type LootPack} from './loot'
 import type {Task,Status,Log} from './types'
 
@@ -35,7 +36,7 @@ export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status,
   return ()=>ctrl.abort()
  },[key,enabled,pack,revision])
  const language=useLocale()
- const ordinary=useMemo(()=>pack?.points.filter(p=>p.type!=='seasonal'),[pack])
+ const ordinary=useMemo(()=>pack&&ordinaryLoot(pack.points),[pack])
  const points=useMemo(()=>language==='en'?ordinary?.map(p=>({...p,name:uiText(p.name),items:p.items.map(i=>({...i,name:uiText(i.name)}))})):ordinary,[ordinary,language])
  const catalog=useMemo(()=>looseCatalog(points||[]),[points])
  // Typing into a closed layer only updates suggestions, not the render cache.

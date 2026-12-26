@@ -1,3 +1,4 @@
+import {historicalPoints,ordinaryCount} from './seasonal'
 import {transitsFor,type TransitPack} from './transit'
 import {refreshKey} from './map-refresh'
 import {MapHelp,useMapPanel} from './MapHelp'
@@ -136,6 +137,8 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
      return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
     }),reliefKey(key)?loadRelief(key):undefined,file<TransitPack>('transit')])
     bundle.transits=transitsFor(transit,key)
+    bundle.seasonal??=historicalPoints(key)
+    bundle.lootCounts.loose=ordinaryCount(bundle.lootCounts.loose,bundle.seasonal)
     if(id!==revision)return
     if(bundle.data.key!==key||!binary.byteLength||binary.byteLength%32||entry&&entry.vertexCount*32!==binary.byteLength||!Array.isArray(bundle.data.features))throw Error('Map version mismatch')
     if(relief){reliefFor(relief);bundle.data.relief=relief}
@@ -343,7 +346,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  <div className="row poi"><Button aria-pressed={view.pois.includes('lock')} onClick={()=>showPoi('lock')}><LegendIcon name="lock"/>{uiText('锁门')}</Button>
   {!!bundle.seasonal?.length&&<Button id="seasonal-docs" aria-pressed={view.pois.includes('seasonal')} onClick={()=>showPoi('seasonal')}><LegendIcon name="seasonal"/>{english?'Seasonal docs':'赛季文件'} <small>{bundle.seasonal.length}</small></Button>}</div>
  </div>
- <LootFilters control={loot} counts={bundle.seasonal?{...bundle.lootCounts,loose:bundle.lootCounts.loose-bundle.seasonal.length}:bundle.lootCounts}/>
+ <LootFilters control={loot} counts={bundle.lootCounts}/>
  </section>
  </div>}
  {panel==='tasks'&&<div className="mapDock rail scroll" id="task-panel"><section><h2><Flag/>{uiText("任务标记")} <small>{goals.length}</small></h2>

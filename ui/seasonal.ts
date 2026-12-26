@@ -1,7 +1,9 @@
+import history from '../overrides/seasonal-s1.json' with {type:'json'}
+import type {LootPoint} from './loot.ts'
 import type {Site} from './sections.ts'
 
 type Pool={id:string;x:number;y:number;z:number;building_id:string;floor:number;floor_label:string;item_ids:string[]}
-type Source={points:Pool[];items:Record<string,{name_zh:string;name_en:string}>}
+type Source={season:number;points:Pool[];items:Record<string,{name_zh:string;name_en:string}>}
 export function seasonalPoints(source:Source,sites:Site[]){
  const ids=new Set<string>()
  return source.points.map(p=>{
@@ -16,11 +18,42 @@ export function seasonalPoints(source:Source,sites:Site[]){
    return {itemId,name:item.name_zh,en:item.name_en}
   })
   // Older clients discover these pools through their existing loose loot layer.
-  return {...p,bid:site.id,type:'seasonal',group:'loose',name:'候选刷点 / Possible spawn '+level.label,count:1,items}
+  return {...p,season:source.season,bid:site.id,type:'seasonal',group:'loose',name:'候选刷点 / Possible spawn '+level.label,count:1,items}
  })
 }
-export type Seasonal=ReturnType<typeof seasonalPoints>[number]
+type HistoricalRow=Omit<Pool,'id'|'floor_label'|'building_id'>&{
+ index:number;bid:number;mixed?:boolean;id?:string;building_id?:string|null;floor_label?:string
+}
+const rows:Record<string,HistoricalRow[]>=history.maps
+const catalog:Source['items']=history.items
+const templates=new Set(Object.keys(catalog))
+
+// The two Sandbox variants already reference their matching static points.
+export function historicalPoints(key:string){
+ return (rows[key]??[]).map(p=>({
+  ...p,id:p.id??key+':s1:'+p.index,season:history.season,referenceOnly:!p.id,
+  floor_label:p.floor_label??(p.floor<0?'B'+(-p.floor):p.floor+'F'),
+  items:p.item_ids.map(itemId=>({itemId,name:catalog[itemId].name_zh,en:catalog[itemId].name_en}))
+ }))
+}
+export type Seasonal=ReturnType<typeof seasonalPoints>[number]|ReturnType<typeof historicalPoints>[number]
+export function ordinaryCount(total:number,docs:Seasonal[]=[]){
+ return total-docs.filter(p=>!('mixed' in p&&p.mixed)).length
+}
+export function ordinaryLoot(points:LootPoint[]){
+ const result:LootPoint[]=[]
+ for(const p of points){
+  if(p.type==='seasonal')continue
+  if(p.group!=='loose'||!p.items.some(i=>templates.has(i.itemId))){result.push(p);continue}
+  const items=p.items.filter(i=>!templates.has(i.itemId))
+  if(items.length)result.push({...p,items})
+ }
+ return result
+}
 export function seasonalTitle(p:Seasonal,en:boolean){
- const title=(en?'Season 2  Possible spawn':'第二赛季  候选刷点')+'  '+p.floor_label
- return [title,...p.items.map(i=>en?i.en.replace(/ \(Season 2\)$/,''):i.name.replace(/（第二赛季）$/,''))].join('\n')
+ const season=p.season??2
+ const historical='referenceOnly' in p&&p.referenceOnly
+ const heading=en?'Season '+season:(season===1?'第一赛季':'第二赛季')
+ const status=historical?(en?'Historical location':'历史记录'):(en?'Possible spawn':'候选刷点')
+ return [heading+'  '+status+'  '+p.floor_label,...p.items.map(i=>en?i.en.replace(/ \(Season \d+\)$/,''):i.name.replace(/（第[一二]赛季）$/,''))].join('\n')
 }

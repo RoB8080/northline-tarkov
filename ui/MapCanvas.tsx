@@ -62,7 +62,7 @@ export function MapCanvas(props:Props){
    return {...g,type:'task',label:(props.routing?(idx<0?'!':String(idx+1).padStart(2,'0'))+'  ':'')+taskName(g.task,g.name)+(g.candidate?' ?':''),title:uiText(g.place)+' / '+taskName(g.task,g.name)+(g.candidate?' (候选位置)':'')}
   }).sort((a,b)=>a.label.localeCompare(b.label))
   const docs=view.pois.includes('seasonal')?(bundle.seasonal??[]).map(p=>({
-   x:p.x,y:p.y,z:p.z,bid:p.bid,floor:p.floor,type:'seasonal',label:'',title:seasonalTitle(p,language==='en')
+   x:p.x,y:p.y,z:p.z,bid:p.bid,floor:p.floor,mixed:'mixed' in p&&p.mixed,type:'seasonal',label:'',title:seasonalTitle(p,language==='en')
   })):[]
   const transits=view.pois.includes('transit')?(bundle.transits??[]).map(p=>({
    x:p.x,y:p.y,z:p.z,floor:p.floor??undefined,type:'transit',label:'',title:transitTitle(p,language==='en')
