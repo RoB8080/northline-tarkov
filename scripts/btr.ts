@@ -1,7 +1,7 @@
 import {Grid,Heap} from '../ui/grid.ts'
 import {box} from '../ui/model.ts'
 import type {World,Vec} from '../ui/types.ts'
-import type {BtrData,Leg} from '../ui/btr.ts'
+import {roadCache,type BtrData,type Leg} from '../ui/btr.ts'
 
 export type Station={name:string;x:number;y:number;z:number}
 type Profile={names:string[];routes:number[][];window:[number,number];dwell:number;speed:number;approx?:Vec[]}
@@ -94,20 +94,21 @@ export function compileBtr(world:World,raw:Station[]=[]):BtrData|undefined{
  const nodes=stops.map(s=>grid.nearest([s.x,s.z],16))
  widen(3)
  const legs:Record<string,Leg>={}
+ const road=roadCache((from,to)=>{
+  const path=connect(nodes[from-1],nodes[to-1])
+  path[0]=[stops[from-1].x,stops[from-1].z]
+  path[path.length-1]=[stops[to-1].x,stops[to-1].z]
+  let length=0
+  for(let k=0;k<path.length;k++){
+   if(k)length+=Math.hypot(path[k][0]-path[k-1][0],path[k][1]-path[k-1][1])
+   path[k].push(Math.round(length*100)/100)
+  }
+  return {from,to,path,seconds:Math.ceil(length/config.speed)}
+ })
  const routes=config.routes.map((ids,i)=>{
   const segments=ids.map((from,j)=>{
    const to=ids[(j+1)%ids.length],key=from+'-'+to
-   if(!legs[key]){
-    const path=connect(nodes[from-1],nodes[to-1])
-    path[0]=[stops[from-1].x,stops[from-1].z]
-    path[path.length-1]=[stops[to-1].x,stops[to-1].z]
-    let length=0
-    for(let k=0;k<path.length;k++){
-     if(k)length+=Math.hypot(path[k][0]-path[k-1][0],path[k][1]-path[k-1][1])
-     path[k].push(Math.round(length*100)/100)
-    }
-    legs[key]={from,to,path,seconds:Math.ceil(length/config.speed)}
-   }
+   legs[key]??=road(from,to)
    return key
   })
   return {name:'R'+(i+1),segments}

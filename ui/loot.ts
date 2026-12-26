@@ -49,17 +49,30 @@ export function suggestions(catalog:Map<string,Listing>,query:string,required:Ne
  return [...catalog.values()].filter(i=>!pins.includes(i.itemId)&&(!q||includes(i,q)))
   .sort((a,b)=>rank(a)-rank(b)||b.count-a.count||a.name.localeCompare(b.name,'zh'))
 }
-export function filterLoot(points:LootPoint[],filter:Filter,required:Needs):Match[]{
+// Quest-only objects are independent of the ordinary loot and FIR overlays.
+export function questItems(map:string,tasks:Task[],get:(id:string)=>Status,completed:string[]){
+ const ids=new Set<string>()
+ for(const task of tasks){
+  if(get(task.id)!=='active')continue
+  for(const goal of task.goals){
+   if(goal.type!=='findQuestItem'||!goal.maps.includes(map)||completed.includes(goal.id))continue
+   for(const id of goal.itemIds)ids.add(id)
+  }
+ }
+ return ids
+}
+export function filterLoot(points:LootPoint[],filter:Filter,required:Needs,quest?:ReadonlySet<string>):Match[]{
  const q=normalize(filter.query),pins=new Set(filter.pins)
  const hits:Match[]=[]
  for(const p of points){
   const pinned=p.group==='loose'&&pins.size?p.items.filter(i=>pins.has(i.itemId)):[]
-  if(!pinned.length){
-   if(!filter.enabled.includes(p.group))continue
+  const specific=!!quest?.size&&p.items.some(i=>quest.has(i.itemId))
+  const need=filter.highlight||specific?p.items.filter(i=>required.has(i.itemId)):[]
+  if(!pinned.length&&!specific){
+   if(!need.length&&!filter.enabled.includes(p.group))continue
    if(p.group==='loose'&&q&&!p.items.some(i=>includes(i,q)))continue
   }
-  const need=filter.highlight?p.items.filter(i=>required.has(i.itemId)):[]
-  hits.push({...p,pinned,needed:need.length>0,fir:need.some(i=>required.get(i.itemId))})
+  hits.push({...p,pinned,needed:specific||need.length>0,fir:need.some(i=>required.get(i.itemId))})
  }
  return hits.sort((a,b)=>Number(b.fir)-Number(a.fir)||Number(b.needed)-Number(a.needed))
 }

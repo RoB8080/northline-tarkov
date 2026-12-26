@@ -43,6 +43,14 @@ function Panel({c,engine,tool,update}:Params){
   setRows(next);setPath('');clear(false);return true
  }
  function close(){toggle(false);edit(undefined);clear(false)}
+ // The annotations UI has its own React root. Preserve drafts when another panel takes focus.
+ useLayoutEffect(()=>{
+  if(!open)return
+  window.dispatchEvent(new Event('northline-open-pins'))
+  const suspend=()=>toggle(false)
+  window.addEventListener('northline-open-dock',suspend)
+  return ()=>window.removeEventListener('northline-open-dock',suspend)
+ },[open])
  function jump(a:Pin){
   const {x,z,pitch,yaw,range}=a.camera.view
   update({x,z,pitch,yaw,range,mode:a.cut.mode,floor:a.cut.override,follow:false,replayCuts:a.cut.sections?.slice()})
@@ -137,7 +145,7 @@ function Panel({c,engine,tool,update}:Params){
   }catch{toast('保存失败，请检查开发服务与文件大小')}finally{wait(false)}
  }
  return <>
- {createPortal(<button className="qa-toggle" title="Alt+M" aria-pressed={open} onClick={()=>open?close():toggle(true)}><MapPin/>{uiText("标记")}</button>,tool)}
+ {createPortal(<button className="qa-toggle" title={uiText("标记")} aria-pressed={open} onClick={()=>open?close():toggle(true)}><MapPin/>{uiText("标记")}</button>,tool)}
  {open&&<>
  <div className="qa-pins" ref={pins}>{shown.map(a=><button key={a.id} title={uiText(a.tag)+' '+a.note} onClick={()=>jump(a)} aria-current={a.id===(draft?.id??focus)}>#{a.id}</button>)}</div>
  <section className="qa-box" onKeyDown={e=>e.stopPropagation()}>

@@ -5,7 +5,7 @@ import type {LootLevels} from './loot-levels'
 import type {LootMotion,Chip} from './loot-motion'
 import {mapSprite} from './sprites'
 import type {Badge} from './extracts'
-import {beacon,deck,floorName} from './model'
+import {beacon,floorName} from './model'
 import {groups,type Match,type Cluster,type Needs} from './loot'
 import type {Actor} from './types'
 import type {board} from './scene'
@@ -99,7 +99,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  }
  for(const a of anchors)if(a.type==='task'||a.type==='highlight'||a.type==='extract')place(a)
  if(btr)for(const stop of btr.data.stops){
-  const active=btr.route.segments.some(k=>btr.data.legs[k].from===stop.id)
+  const active=btr.roads.some(leg=>leg.from===stop.id||leg.to===stop.id)
   place({...stop,station:stop.id,floor:1,type:'btr',label:'',title:stop.name+(active?'':'（其他线路）')})
  }
  for(const a of anchors)if(a.type==='lock'||a.type==='stairs')place(a)
@@ -195,14 +195,14 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   // Task and extraction labels stay in front even while chips converge.
   const state=btr&&estimate(btr,now)
   const upcoming=new Set(state?[...state.eta.keys()].slice(0,3):[])
-  const vehicle=state&&!(mode==='A'&&floor<1)?project(state.x,deck(1)+.28,state.z):null
+  const vehicle=state&&!(mode==='A'&&floor<1)?project(state.x,engine.surfaceY(1,state.x,state.z)+.28,state.z):null
   for(const hit of fixed){
    if(hit.anchor?.type==='task'||hit.anchor?.type==='highlight')continue
    const id=hit.anchor?.station
    if(!btr||!id){draw(hit);continue}
    const {sx,sy}=hit
    const eta=state?.eta.get(id)
-   const active=btr.route.segments.some(k=>btr.data.legs[k].from===id)
+   const active=btr.roads.some(leg=>leg.from===id||leg.to===id)
    ctx.save()
    if(!active&&id!==btr.selected)ctx.globalAlpha=.58
    const near=vehicle&&Math.abs(vehicle[0]-sx)<49&&Math.abs(vehicle[1]-sy)<22

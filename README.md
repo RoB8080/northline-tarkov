@@ -14,14 +14,16 @@ Northline 将楼层、撤离点、物资和任务目标放在一张地图上。�
 ## 安装与更新
 
 1. 在[Northline 发布页](https://github.com/RoB8080/northline-tarkov/releases) 中选择已发布的 Windows x64 版本。下载以 `x64-setup.exe` 结尾的安装包，选择简体中文或英文，按向导为当前用户安装。独立版 `northline.exe` 需要系统已有 WebView2。
-2. 打开「设置」，确认战局日志与截图目录。自动识别失败时可手动选择目录。在「战术地图」侧栏开启小地图，默认用 Alt+M 切换显隐，Alt+L 切换锁定。
+2. 打开「设置」，确认战局日志与截图目录。自动识别失败时可手动选择目录。在「战术地图」右上角开启小地图，默认用 Alt+M 切换显隐，Alt+L 切换锁定。
 3. 配置好发布源和公钥的版本会在启动时检查更新。也可以在「设置」的「应用版本与更新」中点击「检查更新」。确认版本后选择「立即更新」，客户端校验下载包签名并启动安装器。未配置发布源时不会自动联网检查。
+
+点击地图左上角切换区域，右上角的 `?` 可查看操作说明。右键拖拽或按 Q/E 旋转，点击右下角指南针回正。桌面端若已将 Alt+M 绑定至小地图，请用「标记」按钮打开标记面板。
 
 ## 只读与非侵入边界
 
 Northline 只读游戏生成的本地明文日志和截图文件名，不读取游戏进程内存，不注入代码，不拦截网络流量，不修改游戏文件，不模拟游戏操作。小地图只显示自己的截图定位和已有地图数据，不探测其他玩家或当局物资。Windows 窗口信息用于识别前台和显示器。应用在自己的目录保存偏好与缓存。
 
-本项目为非官方工具，未获得游戏方的合规认证。使用前请核对当前游戏规则与地图作者的使用要求。
+**反作弊免责声明**　Northline 是非官方工具，未经游戏方或反作弊服务认证，无法保证使用时不会触发警告或处罚。请自行核对游戏规则。
 
 ## 离线导入独立地图包
 
@@ -44,11 +46,11 @@ npm run build:reserve-pack
 
 | 内容 | 权利范围 |
 |---|---|
-| Northline 自有软件 | PolyForm Noncommercial 1.0.0，保留署名和版权声明 |
+| Northline 自有软件 | [GNU GPL v3.0](LICENSE)（`GPL-3.0-only`） |
 | [实验室](overrides/TheLab.svg)、[迷宫](overrides/TheLabyrinth.svg)、[储备站楼层](overrides/ReserveUpper.svg)、[日夜工厂](overrides/Factory.svg)、[海关建筑](overrides/CustomsBuildings.svg)、[海岸线建筑](overrides/ShorelineBuildings.svg)、[ULTRA 与发电站](overrides/Interchange.svg)、[中心区](overrides/GroundZero.svg)、[街区建筑](overrides/StreetsBuildings.svg)、[楼梯分段](overrides/StairDirections.json) 独立制图贡献及 B2-2 标志与应用图标 | CC BY-NC-SA 4.0，署名、非商业、相同方式共享 |
 | 数据、头像、地图标记及依赖 | 依各自许可，详见[第三方材料清单](THIRD_PARTY_LICENSES.md) |
 
-各权利人保留其商业授权权利。禁止将本项目用于外挂、内存或网络雷达、ESP 透视、游戏自动化脚本和像素机器人。完整范围及终止规则见 [LICENSE](LICENSE)。
+Copyright (c) 2026 Northline contributors。游戏名称和商标归各自权利人所有。
 
 ## 开发
 

@@ -400,7 +400,9 @@ test('pins override the master switch and query without duplicating shared spawn
 test('pinned clusters never absorb unrelated spawns even when task highlighting is on',()=>{
  const hits=filterLoot(spawns,{...off,pins:['btc'],enabled:['loose'],highlight:true},new Map([['tea',true]]))
  for(const tier of pyramid(hits)){
-  assert.deepEqual(tier.map(c=>[c.count,c.pinned,c.fir]),[[2,true,false],[1,false,true]])
+  assert.deepEqual(tier.map(c=>[c.group,c.count,c.pinned,c.fir]),[
+   ['loose',2,true,false],['loose',1,false,true],['safe',1,false,true]
+  ])
  }
 })
 test('pin search counts agree with both current map packets',()=>{

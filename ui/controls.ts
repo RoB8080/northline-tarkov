@@ -19,3 +19,7 @@ export function advance(p:Pose,held:ReadonlySet<string>,dt:number){
  const d=shift(p.yaw-turn*.5,p.pitch,distance*right,distance*up)
  return {x:p.x+d.x,z:p.z+d.z,yaw:p.yaw-turn,follow:false}
 }
+
+// At yaw π the camera looks towards world −Z. The compass rotates with the map.
+export const northBearing=(yaw:number)=>Math.PI-yaw
+export const dragYaw=(initial:number,dx:number)=>initial-dx*Math.PI/600

@@ -12,7 +12,7 @@ import './sections.css'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {paint,describe,type Hit,type Exclusion} from './overlay'
 import type {Match,Needs} from './loot'
-import {mapKey,advance,shift} from './controls'
+import {mapKey,advance,shift,northBearing,dragYaw} from './controls'
 import {board} from './scene'
 import {lines} from './ribbon'
 import {clamp,dampAngle} from './model'
@@ -27,6 +27,7 @@ export function MapCanvas(props:Props){
  if(window.northlineProbe)window.northlineProbe.map++
  const canvas=useRef<HTMLCanvasElement>(null),layer=useRef<HTMLCanvasElement>(null),tip=useRef<HTMLDivElement>(null)
  const hits=useRef<Hit[]>([]),wake=useRef(()=>{}),hover=useRef<Hit|null>(null)
+ const compass=useRef<HTMLSpanElement>(null)
  const gesture=useRef<Partial<View>>({}),timer=useRef(0)
  const height=useRef(1),moved=useRef(false)
  const {view,bundle,binary,goals,route,update}=props
@@ -41,7 +42,7 @@ export function MapCanvas(props:Props){
  overlay.current=path
  const visible=useMemo(()=>new Set([...goals.map(g=>g.uid),props.pin?.uid||'']),[goals,props.pin])
  const active=useRef(visible);active.current=visible
- const drag=useRef<{x:number;z:number;u:number;v:number}|null>(null)
+ const drag=useRef<{x:number;z:number;u:number;v:number;startYaw:number;rotate:boolean}|null>(null)
  const language=useLocale()
  const state=useRef<Slicer|null>(null)
  const clickSite=useRef((_u:number,_v:number)=>{})
@@ -84,7 +85,7 @@ export function MapCanvas(props:Props){
   })
   const top=layer.current!,ctx=top.getContext('2d')!
   const v={...frame.current.view}
-  let last=0,blocks:Exclusion[]=[]
+  let lastBearing=NaN,last=0,blocks:Exclusion[]=[]
   const levels=new LootLevels(),motion=new LootMotion(),reduced=matchMedia('(prefers-reduced-motion: reduce)')
   let btrTimer=0
   let cachedLoot:typeof props.loot|undefined,localLoot:typeof props.loot=[],previousCut=''
@@ -166,8 +167,11 @@ export function MapCanvas(props:Props){
     else{v[key]+=delta*k;moving=true}
    }
    const yaw=track?(player.yaw??0):view.yaw
-   if(keys.size||Math.abs(dampAngle(v.yaw,yaw,1)-v.yaw)<.0002)v.yaw=yaw
+   if(keys.size||drag.current?.rotate||Math.abs(dampAngle(v.yaw,yaw,1)-v.yaw)<.0002)v.yaw=yaw
    else{v.yaw=dampAngle(v.yaw,yaw,k);moving=true}
+   if(compass.current&&v.yaw!==lastBearing){
+    lastBearing=v.yaw;compass.current.style.transform='rotate('+northBearing(v.yaw)+'rad)'
+   }
    const dynamic=view.mode==='D'&&!p.mini
    const radius=dynamic?view.cutRadius??20:23
    if(oldMode!==view.mode){if(oldMode==='D')slicer.reset();oldMode=view.mode}
@@ -295,11 +299,12 @@ export function MapCanvas(props:Props){
  }
  return <>
  <canvas ref={canvas} aria-label={uiText("三维战术地图")}
+  onContextMenu={e=>e.preventDefault()}
   onPointerDown={e=>{
-   if(props.mini)return
+   if(props.mini||(e.button!==0&&e.button!==2))return
    if(e.isTrusted)e.currentTarget.setPointerCapture(e.pointerId)
    moved.current=false
-   drag.current={u:e.clientX,v:e.clientY,x:view.follow&&props.actor?props.actor.x:view.x,z:view.follow&&props.actor?props.actor.z:view.z}
+   drag.current={rotate:e.button===2,startYaw:view.follow?props.actor?.yaw??view.yaw:view.yaw,u:e.clientX,v:e.clientY,x:view.follow&&props.actor?props.actor.x:view.x,z:view.follow&&props.actor?props.actor.z:view.z}
   }}
   onPointerUp={end} onPointerCancel={end} onPointerLeave={()=>hint(null)}
   onPointerMove={e=>{
@@ -308,6 +313,11 @@ export function MapCanvas(props:Props){
    if(!d||!e.buttons){hint(hit(e.nativeEvent));return}
    if(Math.hypot(e.clientX-d.u,e.clientY-d.v)<2&&!moved.current)return
    moved.current=true;hint(null)
+   if(d.rotate){
+    Object.assign(gesture.current,{x:d.x,z:d.z,yaw:dragYaw(d.startYaw,e.clientX-d.u),follow:false})
+    wake.current()
+    return
+   }
    const k=(gesture.current.range??view.range)/height.current,u=(e.clientX-d.u)*k,v=(e.clientY-d.v)*k
    const yaw=view.follow?props.actor?.yaw??view.yaw:view.yaw
    const delta=shift(yaw,view.pitch,-u,v)
@@ -330,6 +340,12 @@ export function MapCanvas(props:Props){
   }}
   />
  <canvas ref={layer} className="drawLayer" aria-hidden="true"/>
+ {!props.mini&&<button type="button" id="north" title={uiText('指北归零')} aria-label={uiText('指北归零')}
+   onClick={()=>update({yaw:Math.PI,follow:false,...(view.follow&&props.actor?{x:props.actor.x,z:props.actor.z}:{})})}>
+   <span ref={compass}><b>N</b><svg width="18" height="26" viewBox="0 0 18 26" aria-hidden="true">
+    <path d="M9 0 17 16 9 12 1 16Z" fill="currentColor"/><path d="M9 26 16 17 9 14 2 17Z" fill="#827967"/>
+   </svg></span>
+ </button>}
  {!props.mini&&panel&&site&&ctrl&&<div className="localFloors" data-count={ctrl.cuts.size}>
   {view.follow&&ctrl.cuts.size>1?<label className="buildingPicker">
    <span>{en?site.en:site.name}</span><ChevronDown size={13} aria-hidden="true"/>

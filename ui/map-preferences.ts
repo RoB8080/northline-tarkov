@@ -1,0 +1,41 @@
+import {categories, type Filter} from './loot.ts'
+
+type Store=Pick<Storage,'getItem'|'setItem'>
+const prefix='northline.map.v1.'
+function read(key:string,store?:Store){
+ try{return JSON.parse((store??localStorage).getItem(prefix+key)??'null')}catch{return null}
+}
+function write(key:string,value:unknown,store?:Store){
+ try{(store??localStorage).setItem(prefix+key,JSON.stringify(value))}catch{/* Storage may be unavailable. */}
+}
+export function helpInitiallyOpen(store?:Store){return read('dismissed',store)!==true}
+export function dismissHelp(store?:Store){write('dismissed',true,store)}
+
+const exits=['pmc','scav','shared','unknown']
+function choices<T extends string>(list:unknown,allowed:T[],fallback:T[]){
+ return Array.isArray(list)?allowed.filter(k=>list.includes(k)):fallback
+}
+export function loadMapPrefs(store?:Store){
+ const p=read('layers',store),cut=read('cut',store)
+ const floor=cut?.floor===1||cut?.floor===-1?Number(cut.floor):0
+ return {
+  pois:choices(p?.pois,[...exits,'lock'],[...exits]),
+  trail:p?.trail!==false,
+  floor,mode:floor?'A':'D',
+  cutRadius:Number.isInteger(p?.cutRadius)?Math.min(25,Math.max(18,p.cutRadius)):20
+ }
+}
+export function saveLayers({pois,trail,cutRadius}:{pois:string[];trail:boolean;cutRadius?:number},store?:Store){
+ write('layers',{pois,trail,cutRadius},store)
+}
+// Only explicit sidebar choices survive a map switch. Task focus and local cuts are transient.
+export function saveCut(floor:number,store?:Store){write('cut',{floor},store)}
+export function loadLootPrefs(store?:Store):Filter{
+ const p=read('loot',store)
+ return {enabled:choices(p?.enabled,categories,[]),highlight:p?.highlight===true,pins:[],query:''}
+}
+export function saveLootPrefs({enabled,highlight}:Pick<Filter,'enabled'|'highlight'>,store?:Store){
+ write('loot',{enabled,highlight},store)
+}
+export function loadBtr(store?:Store){return read('btr',store)===true}
+export function saveBtr(on:boolean,store?:Store){write('btr',on,store)}

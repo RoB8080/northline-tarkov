@@ -5,7 +5,48 @@ export type Leg={from:number;to:number;path:Vec[];seconds:number}
 export type Loop={name:string;segments:string[]}
 export type BtrData={stops:Stop[];routes:Loop[];legs:Record<string,Leg>;window:[number,number];dwell:number}
 export type Sighting={raid:string;stop:number;departure:boolean;atLeft:number}
-export type Layer={data:BtrData;route:Loop;clock:Clock|null;sight?:Sighting;selected:number}
+export type Layer={data:BtrData;route?:Loop;roads:Leg[];routes:Loop[];clock:Clock|null;sight?:Sighting;selected:number}
+
+export function pairKey(a:number,b:number){return Math.min(a,b)+'|'+Math.max(a,b)}
+function reverseLeg({from,to,path,seconds}:Leg):Leg{
+ const length=path.at(-1)![2]
+ return {from:to,to:from,seconds,path:path.slice().reverse().map(([x,z,d])=>[x,z,Math.round((length-d)*100)/100])}
+}
+
+// One cache per road network. Rebase the distance along the reverse traversal.
+export function roadCache(solve:(a:number,b:number)=>Leg){
+ const cache=new Map<string,Leg>()
+ return (from:number,to:number)=>{
+  const key=pairKey(from,to)
+  let road=cache.get(key)
+  if(!road){
+   road=solve(from,to)
+   cache.set(key,road)
+  }
+  return road.from===from?road:reverseLeg(road)
+ }
+}
+
+// Previously published packs can contain independently solved return trips.
+export function alignRoads(data:BtrData):BtrData{
+ const legs={...data.legs}
+ const cached=roadCache((a,b)=>legs[a+'-'+b])
+ for(const [id,{from,to}] of Object.entries(legs))legs[id]=cached(from,to)
+ return {...data,legs}
+}
+
+export function visibleRoads(data:BtrData,routes:Loop[]){
+ const roads=new Map<string,Leg>()
+ for(const r of routes)for(const k of r.segments){
+  const leg=data.legs[k]
+  roads.set(pairKey(leg.from,leg.to),leg)
+ }
+ return [...roads.values()]
+}
+
+export function toggleRoute(visible:Loop[],route:Loop){
+ return visible.includes(route)?visible.filter(r=>r!==route):[...visible,route]
+}
 
 export function candidates(data:BtrData,stop:number){
  return data.routes.filter(r=>r.segments.some(k=>data.legs[k].from===stop))
@@ -37,7 +78,7 @@ function onRoad(path:Vec[],progress:number){
  return {x:a[0]+(b[0]-a[0])*k,z:a[1]+(b[1]-a[1])*k}
 }
 export function estimate({clock,data,route,sight}:Layer,t:number){
- if(!clock||!sight||clock.id!==sight.raid)return
+ if(!route||!clock||!sight||clock.id!==sight.raid)return
  const remaining=left(clock,t)
  if(!remaining)return
  const {dwell,legs}=data,keys=route.segments,n=keys.length

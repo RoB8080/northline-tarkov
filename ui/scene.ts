@@ -3,8 +3,8 @@ import {cutRegion} from './sections.ts'
 import {bunkerMesh} from './reserve-detail.ts'
 import {terrainMesh,reliefFor,drapeShells} from './relief.ts'
 import {capBasementWalls,terrainPasses,storeyBatches,clusterIndex} from './terrain-passes.ts'
-import {Line2} from 'three/addons/lines/Line2.js'
-import {LineGeometry} from 'three/addons/lines/LineGeometry.js'
+import {LineSegments2} from 'three/addons/lines/LineSegments2.js'
+import {LineSegmentsGeometry} from 'three/addons/lines/LineSegmentsGeometry.js'
 import {LineMaterial} from 'three/addons/lines/LineMaterial.js'
 import type {Layer} from './btr.ts'
 import {visible,playerSymbol,type Match} from './loot.ts'
@@ -17,12 +17,12 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   const surfaceY=model(data).height
   const renderer=new T.WebGLRenderer({canvas,stencil:true,antialias:true,powerPreference:'low-power',alpha:true})
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,2,6000)
-  const patrol=new Line2(new LineGeometry(),new LineMaterial({
+  const patrol=new LineSegments2(new LineSegmentsGeometry(),new LineMaterial({
     color:0x74d9f3,linewidth:2.4,dashed:true,dashSize:10,gapSize:6,
     transparent:true,opacity:.92,depthTest:false,depthWrite:false
   }))
   patrol.renderOrder=3;patrol.frustumCulled=false;patrol.visible=false;scene.add(patrol)
-  let loop:Layer['route']|undefined
+  let roads:Layer['roads']|undefined
   const pathOverlay=ribbonLayer(scene,surfaceY)
   const mask=document.createElement('canvas');mask.width=mask.height=256
   const maskTexture=new T.CanvasTexture(mask)
@@ -341,16 +341,21 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     capture:()=>renderer.render(scene,camera),onFrame:()=>{},restore:()=>{}
   }
   function draw(s:Frame,t:number,loot:Match[],btr?:Layer){
-    patrol.visible=!!btr&&!(s.mode==='A'&&s.floor<1)
-    if(btr&&btr.route!==loop){
-      loop=btr.route
+    patrol.visible=!!btr?.roads.length&&!(s.mode==='A'&&s.floor<1)
+    if(btr?.roads.length&&btr.roads!==roads){
+      roads=btr.roads
       const vertices:number[]=[]
-      for(const key of loop.segments){
-        const path=btr.data.legs[key].path
-        for(let i=vertices.length?1:0;i<path.length;i++)vertices.push(-path[i][0],deck(1)+.28,path[i][1])
+      // Disconnected legs must not acquire straight connectors across the map.
+      for(const {path} of roads){
+        for(let i=1;i<path.length;i++){
+          for(let j=i-1;j<=i;j++){
+            const [x,z]=path[j]
+            vertices.push(-x,surfaceY(1,x,z)+.28,z)
+          }
+        }
       }
       patrol.geometry.dispose()
-      patrol.geometry=new LineGeometry().setPositions(vertices)
+      patrol.geometry=new LineSegmentsGeometry().setPositions(vertices)
       patrol.computeLineDistances()
     }
     if(btr)patrol.material.dashScale=12/Math.max(1,s.view.range/size.y*10)

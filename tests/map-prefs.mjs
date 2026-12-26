@@ -1,0 +1,74 @@
+import {northBearing,dragYaw} from '../ui/controls.ts'
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {dismissHelp,helpInitiallyOpen,loadMapPrefs,saveLayers,saveCut,loadLootPrefs,saveLootPrefs,saveBtr,loadBtr} from '../ui/map-preferences.ts'
+import {off,needs,questItems,filterLoot} from '../ui/loot.ts'
+import {selected} from '../ui/atlas.ts'
+
+function store(){
+ const values=new Map()
+ return {getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)}
+}
+
+test('guide starts open, manual dismissal survives remounts',()=>{
+ const s=store()
+ assert.equal(helpInitiallyOpen(s),true)
+ dismissHelp(s)
+ assert.equal(helpInitiallyOpen(s),false)
+ assert.equal(helpInitiallyOpen(store()),true)
+})
+
+test('layer preferences retain empty selections, cut choice and radius without pins or transient targets',()=>{
+ const s=store()
+ assert.equal(loadBtr(s),false)
+ saveBtr(true,s)
+ assert.equal(loadBtr(s),true)
+ saveCut(-1,s)
+ saveLayers({pois:['scav','stairs','lock'],cutRadius:24,trail:false},s)
+ assert.deepEqual(loadMapPrefs(s),{mode:'A',floor:-1,cutRadius:24,trail:false,pois:['scav','lock']})
+ saveLayers({pois:[],cutRadius:100,trail:true},s)
+ assert.deepEqual(loadMapPrefs(s),{mode:'A',floor:-1,cutRadius:25,trail:true,pois:[]})
+ saveCut(0,s)
+ assert.equal(loadMapPrefs(s).mode,'D')
+ saveLootPrefs({enabled:['safe','loose','obsolete'],pins:['local'],query:'test',highlight:true},s)
+ assert.deepEqual(loadLootPrefs(s),{...off,enabled:['safe','loose'],highlight:true})
+})
+
+test('unavailable or corrupt storage falls back safely',()=>{
+ const s={getItem:()=>'{',setItem:()=>{throw Error('quota')}}
+ saveCut(1,s)
+ assert.deepEqual(loadLootPrefs(s),off)
+ assert.equal(loadMapPrefs(s).cutRadius,20)
+ assert.equal(loadMapPrefs(s).mode,'D')
+ assert.doesNotThrow(()=>dismissHelp(s))
+})
+
+test('active map quest items and regions survive disabled ordinary layers, unrelated and completed items do not',()=>{
+ const goals=['local','other','finished','generic'].map(id=>({
+  id,type:id==='generic'?'findItem':'findQuestItem',maps:[id==='other'?'customs':'woods'],itemIds:[id]
+ }))
+ const tasks=[{id:'q',goals}],done=['finished'],get=()=> 'active'
+ const quest=questItems('woods',tasks,get,done),required=needs(tasks,get,done)
+ assert.deepEqual([...quest],['local'])
+ assert.equal(questItems('woods',tasks,()=> 'done',done).size,0)
+ const points=goals.map(({id})=>({group:'loose',items:[{itemId:id,name:id}]}))
+ const hits=filterLoot(points,{...off,query:'anything'},required,quest)
+ assert.equal(hits.length,1)
+ assert.equal(hits[0].items[0].itemId,'local')
+ assert.ok(hits[0].needed)
+ const marks=goals.map(g=>({task:'q',objectives:[g.id],uid:g.id}))
+ assert.deepEqual(selected(marks,{active:['q'],done:[],objectives:done},{tasks:{},skip:['other']}).map(m=>m.uid),['local','generic'])
+})
+
+test('task demand is separately selectable even when loose items and containers are off',()=>{
+ const points=['loose','safe','jacket'].map(group=>({group,items:[{itemId:group}]}))
+ const hits=filterLoot(points,{...off,highlight:true},new Map([['loose',true],['safe',false]]))
+ assert.deepEqual(hits.map(h=>h.group),['loose','safe'])
+ assert.ok(hits.every(h=>h.needed))
+})
+
+test('the north indicator follows the actual camera and returns to zero without a toggle',()=>{
+ assert.equal(northBearing(Math.PI),0)
+ assert.equal(northBearing(dragYaw(Math.PI,300)),Math.PI/2)
+ assert.equal(northBearing(dragYaw(Math.PI,-300)),-Math.PI/2)
+})

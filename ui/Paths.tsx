@@ -1,4 +1,4 @@
-import {uiText} from './i18n'
+import {locale,uiText} from './i18n'
 import {VersionPanel,type Updates} from './Updates'
 import {OverlaySettings,type Hud} from './WindowHud'
 import {useEffect,useState} from 'react'
@@ -29,10 +29,12 @@ export function Paths({invoke,reset,hud,updates}:{updates:Updates;hud:Hud;invoke
    {(['logs','screens'] as const).map(field=>{
     const infoNow=info||empty
     const logs=field==='logs',manual=logs?infoNow.manualLogs:infoNow.manualScreens,ready=logs?infoNow.logsReady:infoNow.screensReady
+    const value=logs?infoNow.logs.join('\n'):infoNow.screens
+    const example=logs?'Battlestate Games\\EFT\\Logs':'%USERPROFILE%\\Documents\\Escape from Tarkov\\Screenshots'
     return <section key={field}>
      <strong>{uiText(logs?'战局日志':'游戏截图')}</strong>
      {invoke&&<span data-ready={ready}>{uiText(ready?(manual?'手动指定':'自动识别'):'目录不可用')}</span>}
-     <output className="pathValue">{uiText(!invoke?'未连接桌面端':(logs?infoNow.logs.join('\n'):infoNow.screens)||'未找到目录')}</output>
+     <output className="pathValue">{value||((locale()==='en'?'Example':'路径示例')+' / '+example)}</output>
      <Button id={'pick-'+field} disabled={busy||!invoke} onClick={()=>void refresh(field)}>{uiText("选择文件夹")}</Button>
      <Button disabled={busy||!invoke} onClick={()=>void refresh(field,true)}>{uiText(manual?'恢复自动识别':'重新检测')}</Button>
     </section>

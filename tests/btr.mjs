@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {phase,candidates,observe,estimate} from '../ui/btr.ts'
+import {roadCache,alignRoads,pairKey,toggleRoute,visibleRoads,phase,candidates,observe,estimate} from '../ui/btr.ts'
 import {Grid} from '../ui/grid.ts'
 import {box} from '../ui/model.ts'
 const load=key=>JSON.parse(readFileSync('maps/'+key+'.json'))
@@ -87,4 +87,43 @@ test('alternative route, direct departure, pause, end of raid and session isolat
  assert.equal(estimate({...layer,clock:{...clock,id:'new'}},0),undefined)
  assert.equal(estimate(layer,clock.end),undefined)
  assert.equal(estimate({...layer,clock:{...clock,end:1000},sight:{...sight,atLeft:1}},0).eta.size,0)
+})
+
+test('one solve per unordered station pair, inverse distance increases from zero',()=>{
+ let calls=0
+ const road=roadCache((from,to)=>{
+  calls++
+  return {from,to,path:[[8,0,0],[5,0,3],[5,4,7]],seconds:12}
+ })
+ const a=road(10,2),b=road(2,10)
+ assert.equal(pairKey(10,2),'2|10')
+ assert.equal(calls,1)
+ assert.equal(road(10,2),a)
+ assert.deepEqual(b,{from:2,to:10,path:[[5,4,0],[5,0,4],[8,0,7]],seconds:12})
+ assert.deepEqual(a.path,[[8,0,0],[5,0,3],[5,4,7]])
+})
+
+test('all loops share one drawable road per pair, including older embedded BTR data',()=>{
+ for(const map of ['woods','lighthouse','streets-of-tarkov']){
+  const d=alignRoads(load(map).btr)
+  const visible=visibleRoads(d,d.routes)
+  assert.equal(visible.length,new Set(Object.values(d.legs).map(l=>pairKey(l.from,l.to))).size)
+  for(const a of Object.values(d.legs)){
+   const b=d.legs[a.to+'-'+a.from]
+   if(!b)continue
+   assert.equal(a.seconds,b.seconds)
+   assert.deepEqual(a.path.map(p=>p.slice(0,2)),b.path.map(p=>p.slice(0,2)).reverse())
+  }
+ }
+})
+
+test('exclusion and restoration are independent of sightings and station filters',()=>{
+ const all=data.routes
+ const rest=toggleRoute(all,route)
+ assert.equal(rest.length,3)
+ assert.equal(all.length,4)
+ assert.deepEqual(new Set(toggleRoute(rest,route)),new Set(all))
+ assert.deepEqual(candidates(data,6).map(r=>r.name),['R2','R3'])
+ assert.deepEqual(visibleRoads(data,[]),[])
+ assert.equal(estimate({...layer,route:undefined},10),undefined)
 })

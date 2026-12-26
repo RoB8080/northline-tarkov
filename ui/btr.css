@@ -11,3 +11,5 @@
 .btrTimes b{font:12px var(--mono)}
 .btrMenu p{font-size:11px;line-height:1.6;color:#b2b2a8}
 .btrEta{font-size:11px;color:#9aacae}
+.btrActions .btrRoute[aria-pressed=false]{text-decoration:line-through;color:#989b98}
+.btrActions button:focus-visible{outline:2px solid #c7b289}

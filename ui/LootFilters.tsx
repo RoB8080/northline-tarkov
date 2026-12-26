@@ -1,19 +1,26 @@
+import {loadLootPrefs,saveLootPrefs} from './map-preferences'
 import {useLocale} from './Language'
 import {uiText} from './i18n'
 import {useState,useEffect,useMemo,useRef} from 'react'
-import {useMirror} from './mirror'
+import {floating,useMirror} from './mirror'
 import {Search} from 'lucide-react'
 import {LegendIcon} from './LegendIcon'
 import {Button} from './components/ui/button'
-import {looseCatalog,suggestions,categories,groups,filterLoot,off,needs,type Counts,type Group,type Filter,type LootPack} from './loot'
+import {looseCatalog,suggestions,categories,groups,filterLoot,needs,questItems,type Counts,type Group,type Filter,type LootPack} from './loot'
 import type {Task,Status,Log} from './types'
 
 export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status){
  const mirrored=useMirror()
- const [local,set]=useState<Filter>(off),[pack,save]=useState<LootPack>(),[error,fail]=useState(false)
+ const [local,set]=useState<Filter>(()=>loadLootPrefs()),[pack,save]=useState<LootPack>(),[error,fail]=useState(false)
  const [searching,search]=useState(false)
  const filter=mirrored?.filter??local
- const enabled=filter.enabled.length>0||searching||filter.pins.length>0||!!filter.query
+ useEffect(()=>{
+  if(!floating)saveLootPrefs({enabled:local.enabled,highlight:local.highlight})
+ },[local.enabled,local.highlight])
+ const active=tasks.filter(t=>get(t.id)==='active').map(t=>t.id).join(',')
+ const required=useMemo(()=>needs(tasks,get,log.objectives),[tasks,active,log.objectives])
+ const quest=useMemo(()=>questItems(key,tasks,get,log.objectives),[key,tasks,active,log.objectives])
+ const enabled=quest.size>0||filter.highlight||filter.enabled.length>0||searching||filter.pins.length>0||!!filter.query
  useEffect(()=>{
   if(!enabled||pack)return
   const ctrl=new AbortController()
@@ -26,15 +33,13 @@ export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status)
   }).catch(()=>{if(!ctrl.signal.aborted)fail(true)})
   return ()=>ctrl.abort()
  },[key,enabled,pack])
- const active=tasks.filter(t=>get(t.id)==='active').map(t=>t.id).join(',')
- const required=useMemo(()=>needs(tasks,get,log.objectives),[tasks,active,log.objectives])
  const language=useLocale()
  const points=useMemo(()=>language==='en'?pack?.points.map(p=>({...p,name:uiText(p.name),items:p.items.map(i=>({...i,name:uiText(i.name)}))})):pack?.points,[pack,language])
  const catalog=useMemo(()=>looseCatalog(points||[]),[points])
  // Typing into a closed layer only updates suggestions, not the render cache.
  const {enabled:groups,highlight,pins}=filter
  const query=groups.includes('loose')?filter.query:''
- const matches=useMemo(()=>filterLoot(points||[],{enabled:groups,highlight,pins,query},required),[points,groups,highlight,pins,query,required])
+ const matches=useMemo(()=>filterLoot(points||[],{enabled:groups,highlight,pins,query},required,quest),[points,groups,highlight,pins,query,required,quest])
  return {catalog,searching,search,filter,set,ready:!!pack,error,required,matches}
 }
 
@@ -42,12 +47,11 @@ export function LootFilters({control,counts}:{control:ReturnType<typeof useLoot>
  const {filter,set,ready,error,matches}=control
  const {enabled,pins,highlight}=filter
  const loose=enabled.includes('loose')
- const on:Group[]=loose?enabled:[...enabled,'loose']
  function flip(k:Group){
   set(last=>{
    const was=last.enabled.includes(k)
    const enabled=was?last.enabled.filter(x=>x!==k):[...last.enabled,k]
-   return {...last,enabled,highlight:k==='loose'&&was?false:last.highlight}
+   return {...last,enabled}
   })
  }
  return <>
@@ -59,11 +63,11 @@ export function LootFilters({control,counts}:{control:ReturnType<typeof useLoot>
    })}</div>
   </div>
   <div className="layerGroup lootFilter">
-   <h3>{uiText("散落物资")} <small id="loot-status">{uiText((loose||pins.length)&&ready?matches.filter(p=>p.group==='loose').length+' 个位置':loose||pins.length?'加载中':'已关闭')}</small></h3>
+   <h3>{uiText("散落物资")} <small id="loot-status">{uiText((loose||pins.length||highlight)&&ready?matches.filter(p=>p.group==='loose').length+' 个位置':loose||pins.length||highlight?'加载中':'已关闭')}</small></h3>
    <div className="loose"><Button id="loot-loose" aria-pressed={loose} onClick={()=>flip('loose')}><LegendIcon name="loose"/>{uiText("散落物资")} <small>{counts.loose}</small></Button>
-    <Button id="loot-needs" aria-pressed={highlight} onClick={()=>set({...filter,enabled:on,highlight:!highlight})}><LegendIcon name="needs"/>{uiText("任务需求")} {highlight?matches.filter(p=>p.needed).length:''}</Button></div>
+    <Button id="loot-needs" aria-pressed={highlight} onClick={()=>set({...filter,highlight:!highlight})}><LegendIcon name="needs"/>{uiText("任务需求")} {highlight?matches.filter(p=>p.needed).length:''}</Button></div>
    <ItemPicker control={control}/>
-   {(error||enabled.length>0&&!ready)&&<div className="lootHint">{uiText(error?'加载失败，请重新打开':'读取中…')}</div>}
+   {(error||(enabled.length>0||highlight)&&!ready)&&<div className="lootHint">{uiText(error?'加载失败，请重新打开':'读取中…')}</div>}
   </div>
  </>
 }
