@@ -88,7 +88,7 @@ test('Surveyed floors and walls meet; cutaway clips the walls and shafts of the 
 })
 
 test('Sills rise exactly 68 cm above each surveyed deck and never enter full-wall cuts',()=>{
- for(const [key,expected] of [['the-lab',230],['reserve',1505],['the-labyrinth',0]]){
+ for(const [key,expected] of [['the-lab',230],['reserve',1463],['the-labyrinth',0]]){
   const {features}=read(key+'.json').data
   const rows=[]
   const mesh=geometry(features,row=>rows.push(row))
@@ -110,7 +110,7 @@ test('Sills rise exactly 68 cm above each surveyed deck and never enter full-wal
 })
 
 for(const [key,sills,objects,flights,sites,sheets] of [
- ['factory',233,108,26,1,4],['customs',1472,239,28,64,95]
+ ['factory',233,108,26,1,4],['customs',1416,239,28,64,95]
 ])test(key+' V2 plates, concrete sills, measured connections and locked rooms',()=>{
  const {data}=read(key+'.json')
  const survey=data.features.filter(f=>f.tower)

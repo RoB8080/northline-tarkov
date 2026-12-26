@@ -11,6 +11,15 @@ type Invoke=<T>(command:string,args?:object)=>Promise<T>
 
 export function Paths({invoke,reset,hud,updates}:{updates:Updates;hud:Hud;invoke?:Invoke;reset:()=>void}){
  const [screens,monitors]=useState<{id:string;width:number;height:number}[]>([])
+ const [tray,setTray]=useState<boolean>()
+ useEffect(()=>{if(invoke)void invoke<boolean>('close_preference').then(setTray).catch(()=>fail(uiText('读取失败')))},[invoke])
+ async function toggleTray(){
+  if(!invoke||tray===undefined)return
+  wait(true);fail('')
+  try{setTray(await invoke<boolean>('close_preference',{enabled:!tray}))}
+  catch{fail(locale()==='en'?'Could not save preference':'偏好保存失败')}
+  finally{wait(false)}
+ }
  const empty={logs:[],screens:'',manualLogs:false,manualScreens:false,logsReady:false,screensReady:false}
  useEffect(()=>{if(invoke){void refresh();void invoke<typeof screens>('displays').then(monitors).catch(e=>fail(String(e))) }},[invoke])
  const [info,set]=useState<Info>(),[busy,wait]=useState(false),[error,fail]=useState('')
@@ -40,7 +49,7 @@ export function Paths({invoke,reset,hud,updates}:{updates:Updates;hud:Hud;invoke
     </section>
    })}
    <p role="status">{uiText(error||(busy?'读取中…':''))}</p></div>
-   <OverlaySettings hud={hud} windowOnly monitors={screens}/><VersionPanel updates={updates}/></div>
+   <OverlaySettings hud={hud} windowOnly monitors={screens} closeOption={invoke&&<div>{locale()==='en'?'Minimize to tray on close':'关闭主窗时最小化到托盘'}<Button id="close-tray" aria-label={locale()==='en'?'Minimize to tray on close':'关闭主窗时最小化到托盘'} disabled={busy||tray===undefined} aria-pressed={!!tray} onClick={toggleTray}>{uiText(tray?'已开启':'已关闭')}</Button></div>}/><VersionPanel updates={updates}/></div>
    <OverlaySettings hud={hud}/>
   </div></main>
 }

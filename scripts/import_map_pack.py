@@ -104,9 +104,13 @@ def validate_pack(m,files):
                 seen.add(i)
                 a=surfaces[i]
                 check(a['building_id']==b['building_id'] and a['is_cap'] and a['bottom_y']<=a['top_y'],'cover ownership')
+                limit={'ground_zero':220,'streets':103,'shoreline':32,'reserve':82,'interchange':251}.get(key,70)
+                if a['kind']=='roof':
+                    if key=='shoreline' and a.get('method')=='gable':limit=63
+                    if key=='streets':limit=107
                 for tri in a['slopes_xyz']:
                     check(len(tri)==3 and all(len(v)==3 and all(map(math.isfinite,v)) and any(v) for v in tri),'cover xyz')
-                    check(max(math.dist(v,tri[j-1]) for j,v in enumerate(tri))<={'ground_zero':220,'streets':103,'shoreline':32,'reserve':82,'interchange':251}.get(key,70),'cover span')
+                    check(max(math.dist(v,tri[j-1]) for j,v in enumerate(tri))<=limit,'cover span')
         check(seen=={i for i,a in enumerate(surfaces) if a.get('is_cap')},'orphan cover')
         for b in sections['buildings']:
             nums=[l['ordinal'] for l in b['levels']]

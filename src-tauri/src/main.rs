@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod desktop;
+#[cfg(any(test, feature = "custom-protocol"))]
+mod map_assets;
 mod credits;
 mod updates;
 mod paths;

@@ -6,6 +6,7 @@ import {resolve,join} from 'node:path'
 import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,existsSync,rmSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {propMesh,bunkerMesh} from '../ui/reserve-detail.ts'
+import {obstacles} from '../ui/support.ts'
 import {decodeRelief} from '../ui/relief.ts'
 
 test('ZIP and directory imports are validated before activation',t=>{
@@ -55,13 +56,13 @@ test('Reserve perimeter, prop and bunker geometry guards',()=>{
  const r=decodeRelief(Uint8Array.from(gunzipSync(readFileSync('maps/reserve.relief.bin'))).buffer)
  const {m,propData}=r
  const spec=m.props
- assert.equal(spec.ranges.length,66)
+ assert.equal(spec.ranges.length,99)
  assert.equal(new Set(spec.colors.map(a=>a[1])).size,5)
  assert.equal(spec.ranges[spec.colors.findIndex(a=>a[0]==='helicopter')][2],395)
  assert.ok(spec.ranges.every(([id])=>!m.structures.some(s=>s[4]===id)))
  const props=propMesh(spec,propData,{})
  const p=props.geometry.attributes.position,idx=props.geometry.index.array
- assert.equal(idx.length,10008*3)
+ assert.equal(idx.length,11201*3)
  assert.ok(props.material.flatShading)
  let first=0
  for(const [id,,count,,scale] of spec.ranges){
@@ -97,7 +98,7 @@ test('Standalone Reserve layers and underground references',()=>{
  assert.equal(data.author,'Northline')
  assert.equal(data.labels.filter(a=>a.zh&&a.text).length,26)
  assert.equal(new Set(data.features.filter(f=>f.group.startsWith('Surface/')).map(f=>f.group)).size,8)
- assert.equal(m.structures.length,419)
+ assert.equal(m.structures.length,398)
  assert.equal(m.subsurface.layers.length,85)
  assert.equal(m.subsurface.flights.length,139)
  assert.equal(m.subsurface.slopes.length,61)
@@ -107,15 +108,15 @@ test('Standalone Reserve layers and underground references',()=>{
  assert.ok(m.subsurface.flights.every(([,ends])=>ends.length===2&&ends.every(Boolean)))
  assert.equal(data.features.filter(f=>f.kind==='exit_pad'&&!f.navOnly).length,0)
  assert.equal(m.structures.filter(s=>s[0]==='portal').length,0)
- assert.deepEqual(['full_wall','low_wall','mid_wall'].map(k=>m.fences.filter(f=>f[0]===k).length),[370,72,27])
+ assert.deepEqual(['full_wall','low_wall','mid_wall'].map(k=>m.fences.filter(f=>f[0]===k).length),[877,76,27])
  assert.deepEqual(['danger_small','danger'].map(k=>data.features.filter(f=>f.kind===k).length),[1,3])
  assert.equal(pois.find(p=>p.exits?.some(e=>e.name==='EXFIL_Bunker_D2')).floor,-1)
  assert.ok(data.features.every(f=>f.kind!=='floor shadow'))
 })
 for(const [key,tiers,props,labels,red] of [
- ['customs',[509,201,1334],311,23,5],['woods',[144,165,415],80,23,64],
- ['lighthouse',[219,370,460],386,22,290],['reserve',[72,27,370],66,26,4],['shoreline',[384,370,720],111,17,27],['streets-of-tarkov',[675,861,418],383,18,137],
- ['interchange',[810,219,439],482,9,25],['ground-zero',[354,204,156],176,14,14]
+ ['customs',[821,224,1431],533,23,5],['woods',[191,181,433],176,23,64],
+ ['lighthouse',[231,390,500],460,22,290],['reserve',[76,27,877],99,26,4],['shoreline',[430,396,843],125,17,27],['streets-of-tarkov',[705,908,465],469,18,137],
+ ['interchange',[893,225,547],567,9,25],['ground-zero',[381,223,161],208,14,14]
 ])test(key+' standalone tiers, boundary, bilingual sites and isolated QEM props',()=>{
  const {data}=JSON.parse(readFileSync('maps/'+key+'.json'))
  assert.equal(data.author,'Northline')
@@ -210,7 +211,7 @@ for(const [key,n,faces,hash] of [
  water.geometry.dispose();water.material.dispose()
  if(key==='lighthouse'){
   assert.equal(m.skirts.length,5227)
-  assert.equal(m.props.ranges.length,386)
+  assert.equal(m.props.ranges.length,460)
   assert.equal(m.hole_nodes,2100)
   assert.equal(m.bridges,4)
   assert.equal(m.tiles,6)
@@ -227,4 +228,20 @@ for(const [key,n,faces,hash] of [
    assert.ok(Math.abs(r.support(x,z,y,-1)-y)<.35)
   }
  }
+})
+
+test('bridge rails use both surveyed endpoints and all bends, with independent static cover',()=>{
+ const mesh=obstacles({skirts:[],solids:[],slopes:[],plates:[],portals:[],
+  fences:[['mid_wall',[[1,0,10,1.4],[5,0,11,1.4]],'rail'],
+   ['low_wall',[[8,1,12,.68],[8,3,13,.68],[10,3,14,.68]],'bend']],
+  structures:[['dumpster',5,6,[[[[20,0],[21,0],[21,1],[20,1],[20,0]]]],'box']]
+ },()=>-30)
+ const p=mesh.attributes.position
+ const has=(x,y,z)=>Array.from({length:p.count},(_,i)=>i).some(i=>
+  Math.hypot(p.getX(i)+x,p.getY(i)-y,p.getZ(i)-z)<1e-5)
+ assert.ok(has(1,11.4,-.12)&&has(5,12.4,.12))
+ assert.ok(has(8.12,12.68,1)&&has(8.12,13.68,3)&&has(10,14.68,3.12))
+ assert.ok(has(20,5,0)&&has(21,6,1))
+ assert.deepEqual(mesh.userData.parts.map(a=>a[2]),['box','rail','bend'])
+ mesh.dispose()
 })

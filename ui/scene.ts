@@ -14,9 +14,9 @@ import {ribbonLayer,type Frame} from './ribbon.ts'
 import {beacon,deck,box,model} from './model.ts'
 import type {Goal,World} from './types.ts'
 import {sitesOf,ringsOf,localLevel} from './sections.ts'
-export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:ArrayBuffer,invalidate:()=>void=()=>{},mini=false) {
+export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:ArrayBuffer,invalidate:()=>void=()=>{},mini=false,reuse?:T.WebGLRenderer) {
   const surfaceY=model(data).height
-  const renderer=new T.WebGLRenderer({canvas,stencil:true,antialias:true,powerPreference:'low-power',alpha:true})
+  const renderer=reuse??new T.WebGLRenderer({canvas,stencil:true,antialias:true,powerPreference:'low-power',alpha:true})
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,2,6000)
   const patrol=new LineSegments2(new LineSegmentsGeometry(),new LineMaterial({
     color:0x74d9f3,linewidth:2.4,dashed:true,dashSize:10,gapSize:6,
@@ -372,6 +372,8 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     capture:()=>renderer.render(scene,camera),onFrame:()=>{},restore:()=>{}
   }
   let pivotY:number|undefined,lastTime=0
+  let held:{x:number;z:number;pivotY?:number;aim:number;floor:number;bid:number;mode:string}|undefined
+  function retain(snapshot:typeof held){held=snapshot;pivotY=snapshot?.pivotY}
   const direction=new T.Vector3()
   function draw(s:Frame,t:number,loot:Match[],btr?:Layer){
     patrol.visible=!!btr?.roads.length&&!(s.mode==='A'&&s.floor<1)
@@ -407,7 +409,8 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     // Reproject the optical centre, never translate the eye by the floor delta.
     const track=s.following&&pose
     const groundY=relief?.navigation(v.x,v.z)??(relief&&!relief.city&&pivotY!=null?pivotY:surfaceY(1,v.x,v.z))
-    const wanted=track?track.h:groundY
+    if(held&&(track||held.x!==v.x||held.z!==v.z||held.bid!==bid||held.mode!==mode||held.floor!==floor))held=undefined
+    const wanted=track?track.h:held?.pivotY??groundY
     const targetY=track?wanted:settleY(pivotY,wanted,t-lastTime)
     lastTime=t
     pivotY=targetY
@@ -415,7 +418,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     camera.near=Math.max(2,range*.1)
     camera.far=range+3200
     camera.position.set(-v.x+Math.sin(v.yaw)*offset,targetY+range*Math.sin(tilt),v.z-Math.cos(v.yaw)*offset)
-    const aimY=chosen?localLevel(chosen,v).floor_y:floor===1?targetY:surfaceY(floor,v.x,v.z)
+    const aimY=held?.aim??(chosen?localLevel(chosen,v).floor_y:floor===1?targetY:surfaceY(floor,v.x,v.z))
     direction.set(-v.x,targetY,v.z).sub(camera.position)
     const hit=planeTarget(camera.position,direction,aimY)
     if(hit)qa.target.copy(hit)
@@ -524,7 +527,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     if(import.meta.env.DEV)qa.restore=()=>draw(s,t,loot,btr)
     qa.onFrame()
   }
-  function dispose(){
+  function dispose(keep=false){
     disposed=true
     for(const sheet of sheets.values())sheet.material.map?.dispose()
     observer.disconnect()
@@ -535,7 +538,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
         for(const m of [o.material].flat())m.dispose()
       }
     })
-    cutY.dispose();ceilings.dispose();maskTexture.dispose();renderer.dispose()
+    cutY.dispose();ceilings.dispose();maskTexture.dispose();renderer.renderLists.dispose();if(!keep)renderer.dispose()
   }
-  return {sites,qa,project,surfaceY,measured:!!relief,size,draw,dispose,stats:()=>renderer.info.render}
+  return {renderer,retain,pivot:()=>pivotY,sites,qa,project,surfaceY,measured:!!relief,size,draw,dispose,stats:()=>renderer.info.render}
 }

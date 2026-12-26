@@ -1,3 +1,4 @@
+import {restoreSlice,cameraFrame} from './map-refresh'
 import {demandFrames} from './performance.ts'
 import {LockKeyhole,ChevronDown} from 'lucide-react'
 import {useLocale} from './Language'
@@ -46,6 +47,7 @@ export function MapCanvas(props:Props){
  const drag=useRef<{x:number;z:number;u:number;v:number;startYaw:number;rotate:boolean}|null>(null)
  const language=useLocale()
  const state=useRef<Slicer|null>(null)
+ const swap=useRef<{pose:ReturnType<typeof cameraFrame>;slicer:Slicer;paused:boolean;aim:number;renderer:ReturnType<typeof board>['renderer']}|null>(null)
  const clickSite=useRef((_u:number,_v:number)=>{})
  const [panel,setPanel]=useState('')
  const ctrl=state.current,site=ctrl?.active,en=language==='en'
@@ -63,8 +65,10 @@ export function MapCanvas(props:Props){
  useEffect(()=>{
   const raster=!!bundle.data.raster
   let lastFloor=0,lastLoot:Match[]|undefined,filtered:Match[]=[]
-  const c=canvas.current!,engine=board(c,bundle.data,bundle.marks,binary,invalidate,props.mini)
-  const slicer=new Slicer(engine.sites)
+  const prior=swap.current
+  swap.current=null
+  const c=canvas.current!,engine=board(c,bundle.data,bundle.marks,binary,invalidate,props.mini,prior?.renderer)
+  const slicer=prior?restoreSlice(prior.slicer,engine.sites):new Slicer(engine.sites)
   state.current=slicer
   let focusTimer=0,signature='',oldMode='',lastExterior=frame.current.view.exterior
   let pause:typeof frame.current.view|undefined,restored:View['replayCuts']
@@ -86,6 +90,16 @@ export function MapCanvas(props:Props){
   })
   const top=layer.current!,ctx=top.getContext('2d')!
   const v={...frame.current.view}
+  if(prior){
+   const {x,z,range,yaw,pitch}=prior.pose
+   Object.assign(v,{x,z,range,yaw,pitch})
+  }
+  if(prior){
+   if(prior.paused)pause=frame.current.view
+   restored=frame.current.view.replayCuts
+   const bid=slicer.active?.id??0
+   engine.retain({...prior.pose,aim:prior.aim,bid,mode:v.mode,floor:v.mode==='D'?slicer.cuts.get(bid)??1:v.floor||1})
+  }
   let lastBearing=NaN,last=0,blocks:Exclusion[]=[]
   const levels=new LootLevels(),motion=new LootMotion(),reduced=matchMedia('(prefers-reduced-motion: reduce)')
   let btrTimer=0
@@ -210,6 +224,9 @@ export function MapCanvas(props:Props){
    const labels=singleFloor?anchors.current.filter(a=>a.floor===floor):dynamic&&bid?anchors.current.filter(allowed):anchors.current
    engine.draw({following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts:dynamic?new Map(slicer.cuts):undefined,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail)},t/1000,loot,p.btr)
    layout=paint(ctx,engine,labels,loot,player,mode,floor,radius,blocks,motion,t,reduced.matches,levels,v.range,p.btr,p.mini)
+   if(import.meta.env.DEV&&window.northlineProbe){
+    Object.assign(window.northlineProbe,{sceneId:engine.qa.camera.uuid,matrix:engine.qa.camera.matrixWorld.toArray(),aim:engine.qa.target.toArray(),cuts:[...slicer.cuts],locked:slicer.locked,resources:{...engine.renderer.info.memory},model:binary.byteLength})
+   }
    const result=layout.redraw(t)
    hits.current=result.hits
    hover.current=null
@@ -250,13 +267,15 @@ export function MapCanvas(props:Props){
   changes.observe(viewport,{childList:true})
   observePanels();invalidate()
   return ()=>{
+   const keep=frame.current.binary!==binary&&frame.current.bundle.data.key===bundle.data.key&&props.mini===frame.current.mini
+   if(keep)swap.current={pose:cameraFrame(v,engine.pivot()),slicer,paused:!!pause,aim:engine.qa.target.y,renderer:engine.renderer}
    clearTimeout(focusTimer);state.current=null
    cancelled=true;unmount?.()
    motion.clear();reduced.removeEventListener('change',invalidate)
    window.removeEventListener('keydown',press);window.removeEventListener('keyup',release)
    window.removeEventListener('blur',stop);window.removeEventListener('pointerdown',stop,true)
    document.removeEventListener('focusin',stop);document.removeEventListener('visibilitychange',stop)
-   clearTimeout(btrTimer);clearTimeout(timer.current);changes.disconnect();observer.disconnect();frames.dispose();engine.dispose()
+   clearTimeout(btrTimer);clearTimeout(timer.current);changes.disconnect();observer.disconnect();frames.dispose();engine.dispose(keep)
   }
  },[binary,bundle,props.mini])
  useEffect(()=>wake.current(),[view,labels,path,props.actor,props.history,props.hidden,props.loot,props.btr])

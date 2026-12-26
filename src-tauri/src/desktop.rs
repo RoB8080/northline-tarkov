@@ -163,6 +163,51 @@ fn listen_map(window:tauri::WebviewWindow,state:tauri::State<'_,Mutex<Mirror>>,s
     m.sink=Some(sink);
  }
 }
+use std::sync::atomic::AtomicBool;
+static TO_TRAY:AtomicBool=AtomicBool::new(false);
+
+#[tauri::command]
+fn close_preference(enabled:Option<bool>)->Result<bool,String>{
+    if let Some(value)=enabled {
+        fs::write(home().join("close-to-tray.json"),value.to_string())
+            .map_err(|_|"Cannot save preference".to_owned())?;
+        TO_TRAY.store(value,Ordering::Release);
+    }
+    Ok(TO_TRAY.load(Ordering::Acquire))
+}
+
+fn keep_listening(preference:bool, hidden:bool)->bool { preference && hidden }
+
+fn close_main(app:&tauri::AppHandle, hwnd:isize, to_tray:bool)->bool{
+    use windows_sys::Win32::{Foundation::RECT,UI::WindowsAndMessaging::{GetWindowRect,GetClientRect,IsWindowVisible,IsIconic,SW_HIDE}};
+    // On the window thread: avoid dispatching synchronous Tauri size requests
+    // back through the event loop. Hide before doing any filesystem work.
+    let h=hwnd as *mut std::ffi::c_void;
+    let mut pos=RECT::default();
+    let mut size=RECT::default();
+    let (valid,hidden)=unsafe{
+        let valid=IsIconic(h)==0 && GetWindowRect(h,&mut pos)!=0 && GetClientRect(h,&mut size)!=0;
+        ShowWindow(h,SW_HIDE);
+        (valid,IsWindowVisible(h)==0)
+    };
+    if valid {
+        let rect=[pos.left,pos.top,size.right-size.left,size.bottom-size.top];
+        if let Err(e)=fs::write(home().join("window.json"),json!(rect).to_string()){
+            eprintln!("Window position not saved: {:?}",e.kind());
+        }
+    }
+    let stay=keep_listening(to_tray,hidden);
+    if !stay {app.exit(0)}
+    stay
+}
+
+#[test]
+fn close_defaults_to_exit_and_failed_hide_exits(){
+    for tray in [false,true] {
+        assert!(!keep_listening(tray,false));
+        assert_eq!(keep_listening(tray,true),tray);
+    }
+}
 fn tray(app:&tauri::App)->tauri::Result<()>{
  use tauri::{menu::MenuBuilder,tray::{TrayIconBuilder,TrayIconEvent,MouseButton,MouseButtonState}};
  let menu=MenuBuilder::new(app).text("main","显示主窗口").text("radar","显示 / 隐藏小地图").separator().text("exit",format!("退出 {}",app.package_info().name)).build()?;
@@ -174,7 +219,7 @@ fn tray(app:&tauri::App)->tauri::Result<()>{
  icon.on_menu_event(|app,e|match e.id.as_ref(){
    "main"=>bring(app),
    "radar"=>if let Some(w)=app.get_webview_window("minimap"){let _=crate::overlay::overlay_mode(w,app.state(),"hide".into());},
-   "exit"=>app.exit(0),_=>{}
+   "exit"=>{if let Some(w)=app.get_webview_window("main").and_then(|w|w.hwnd().ok()){close_main(app,w.0 as isize,false);}else{app.exit(0)}},_=>{}
  }).on_tray_icon_event(|t,e|if matches!(e,TrayIconEvent::Click{button:MouseButton::Left,button_state:MouseButtonState::Up,..}){bring(t.app_handle())}).build(app)?;
  Ok(())
 }
@@ -184,15 +229,21 @@ pub fn launch(){
         .manage(crate::updates::Pending::default())
         .manage(Arc::new(Mutex::new(MonitorState::new(Paths::load()))))
         .manage(Mutex::new(Mirror::default()))
-        .invoke_handler(tauri::generate_handler![crate::stash_request,crate::credits::open_credit,crate::credits::wiki_api,crate::updates::update_info,crate::updates::check_update,crate::updates::install_update,publish_map,listen_map,crate::displays::displays,observe,mission_progress,raid_clock,subscribe_clock,path_settings,change_path,
+        .invoke_handler(tauri::generate_handler![close_preference,crate::stash_request,crate::credits::open_credit,crate::credits::wiki_api,crate::updates::update_info,crate::updates::check_update,crate::updates::install_update,publish_map,listen_map,crate::displays::displays,observe,mission_progress,raid_clock,subscribe_clock,path_settings,change_path,
             crate::overlay::overlay_connect,crate::overlay::overlay_mode,
             crate::overlay::overlay_config,crate::overlay::overlay_drag,crate::overlay::overlay_record])
         .setup(|app|{
             let cache=home().join("WebView2");
             fs::create_dir_all(&cache)?;
-            let window=WebviewWindowBuilder::from_config(app,&app.config().app.windows[0])?
+            let window=WebviewWindowBuilder::from_config(app,&app.config().app.windows[0])?;
+            #[cfg(feature="custom-protocol")]
+            let window=window.on_web_resource_request(crate::map_assets::serve);
+            let window=window
                 .data_directory(cache.clone()).build()?;
-            let mini=WebviewWindowBuilder::new(app,"minimap",tauri::WebviewUrl::App("index.html".into()))
+            let mini=WebviewWindowBuilder::new(app,"minimap",tauri::WebviewUrl::App("index.html".into()));
+            #[cfg(feature="custom-protocol")]
+            let mini=mini.on_web_resource_request(crate::map_assets::serve);
+            let mini=mini
                 .initialization_script("window.__NORTHLINE_MINIMAP__=true;")
                 .title(format!("{} Radar", app.package_info().name)).data_directory(cache).inner_size(360.,360.)
                 .visible(false).focused(false).decorations(false).transparent(true)
@@ -205,13 +256,13 @@ pub fn launch(){
             crate::overlay::init(&mini)?;
             tray(app)?;
             restore(&window)?;
-            let main=window.clone();
+            let pref=fs::read(home().join("close-to-tray.json")).ok()
+                .and_then(|v|serde_json::from_slice::<bool>(&v).ok()).unwrap_or(false);
+            TO_TRAY.store(pref,Ordering::Release);
+            let handle=app.handle().clone();
+            let hwnd=window.hwnd()?.0 as isize;
             window.on_window_event(move|e|if let tauri::WindowEvent::CloseRequested{api,..}=e{
-                api.prevent_close();
-                if let (Ok(p),Ok(s))=(main.outer_position(),main.inner_size()){
-                    let _=fs::write(home().join("window.json"),json!([p.x,p.y,s.width,s.height]).to_string());
-                }
-                let _=main.hide();
+                if close_main(&handle,hwnd,TO_TRAY.load(Ordering::Acquire)){api.prevent_close();}
             });
             let shared=app.state::<Shared>().inner().clone();
             std::thread::spawn(move||{

@@ -143,7 +143,9 @@ def compile_map(root,key,pack=None):
         info['openings']=patch
     head=dump([info,points])
     data=gzip.compress(struct.pack('<I',len(head))+head+raw+mesh,mtime=0)
-    Path(f'maps/{name}.relief.bin').write_bytes(data)
+    # A pack build publishes terrain together with the matching building mesh.
+    directory='.local' if '--stage-relief' in sys.argv else 'maps'
+    Path(f'{directory}/{name}.relief.bin').write_bytes(data)
     print(name,len(data))
     return sites
 

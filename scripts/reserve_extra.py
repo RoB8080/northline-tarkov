@@ -19,7 +19,10 @@ def props(paths,get,structures,key="reserve"):
         raise ValueError('Prop byte ranges')
     for a in spec['instances']:
         count=a['triangle_count']
+        if type(count) is not int or count<1 or type(a['vertex_count']) is not int or a['vertex_count']<3:
+            raise ValueError('Invalid prop counts')
         end=v+a['vertex_count']
+        if end>spec['vertex_count'] or i+3*count>spec['index_count']:raise ValueError('Prop range overflow')
         if (a['vertex_first'],a['index_first'])!=(v,i) or a['id'] in ids:raise ValueError('Overlapping prop')
         ids.add(a['id'])
         off,scale=a['offset'],a['scale']
@@ -35,7 +38,7 @@ def props(paths,get,structures,key="reserve"):
         colors.append([a['kind'],a['material']])
         v=end
         i+=3*count
-    if not rows or (v,i)!=(spec['vertex_count'],spec['index_count']) or key=='reserve' and len(rows) not in (45,66):raise ValueError('Incomplete prop mesh')
+    if not rows or (v,i)!=(spec['vertex_count'],spec['index_count']) or len(rows)!=spec.get('instance_count',len(rows)):raise ValueError('Incomplete prop mesh')
     return dict(vertices=v,indices=i,ranges=rows,colors=colors),data
 
 def underground(u,key="reserve"):

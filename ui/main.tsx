@@ -1,10 +1,11 @@
+import {refreshKey} from './map-refresh'
 import {MapHelp,useMapPanel} from './MapHelp'
 import {loadMapPrefs,saveCut,saveLayers} from './map-preferences'
 import {Stash} from './Stash'
 import {Boxes} from 'lucide-react'
 import {Language,useLocale} from './Language'
 import {locale,taskName,uiText} from './i18n'
-import {loadRelief,reliefKey} from './relief.ts'
+import {loadRelief,reliefKey,reliefFor} from './relief.ts'
 import {useUpdates} from './Updates'
 import {radarCamera,clampRange} from './radar'
 import {screenshotInterval,locationDefault,sameCoordinates} from './desktop-feed'
@@ -48,7 +49,7 @@ function load(storage:string):State{
  try{const s=JSON.parse(localStorage.getItem(storage)||'null');if(s?.tasks&&Array.isArray(s.skip))return s}catch{}
  return {tasks:{},skip:[]}
 }
-type Pack={bundle:Bundle;binary:ArrayBuffer}
+type Pack={bundle:Bundle;binary:ArrayBuffer;revision:number}
 type Initial={entries:MapEntry[];tasks:Task[];initial:Log}
 declare const __PRODUCT_NAME__:string
 function App(props:Initial){
@@ -81,6 +82,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const session=clock?.id
  const key=floating&&clock&&!sameCoordinates(clock.raidMapId,selectedMap)&&entries.some(e=>e.key===clock.raidMapId)?clock.raidMapId:mirror?.map??selectedMap
  const fix=live&&sameCoordinates(clock?.raidMapId,key)&&sample?.raid===session?sample?.point:undefined
+ const [flash,notify]=useState('')
  const [message,note]=useState('')
  useEffect(()=>{if(!floating)localStorage.setItem(storage,JSON.stringify(state))},[state])
  useEffect(()=>{
@@ -114,19 +116,48 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   return ()=>{stopped=true;clearInterval(timer)}
  },[live,session])
  useEffect(()=>{
-  let stale=false
-  fail('');setPack(undefined)
-  Promise.all([file<Bundle>(key),fetch('./maps/'+key+'.bin').then(async r=>{
-    if(!r.ok)throw Error('白模未生成')
-    const bytes=await r.arrayBuffer(),magic=new Uint8Array(bytes,0,2)
-    if(magic[0]!==31||magic[1]!==139)return bytes
-    return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  }),reliefKey(key)?loadRelief(key):undefined])
-   .then(([bundle,binary,relief])=>{
-    if(relief)bundle.data.relief=relief
-    if(!stale)setPack({bundle,binary})
-   }).catch(e=>{if(!stale)fail(String(e))})
-  return ()=>{stale=true}
+  let revision=0,timer=0,loaded=false
+  fail('');setPack(undefined);notify('')
+  const show=(text:string)=>{
+   clearTimeout(timer);notify(text);timer=window.setTimeout(()=>notify(''),1500)
+  }
+  async function load(refresh:boolean){
+   const id=++revision
+   try{
+    const manifest=refresh?await file<{maps:(MapEntry&{vertexCount:number})[]}>('manifest'):undefined
+    const entry=manifest?.maps.find(m=>m.key===key)
+    if(manifest&&!entry)throw Error('Missing map')
+    if(id!==revision)return
+    const [bundle,binary,relief]=await Promise.all([file<Bundle>(key),fetch('./maps/'+key+'.bin',{cache:'no-store'}).then(async r=>{
+     if(!r.ok)throw Error('白模未生成')
+     const bytes=await r.arrayBuffer(),magic=new Uint8Array(bytes,0,2)
+     if(magic[0]!==31||magic[1]!==139)return bytes
+     return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    }),reliefKey(key)?loadRelief(key):undefined])
+    if(id!==revision)return
+    if(bundle.data.key!==key||!binary.byteLength||binary.byteLength%32||entry&&entry.vertexCount*32!==binary.byteLength||!Array.isArray(bundle.data.features))throw Error('Map version mismatch')
+    if(relief){reliefFor(relief);bundle.data.relief=relief}
+    loaded=true;fail('');setPack({bundle,binary,revision:id})
+    if(refresh)show(locale()==='en'?'Map updated':'地图已更新')
+   }catch(e){
+    if(id!==revision)return
+    if(!loaded)fail(String(e))
+    else show(locale()==='en'?'Map update failed':'地图更新失败')
+   }
+  }
+  void load(false)
+  function changed({keys}:{keys:string[]}){if(keys.includes(key))void load(true)}
+  function shortcut(e:KeyboardEvent){
+   if(!refreshKey(e)||document.querySelector('main.atlas[hidden]'))return
+   e.preventDefault();e.stopPropagation()
+   if(!e.repeat)void load(true)
+  }
+  window.addEventListener('keydown',shortcut,true)
+  if(import.meta.hot)import.meta.hot.on('northline:maps-updated',changed)
+  return ()=>{
+   revision++;clearTimeout(timer);window.removeEventListener('keydown',shortcut,true)
+   if(import.meta.hot)import.meta.hot.off('northline:maps-updated',changed)
+  }
  },[key])
  const get=(id:string):Status=>log.done.includes(id)?'done':state.tasks[id]??(log.active.includes(id)?'active':'pending')
  const change=(id:string,s:Status)=>setState(prev=>({...prev,tasks:{...prev.tasks,[id]:s},skip:prev.skip.filter(k=>!k.startsWith(id+'/'))}))
@@ -156,6 +187,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {page==='settings'&&<Paths updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);note('路径已更新')}}/>}
  {!floating&&<Tasks key={side} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
  <main hidden={!mapVisible} className="atlas">
+ {flash&&<div role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'#c7b289',borderRadius:5,fontSize:13}}>{flash}</div>}
  {pack&&pack.bundle.data.key===key?<MapPage key={key} hud={hud} side={side} sample={sample} pve={game==='PvE'} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
   toggle={()=>{listen(!live);setFix(undefined);note(live?'':'等待坐标')}}
   apply={async()=>{
@@ -179,7 +211,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  const network=key==='woods'||key==='streets-of-tarkov'?bundle.btr:undefined
  const btr=useBtr(network,clock?.raidMapId===key?clock:null)
  const title=uiText(names[key]||key)
- const loot=useLoot(key,tasks,log,get)
+ const loot=useLoot(key,tasks,log,get,pack.revision)
  const [[a,b],[c,d]]=data.bounds
  const home=key==='the-labyrinth'?{x:0,z:26,range:116,pitch:62,yaw:Math.PI,follow:false}:key==='the-lab'?{x:-180,z:-312,range:276,pitch:58,yaw:Math.PI,follow:false}:{x:(a+c)/2,z:(b+d)/2+Math.abs(b-d)*.135,range:Math.max(Math.abs(c-a)*.9,Math.abs(d-b)*1.1),pitch:45,yaw:Math.PI,follow:false}
  const [view,setView]=useState<View>(()=>({...home,...loadMapPrefs()}))
@@ -218,6 +250,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  const goalCount=new Set(goals.map(g=>g.task)).size
  useEffect(()=>{
   const w=new Worker(new URL('./route.worker.ts',import.meta.url),{type:'module'})
+  sent.current=false
   worker.current=w
   w.onmessage=({data:r}:MessageEvent<Reply>)=>{
    if(counter.current!==r.seq)return
@@ -225,7 +258,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
   }
   w.onerror=e=>{warn(e.message);loading(false)}
   return ()=>w.terminate()
- },[])
+ },[bundle])
  useEffect(()=>{trail([])},[live,session])
  useEffect(()=>{if(actor)trail(t=>appendTrail(t,actor))},[actor])
  useEffect(()=>{
@@ -234,7 +267,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
   result(undefined);loading(true)
   worker.current?.postMessage({bundle:sent.current?undefined:bundle,goals,position:pos,seq} satisfies Message)
   sent.current=true
- },[goals,pos,routing])
+ },[goals,pos,routing,bundle])
  const local=tasks.filter(t=>t.maps.includes(key))
  const hasPins=new Set(marks.map(p=>p.task))
  const filtered=local.filter(t=>search?(t.name+t.trader+t.id).toLowerCase().includes(search.toLowerCase()):all||(hasPins.has(t.id)&&get(t.id)==='active')).sort((a,b)=>Number(hasPins.has(b.id))-Number(hasPins.has(a.id)))

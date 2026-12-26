@@ -9,7 +9,7 @@ import {Button} from './components/ui/button'
 import {looseCatalog,suggestions,categories,groups,filterLoot,needs,questItems,type Counts,type Group,type Filter,type LootPack} from './loot'
 import type {Task,Status,Log} from './types'
 
-export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status){
+export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status,revision=0){
  const mirrored=useMirror()
  const [local,set]=useState<Filter>(()=>loadLootPrefs()),[pack,save]=useState<LootPack>(),[error,fail]=useState(false)
  const [searching,search]=useState(false)
@@ -17,6 +17,7 @@ export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status)
  useEffect(()=>{
   if(!floating)saveLootPrefs({enabled:local.enabled,highlight:local.highlight})
  },[local.enabled,local.highlight])
+ useEffect(()=>{save(undefined)},[revision])
  const active=tasks.filter(t=>get(t.id)==='active').map(t=>t.id).join(',')
  const required=useMemo(()=>needs(tasks,get,log.objectives),[tasks,active,log.objectives])
  const quest=useMemo(()=>questItems(key,tasks,get,log.objectives),[key,tasks,active,log.objectives])
@@ -25,14 +26,14 @@ export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status)
   if(!enabled||pack)return
   const ctrl=new AbortController()
   fail(false)
-  fetch('./maps/'+key+'.loot.json',{signal:ctrl.signal}).then(async r=>{
+  fetch('./maps/'+key+'.loot.json',{signal:ctrl.signal,cache:'no-store'}).then(async r=>{
    if(!r.ok)throw Error(String(r.status))
    const data:LootPack=await r.json()
    if(data.key!==key)throw Error('Map mismatch')
    if(!ctrl.signal.aborted)save(data)
   }).catch(()=>{if(!ctrl.signal.aborted)fail(true)})
   return ()=>ctrl.abort()
- },[key,enabled,pack])
+ },[key,enabled,pack,revision])
  const language=useLocale()
  const points=useMemo(()=>language==='en'?pack?.points.map(p=>({...p,name:uiText(p.name),items:p.items.map(i=>({...i,name:uiText(i.name)}))})):pack?.points,[pack,language])
  const catalog=useMemo(()=>looseCatalog(points||[]),[points])

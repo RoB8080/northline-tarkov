@@ -101,7 +101,7 @@ function Freshness({capturedAt}:{capturedAt?:number}){
  return <span className={'freshness '+tone}>{uiText(label)}</span>
 }
 
-export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false}:{hud:Hud;controls?:boolean;windowOnly?:boolean;monitors?:{id:string;width:number;height:number}[]}){
+export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false,closeOption}:{closeOption?:React.ReactNode;hud:Hud;controls?:boolean;windowOnly?:boolean;monitors?:{id:string;width:number;height:number}[]}){
 
  const {state,save,record}=hud
  const [armed,arm]=useState<number|null>(null)
@@ -179,6 +179,7 @@ export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false
    <option value="">{uiText("自动探测塔科夫所在屏幕")}</option>{state.monitor&&!monitors.some(m=>m.id===state.monitor)&&<option disabled value={state.monitor}>{uiText("显示器离线，自动定位")}</option>}{monitors.map((m,i)=><option key={m.id} value={m.id}>{uiText("显示器")} {i+1}　{m.width} × {m.height}</option>)}
   </select></div>
   <div>{uiText("战局前台自动显隐")}<Button aria-label={uiText("战局前台自动显隐")} id="auto-radar" aria-pressed={state.automatic} onClick={()=>commit({...draft,automatic:!state.automatic})}>{uiText(state.automatic?'已开启':'已关闭')}</Button></div>
+  {closeOption}
   {feedback&&<p role="alert">{feedback}</p>}</>:<>
   <h2>{uiText("快捷键")}</h2>
   <article>{keyActions.map((label,i)=>{

@@ -107,7 +107,7 @@ for(const {key,vertexCount} of read('maps/manifest.json').maps){
   if(['shoreline','interchange'].includes(key)){
    const parts=features.filter(f=>f.tower)
    assert.deepEqual(['half_wall','landmark','shaft'].map(kind=>parts.filter(f=>f.kind===kind||kind==="half_wall"&&f.kind==="low_wall").length),
-    key==='shoreline'?[898,432,14]:[2157,3166,14])
+    key==='shoreline'?[893,432,14]:[2151,3166,14])
   }
   const passes=terrainPasses(g.getAttribute('info').array,terrain.groundVertices)
   const paint=passes.filter(p=>!p.depth)

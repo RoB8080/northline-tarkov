@@ -141,9 +141,12 @@ export function inheritGroundFactions(records:ExitRecord[],base:ExitRecord[]){
 }
 function packOnly(name='reserve'){
  if(!['reserve','customs','woods','shoreline','interchange','ground-zero','lighthouse','streets-of-tarkov'].includes(name))throw Error('Unknown standalone map')
- const job=spawnSync(process.env.PYTHON||'python',['-B','scripts/standalone.py',name],{stdio:'inherit',windowsHide:true})
+ const job=spawnSync(process.env.PYTHON||'python',['-B','scripts/standalone.py',name,'--stage-relief'],{stdio:'inherit',windowsHide:true})
  if(job.error||job.status)throw job.error||Error('Standalone adapter failed')
  const input=read<Input>(`.local/${name}.geo.json`)
+ const relief=readFileSync('.local/'+name+'.relief.bin')
+ const manifest=read<{maps:MapEntry[]}>('maps/manifest.json')
+ const output=new Map<string,Buffer>()
  for(const key of name==='ground-zero'?[name,'ground-zero-21']:[name]){
  const packet=read<{data:World;cfg:NavConfig;marks:Goal[]}>(`maps/${key}.json`)
  const data=packet.data
@@ -151,7 +154,7 @@ function packOnly(name='reserve'){
   bounds:input.meta.bounds,rotation:input.meta.coordinateRotation,labels:input.meta.labels})
  if(['shoreline','customs','woods','lighthouse','streets-of-tarkov'].includes(name))data.heights=[]
  const refresh=name==='woods'||name==='customs'||name==='reserve'||name==='interchange'||name==='shoreline'||name==='lighthouse'||name==='streets-of-tarkov'
- const geo=model({...data,relief:Uint8Array.from(gunzipSync(readFileSync('maps/'+name+'.relief.bin'))).buffer})
+ const geo=model({...data,relief:Uint8Array.from(gunzipSync(relief)).buffer})
  if(refresh){
    const updated=packet as typeof packet & {pois:(POI & {y?:number;floor?:number})[]}
    updated.pois=updated.pois.filter(p=>p.type!=='stairs')
@@ -190,15 +193,17 @@ function packOnly(name='reserve'){
  data.terrain=g.userData.terrain
  const mesh=Buffer.concat(['position','tint','info'].map(k=>Buffer.from(g.getAttribute(k).array.buffer)))
  g.dispose()
- const manifest=read<{maps:MapEntry[]}>('maps/manifest.json')
  const entry=manifest.maps.find(m=>m.key===key)!
  Object.assign(entry,{features:data.features.length,stairs:graph.stairLinks.length,nodes:graph.total,vertexCount:mesh.length/32})
- save(`maps/${key}.bin`,key==='reserve'?mesh:gzipSync(mesh,{level:9}))
- save(`maps/${key}.json`,packet)
- save(`maps/${key}.loot.json`,loot)
- save('maps/manifest.json',manifest)
+ output.set(`maps/${key}.bin`,key==='reserve'?mesh:gzipSync(mesh,{level:9}))
+ output.set(`maps/${key}.json`,Buffer.from(JSON.stringify(packet)))
+ output.set(`maps/${key}.loot.json`,Buffer.from(JSON.stringify(loot)))
  console.log(entry)
  }
+ // Finish all expensive work (including the 21+ variant) before publishing.
+ save('maps/'+name+'.relief.bin',relief)
+ for(const [path,bytes] of output)save(path,bytes)
+ save('maps/manifest.json',manifest)
 }
 export function main(args:string[]){
  if(args[0]==='--pack-only')return packOnly(args[1])

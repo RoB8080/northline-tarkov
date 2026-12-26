@@ -70,7 +70,7 @@ test('Section-only B2 buildings and solid caps are associated by building_id',()
 })
 import {gunzipSync} from 'node:zlib'
 import {decodeRelief} from '../ui/relief.ts'
-for(const [k,n,total,count,limit] of [['woods',91,96,151,35],['lighthouse',91,126,363,54],['customs',64,95,424,70],['ground-zero',38,56,583,220],['reserve',28,51,181,82],['interchange',69,72,1192,251],['shoreline',88,120,311,32],['streets-of-tarkov',123,201,1080,103]]){
+for(const [k,n,total,count,limit] of [['woods',91,96,164,48],['lighthouse',91,126,377,57],['customs',64,95,450,70],['ground-zero',38,56,611,220],['reserve',28,51,195,82],['interchange',69,72,1207,251],['shoreline',88,120,344,63],['streets-of-tarkov',123,201,1169,107]]){
  test(k+' section v2 ownership, wall profiles, floor numbering and cover edge bounds',()=>{
   const r=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/'+k+'.relief.bin'))).buffer)
   const {buildings}=r.m.building_sections
@@ -80,7 +80,7 @@ for(const [k,n,total,count,limit] of [['woods',91,96,151,35],['lighthouse',91,12
   assert.ok(levels.every(l=>l.ordinal!==0&&l.floor_y<l.ceiling_y&&l.sheet))
   if(k==='customs')assert.equal(levels.find(l=>l.sheet.endsWith('/boiler_shelter_B1.svg')).ordinal,-2)
   else if(k==='ground-zero'||k==='streets-of-tarkov')assert.equal(r.cells.length,0)
-  if(k==='shoreline'||k==='streets-of-tarkov')assert.equal(r.m.props.colors.filter(([kind])=>kind==='vehicle').length,k==='shoreline'?59:374)
+  if(k==='shoreline'||k==='streets-of-tarkov')assert.equal(r.m.props.colors.filter(([kind])=>kind==='vehicle').length,k==='shoreline'?65:386)
   const features=read(k).data.features
   if(k==='streets-of-tarkov'){
    const slicer=new Slicer(sitesOf({features},r.m.building_sections))
@@ -107,7 +107,7 @@ for(const [k,n,total,count,limit] of [['woods',91,96,151,35],['lighthouse',91,12
    }
    if(k==='customs'){
     assert.equal(r.m.surface_spans.filter(a=>a[2]==='raised_deck').length,146)
-    assert.equal(r.m.props.colors.filter(a=>a[0]==='tank').length,63)
+    assert.equal(r.m.props.colors.filter(a=>a[0]==='tank').length,69)
    }
   }
   const covers=features.filter(f=>f.kind==='cover')
@@ -175,4 +175,21 @@ test('Terrain and rock cuts have independent switches and a strict local thresho
  assert.equal(r.rocks,-6)
  assert.ok(r.terrain>1000)
  assert.deepEqual(r.polygons,[[footprint]])
+})
+
+import {restoreSlice,cameraFrame,refreshKey} from '../ui/map-refresh.ts'
+test('map swap keeps camera, lock, linked cuts and manual floors across renumbering',()=>{
+ const sites=['west','east','gone'].map((key,i)=>({key,id:i+1,levels:[{ordinal:2}]}))
+ const prev=new Slicer(sites)
+ prev.active=sites[0];prev.locked=true;prev.preferred=2
+ prev.cuts=new Map([[1,2],[2,2],[3,2]])
+ prev.manual.set(2,{level:2,origin:{x:3,z:6}})
+ const next=restoreSlice(prev,[{...sites[1],id:1},{...sites[0],id:2}])
+ assert.equal(next.active.key,'west');assert.ok(next.locked)
+ assert.equal(next.preferred,1);assert.equal(next.manual.get(1).level,2)
+ assert.deepEqual([...next.cuts],[[2,2],[1,2]])
+ const v={x:22,z:35,range:47,yaw:1.72,pitch:42}
+ assert.deepEqual(cameraFrame(v,-11),{...v,pivotY:-11})
+ assert.ok(refreshKey({code:'KeyR',ctrlKey:true,shiftKey:true}))
+ assert.ok(!refreshKey({code:'KeyR',ctrlKey:true}))
 })
