@@ -79,6 +79,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  }
  // Reserve task and exit boxes before allocating space for loot.
  function place(a:Anchor){
+  if(a.type!=='site'&&(a.floor??1)>0&&engine.groundCut(a.x,a.z))return
   if(a.floor&&mode==='A'&&(a.type==='seasonal'?a.floor!==floor:a.floor>floor))return
   const task=a.type==='task'||a.type==='highlight'
   const level=a.floor??1

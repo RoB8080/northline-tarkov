@@ -9,6 +9,15 @@ export type Cap={building_id:string;bottom_y:number;top_y:number;is_cap:boolean;
 export type Sections={portals?:Portal[];schema_version?:number;background?:Section[];buildings:Section[];surfaces?:Cap[];shells_and_caps?:Cap[];underground_facilities?:Section[]}
 export type Site={cut?:{terrain:boolean;rocks:boolean;below:number;footprint:Vec[][][]};terrainCut?:Vec[][][];id:number;key:string;name:string;en:string;rings:Vec[][];bounds:Vec;levels:Level[]}
 type XZ={x:number;z:number}
+// Eye-to-target distance in metres, independent of the CSS viewport size.
+export const focusDistance={enter:210,exit:240}
+export function hasUnderground(data:World,relief?:{building_sections?:Sections;subsurface?:{layers:unknown[]};street?:{B1:unknown[]}}){
+ const meta=relief?.building_sections??data.sections
+ const below=(s:Section)=>s.levels.some(l=>l.ordinal<0)
+ return !!(relief?.subsurface?.layers.length||relief?.street?.B1.length||
+  meta?.buildings.some(below)||meta?.underground_facilities?.some(below)||
+  data.raster?.floors.some(f=>f<0)||data.features.some(f=>f.kind==='floor'&&f.level<0))
+}
 const facilityNames:Record<string,string>={zb014:'ZB-014',zb016:'ZB-016',tunnel:'公路隧道',scav_bunker:'拾荒者地堡',mountain_cache:'山地储藏室',peak_shelter:'山顶避难所',chalet:'木屋',oldgas:'旧加油站',zb1011:'ZB-1011',zb1012:'ZB-1012'}
 const names:Record<string,string>={tunnel:'Road Tunnel',mountain_cache:'Mountain Cache',peak_shelter:'Peak Shelter',scav_bunker:'Scav Bunker',oldgas:'Old Gas Station',chalet:'Chalet',dorm3:'Three-story dorms',dorm2:'Two-story dorms',fort:'Fortress',gas:'New gas station',red:'Big Red',labx:'Crackhouse',power:'Power Station',chem:'Chemical Plant',treat:'South treatment',treatN:'North treatment',frame:'Construction',pump:'Pump station',link:'Skybridge',west:'West Wing',east:'East Wing',admin:'Administration',bp:'Black Pawn',wp:'White Pawn',bn:'Black Knight',wn:'White Knight',bb:'Black Bishop',wb:'White Bishop',king:'King',dome:'Radar Dome',mall:'ULTRA',mall_power:'Power station',factory:'Factory',maze:'Labyrinth',terra:'TerraGroup',office:'Kyshperski',pine:'Pinewood',con:'Concordia',tower:'Lighthouse',hotel:'Hotel',hydro:'Power station',weather:'Weather Station',pier:'Pier Office',lex:'LexOs',school:'School',chek:'Chek 15'}
 export function ringsOf(raw:unknown):Vec[][]{
@@ -55,13 +64,40 @@ export function sitesOf(data:World,meta:Sections|undefined=data.sections,undergr
   add(i+1,key,name,f.rings,defs.find(s=>s.building_id===key))
  })
  for(const def of defs)if(!hosts.some(f=>(f.tower??f.group.slice(10))===def.building_id))add(hosts.length+1+defs.indexOf(def),def.building_id,def.building_id,[],def)
+ // A surveyed underground network can span multiple buildings. Its sheet
+ // suffixes identify patches at different elevations, not separate storeys.
+ const linked=new Set(sites.flatMap(s=>s.levels.filter(l=>l.subsurface).map(l=>l.sheet)))
+ const networks=new Map<string,NonNullable<typeof underground>['layers']>()
+ for(const layer of underground?.layers??[]){
+  const [id,,paths]=layer
+  if(linked.has(id)||!paths.length)continue
+  const group=id.replace(/-\d+$/,'')
+  if(!networks.has(group))networks.set(group,[])
+  networks.get(group)!.push(layer)
+ }
+ let nextId=hosts.length+defs.length
+ for(const [group,layers] of networks){
+  const footprint=layers.flatMap(a=>a[2]),rings=footprint.flat().filter(r=>r.length>=3)
+  if(!rings.length)continue
+  const floor_y=Math.min(...layers.map(a=>a[1]))
+  const patches=layers.map(([,y,polygon])=>({polygon,y}))
+  const key='subsurface:'+group
+  const suffix=/^b\d+$/i.test(group)?'':' '+group.toUpperCase()
+  sites.push({id:++nextId,key,name:'地下工事'+suffix,en:'Underground'+suffix,
+   rings,bounds:box(rings.flat()),terrainCut:footprint,
+   cut:{terrain:true,rocks:true,below:0,footprint},
+   levels:[{ordinal:-1,label:'B1',subsurface:true,sheet:key,footprint,floor_y,ceiling_y:floor_y+3,
+    floor_patches:patches,ceiling_patches:patches.map(({polygon,y})=>({polygon,y:y+3}))}]})
+ }
  connect(sites,data.features,ringsOf,meta?.portals)
  return sites
 }
 export function distance(b:Site,p:XZ){
  let closest=Infinity
+ const network=b.levels.every(l=>l.subsurface)&&b.terrainCut
+ if(network&&inside(network,p))return 0
  for(const ring of b.rings){
-  if(contains([p.x,p.z],ring))return 0
+  if(!network&&contains([p.x,p.z],ring))return 0
   let prev=ring[ring.length-1]
   for(const q of ring){
    const dx=q[0]-prev[0],dz=q[1]-prev[1],x=p.x-prev[0],z=p.z-prev[1]
@@ -94,7 +130,8 @@ export function cutRegion(site:Site,ordinal:number){
  const l=site.levels.find(a=>a.ordinal===ordinal)
  if(!l||ordinal>=(site.cut?.below??0))return
  const linked=undergroundCuts(site,ordinal)
- const polygons=site.cut?site.cut.footprint.concat(linked.flatMap(a=>a.footprint as Vec[][][])):
+ const base=site.cut?.footprint
+ const polygons=base?base.concat(linked.filter(a=>a.footprint!==base).flatMap(a=>a.footprint as Vec[][][])):
   l.sheet?l.footprint as Vec[][][]:site.rings.map(r=>[r])
  const y=Math.min(l.floor_y,...linked.map(a=>a.floor_y))
  return {polygons,terrain:site.cut?.terrain===false?1e6:y,rocks:site.cut?.rocks===false?1e6:y}
@@ -119,6 +156,12 @@ export class Slicer{
    return d<=r?[{b,d}]:[]
   }).sort((a,b)=>a.d-b.d)
  }
+ pick(p:XZ,building?:string|number){
+  const host=this.sites.find(s=>s.id===building||s.key===building)
+  if(host)return host
+  const hits=this.near(p,4)
+  return hits.find(a=>a.d===0)?.b??hits.find(a=>undergroundOnly(a.b))?.b
+ }
  reset(){
   this.preferred=0;this.active=undefined;this.locked=false;this.pending=0;this.cuts.clear();this.auto.clear();this.manual.clear();this.player=undefined
  }
@@ -139,10 +182,13 @@ export class Slicer{
   if(this.locked)return
   // Prefer an annex inside a larger upper-level footprint after the usual dwell.
   const area=({bounds:[x,z,u,v]}:Site)=>(u-x)*(v-z)
-  const nearby=p.range<140?this.near(p,4).filter(({b})=>!onlyBelow||undergroundOnly(b)):[]
-  const b=nearby.filter(a=>a.d===0).sort((a,b)=>area(a.b)-area(b.b))[0]?.b??nearby[0]?.b
-  if(this.active&&p.range<140&&distance(this.active,p)<=8){
-   if(!b||area(b)>=area(this.active)||distance(b,p)>0){this.pending=0;return}
+  const nearby=p.range<focusDistance.enter?this.near(p,4).filter(({b})=>!onlyBelow||undergroundOnly(b)):[]
+  const rank=(s:Site)=>Number(s.levels.every(l=>l.subsurface))
+  const compare=(a:Site,b:Site)=>rank(a)-rank(b)||area(a)-area(b)
+  const b=nearby.filter(a=>a.d===0).sort((a,b)=>compare(a.b,b.b))[0]?.b??nearby[0]?.b
+  if(this.active&&p.range<focusDistance.exit&&distance(this.active,p)<=8){
+   const holdBelow=(this.cuts.get(this.active.id)??0)<0
+   if(!b||holdBelow||distance(b,p)>0||distance(this.active,p)===0&&compare(b,this.active)>=0){this.pending=0;return}
   }else{this.active=undefined;this.cuts.clear()}
   if(!b){this.pending=0;return}
   if(this.pending!==b.id){this.pending=b.id;this.since=now}

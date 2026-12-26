@@ -9,6 +9,7 @@ import {Boxes} from 'lucide-react'
 import {Language,useLocale} from './Language'
 import {locale,taskName,uiText} from './i18n'
 import {loadRelief,reliefKey,reliefFor} from './relief.ts'
+import {hasUnderground} from './sections.ts'
 import {useUpdates} from './Updates'
 import {radarCamera,clampRange} from './radar'
 import {screenshotInterval,locationDefault,sameCoordinates} from './desktop-feed'
@@ -239,7 +240,16 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  const loot=useLoot(key,tasks,log,get,pack.revision)
  const [[a,b],[c,d]]=data.bounds
  const home=key==='the-labyrinth'?{x:0,z:26,range:116,pitch:62,yaw:Math.PI,follow:false}:key==='the-lab'?{x:-180,z:-312,range:276,pitch:58,yaw:Math.PI,follow:false}:{x:(a+c)/2,z:(b+d)/2+Math.abs(b-d)*.135,range:Math.max(Math.abs(c-a)*.9,Math.abs(d-b)*1.1),pitch:45,yaw:Math.PI,follow:false}
- const [view,setView]=useState<View>(()=>({...home,...loadMapPrefs()}))
+ const underground=useMemo(()=>hasUnderground(data,reliefFor(data.relief)?.m),[data])
+ const [view,setView]=useState<View>(()=>{
+  const prefs=loadMapPrefs()
+  return {...home,...prefs,...(!underground&&prefs.floor<0?{mode:'D',floor:0}:{})}
+ })
+ const globalCut=(floor:number)=>{
+  saveCut(floor)
+  update({mode:floor?'A':'D',floor,follow:false,exterior:floor?undefined:performance.now()})
+ }
+ const showingBelow=!view.follow&&view.mode==='A'&&view.floor===-1
  useEffect(()=>{
   if(!floating)saveLayers({pois:view.pois,trail:view.trail,cutRadius:view.cutRadius})
  },[view.pois,view.trail,view.cutRadius])
@@ -350,7 +360,11 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  {btrOpen&&network&&<div className="mapDock scroll" id="btr-panel" data-paired={layers}><BtrPanel data={network} control={btr} close={()=>togglePanel('btr')}/></div>}
  {layers&&<div className="mapDock rail scroll" id="filter-panel">
  <section><h2><Layers3/>{uiText("楼层剖切")}</h2>
- <div className="seg cutChoices">{[0,1,-1].map((f,i)=><Button key={f} aria-pressed={!view.follow&&(f===0?view.mode==='D':view.mode==='A'&&view.floor===f)} onClick={()=>{saveCut(f);update({mode:f?'A':'D',floor:f,follow:false,exterior:f?undefined:performance.now()})}}>{(english?['Exterior','All 1F','Basement']:['完整外观','全图 1F','地下总览'])[i]}</Button>)}</div>
+ <div className="seg cutChoices">
+  <Button aria-pressed={!view.follow&&view.mode==='D'} onClick={()=>globalCut(0)}>{english?'Exterior':'完整外观'}</Button>
+  <Button aria-pressed={!view.follow&&view.mode==='A'&&view.floor===1} onClick={()=>globalCut(1)}>{english?'All 1F':'全图 1F'}</Button>
+  {underground&&<Button id="global-underground" aria-pressed={showingBelow} onClick={()=>globalCut(showingBelow?0:-1)}>{english?'Underground':'全图地下'}</Button>}
+ </div>
  <label className="cutRadius"><span>{english?'Follow radius':'跟随半径'}</span><input type="range" min="18" max="25" value={view.cutRadius??20} onChange={e=>update({cutRadius:Number(e.target.value)})}/><output>{view.cutRadius??20} m</output></label></section>
  <section className="layerFilters" aria-labelledby="layers-heading">
  <h2 id="layers-heading"><Layers3/>{uiText("图层筛选")}</h2>

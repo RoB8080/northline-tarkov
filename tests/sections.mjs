@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {Slicer,sitesOf,matchLevel,undergroundCuts,cutRegion} from '../ui/sections.ts'
+import {Slicer,sitesOf,matchLevel,undergroundCuts,cutRegion,hasUnderground} from '../ui/sections.ts'
 import {obstacles} from '../ui/support.ts'
 const read=k=>JSON.parse(fs.readFileSync('maps/'+k+'.json'))
 const footprint=[[0,0],[10,0],[10,10],[0,10],[0,0]]
@@ -20,7 +20,7 @@ test('14 compiled entrances each expose independently surveyed rooms',()=>{
 })
 test('Free focus requires a continuous dwell, and releases only beyond the outer rim',()=>{
  const s=new Slicer(sites)
- s.free(point(-4,140),0);assert.equal(s.pending,0)
+ s.free(point(-4,210),0);assert.equal(s.pending,0)
  s.free(point(-4),1);s.free(point(-5),100);s.free(point(-4),110)
  s.free(point(-4),289);assert.equal(s.active,undefined)
  s.free(point(-4),290);assert.equal(s.active,site)
@@ -204,6 +204,62 @@ test('map swap keeps camera, lock, linked cuts and manual floors across renumber
  assert.deepEqual(cameraFrame(v,-11),{...v,pivotY:-11})
  assert.ok(refreshKey({code:'KeyR',ctrlKey:true,shiftKey:true}))
  assert.ok(!refreshKey({code:'KeyR',ctrlKey:true}))
+})
+
+test('tactical eye distances enter with dwell and release with zoom hysteresis',()=>{
+ const s=new Slicer(sites)
+ for(const t of [0,181])s.free(point(5,193),t)
+ assert.equal(s.cuts.get(site.id),1)
+ s.free(point(5,225),200);assert.equal(s.active,site)
+ s.free(point(5,240),210);assert.equal(s.active,undefined)
+ for(const t of [250,500])s.free(point(5,225),t)
+ assert.equal(s.cuts.size,0)
+})
+
+test('Reserve focus resolves both King and the independent network under Helicopter',()=>{
+ const data=read('reserve').data
+ const {m}=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/reserve.relief.bin'))).buffer)
+ assert.ok(hasUnderground(data,m))
+ const s=new Slicer(sitesOf(data,m.building_sections,m.subsurface))
+ const focus=(p,ground=false)=>{for(const t of [0,181])s.free(p,t,ground)}
+ focus({x:-44.23,z:29.13,range:121.26/(2*Math.tan(21*Math.PI/180))})
+ assert.equal(s.active.key,'king');assert.deepEqual([...s.cuts.values()],[1])
+ const [x,z]=data.labels.find(a=>a.text==='Helicopter').position
+ for(const ground of [false,true]){
+  s.reset();focus({x,z,range:158},ground)
+  const b=s.active
+  assert.equal(b.key,'subsurface:b1')
+  assert.equal(s.pick({x,z}),b)
+  assert.equal(s.cuts.size,0)
+  s.choose(-1)
+  assert.equal(s.cuts.get(b.id),-1)
+  const region=cutRegion(b,-1)
+  assert.ok(region.polygons.includes(m.subsurface.layers.find(a=>a[0]==='b1-018')[2][0]))
+  assert.ok(region.terrain<=-14.5295)
+  s.surface();assert.equal(s.cuts.size,0)
+ }
+ const linked=m.subsurface.layers.find(a=>a[0]==='south-006')[2][0]
+ assert.ok(!s.sites.find(b=>b.key==='subsurface:south').terrainCut.includes(linked))
+ s.follow({x,z,y:-7.02});assert.equal(s.cuts.size,0)
+ s.follow({x,z,y:-14.42});assert.equal(s.cuts.get(s.active.id),-1)
+})
+
+test('subsurface footprints respect courtyards, real hosts and display capability',()=>{
+ const courtyard=[[1,1],[1,9],[9,9],[9,1]]
+ const data={features:[]},subsurface={layers:[['network-001',-8,[[footprint,courtyard]]]]}
+ assert.equal(hasUnderground(data),false)
+ assert.ok(hasUnderground(data,{subsurface}))
+ assert.ok(hasUnderground(data,{street:{B1:[[]]}}))
+ const s=new Slicer(sitesOf(data,meta,subsurface))
+ assert.equal(s.near(point(5),0).length,1)
+ assert.equal(s.near(point(.5),0).length,2)
+ for(const t of [0,181])s.free(point(.5),t)
+ assert.equal(s.active.key,'wing')
+ assert.equal(s.pick(point(.5),'wing'),s.active)
+ s.reset()
+ for(const t of [0,181])s.free(point(.5),t,true)
+ assert.equal(s.active.key,'subsurface:network')
+ assert.equal(s.cuts.size,0)
 })
 
 test('underground-only focus stays on surface until explicit descent',()=>{

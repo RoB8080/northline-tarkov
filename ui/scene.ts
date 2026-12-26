@@ -58,7 +58,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     const ghost=new T.Mesh(original.geometry,new T.ShaderMaterial({
       uniforms:mat.uniforms,vertexShader:mat.vertexShader,side:mat.side,transparent:true,
       forceSinglePass:true,depthWrite:false,depthTest:false,
-      fragmentShader:mat.fragmentShader.replace('vec4(rgb,1.)','vec4(rgb*.72,.15)')
+      defines:{CUT_GHOST:1},fragmentShader:mat.fragmentShader
     }))
     ghost.renderOrder=-8
     context.add(ghost)
@@ -154,8 +154,8 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
         if(all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.)))&&texture2D(footprint,uv).a>.5)discard;
       }
       bool upper=level>cut.y;
-      if(upper && (cut.x<0.5 || (cut.x>1.5 && cut.z>0. && abs(p.w-cut.z)<.1)))discard;
-      if(cut.x>1.5 && cut.y<0. && cut.z>0. && upper && p.w<.5){
+      if(upper && (cut.x<0.5 || (cut.x==2. && cut.z>0. && abs(p.w-cut.z)<.1)))discard;
+      if(cut.x>1.5 && cut.y<0. && cut.z>0. && upper && (p.w<.5||cut.x==3.)){
         vec2 uv=(vec2(-p.x,p.y)-rect.xy)/rect.zw;
         if(all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.)))&&texture2D(footprint,uv).a>.5)discard;
       }
@@ -363,6 +363,12 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     if(vec.z>1||vec.z< -1)return [-1e5,-1e5]
     return [(vec.x+1)*size.x*.5,(1-vec.y)*size.y*.5]
   }
+  function groundCut(x:number,z:number){
+    const {cut,rect}=uniforms
+    if(cut.value.x!==3||cut.value.y>=0||!cut.value.z)return false
+    const u=Math.floor((x-rect.value.x)*256/rect.value.z),v=Math.floor((z-rect.value.y)*256/rect.value.w)
+    return u>=0&&u<256&&v>=0&&v<256&&heights[(v*256+u)*2]<1e6
+  }
   const qa={
     clippedAt(p:T.Vector3,rock:boolean){
       const rect=uniforms.rect.value
@@ -394,8 +400,8 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     const underground=mode==='D'?[...s.cuts?.values()??[]].some(v=>v<0):floor<0
     if(bunker)bunker.visible=underground
     if(lowerStreet)lowerStreet.visible=underground
-    context.visible=mode==='A'&&floor<1
-    if(landscape)landscape.visible=!context.visible
+    const overview=mode==='A'&&floor<1
+    if(landscape)landscape.visible=!overview
     group.visible=!!pose
     const p=pose||{x:10000,z:10000,yaw:0,h:0}
     const aspect=size.x/size.y,H=v.range/2, tilt=v.pitch*Math.PI/180
@@ -430,27 +436,37 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       ceilings.needsUpdate=true
     }
     const below=mode==='D'?sites.filter(b=>limits[b.id]<(b.cut?.below??0)):[]
+    guide.visible=overview
+    context.visible=overview||below.length>0
     const local=!below.length&&chosen&&floor>0&&s.cuts?.size===1?chosen:undefined
     uniforms.localClip.value.set(local?bid:0,local?local.floor_y+1.15:0)
     const maskId=local?'L'+bid+'/'+floor:below.length?'D'+below.map(b=>b.id+'-'+limits[b.id]).join(','):mode==='C'&&floor<0&&footprints[bid-1]?'C'+bid:''
     if(maskId&&masked!==maskId){
       const regions=below.map(b=>cutRegion(b,limits[b.id])!)
       const polygons=local?local.footprint as number[][][][]:below.length?regions.flatMap(r=>r.polygons):[[footprints[bid-1].rings[0]]]
-      const [x,z,right,bottom]=box(polygons.flat(2)),ctx=mask.getContext('2d')!
-      uniforms.rect.value.set(x,z,right-x,bottom-z)
-      ctx.clearRect(0,0,256,256)
+      // Leave viewing clearance around the narrow galleries at oblique pitches.
+      // Expand the visual mask only, never the hit-test footprint.
+      const margin=below.some(b=>b.levels.every(l=>l.subsurface))?12:0
+      const [left,top,r,bottom]=box(polygons.flat(2)),ctx=mask.getContext('2d')!
+      const x=left-margin,z=top-margin,right=r+margin
+      const height=bottom+margin-z
+      uniforms.rect.value.set(x,z,right-x,height)
+      ctx.setTransform(256/(right-x),0,0,256/height,0,0)
+      ctx.lineWidth=2*margin||1
+      ctx.lineJoin='round'
       const raster=(paths:number[][][][])=>{for(const poly of paths){
         ctx.beginPath()
         for(const ring of poly){
-          ring.forEach((p,i)=>ctx[i?'lineTo':'moveTo']((p[0]-x)*256/(right-x),(p[1]-z)*256/(bottom-z)))
+          ring.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](p[0]-x,p[1]-z))
           ctx.closePath()
         }
         ctx.fill('evenodd')
+        if(margin)ctx.stroke()
       }
       }
       heights.fill(regions.length?1e6:-1e6)
       for(const region of regions){
-        ctx.clearRect(0,0,256,256);raster(region.polygons)
+        ctx.clearRect(0,0,right-x,height);raster(region.polygons)
         const pixels=ctx.getImageData(0,0,256,256).data
         for(let j=0;j<pixels.length;j+=4)if(pixels[j+3]>=128){
           const i=j/2
@@ -459,7 +475,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
         }
       }
       cutY.needsUpdate=true
-      ctx.clearRect(0,0,256,256);raster(polygons)
+      ctx.clearRect(0,0,right-x,height);raster(polygons)
       maskTexture.needsUpdate=true;masked=maskId
     }
     frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -489,6 +505,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     for(const {goals,rings,stems,lines,ends} of beacons){
       let n=0
       for(const m of goals){
+        if(m.floor>0&&groundCut(m.x,m.z))continue
         if((mode==='D'&&m.floor>limits[m.bid])||((data.raster||((data.key==='the-lab'||data.key?.endsWith('factory'))&&s.override&&mode!=='D'))&&m.floor!==floor)||!s.active.has(m.uid)||(mode==='A'&&m.floor>floor))continue
         const {base,tip,radius}=beacon(m.floor,v.range,surfaceY(m.floor,m.x,m.z,m.y)+.04)
         stamp.position.set(-m.x,base,m.z)
@@ -505,6 +522,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     if(v.range<80){
       stamp.rotation.x=0;stamp.scale.setScalar(1)
       for(const m of loot){
+        if(m.floor>0&&groundCut(m.x,m.z))continue
         if(mode==='D'?m.floor>limits[m.bid??0]:!visible(m,mode,floor,pose,radius))continue
         const [x,y]=project(m.x,surfaceY(m.floor,m.x,m.z,m.y)+.22,m.z)
         if(x<0||y<0||x>size.x||y>size.y)continue
@@ -536,5 +554,5 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     })
     cutY.dispose();ceilings.dispose();maskTexture.dispose();renderer.renderLists.dispose();if(!keep)renderer.dispose()
   }
-  return {renderer,retain,pivot:()=>pivotY,sites,qa,project,surfaceY,measured:!!relief,size,draw,dispose,stats:()=>renderer.info.render}
+  return {renderer,retain,pivot:()=>pivotY,sites,qa,project,surfaceY,groundCut,measured:!!relief,size,draw,dispose,stats:()=>renderer.info.render}
 }

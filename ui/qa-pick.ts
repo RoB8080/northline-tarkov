@@ -16,7 +16,7 @@ export function pick(engine:Board,u:number,v:number){
  const actor=player?{x:player.x,z:player.z}:null
  const distance=(x:number,z:number)=>Math.hypot(x+(actor?.x??10000),z-(actor?.z??10000))
  const hidden=(level:number,id:number,p:T.Vector3)=>{
-  if(mode==='D')return level>(frame!.cuts?.get(id)??99)
+  if(mode==='D')return level>(frame!.cuts?.get(id)??99)||(level>=0&&engine.qa.clippedAt(p,false))
   if(level<=floor)return false
   if(mode==='A')return true
   if(mode==='B')return distance(p.x,p.z)<=radius

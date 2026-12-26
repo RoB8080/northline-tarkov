@@ -52,7 +52,7 @@ export function MapCanvas(props:Props){
  const language=useLocale()
  const state=useRef<Slicer|null>(null)
  const swap=useRef<{pose:ReturnType<typeof cameraFrame>;slicer:Slicer;paused:boolean;aim:number;renderer:ReturnType<typeof board>['renderer']}|null>(null)
- const clickSite=useRef((_u:number,_v:number)=>{})
+ const clickSite=useRef((_u:number,_v:number,_label?:{x:number;z:number}):boolean=>false)
  const [panel,setPanel]=useState('')
  const ctrl=state.current,site=ctrl?.active,en=language==='en'
  function restore(){ctrl?.reset();wake.current()}
@@ -85,15 +85,18 @@ export function MapCanvas(props:Props){
   state.current=slicer
   let focusTimer=0,signature='',oldMode='',lastExterior=frame.current.view.exterior
   let pause:typeof frame.current.view|undefined,restored:View['replayCuts']
-  clickSite.current=(u,v)=>{
-   if(frame.current.view.follow)return
+  clickSite.current=(u,v,label)=>{
+   if(frame.current.view.follow)return false
+   const hit=label?undefined:pick(engine,u,v)
+   const b=label?slicer.pick(label):hit&&slicer.pick(hit.world,hit.building)
+   // A place label can cover the only clickable surface above a bunker.
+   if(label&&(!b||!undergroundOnly(b)))return false
    pause=undefined
-   const hit=pick(engine,u,v)
-   const b=hit&&(engine.sites.find(s=>s.id===hit.building||s.key===hit.building)??slicer.near(hit.world,0)[0]?.b)
    if(b&&frame.current.view.mode!=='D')frame.current.update({mode:'D',floor:0})
    if(!b)pause=frame.current.view
    slicer.lock(b)
    invalidate()
+   return !!b
   }
   let cancelled=false,unmount:(()=>void)|undefined
   if(!frame.current.mini)void import('./qa-panel').then(({mount})=>{
@@ -165,6 +168,7 @@ export function MapCanvas(props:Props){
   window.addEventListener('pointerdown',stop,true)
   document.addEventListener('focusin',stop)
   document.addEventListener('visibilitychange',stop)
+  let groundFilter:{input:Match[];signature:string;visible:Match[]}|undefined
   function tick(t:number){
    clearTimeout(btrTimer)
    const p=frame.current,player=p.actor
@@ -248,7 +252,12 @@ export function MapCanvas(props:Props){
    const loot=singleFloor?filtered:dynamic&&bid?localLoot:p.loot
    const labels=singleFloor?anchors.current.filter(a=>a.floor===floor):dynamic&&bid?anchors.current.filter(allowed):anchors.current
    engine.draw({following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail)},t/1000,loot,p.btr)
-   layout=paint(ctx,engine,labels,loot,player,mode,floor,radius,blocks,motion,t,reduced.matches,levels,v.range,p.btr,p.mini)
+   if(dynamic&&[...slicer.cuts.values()].some(level=>level<0)){
+    if(groundFilter?.input!==loot||groundFilter.signature!==sig){
+     groundFilter={input:loot,signature:sig,visible:loot.filter(m=>m.floor<1||!engine.groundCut(m.x,m.z))}
+    }
+   }else groundFilter=undefined
+   layout=paint(ctx,engine,labels,groundFilter?.visible??loot,player,mode,floor,radius,blocks,motion,t,reduced.matches,levels,v.range,p.btr,p.mini)
    if(import.meta.env.DEV&&window.northlineProbe){
     Object.assign(window.northlineProbe,{sceneId:engine.qa.camera.uuid,matrix:engine.qa.camera.matrixWorld.toArray(),aim:engine.qa.target.toArray(),cuts:[...slicer.cuts],locked:slicer.locked,resources:{...engine.renderer.info.memory},model:binary.byteLength})
    }
@@ -396,6 +405,10 @@ export function MapCanvas(props:Props){
    if(h?.anchor?.type==='transit'||h?.anchor?.type==='seasonal'){hint(h);return}
    if(h?.anchor?.station){props.station(h.anchor.station);return}
    const target=h?.group??h?.anchor
+   if(h?.anchor?.type==='site'&&clickSite.current(0,0,h.anchor)){
+    update({x:h.anchor.x,z:h.anchor.z,range:Math.min(92,view.range)})
+    return
+   }
    if(target){restore();update({x:target.x,z:target.z,range:h?.group?Math.max(18,view.range*.42):92,follow:false,floor:target.floor||0,mode:'A'})}
    else if(!e.shiftKey){const r=e.currentTarget.getBoundingClientRect();clickSite.current((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)}
   }}
@@ -423,7 +436,7 @@ export function MapCanvas(props:Props){
    :ctrl.locked?<><LockKeyhole size={11} aria-hidden="true"/>{en?'Locked':'已锁定'}</>:(en?'Focus':'聚焦')}</small>
   {!view.follow&&ctrl.linkedCount>1&&<small>{en?`Linked (${ctrl.linkedCount})`:`联动 ${ctrl.linkedCount} 栋`}</small>}
   {!view.follow&&site.levels.some(l=>l.subsurface&&l.ordinal<ctrl.cuts.get(site.id)!)&&<small>{en?'Linked underground':'联动地下通道'}</small>}
-  <div>{undergroundOnly(site)&&<button aria-pressed={!ctrl.cuts.has(site.id)} onClick={()=>{ctrl.surface();wake.current()}}>{en?'Surface':'地面'}</button>}{site.levels.slice().reverse().map(l=><button key={l.ordinal} aria-pressed={ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>{ctrl.choose(l.ordinal);wake.current()}}>{l.ordinal===1.5?(en?'M':'夹层'):l.label}</button>)}</div>
+  <div>{undergroundOnly(site)&&<button aria-pressed={!ctrl.cuts.has(site.id)} onClick={()=>{ctrl.surface();wake.current()}}>{en?'Surface':'地面'}</button>}{site.levels.slice().reverse().map(l=><button key={l.ordinal} aria-pressed={ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>{ctrl.choose(l.ordinal);wake.current()}}>{l.subsurface?'B'+(-l.ordinal):l.ordinal===1.5?(en?'M':'夹层'):l.label}</button>)}</div>
   {view.follow?ctrl.manual.size>0&&<button onClick={restore}>{en?'Resume auto':'恢复自动'}</button>:<button onClick={()=>{if(ctrl.locked)props.update({exterior:performance.now()});ctrl.lock(ctrl.locked?undefined:site);wake.current()}}>{ctrl.locked?(en?'Unlock':'解锁'):(en?'Lock':'锁定')}</button>}
  </div>}
  <div className="lootTip" ref={tip} role="tooltip" hidden/>
