@@ -37,5 +37,19 @@ export function loadLootPrefs(store?:Store):Filter{
 export function saveLootPrefs({enabled,highlight}:Pick<Filter,'enabled'|'highlight'>,store?:Store){
  write('loot',{enabled,highlight},store)
 }
-export function loadBtr(store?:Store){return read('btr',store)===true}
+export function loadBtr(store?:Store){return read('btr',store)!==false}
 export function saveBtr(on:boolean,store?:Store){write('btr',on,store)}
+
+const layoutKey='northline.mapLayout.v1'
+export function loadDock(store?:Store){
+ try{return JSON.parse((store??localStorage).getItem(layoutKey)??'null')?.filterDockOpen===true}catch{return false}
+}
+export function saveDock(filterDockOpen:boolean,store?:Store){
+ try{(store??localStorage).setItem(layoutKey,JSON.stringify({filterDockOpen}))}catch{/* Session only. */}
+}
+
+export type Dock='btr'|'layers'
+export function toggleDock(stack:Dock[],next:Dock,wide:boolean):Dock[]{
+ if(stack.includes(next))return stack.filter(v=>v!==next)
+ return wide?[...stack,next]:[next]
+}

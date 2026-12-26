@@ -12,7 +12,7 @@ import './sections.css'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {paint,describe,type Hit,type Exclusion} from './overlay'
 import type {Match,Needs} from './loot'
-import {mapKey,advance,shift,northBearing,dragYaw} from './controls'
+import {panelKey,mapKey,advance,shift,northBearing,dragYaw} from './controls'
 import {board} from './scene'
 import {lines} from './ribbon'
 import {clamp,dampAngle} from './model'
@@ -27,6 +27,7 @@ export function MapCanvas(props:Props){
  if(window.northlineProbe)window.northlineProbe.map++
  const canvas=useRef<HTMLCanvasElement>(null),layer=useRef<HTMLCanvasElement>(null),tip=useRef<HTMLDivElement>(null)
  const hits=useRef<Hit[]>([]),wake=useRef(()=>{}),hover=useRef<Hit|null>(null)
+ const scale=useRef<HTMLElement>(null)
  const compass=useRef<HTMLSpanElement>(null)
  const gesture=useRef<Partial<View>>({}),timer=useRef(0)
  const height=useRef(1),moved=useRef(false)
@@ -110,7 +111,7 @@ export function MapCanvas(props:Props){
   function press(e:KeyboardEvent){
    if(frame.current.hidden||frame.current.mini||drag.current)return
    if(slicer.active&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]'))){
-    if(e.key==='Escape'){pause=frame.current.view;slicer.reset();invalidate();return}
+    if(panelKey(e,e.target instanceof HTMLElement?e.target:null)==='close'){pause=frame.current.view;slicer.reset();invalidate();return}
     if(e.key==='PageUp'||e.key==='PageDown'){e.preventDefault();slicer.step(e.key==='PageUp'?1:-1);invalidate();return}
    }
    const key=mapKey(e,e.target instanceof HTMLElement?e.target:document.activeElement as HTMLElement|null)
@@ -169,6 +170,8 @@ export function MapCanvas(props:Props){
    const yaw=track?(player.yaw??0):view.yaw
    if(keys.size||drag.current?.rotate||Math.abs(dampAngle(v.yaw,yaw,1)-v.yaw)<.0002)v.yaw=yaw
    else{v.yaw=dampAngle(v.yaw,yaw,k);moving=true}
+   const distance=Math.round(v.range)+' m'
+   if(scale.current&&scale.current.textContent!==distance)scale.current.textContent=distance
    if(compass.current&&v.yaw!==lastBearing){
     lastBearing=v.yaw;compass.current.style.transform='rotate('+northBearing(v.yaw)+'rad)'
    }
@@ -233,8 +236,8 @@ export function MapCanvas(props:Props){
   const viewport=c.parentElement!
   const observer=new ResizeObserver(()=>{
    blocks=Array.from(viewport.children).flatMap(item=>{
-    if(!(item instanceof HTMLDivElement)||item===tip.current)return []
-    const left=item.offsetLeft,top=item.offsetTop
+    if(!(item instanceof HTMLElement)||item===tip.current||item instanceof HTMLCanvasElement)return []
+    const left=item.offsetLeft,top=item.offsetTop-(item.classList.contains("localFloors")?item.offsetHeight/2:0)
     return [{left,top,right:left+item.offsetWidth,bottom:top+item.offsetHeight}]
    })
    invalidate()
@@ -340,12 +343,18 @@ export function MapCanvas(props:Props){
   }}
   />
  <canvas ref={layer} className="drawLayer" aria-hidden="true"/>
- {!props.mini&&<button type="button" id="north" title={uiText('指北归零')} aria-label={uiText('指北归零')}
+ {!props.mini&&<div className="mapBearing">
+  <output title={en?'Map center / View range':'地图中心 / 视距'}>
+   <span>{props.actor?(en?'Player':'玩家'):(en?'Center':'中心')}</span>
+   X {(props.actor??view).x.toFixed(1)}　Z {(props.actor??view).z.toFixed(1)}
+   <b ref={scale}/>
+  </output>
+  <button type="button" id="north" title={uiText('指北归零')} aria-label={uiText('指北归零')}
    onClick={()=>update({yaw:Math.PI,follow:false,...(view.follow&&props.actor?{x:props.actor.x,z:props.actor.z}:{})})}>
    <span ref={compass}><b>N</b><svg width="18" height="26" viewBox="0 0 18 26" aria-hidden="true">
     <path d="M9 0 17 16 9 12 1 16Z" fill="currentColor"/><path d="M9 26 16 17 9 14 2 17Z" fill="#827967"/>
    </svg></span>
- </button>}
+ </button></div>}
  {!props.mini&&panel&&site&&ctrl&&<div className="localFloors" data-count={ctrl.cuts.size}>
   {view.follow&&ctrl.cuts.size>1?<label className="buildingPicker">
    <span>{en?site.en:site.name}</span><ChevronDown size={13} aria-hidden="true"/>

@@ -18,7 +18,7 @@ import {LegendIcon} from './LegendIcon'
 import {LootFilters,useLoot} from './LootFilters'
 import {useState,useEffect,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Map as MapIcon,Settings,UserRound,NotebookTabs,ChevronDown,MapPinned,Layers3,Search,ScanLine,RefreshCw,Route,ChevronRight,Check,LocateFixed,MousePointer2,Flag,Radio} from 'lucide-react'
+import {Map as MapIcon,Settings,UserRound,NotebookTabs,ChevronDown,MapPinned,Layers3,Search,ScanLine,RefreshCw,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {Switch} from '@base-ui/react/switch'
 import {Tasks} from './Tasks'
@@ -175,7 +175,8 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  const {mini}=hud
  const mirror=useMirror()
  const {bundle,binary}=pack,{data,marks}=bundle,key=data.key
- const btr=useBtr(bundle.btr,clock?.raidMapId===key?clock:null)
+ const network=key==='woods'||key==='streets-of-tarkov'?bundle.btr:undefined
+ const btr=useBtr(network,clock?.raidMapId===key?clock:null)
  const title=uiText(names[key]||key)
  const loot=useLoot(key,tasks,log,get)
  const [[a,b],[c,d]]=data.bounds
@@ -206,7 +207,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
    return mini?{...shared,...radarCamera({camera,cut,zoom,dock},home,actor)}:shared
  },
    [view,mirror,mini,actor,camera,cut,zoom,dock,home.x,home.z])
- const {panel,togglePanel}=useMapPanel(floating,hidden)
+ const {panel,togglePanel,layers,btrOpen}=useMapPanel(floating,hidden,!!network)
  function miniZoom(p:Partial<View>){
   if(p.range!==undefined)void hud.save({...hud.state,zoom:clampRange(p.range)}).catch(e=>hud.note(String(e)))
  }
@@ -249,19 +250,24 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  return <>
  <div className="viewport">
  {routing&&next&&leg&&<div className="miniGoal"><strong>{uiText(next.name)}</strong><b>{Math.round(leg.meters)} m</b></div>}
- <MapCanvas mini={mini} btr={btr.layer} station={id=>{btr.choose(id);if(panel!=='btr')togglePanel('btr')}} loot={loot.matches} required={loot.required} {...{routing,bundle,binary,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history,hidden}}/>
- <label className="mapCapsule"><MapIcon/><strong>{title}</strong><ChevronDown/><select id="region" aria-label={uiText("地图")} value={key} onChange={e=>open(e.target.value)}>{entries.map(m=><option key={m.key} value={m.key}>{uiText(m.name)}</option>)}</select></label>
- <div className="tool">
- <Button id="dock" title={uiText("图层筛选")} aria-expanded={panel==='layers'} onClick={()=>togglePanel('layers')}><Layers3/></Button>
- <Button id="map-tasks" title={uiText("任务标记")} aria-expanded={panel==='tasks'} onClick={()=>togglePanel('tasks')}><Flag/></Button>
- {bundle.btr&&<Button id="map-btr" title={uiText("BTR 路线")} aria-expanded={panel==='btr'} onClick={()=>togglePanel('btr')}><LegendIcon name="btr"/> BTR</Button>}
- <Button title={uiText("显示全图")} onClick={()=>{focusPin(undefined);update({...home,mode:'D',floor:0,exterior:performance.now()})}}><ScanLine/></Button><Button title={uiText("回到玩家")} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,mode:'D',floor:0,exterior:performance.now(),range:Math.min(80,view.range)})}><LocateFixed/></Button>
- {shell&&<Button id="local-position" aria-pressed={live} onClick={toggle}><Radio/> {uiText("本地坐标")}</Button>}
- <Button disabled={!!data.raster} title={uiText(data.raster?"瓦片底图缺少可通行边界":undefined)} id="plan" onClick={()=>plan(!routing)} aria-pressed={routing}><Route/>{uiText(routing?'收起路线':'规划路线')}</Button>
+ <MapCanvas mini={mini} btr={btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={loot.matches} required={loot.required} {...{routing,bundle,binary,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history,hidden}}/>
+ <div className="mapRegion"><label className="mapCapsule"><MapIcon/><strong>{title}</strong><ChevronDown/><select id="region" aria-label={uiText("地图")} value={key} onChange={e=>open(e.target.value)}>{entries.map(m=><option key={m.key} value={m.key}>{uiText(m.name)}</option>)}</select></label>
+ {hud.state.enabled&&<button className="radarBadge" aria-label={english?'Minimap on':'小地图已开启'} title={english?'Minimap on':'小地图已开启'} onClick={()=>togglePanel('radar')}><MapPinned/></button>}
+ {!goalCount&&<Button id="map-tasks" title={uiText("任务标记")} aria-expanded={panel==='tasks'} onClick={()=>togglePanel('tasks')}><Flag/></Button>}</div>
+ <div className="tool" role="group" aria-label={english?'Map tools':'地图工具'}>
+ <Button title={uiText("显示全图")} onClick={()=>{focusPin(undefined);update({...home,mode:'D',floor:0,exterior:performance.now()})}}><ScanLine/></Button>
+ <Button title={uiText("回到玩家")} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,mode:'D',floor:0,exterior:performance.now(),range:Math.min(80,view.range)})}><LocateFixed/></Button>
+ <span className="toolRule"/>
+ <Button disabled={!!data.raster} title={uiText(data.raster?"瓦片底图缺少可通行边界":routing?'收起路线':'规划路线')} id="plan" onClick={()=>plan(!routing)} aria-pressed={routing}><Route/></Button>
+ <span className="pinSlot"/>
  <Button id="map-radar" title={english?'Minimap / Trail':'小地图 / 历史足迹'} aria-expanded={panel==='radar'} onClick={()=>togglePanel('radar')}><MapPinned/></Button>
- <Button id="map-help" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls':'地图操作'} aria-expanded={panel==='help'} onClick={()=>togglePanel('help')}>?</Button>
+ {network&&<><span className="toolRule"/><Button id="map-btr" aria-label={english?'BTR routes':'BTR 线路'} title={english?'BTR routes  [':'BTR 线路  ['} data-active={!!btr.layer?.roads.length} aria-expanded={btrOpen} onClick={()=>togglePanel('btr')}><LegendIcon name="btr"/></Button></>}
+ <span className="toolRule"/>
+ <Button id="map-help" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls  ?':'地图操作  ?'} aria-expanded={panel==='help'} onClick={()=>togglePanel('help')}>?</Button>
+ <span className="toolRule"/>
+ <Button id="dock" title={uiText("图层筛选")+'  ]'} aria-expanded={layers} onClick={()=>togglePanel('layers')}><Layers3/></Button>
  </div>
- {panel==='help'&&<MapHelp close={()=>togglePanel('help')}
+ {panel==='help'&&<MapHelp hasBtr={!!network} close={()=>togglePanel('help')}
   screenshot={hud.state.screenshot} altReserved={!!shell&&hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>}
  {pin&&<div className="inspect"><Button onClick={()=>focusPin(undefined)} aria-label={uiText("关闭目标详情")}>×</Button><small>{uiText(pin.place)}　{uiText(floorName(pin.floor))}{uiText(pin.candidate?'　候选':'')}</small><h2>{uiText(pin.name)}</h2>
  {pin.keys.length||pin.nearby.length?<p>{uiText(pin.keys.length?'需要 '+pin.keys.join('、'):'附近锁房 '+pin.nearby.join('、'))}</p>:null}
@@ -271,19 +277,20 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  <h2>{uiText(warning||(!pos?'等待位置':next?.name||(busy?'计算中':goals.length?'暂无可达目标':'未选择任务')))}</h2>
  <p>{uiText(next&&next.place+'　'+floorName(next.approachFloor??next.floor))}{next?.approachFloor?(english?' / Perimeter only':' / 仅引导至楼外'):''}　{uiText(turn?.kind==='bridge'?'经海关大桥':turn?'经楼梯换层':'')}</p>
  {pos&&<div className="metrics">{uiText("全程")} {Math.round(route?.direct.meters||0)} m <small>{uiText(route&&!route.exact?'近似排序 ':'')}{uiText(busy?'更新中':route?.blocked.length?'部分未连通':'')}</small></div>}
- </div>:<div className="navbox summary"><h2>{goalCount} {english&&goalCount===1?"quest":uiText("个任务")}　{goals.length} {english&&goals.length===1?"location":uiText("个位置")}</h2></div>}
- {actor&&<div className="readout"><span><MousePointer2/> {uiText("本地坐标")}　{uiText(floorName(actor.floor))}</span>
- <div>X {actor?.x.toFixed(1)}　 Z {actor?.z.toFixed(1)}</div>
- <small>{uiText(routing&&route?.stops[0]?'吸附 '+route.stops[0].snap.toFixed(1)+' m　 ':'')}{uiText("航向")} {Math.round(((pos?.yaw||0)*180/Math.PI+360)%360)}°</small></div>}
+ </div>:null}
+ {goalCount>0&&<Button id="map-tasks" className="questSummary" title={uiText("任务标记")} aria-expanded={panel==='tasks'} onClick={()=>togglePanel('tasks')}>
+  <Flag/>{goalCount} {english&&goalCount===1?"quest":uiText("个任务")}　{goals.length} {english&&goals.length===1?"location":uiText("个位置")}
+ </Button>}
  {panel==='radar'&&<div className="mapDock rail scroll" id="radar-panel">
  <OverlaySettings hud={hud} controls/>
+ {shell&&<section><Button id="local-position" aria-pressed={live} onClick={toggle}><Radio/> {uiText("本地坐标")} / {uiText(live?'已开启':'已关闭')}</Button></section>}
  <section><div className="trailtools" data-samples={history.length} data-visible={view.trail}>
  <span><LegendIcon name="trail"/>{uiText("历史足迹")} <small>{history.length}</small></span>
 
  <Switch.Root id="trail" className="switch" checked={view.trail} onCheckedChange={trail=>update({trail})} aria-label={uiText("历史足迹")}><Switch.Thumb/></Switch.Root>{history.length>0&&<Button id="clear-trail" onClick={()=>trail([])}>{uiText("清空")}</Button>}</div></section>
  </div>}
- {panel==='btr'&&bundle.btr&&<div className="mapDock rail scroll" id="btr-panel"><section><BtrPanel data={bundle.btr} control={btr}/></section></div>}
- {panel==='layers'&&<div className="mapDock rail scroll" id="filter-panel">
+ {btrOpen&&network&&<div className="mapDock scroll" id="btr-panel" data-paired={layers}><BtrPanel data={network} control={btr} close={()=>togglePanel('btr')}/></div>}
+ {layers&&<div className="mapDock rail scroll" id="filter-panel">
  <section><h2><Layers3/>{uiText("楼层剖切")}</h2>
  <div className="seg cutChoices">{[0,1,-1].map((f,i)=><Button key={f} aria-pressed={!view.follow&&(f===0?view.mode==='D':view.mode==='A'&&view.floor===f)} onClick={()=>{saveCut(f);update({mode:f?'A':'D',floor:f,follow:false,exterior:f?undefined:performance.now()})}}>{(english?['Exterior','All 1F','Basement']:['完整外观','全图 1F','地下总览'])[i]}</Button>)}</div>
  <label className="cutRadius"><span>{english?'Follow radius':'跟随半径'}</span><input type="range" min="18" max="25" value={view.cutRadius??20} onChange={e=>update({cutRadius:Number(e.target.value)})}/><output>{view.cutRadius??20} m</output></label></section>

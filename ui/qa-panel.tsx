@@ -1,3 +1,4 @@
+import {panelKey} from './controls'
 import {uiText} from './i18n'
 import {useState,useLayoutEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -24,7 +25,7 @@ function photo(a:Pin,op:'get'|'put'|'delete',image?:string){
  })
 }
 export function mount(c:HTMLCanvasElement,engine:Board,update:Params['update']){
- const el=document.createElement('section'),tool=c.parentElement!.querySelector<HTMLElement>('.tool')!
+ const el=document.createElement('div'),tool=c.parentElement!.querySelector<HTMLElement>('.pinSlot')!
  el.className='qa-host';c.parentElement!.append(el)
  const root=createRoot(el)
  root.render(<Panel {...{c,engine,tool,update}}/>)
@@ -75,7 +76,7 @@ function Panel({c,engine,tool,update}:Params){
    if(!c.offsetWidth||busy)return
    if(e.altKey&&e.code==='KeyM'&&!e.repeat){
     e.preventDefault();if(open)close();else toggle(true)
-   }else if(e.key==='Escape'&&open&&!e.isComposing){
+   }else if(open&&panelKey(e,e.target instanceof HTMLElement?e.target:document.activeElement as HTMLElement|null)==='close'){
     e.preventDefault();e.stopPropagation()
     if(draft)edit(undefined);else if(confirm)clear(false);else close()
    }
@@ -145,7 +146,7 @@ function Panel({c,engine,tool,update}:Params){
   }catch{toast('保存失败，请检查开发服务与文件大小')}finally{wait(false)}
  }
  return <>
- {createPortal(<button className="qa-toggle" title={uiText("标记")} aria-pressed={open} onClick={()=>open?close():toggle(true)}><MapPin/>{uiText("标记")}</button>,tool)}
+ {createPortal(<button className="qa-toggle" title={uiText("标记")} aria-label={uiText("标记")} aria-pressed={open} onClick={()=>open?close():toggle(true)}><MapPin/></button>,tool)}
  {open&&<>
  <div className="qa-pins" ref={pins}>{shown.map(a=><button key={a.id} title={uiText(a.tag)+' '+a.note} onClick={()=>jump(a)} aria-current={a.id===(draft?.id??focus)}>#{a.id}</button>)}</div>
  <section className="qa-box" onKeyDown={e=>e.stopPropagation()}>

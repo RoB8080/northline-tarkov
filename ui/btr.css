@@ -1,15 +1,24 @@
-.btr{margin-top:6px}
-#btr-toggle{display:flex;gap:6px;justify-content:flex-start;width:100%;font-size:12px;padding:6px 9px;border:1px solid #414442;background:#191b1b}
-#btr-toggle[aria-pressed=true],.btrActions [aria-pressed=true]{background:#162c31;color:#98e7fb;border-color:#50808e}
-.btr small{margin-left:auto;font-size:11px}
-.btrMenu{border:1px solid #37464a;background:#101516;border-top:0;display:grid;gap:8px;padding:10px;font-size:12px}
-.btrStatus,.btrActions,.btrTimes div{display:flex;align-items:center;gap:5px;justify-content:space-between}
-.btrStatus strong,.btrTimes b{color:#95e6fb}
-.btrMenu select,.btrActions button{background:#1c2325;border:1px solid #42494b;height:29px}
+#btr-panel{width:min(264px,calc(100% - 32px));padding:12px;font-size:12px}
+@media(min-width:1200px){#btr-panel[data-paired=true]{right:328px}}
+.btrHeading,.btrStatus,.btrActions,.btrTimes div,#btr-toggle{display:flex;align-items:center;gap:5px;justify-content:space-between}
+.btrHeading strong{margin-right:auto;color:#e6ca92;font-size:14px}
+.btrHeading button{min-height:24px;gap:4px;color:#cdc5b5}
+.btrHeading #btr-all svg{width:13px}
+#btr-toggle{width:100%;padding:8px 0;margin:6px 0;border-block:1px solid #ffffff18}
+#btr-toggle span{width:32px;height:17px;background:radial-gradient(circle at 9px 50%,#d0cbbc 5px,transparent 6px),#363733;border-radius:10px}
+#btr-toggle[aria-pressed=true] span{background:radial-gradient(circle at 23px 50%,#171610 5px,transparent 6px),#dbbc82}
+.btrMenu,.btrRoutes,.btrStops,.btrTimes{display:grid;gap:5px}
+.btrMenu h3{color:#c7b289;margin-top:5px}
+.btrStatus small{font-size:11px}
+.btrStops{grid-template-columns:1fr 1fr}
+.btrMenu button{background:#ffffff06;border:1px solid #ffffff17;border-radius:4px;padding:4px;min-height:27px;white-space:normal;line-height:1.35}
+.btrStops button{border-radius:14px;font-size:11px}
+.btrMenu button:hover:not(:disabled),.btrMenu [aria-pressed=true]{color:#efdaa8;border-color:var(--lit);background:#d4af6a16}
 .btrActions button{flex:1}
-.btrTimes{display:grid;gap:4px;border-top:1px solid #363f41;padding-top:6px}
-.btrTimes b{font:12px var(--mono)}
-.btrMenu p{font-size:11px;line-height:1.6;color:#b2b2a8}
-.btrEta{font-size:11px;color:#9aacae}
-.btrActions .btrRoute[aria-pressed=false]{text-decoration:line-through;color:#989b98}
-.btrActions button:focus-visible{outline:2px solid #c7b289}
+.btrActions button:disabled{opacity:.48}
+.btrRoutes .btrRoute{display:flex;align-items:baseline;text-align:left;padding:7px}
+.btrRoute b,.btrTimes b{font:12px var(--mono);color:#dec38e}
+.btrRoute span{font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+.btrRoute[aria-pressed=false]{text-decoration:line-through;opacity:.6}
+.btrTimes{border-top:1px solid #ffffff1c;padding-top:6px}
+.btrEta{font-size:11px;color:#c9c1b2}

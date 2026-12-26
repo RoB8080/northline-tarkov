@@ -1,4 +1,4 @@
-.stash{height:calc(100dvh - 66px);padding:18px 24px 22px;display:grid;grid-template-rows:46px minmax(0,1fr);gap:14px;background:#0d0e10;color:#dedcd5}
+.stash{height:calc(100dvh - var(--header-height));padding:18px 24px 22px;display:grid;grid-template-rows:46px minmax(0,1fr);gap:14px;background:#0d0e10;color:#dedcd5}
 .stash button,.stTop,.stCaption,.stPack,.stLegend,.stPair,.stSearch,.stMove,.stTwo,.stPanel h3{display:flex;align-items:center}
 .stash button,.stash input{border:1px solid #393a36;background:#20211f;min-height:36px;padding:0 13px;border-radius:4px;font-size:13px;justify-content:center}
 .stash button:disabled{opacity:.4}

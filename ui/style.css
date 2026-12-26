@@ -8,7 +8,8 @@ button,select{cursor:pointer}button:disabled{cursor:default}button:hover{color:#
 button{gap:7px;min-height:30px}svg{width:16px;height:16px;stroke-width:1.7;flex-shrink:0}
 small,.brow,.readout,.metrics,.brand{font:12px var(--mono);color:var(--muted);letter-spacing:.04em}
 header,.row,.seg,h2,.right,.brand,nav,.search,.legend,.mission,.goal,.xp,.status,.readout span{display:flex;align-items:center}
-header{height:66px;border-bottom:1px solid #51493a;background:linear-gradient(#191a19,#111212);position:relative;z-index:2}
+:root{--header-height:56px}
+header{height:var(--header-height);border-bottom:1px solid #51493a;background:linear-gradient(#191a19,#111212);position:relative;z-index:2}
 .brand{flex-direction:column;align-items:flex-start;gap:3px;padding:0 24px;font-size:23px;line-height:1;color:var(--color-sand);letter-spacing:.16em;font-weight:bold}
 .wordmark{white-space:nowrap}
 .wordmark svg{display:inline-block;width:auto;height:1cap;overflow:visible;vertical-align:baseline;transform:translateY(.25px);margin-right:.2em}
@@ -19,7 +20,7 @@ nav button[aria-pressed=true]{background:linear-gradient(transparent,#9a886621);
 .pve{padding:3px 7px;border:1px solid #70634b}.right button{padding:0 10px;border:1px solid #48463f}.status{font-size:13px;color:#b9bbae;gap:7px}
 i{display:inline-block;width:7px;height:7px;background:var(--muted);transform:rotate(45deg);flex-shrink:0}
 .status i,.done i{background:var(--color-clear)}.active i{background:var(--color-task)}
-main{height:calc(100dvh - 66px);display:flex;min-height:0}.atlas.left{flex-direction:row-reverse}.viewport{flex:1;min-width:0;overflow:hidden;position:relative;background:radial-gradient(#25251f,#101110 85%)}canvas{width:100%;height:100%;display:block;cursor:grab}canvas:active{cursor:grabbing}
+main{height:calc(100dvh - var(--header-height));display:flex;min-height:0}.atlas.left{flex-direction:row-reverse}.viewport{flex:1;min-width:0;overflow:hidden;position:relative;background:radial-gradient(#25251f,#101110 85%)}canvas{width:100%;height:100%;display:block;cursor:grab}canvas:active{cursor:grabbing}
 aside{background:var(--color-panel);width:clamp(314px,24vw,390px);border-inline:1px solid var(--line);min-height:0}.scroll{overflow:auto;overscroll-behavior:contain}
 section,.pad,.details>h2,.tree>h2{padding:18px 21px}section,.catalog>.pad,.tree>h2,.details>h2{border-bottom:1px solid var(--line)}
 h2{font-size:16px;font-weight:600;gap:9px;letter-spacing:.04em}h2 svg{color:var(--color-sand);width:18px;height:18px}h2 small{margin-left:auto;font-size:11px;color:#aca083;letter-spacing:.12em}section h2,.catalog h2{margin-bottom:14px}
@@ -124,7 +125,6 @@ section{padding-block:15px}
 .lootFilter .lootHint{color:#b4ae9e}
 
 .mapKeys{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#b1ab9e;line-height:1.8;margin-top:10px}
-#north{border:1px solid #575044;color:#d0bc95;padding:6px 10px;font-size:13px}
 
 .exitOptions{gap:5px}
 .exitOptions button{--faction:#bebcb5;padding:0 4px;gap:5px;font-size:12px;height:34px;background:#191a1a;color:#a09e95;border:1px solid #43433d}

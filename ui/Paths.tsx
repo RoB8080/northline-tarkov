@@ -30,7 +30,7 @@ export function Paths({invoke,reset,hud,updates}:{updates:Updates;hud:Hud;invoke
     const infoNow=info||empty
     const logs=field==='logs',manual=logs?infoNow.manualLogs:infoNow.manualScreens,ready=logs?infoNow.logsReady:infoNow.screensReady
     const value=logs?infoNow.logs.join('\n'):infoNow.screens
-    const example=logs?'Battlestate Games\\EFT\\Logs':'%USERPROFILE%\\Documents\\Escape from Tarkov\\Screenshots'
+    const example=logs?'D:\\Battlestate Games\\EFT\\Logs':'%USERPROFILE%\\Documents\\Escape from Tarkov\\Screenshots'
     return <section key={field}>
      <strong>{uiText(logs?'战局日志':'游戏截图')}</strong>
      {invoke&&<span data-ready={ready}>{uiText(ready?(manual?'手动指定':'自动识别'):'目录不可用')}</span>}

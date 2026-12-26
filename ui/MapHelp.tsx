@@ -1,47 +1,69 @@
 import {useEffect,useState} from 'react'
 import {useLocale} from './Language'
 import {keyLabel} from './radar'
-import {dismissHelp,helpInitiallyOpen} from './map-preferences'
+import {panelKey} from './controls'
+import {dismissHelp,helpInitiallyOpen,loadDock,saveDock,toggleDock,type Dock} from './map-preferences'
 import './map-help.css'
 
-type Panel='help'|'tasks'|'layers'|'btr'|'radar'
-export function useMapPanel(mini:boolean,hidden:boolean){
+type Panel='help'|'tasks'|'radar'
+export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
  const [panel,set]=useState<Panel|null>(()=>!mini&&helpInitiallyOpen()?'help':null)
- function togglePanel(next:Panel){
+ const [stack,arrange]=useState<Dock[]>(()=>!mini&&loadDock()?['layers']:[])
+ const [wide,resize]=useState(()=>window.innerWidth>=1200)
+ useEffect(()=>{
+  const query=matchMedia('(min-width: 1200px)')
+  const change=()=>resize(query.matches)
+  query.addEventListener('change',change)
+  return ()=>query.removeEventListener('change',change)
+ },[])
+ useEffect(()=>{
+  if(!wide)arrange(old=>old.slice(-1))
+ },[wide])
+ function togglePanel(next:Panel|Dock){
   if(panel==='help')dismissHelp()
   window.dispatchEvent(new Event('northline-open-dock'))
-  set(panel===next?null:next)
+  if(next==='layers'||next==='btr'){
+   // A temporary popup can cover the saved filter panel. Reveal it on the first click.
+   const updated=panel&&stack.includes(next)?stack:toggleDock(stack,next,wide)
+   set(null);arrange(updated)
+   if(next==='layers'||!wide)saveDock(updated.includes('layers'))
+  }else set(panel===next?null:next)
  }
  useEffect(()=>{
-  if(!panel||hidden)return
-  function hide(){set(null)}
+  if(hidden||mini)return
+  function hide(){
+   if(panel==='help')dismissHelp()
+   set(null);arrange([])
+  }
   function canvasClick(e:MouseEvent){
    if(panel==='help'&&e.target instanceof HTMLCanvasElement&&e.target.closest('.viewport')){
     dismissHelp()
-    hide()
+    set(null)
    }
   }
   window.addEventListener('click',canvasClick,true)
-  function escape(e:KeyboardEvent){
-   if(e.key!=='Escape'||e.isComposing||e.defaultPrevented)return
-   if(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]'))return
+  function keys(e:KeyboardEvent){
+   const action=panelKey(e,e.target instanceof HTMLElement?e.target:document.activeElement as HTMLElement|null)
+   if(!action||e.repeat||(action==='btr'&&!hasBtr))return
+   const next=action==='close'?panel??stack.at(-1):action
+   if(!next)return
+   e.preventDefault()
    e.stopImmediatePropagation()
-   if(panel==='help')dismissHelp()
-   hide()
+   togglePanel(next)
   }
-  window.addEventListener('keydown',escape,true)
+  window.addEventListener('keydown',keys,true)
   window.addEventListener('northline-open-pins',hide)
   return ()=>{
    window.removeEventListener('click',canvasClick,true)
-   window.removeEventListener('keydown',escape,true)
+   window.removeEventListener('keydown',keys,true)
    window.removeEventListener('northline-open-pins',hide)
   }
- },[panel,hidden])
- return {panel,togglePanel}
+ },[panel,stack,wide,hidden,mini,hasBtr])
+ return {panel,togglePanel,layers:!panel&&stack.includes('layers'),btrOpen:!panel&&stack.includes('btr')}
 }
 
 type Row=[string[],string]
-export function MapHelp({close,screenshot,altReserved}:{close:()=>void;screenshot:string;altReserved:boolean}){
+export function MapHelp({close,screenshot,altReserved,hasBtr}:{hasBtr:boolean;close:()=>void;screenshot:string;altReserved:boolean}){
  const en=useLocale()==='en'
  const left=en?'LMB':'左键',wheel=en?'Scroll':'滚轮'
  const rows:Row[]=[
@@ -49,7 +71,11 @@ export function MapHelp({close,screenshot,altReserved}:{close:()=>void;screensho
   [[en?'Right drag':'右键拖拽'],en?'Orbit view':'旋转视角'],
   [[wheel],en?'Zoom':'缩放'],
   [[en?'Click building':'单击建筑'],en?'Lock cutaway':'锁定楼层剖切'],
-  [['Alt',wheel,'/','PgUp / PgDn'],en?'Switch floor':'切换楼层'],
+  [['Alt',wheel],en?'Switch floor':'切换楼层'],
+  [['PgUp','/','PgDn'],en?'Switch floor':'切换楼层'],
+  [[']'],en?'Filters':'筛选'],
+  ...(hasBtr?[[['['],en?'BTR routes':'BTR 线路'] as Row]:[]),
+  [['?'],en?'Guide':'操作说明'],
   [['Esc'],en?'Unlock / Close':'解锁 / 关闭'],
   [altReserved?[en?'Pins button':'标记按钮']:['Alt','M'],en?'Toggle pins':'开关标记'],
   [['Shift',left],en?'Place pin':'放置标记'],

@@ -1,7 +1,7 @@
-import {northBearing,dragYaw} from '../ui/controls.ts'
+import {panelKey,northBearing,dragYaw} from '../ui/controls.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {dismissHelp,helpInitiallyOpen,loadMapPrefs,saveLayers,saveCut,loadLootPrefs,saveLootPrefs,saveBtr,loadBtr} from '../ui/map-preferences.ts'
+import {loadDock,saveDock,toggleDock,dismissHelp,helpInitiallyOpen,loadMapPrefs,saveLayers,saveCut,loadLootPrefs,saveLootPrefs,saveBtr,loadBtr} from '../ui/map-preferences.ts'
 import {off,needs,questItems,filterLoot} from '../ui/loot.ts'
 import {selected} from '../ui/atlas.ts'
 
@@ -20,6 +20,8 @@ test('guide starts open, manual dismissal survives remounts',()=>{
 
 test('layer preferences retain empty selections, cut choice and radius without pins or transient targets',()=>{
  const s=store()
+ assert.equal(loadBtr(s),true)
+ saveBtr(false,s)
  assert.equal(loadBtr(s),false)
  saveBtr(true,s)
  assert.equal(loadBtr(s),true)
@@ -71,4 +73,30 @@ test('the north indicator follows the actual camera and returns to zero without 
  assert.equal(northBearing(Math.PI),0)
  assert.equal(northBearing(dragYaw(Math.PI,300)),Math.PI/2)
  assert.equal(northBearing(dragYaw(Math.PI,-300)),-Math.PI/2)
+})
+
+test('layout v1 remembers the explicit filter choice without persisting BTR exclusions',()=>{
+ const s=store()
+ assert.equal(loadDock(s),false)
+ saveDock(true,s)
+ assert.deepEqual(JSON.parse(s.getItem('northline.mapLayout.v1')),{filterDockOpen:true})
+ assert.equal(loadDock(s),true)
+ saveDock(false,s)
+ assert.equal(loadDock(s),false)
+ assert.equal(loadDock({getItem:()=>'{'}),false)
+ assert.deepEqual(toggleDock(['layers'],'btr',false),['btr'])
+ const stack=toggleDock(['layers'],'btr',true)
+ assert.deepEqual(stack,['layers','btr'])
+ assert.deepEqual(toggleDock(stack,stack.at(-1),true),['layers'])
+ assert.deepEqual(toggleDock(stack,'layers',true),['btr'])
+})
+
+test('map panel shortcuts ignore focused fields, rich editors, composition and modified input',()=>{
+ for(const [key,action] of Object.entries({']':'layers','[':'btr','?':'help',Escape:'close'})){
+  assert.equal(panelKey({key},null),action)
+  for(const target of [{tagName:'input'},{tagName:'SELECT'},{tagName:'TEXTAREA'},{isContentEditable:true},{closest:()=>true}]){
+   assert.equal(panelKey({key},target),undefined)
+  }
+  for(const flag of ['ctrlKey','altKey','metaKey','defaultPrevented','isComposing'])assert.equal(panelKey({key,[flag]:true},null),undefined)
+ }
 })
