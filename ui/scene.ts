@@ -1,3 +1,4 @@
+import {planeTarget,settleY} from './camera-plane.ts'
 import {pixelRatio} from './performance.ts'
 import {cutRegion} from './sections.ts'
 import {bunkerMesh} from './reserve-detail.ts'
@@ -12,7 +13,7 @@ import * as T from 'three'
 import {ribbonLayer,type Frame} from './ribbon.ts'
 import {beacon,deck,box,model} from './model.ts'
 import type {Goal,World} from './types.ts'
-import {sitesOf,ringsOf} from './sections.ts'
+import {sitesOf,ringsOf,localLevel} from './sections.ts'
 export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:ArrayBuffer,invalidate:()=>void=()=>{},mini=false) {
   const surfaceY=model(data).height
   const renderer=new T.WebGLRenderer({canvas,stencil:true,antialias:true,powerPreference:'low-power',alpha:true})
@@ -364,9 +365,11 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       const u=Math.floor((-p.x-rect.x)*256/rect.z),v=Math.floor((p.z-rect.y)*256/rect.w)
       return uniforms.cut.value.z>0&&uniforms.cut.value.y<0&&u>=0&&u<256&&v>=0&&v<256&&p.y>heights[(v*256+u)*2+Number(rock)]
     },
-    camera,geo,data,landscape,bunker,lowerStreet,footprints,groups,frame:null as Frame|null,
+    target:new T.Vector3(),camera,geo,data,landscape,bunker,lowerStreet,footprints,groups,frame:null as Frame|null,
     capture:()=>renderer.render(scene,camera),onFrame:()=>{},restore:()=>{}
   }
+  let pivotY:number|undefined,lastTime=0
+  const direction=new T.Vector3()
   function draw(s:Frame,t:number,loot:Match[],btr?:Layer){
     patrol.visible=!!btr?.roads.length&&!(s.mode==='A'&&s.floor<1)
     if(btr?.roads.length&&btr.roads!==roads){
@@ -397,10 +400,24 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     const aspect=size.x/size.y,H=v.range/2, tilt=v.pitch*Math.PI/180
     const range=H/Math.tan(camera.fov*Math.PI/360),offset=range*Math.cos(tilt)
     const chosen=mode==='D'?sites.find(b=>b.id===bid)?.levels.find(l=>l.ordinal===floor&&l.sheet):undefined
-    const targetY=s.following&&pose?pose.h:surfaceY(1,v.x,v.z)
+    // Store the free camera in a stable ground frame, independent of the cut.
+    // Reproject the optical centre, never translate the eye by the floor delta.
+    const track=s.following&&pose
+    const groundY=relief?.navigation(v.x,v.z)??(relief&&!relief.city&&pivotY!=null?pivotY:surfaceY(1,v.x,v.z))
+    const wanted=track?track.h:groundY
+    const targetY=track?wanted:settleY(pivotY,wanted,t-lastTime)
+    lastTime=t
+    pivotY=targetY
+    if(targetY!==wanted)invalidate()
     camera.near=Math.max(2,range*.1)
     camera.far=range+3200
     camera.position.set(-v.x+Math.sin(v.yaw)*offset,targetY+range*Math.sin(tilt),v.z-Math.cos(v.yaw)*offset)
+    const aimY=chosen?localLevel(chosen,v).floor_y:floor===1?targetY:surfaceY(floor,v.x,v.z)
+    direction.set(-v.x,targetY,v.z).sub(camera.position)
+    const hit=planeTarget(camera.position,direction,aimY)
+    if(hit)qa.target.copy(hit)
+    else qa.target.set(-v.x,targetY,v.z)
+    // Use the original direction to avoid tiny rounding changes between planes.
     camera.lookAt(-v.x,targetY,v.z)
     camera.aspect=aspect
     camera.updateProjectionMatrix();camera.updateMatrixWorld()

@@ -76,7 +76,7 @@ export function pick(engine:Board,u:number,v:number){
   }
  }else for(let i=start;i<pos.count;i+=3)testTriangle(i)
  if(index===-1){
-  const h=engine.surfaceY(floor,view.x,view.z)
+  const h=engine.qa.target.y
   if(!ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-h),hit))return
  }
  // Resolve the uppermost SVG material on a terrain or support hit.
@@ -108,7 +108,7 @@ export function pick(engine:Board,u:number,v:number){
  const floorRef=item?.altitude!=null?item:data.features.find(f=>f.level===(item?.level||floor)&&
    f.kind==='floor'&&f.altitude!=null&&f.baseY!=null&&contains([-hit.x,hit.z],f.rings[0]))
  const datum=floorRef?.altitude!=null&&floorRef.baseY!=null?floorRef.altitude-floorRef.baseY:undefined
- const target=new T.Vector3(-view.x,!override&&player?player.h:engine.surfaceY(floor,view.x,view.z),view.z)
+ const target=engine.qa.target
  return {mapId:data.key,floor,cut:{mode,override,bid,radius,actor,sections:frame.cuts?[...frame.cuts]:undefined},scene:point(hit),
   world:{x:-hit.x,y:hit.y+(datum??0),z:hit.z},
   heightReference:datum!=null||landscape?'world':'relative',

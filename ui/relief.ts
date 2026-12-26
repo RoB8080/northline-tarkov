@@ -1,3 +1,4 @@
+import {panHeight} from './camera-plane.ts'
 import {terrainClip} from './terrain-clip.ts'
 import {supports,obstacles,type Layers} from './support.ts'
 import {vectorIndex,vectorGLSL} from './ground-vector.ts'
@@ -127,7 +128,13 @@ export function decodeRelief(raw:ArrayBuffer){
  const {support,array,basement}=supports(m,m.key==='streets-of-tarkov'?m.water:undefined)
  const city=!!m.street
  const surface=(x:number,z:number)=>support(x,z)??(city?undefined:sample(x,z))
- return {drawCells,fringe,fringeUV,fringeIndices,propData:props&&new DataView(raw,start+rockSize,propSize),heights,rockData:rocks&&new DataView(raw,start,rockSize),mask,city,support,surface,array,basement,m,positions,uv,cells,rim,rimUV,rimIndices,sample,anchor,holes,outside}
+ // Height beneath a native opening is for camera navigation only.
+ const navigation=(x:number,z:number)=>city||m.draw_terrain===false?support(x,z,undefined,1):
+  panHeight((x-minX)/step,(z-minZ)/step,cols,rows,i=>{
+   const q=d.getUint16(offset+2*i,true)
+   return q>=65534?NaN:m.minY+q*m.quantum_m
+  })
+ return {navigation,drawCells,fringe,fringeUV,fringeIndices,propData:props&&new DataView(raw,start+rockSize,propSize),heights,rockData:rocks&&new DataView(raw,start,rockSize),mask,city,support,surface,array,basement,m,positions,uv,cells,rim,rimUV,rimIndices,sample,anchor,holes,outside}
 }
 export type Relief=ReturnType<typeof decodeRelief>
 // Keep non-indexed triangle ranges stable for picking, clipping and floor batches.

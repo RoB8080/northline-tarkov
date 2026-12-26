@@ -10,7 +10,7 @@
     "map:sync": "node scripts/sync.ts",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
-    "test": "node --test --test-concurrency=1 tests/map.mjs tests/nav.mjs tests/atlas.mjs tests/raid-clock.mjs tests/btr.mjs tests/terrain.mjs tests/lab.mjs tests/release.mjs tests/qa.mjs tests/pack.mjs tests/language-wall.mjs tests/sections.mjs tests/performance.mjs tests/map-prefs.mjs tests/hazard-boundary.mjs",
+    "test": "node --test --test-concurrency=1 tests/map.mjs tests/nav.mjs tests/atlas.mjs tests/raid-clock.mjs tests/btr.mjs tests/terrain.mjs tests/lab.mjs tests/release.mjs tests/qa.mjs tests/pack.mjs tests/language-wall.mjs tests/sections.mjs tests/performance.mjs tests/map-prefs.mjs tests/hazard-boundary.mjs tests/camera-plane.mjs",
     "dev": "vite --host 127.0.0.1"
   },
   "dependencies": {
