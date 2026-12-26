@@ -185,8 +185,8 @@ export function waterMesh(bodies:NonNullable<Meta['water']>){
  mesh.renderOrder=-1.90
  return mesh
 }
-export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:Record<string,T.IUniform>,sites:import('./sections.ts').Site[]=[]){
- const paint=vectorIndex(r,geo,ground)
+export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:Record<string,T.IUniform>,sites:import('./sections.ts').Site[]=[],features:import('./types').Feature[]=[]){
+ const paint=vectorIndex(r,geo,ground,features)
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(r.positions.concat(r.rim,r.fringe),3))
  g.setAttribute('uv',new T.Float32BufferAttribute(r.uv.concat(r.rimUV,r.fringeUV),2))

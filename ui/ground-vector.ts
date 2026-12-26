@@ -1,20 +1,18 @@
+import {hazardBoundary} from './hazard-boundary.ts'
 import * as T from 'three'
 import type {Relief} from './relief'
 
 // The textures store exact vector coordinates and a spatial index, never a raster
 // of the map. A pixel tests the original triangles in reverse SVG painter order.
-export function vectorIndex(r:Relief,g:T.BufferGeometry,count:number){
+export function vectorIndex(r:Relief,g:T.BufferGeometry,count:number,features:import('./types').Feature[]=[]){
  const {minX,minZ,cols,rows,step_m}=r.m,step=6
  const w=Math.ceil(cols*step_m/step),h=Math.ceil(rows*step_m/step)
  const grid=Array.from({length:w*h},()=>[] as number[])
  const p=g.getAttribute('position'),t=g.getAttribute('tint')
  const col=new T.Color(),records:number[]=[]
- for(let i=0;i<count;i+=3){
-  const rgb=col.fromBufferAttribute(t,i).getHex()
-  if(rgb===0x3e4041||rgb===0x292c29)continue // rock silhouettes replaced by solids
-  const x=-p.getX(i),z=p.getZ(i),u=-p.getX(i+1),v=p.getZ(i+1),s=-p.getX(i+2),b=p.getZ(i+2)
+ function triangle(x:number,z:number,u:number,v:number,s:number,b:number,rgb:number){
   const det=(u-x)*(b-z)-(v-z)*(s-x)
-  if(Math.abs(det)<1e-7)continue
+  if(Math.abs(det)<1e-7)return
   const id=records.length/12
   records.push(x,z,u,v,s,b,det,0,col.r,col.g,col.b,r.m.structures&&(rgb===0x9b392e||rgb===0x912f37)?1:0)
   const a=Math.max(0,Math.floor((Math.min(z,v,b)-minZ)/step)),end=Math.min(h-1,Math.floor((Math.max(z,v,b)-minZ)/step))
@@ -30,6 +28,26 @@ export function vectorIndex(r:Relief,g:T.BufferGeometry,count:number){
    }
    edge(x,z,u,v);edge(u,v,s,b);edge(s,b,x,z)
    for(let k=Math.max(0,Math.floor((left-minX)/step));k<=Math.min(w-1,Math.floor((right-minX)/step));k++)grid[j*w+k].push(id)
+  }
+ }
+ for(let i=0;i<count;i+=3){
+  const rgb=col.fromBufferAttribute(t,i).getHex()
+  if(rgb===0x3e4041||rgb===0x292c29)continue // rock silhouettes replaced by solids
+  const x=-p.getX(i),z=p.getZ(i),u=-p.getX(i+1),v=p.getZ(i+1),s=-p.getX(i+2),b=p.getZ(i+2)
+  if(features.length&&(rgb===0xdb7051||rgb===0xcb5252))continue
+  triangle(x,z,u,v,s,b,rgb)
+ }
+ for(const mine of [false,true]){
+  const rings=features.filter(f=>f.kind===(mine?'danger_small':'danger')).map(f=>f.rings[0] as [number,number][]).filter(Boolean)
+  const rgb=mine?0xdb7051:0xcb5252
+  col.setHex(rgb)
+  for(const [[x,z],[u,v]] of hazardBoundary(rings)){
+   const l=Math.hypot(u-x,v-z),a=(u-x)/l,b=(v-z)/l,w=mine?.38:.56
+   for(let j=0;j<l;j+=mine?3.7:6){
+    const k=Math.min(l,j+(mine?2.4:4)),X=x+a*j,Z=z+b*j,U=x+a*k,V=z+b*k
+    triangle(X-b*w,Z+a*w,X+b*w,Z-a*w,U-b*w,V+a*w,rgb)
+    triangle(U-b*w,V+a*w,U+b*w,V-a*w,X+b*w,Z-a*w,rgb)
+   }
   }
  }
  const head=new Float32Array(w*h*4),flat:number[]=[]

@@ -18,7 +18,7 @@ import {LegendIcon} from './LegendIcon'
 import {LootFilters,useLoot} from './LootFilters'
 import {useState,useEffect,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Map as MapIcon,Settings,UserRound,NotebookTabs,ChevronDown,MapPinned,Layers3,Search,ScanLine,RefreshCw,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
+import {Map as MapIcon,Settings,UserRound,NotebookTabs,ChevronDown,RadarIcon,Layers3,Search,ScanLine,RefreshCw,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {Switch} from '@base-ui/react/switch'
 import {Tasks} from './Tasks'
@@ -252,20 +252,19 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  {routing&&next&&leg&&<div className="miniGoal"><strong>{uiText(next.name)}</strong><b>{Math.round(leg.meters)} m</b></div>}
  <MapCanvas mini={mini} btr={btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={loot.matches} required={loot.required} {...{routing,bundle,binary,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history,hidden}}/>
  <div className="mapRegion"><label className="mapCapsule"><MapIcon/><strong>{title}</strong><ChevronDown/><select id="region" aria-label={uiText("地图")} value={key} onChange={e=>open(e.target.value)}>{entries.map(m=><option key={m.key} value={m.key}>{uiText(m.name)}</option>)}</select></label>
- {hud.state.enabled&&<button className="radarBadge" aria-label={english?'Minimap on':'小地图已开启'} title={english?'Minimap on':'小地图已开启'} onClick={()=>togglePanel('radar')}><MapPinned/></button>}
+ {hud.state.enabled&&<button className="radarBadge" aria-label={english?'Minimap on':'小地图已开启'} title={english?'Minimap on':'小地图已开启'} onClick={()=>togglePanel('radar')}><RadarIcon/></button>}
  {!goalCount&&<Button id="map-tasks" title={uiText("任务标记")} aria-expanded={panel==='tasks'} onClick={()=>togglePanel('tasks')}><Flag/></Button>}</div>
  <div className="tool" role="group" aria-label={english?'Map tools':'地图工具'}>
+ <Button id="dock" title={uiText("图层筛选")+'  ]'} aria-expanded={layers} onClick={()=>togglePanel('layers')}><Layers3/></Button>
+ <Button id="map-radar" title={english?'Minimap / Trail':'小地图 / 历史足迹'} aria-expanded={panel==='radar'} onClick={()=>togglePanel('radar')}><RadarIcon/></Button>
+ {network&&<Button id="map-btr" aria-label={english?'BTR routes':'BTR 线路'} title={english?'BTR routes  [':'BTR 线路  ['} data-active={!!btr.layer?.roads.length} aria-expanded={btrOpen} onClick={()=>togglePanel('btr')}><LegendIcon name="btr"/></Button>}
+ <span className="toolRule"/>
  <Button title={uiText("显示全图")} onClick={()=>{focusPin(undefined);update({...home,mode:'D',floor:0,exterior:performance.now()})}}><ScanLine/></Button>
  <Button title={uiText("回到玩家")} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,mode:'D',floor:0,exterior:performance.now(),range:Math.min(80,view.range)})}><LocateFixed/></Button>
- <span className="toolRule"/>
  <Button disabled={!!data.raster} title={uiText(data.raster?"瓦片底图缺少可通行边界":routing?'收起路线':'规划路线')} id="plan" onClick={()=>plan(!routing)} aria-pressed={routing}><Route/></Button>
  <span className="pinSlot"/>
- <Button id="map-radar" title={english?'Minimap / Trail':'小地图 / 历史足迹'} aria-expanded={panel==='radar'} onClick={()=>togglePanel('radar')}><MapPinned/></Button>
- {network&&<><span className="toolRule"/><Button id="map-btr" aria-label={english?'BTR routes':'BTR 线路'} title={english?'BTR routes  [':'BTR 线路  ['} data-active={!!btr.layer?.roads.length} aria-expanded={btrOpen} onClick={()=>togglePanel('btr')}><LegendIcon name="btr"/></Button></>}
  <span className="toolRule"/>
  <Button id="map-help" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls  ?':'地图操作  ?'} aria-expanded={panel==='help'} onClick={()=>togglePanel('help')}>?</Button>
- <span className="toolRule"/>
- <Button id="dock" title={uiText("图层筛选")+'  ]'} aria-expanded={layers} onClick={()=>togglePanel('layers')}><Layers3/></Button>
  </div>
  {panel==='help'&&<MapHelp hasBtr={!!network} close={()=>togglePanel('help')}
   screenshot={hud.state.screenshot} altReserved={!!shell&&hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>}

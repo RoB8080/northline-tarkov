@@ -1,3 +1,4 @@
+import {useLocale} from './Language'
 import {panelKey} from './controls'
 import {uiText} from './i18n'
 import {useState,useLayoutEffect,useRef} from 'react'
@@ -32,6 +33,7 @@ export function mount(c:HTMLCanvasElement,engine:Board,update:Params['update']){
  return ()=>{engine.qa.onFrame=()=>{};queueMicrotask(()=>{root.unmount();el.remove()})}
 }
 function Panel({c,engine,tool,update}:Params){
+ const pinLabel=useLocale()==='en'?'Pins':'标记'
  const {qa}=engine,mapId=qa.data.key,key='northline.annotations.'+mapId
  const [rows,setRows]=useState<Pin[]>(()=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}})
  const [open,toggle]=useState(false),[draft,edit]=useState<Pin>(),[confirm,clear]=useState(false)
@@ -146,7 +148,7 @@ function Panel({c,engine,tool,update}:Params){
   }catch{toast('保存失败，请检查开发服务与文件大小')}finally{wait(false)}
  }
  return <>
- {createPortal(<button className="qa-toggle" title={uiText("标记")} aria-label={uiText("标记")} aria-pressed={open} onClick={()=>open?close():toggle(true)}><MapPin/></button>,tool)}
+ {createPortal(<button className="qa-toggle" title={pinLabel} aria-label={pinLabel} aria-pressed={open} onClick={()=>open?close():toggle(true)}><MapPin/></button>,tool)}
  {open&&<>
  <div className="qa-pins" ref={pins}>{shown.map(a=><button key={a.id} title={uiText(a.tag)+' '+a.note} onClick={()=>jump(a)} aria-current={a.id===(draft?.id??focus)}>#{a.id}</button>)}</div>
  <section className="qa-box" onKeyDown={e=>e.stopPropagation()}>

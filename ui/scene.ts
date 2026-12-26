@@ -12,7 +12,7 @@ import * as T from 'three'
 import {ribbonLayer,type Frame} from './ribbon.ts'
 import {beacon,deck,box,model} from './model.ts'
 import type {Goal,World} from './types.ts'
-import {sitesOf,localLevel} from './sections.ts'
+import {sitesOf,ringsOf} from './sections.ts'
 export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:ArrayBuffer,invalidate:()=>void=()=>{},mini=false) {
   const surfaceY=model(data).height
   const renderer=new T.WebGLRenderer({canvas,stencil:true,antialias:true,powerPreference:'low-power',alpha:true})
@@ -46,7 +46,34 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   for(const [name,start,width] of [['position',0,3],['tint',3,3],['info',6,2]] as const)
     geo.setAttribute(name,new T.BufferAttribute(new Float32Array(binary,start*n*4,n*width),width))
   const ground=data.terrain?.groundVertices??0
-  const landscape=relief&&terrainMesh(relief,geo,ground,uniforms,sites)
+  const landscape=relief&&terrainMesh(relief,geo,ground,uniforms,sites,data.features)
+  // Ghosts share the terrain's culled buffers, never its depth or picking.
+  const context=new T.Group()
+  scene.add(context)
+  for(const original of [landscape,landscape?.getObjectByName('street')]){
+    if(!(original instanceof T.Mesh))continue
+    const mat=original.material as T.ShaderMaterial
+    const ghost=new T.Mesh(original.geometry,new T.ShaderMaterial({
+      uniforms:mat.uniforms,vertexShader:mat.vertexShader,side:mat.side,transparent:true,
+      forceSinglePass:true,depthWrite:false,depthTest:false,
+      fragmentShader:mat.fragmentShader.replace('vec4(rgb,1.)','vec4(rgb*.72,.15)')
+    }))
+    ghost.renderOrder=-8
+    context.add(ghost)
+  }
+  const outlines:number[]=[]
+  for(const site of sites){
+    const level=site.levels.find(l=>l.ordinal===1)
+    if(!level)continue
+    for(const ring of ringsOf(level.footprint??site.rings))for(let j=0;j<ring.length;j++){
+      const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length]
+      outlines.push(-x,level.floor_y,z,-u,level.floor_y,v)
+    }
+  }
+  const guide=new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(outlines,3)),
+    new T.LineBasicMaterial({color:0xc7bfae,transparent:true,opacity:.16,depthWrite:false,depthTest:false}))
+  guide.renderOrder=-7
+  context.add(guide)
   const bunker=relief?.m.subsurface&&bunkerMesh(relief.m.subsurface)
   const lowerStreet=landscape?.getObjectByName('street-B1')
   if(lowerStreet)scene.add(lowerStreet)
@@ -363,13 +390,14 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     const underground=mode==='D'?[...s.cuts?.values()??[]].some(v=>v<0):floor<0
     if(bunker)bunker.visible=underground
     if(lowerStreet)lowerStreet.visible=underground
-    if(landscape)landscape.visible=!(mode==='A'&&floor<1)
+    context.visible=mode==='A'&&floor<1
+    if(landscape)landscape.visible=!context.visible
     group.visible=!!pose
     const p=pose||{x:10000,z:10000,yaw:0,h:0}
     const aspect=size.x/size.y,H=v.range/2, tilt=v.pitch*Math.PI/180
     const range=H/Math.tan(camera.fov*Math.PI/360),offset=range*Math.cos(tilt)
     const chosen=mode==='D'?sites.find(b=>b.id===bid)?.levels.find(l=>l.ordinal===floor&&l.sheet):undefined
-    const targetY=!s.override&&pose?pose.h:chosen?localLevel(chosen,v).floor_y:surfaceY(floor,v.x,v.z)
+    const targetY=s.following&&pose?pose.h:surfaceY(1,v.x,v.z)
     camera.near=Math.max(2,range*.1)
     camera.far=range+3200
     camera.position.set(-v.x+Math.sin(v.yaw)*offset,targetY+range*Math.sin(tilt),v.z-Math.cos(v.yaw)*offset)

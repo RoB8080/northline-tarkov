@@ -73,3 +73,10 @@
  .viewport .navbox{bottom:110px}
  .viewport .inspect{top:106px}
 }
+
+.viewport #north{padding:0;display:inline-flex;align-items:center;justify-content:center}
+.viewport #north span{padding:0;align-content:center}
+.guideRow>span:last-child small{margin-top:2px}
+#filter-panel .poi button{flex:0 0 auto;width:auto;min-width:102px}
+#radar-panel .radarOptions>div>select,#radar-panel .radarOptions>div>span{width:180px;max-width:100%;flex:none}
+#radar-panel .radarOptions>div>span button{flex:1;padding-inline:3px}

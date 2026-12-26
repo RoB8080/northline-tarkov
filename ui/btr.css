@@ -22,3 +22,10 @@
 .btrRoute[aria-pressed=false]{text-decoration:line-through;opacity:.6}
 .btrTimes{border-top:1px solid #ffffff1c;padding-top:6px}
 .btrEta{font-size:11px;color:#c9c1b2}
+
+.btrRoutes .btrRoute[aria-pressed=true]{background:#252725;color:#efece2;border-color:#56574f}
+.btrRoutes .btrRoute:before{content:"";flex:none;width:6px;height:6px;margin-right:6px;background:#74dbec;border-radius:50%}
+.btrRoutes .btrRoute[aria-pressed=false]:before{background:#797976}
+.btrRoutes .btrRoute[aria-pressed=false] b{color:#a7aaa6}
+.btrRoutes .btrRoute:hover{border-color:#c7b289}
+.btrMenu .btrActions:has(#btr-arrive){padding-top:9px;border-top:1px solid #424039}

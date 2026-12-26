@@ -70,7 +70,7 @@ export function MapHelp({close,screenshot,altReserved,hasBtr}:{hasBtr:boolean;cl
   [[en?'Left drag':'左键拖拽'],en?'Pan view':'平移视角'],
   [[en?'Right drag':'右键拖拽'],en?'Orbit view':'旋转视角'],
   [[wheel],en?'Zoom':'缩放'],
-  [[en?'Click building':'单击建筑'],en?'Lock cutaway':'锁定楼层剖切'],
+  [[en?'Click building':'单击建筑'],en?'Lock floor':'锁定楼层剖切'],
   [['Alt',wheel],en?'Switch floor':'切换楼层'],
   [['PgUp','/','PgDn'],en?'Switch floor':'切换楼层'],
   [[']'],en?'Filters':'筛选'],
@@ -86,7 +86,7 @@ export function MapHelp({close,screenshot,altReserved,hasBtr}:{hasBtr:boolean;cl
    <div className="guideTitle">{title}<button type="button" aria-label={en?'Close':'关闭'} onClick={()=>{close();document.getElementById('map-help')?.focus()}}>×</button></div>
    {rows.map(([keys,label],i)=><div className="guideRow" key={i}>
     <span>{keys.map((k,j)=>k==='/'?<small key={k}>/</small>:<kbd key={j} title={i===rows.length-1&&screenshot?keyLabel(screenshot):undefined}>{k}</kbd>)}</span>
-    <span>{label}{i===rows.length-1&&<small>{en?'Borderless':'需无边框'}</small>}</span>
+    <span>{label}{i===rows.length-1&&<small>{en?'Borderless':'无边框窗口'}</small>}</span>
    </div>)}
  </div>
 }
