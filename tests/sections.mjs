@@ -70,7 +70,7 @@ test('Section-only B2 buildings and solid caps are associated by building_id',()
 })
 import {gunzipSync} from 'node:zlib'
 import {decodeRelief} from '../ui/relief.ts'
-for(const [k,n,total,count,limit] of [['woods',91,96,164,48],['lighthouse',91,126,377,57],['customs',64,95,450,70],['ground-zero',38,56,611,220],['reserve',28,51,195,82],['interchange',69,72,1207,251],['shoreline',125,157,381,63],['streets-of-tarkov',123,201,1169,107]]){
+for(const [k,n,total,count,limit] of [['woods',119,124,192,48],['lighthouse',104,139,390,57],['customs',77,108,463,70],['ground-zero',38,56,611,220],['reserve',28,51,195,82],['interchange',80,83,1215,251],['shoreline',125,157,381,63],['streets-of-tarkov',123,201,1169,107]]){
  test(k+' section v2 ownership, wall profiles, floor numbering and cover edge bounds',()=>{
   const r=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/'+k+'.relief.bin'))).buffer)
   const {buildings}=r.m.building_sections
@@ -132,6 +132,16 @@ for(const [k,n,total,count,limit] of [['woods',91,96,164,48],['lighthouse',91,12
    assert.equal(slicer.cuts.size,0)
   }
   const index=new Map(covers.map(c=>[c.surfaceIndex,c]))
+  const expectedShelters={customs:13,woods:28,interchange:11,lighthouse:13,shoreline:37}[k]
+  if(expectedShelters){
+   const shelters=buildings.filter(b=>b.shelter_source)
+   assert.equal(shelters.length,expectedShelters)
+   for(const b of shelters){
+    assert.equal(b.cover_indices.length,1)
+    assert.ok(index.get(b.cover_indices[0]).triangles.length>0)
+    assert.ok(features.some(f=>f.tower===b.building_id&&['walls','mid_wall','low_wall'].includes(f.kind)))
+   }
+  }
   assert.equal(index.size,count)
   assert.equal(covers.length,count)
   for(const b of buildings)for(const i of b.cover_indices)assert.equal(index.get(i).tower,b.building_id)

@@ -2,6 +2,8 @@ import test from 'node:test'
 import {geometry,stairHeight} from '../ui/geometry.ts'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {decodeRelief} from '../ui/relief.ts'
 import {router} from '../ui/atlas.ts'
 import {model} from '../ui/model.ts'
 import {network} from '../ui/grid.ts'
@@ -110,13 +112,21 @@ test('Sills rise exactly 68 cm above each surveyed deck and never enter full-wal
 })
 
 for(const [key,sills,objects,flights,sites,sheets] of [
- ['factory',233,108,26,1,4],['customs',1416,239,28,64,95]
+ ['factory',233,108,26,1,4],['customs',1418,239,28,77,95]
 ])test(key+' V2 plates, concrete sills, measured connections and locked rooms',()=>{
  const {data}=read(key+'.json')
  const survey=data.features.filter(f=>f.tower)
  assert.equal(new Set(survey.map(f=>f.tower)).size,sites)
  const levels=new Map(survey.filter(f=>f.kind==='floor').map(f=>[f.tower+'/'+f.level,f.baseY]))
  assert.equal(levels.size,sheets)
+ // Open-sided shelters stand directly on terrain without a separate floor slab.
+ if(key==='customs'){
+  const bytes=gunzipSync(readFileSync('maps/customs.relief.bin'))
+  const {buildings}=decodeRelief(Uint8Array.from(bytes).buffer).m.building_sections
+  for(const b of buildings.filter(b=>b.shelter_source))for(const l of b.levels)
+   levels.set(b.building_id+'/'+l.ordinal,l.floor_y)
+  assert.equal(levels.size,108)
+ }
  assert.equal(survey.filter(f=>f.kind==='landmark').length,objects)
  assert.equal(survey.filter(f=>f.connect).length,flights)
  assert.ok(survey.every(f=>!['walking','candidate','unknown'].includes(f.kind)))

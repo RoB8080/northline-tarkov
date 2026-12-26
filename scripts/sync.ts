@@ -27,7 +27,7 @@ function save(p:string,data:unknown){
  for(let i=0;;i++){
   try{return renameSync(tmp,p)}
   catch(e){
-   if(i===8&&/^maps\/[a-z0-9-]+(?:\.loot)?\.(json|bin)$/.test(p)&&(e as NodeJS.ErrnoException).code==='EPERM'){
+   if(i===8&&/^maps\/[a-z0-9-]+(?:(?:\.loot)?\.json|(?:\.relief)?\.bin)$/.test(p)&&(e as NodeJS.ErrnoException).code==='EPERM'){
     // A Windows file watcher may keep a non-deletable handle on a generated asset.
     const previous=readFileSync(p)
     try{
