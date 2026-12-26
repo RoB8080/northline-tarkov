@@ -70,7 +70,7 @@ test('Section-only B2 buildings and solid caps are associated by building_id',()
 })
 import {gunzipSync} from 'node:zlib'
 import {decodeRelief} from '../ui/relief.ts'
-for(const [k,n,total,count,limit] of [['woods',91,96,151,35],['lighthouse',91,126,381,54],['customs',64,95,425,70],['ground-zero',38,56,549,220],['reserve',28,51,189,82],['interchange',69,72,1196,251],['shoreline',88,120,313,32],['streets-of-tarkov',123,201,1093,103]]){
+for(const [k,n,total,count,limit] of [['woods',91,96,151,35],['lighthouse',91,126,363,54],['customs',64,95,424,70],['ground-zero',38,56,583,220],['reserve',28,51,181,82],['interchange',69,72,1192,251],['shoreline',88,120,311,32],['streets-of-tarkov',123,201,1080,103]]){
  test(k+' section v2 ownership, wall profiles, floor numbering and cover edge bounds',()=>{
   const r=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/'+k+'.relief.bin'))).buffer)
   const {buildings}=r.m.building_sections
@@ -80,7 +80,7 @@ for(const [k,n,total,count,limit] of [['woods',91,96,151,35],['lighthouse',91,12
   assert.ok(levels.every(l=>l.ordinal!==0&&l.floor_y<l.ceiling_y&&l.sheet))
   if(k==='customs')assert.equal(levels.find(l=>l.sheet.endsWith('/boiler_shelter_B1.svg')).ordinal,-2)
   else if(k==='ground-zero'||k==='streets-of-tarkov')assert.equal(r.cells.length,0)
-  if(k==='shoreline'||k==='streets-of-tarkov')assert.equal(r.m.props.colors.filter(([kind])=>kind==='vehicle').length,k==='shoreline'?61:378)
+  if(k==='shoreline'||k==='streets-of-tarkov')assert.equal(r.m.props.colors.filter(([kind])=>kind==='vehicle').length,k==='shoreline'?59:374)
   const features=read(k).data.features
   if(k==='streets-of-tarkov'){
    const slicer=new Slicer(sitesOf({features},r.m.building_sections))

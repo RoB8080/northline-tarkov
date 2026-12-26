@@ -61,7 +61,7 @@ test('Reserve perimeter, prop and bunker geometry guards',()=>{
  assert.ok(spec.ranges.every(([id])=>!m.structures.some(s=>s[4]===id)))
  const props=propMesh(spec,propData,{})
  const p=props.geometry.attributes.position,idx=props.geometry.index.array
- assert.equal(idx.length,11652*3)
+ assert.equal(idx.length,10008*3)
  assert.ok(props.material.flatShading)
  let first=0
  for(const [id,,count,,scale] of spec.ranges){
@@ -97,7 +97,7 @@ test('Standalone Reserve layers and underground references',()=>{
  assert.equal(data.author,'Northline')
  assert.equal(data.labels.filter(a=>a.zh&&a.text).length,26)
  assert.equal(new Set(data.features.filter(f=>f.group.startsWith('Surface/')).map(f=>f.group)).size,8)
- assert.equal(m.structures.length,516)
+ assert.equal(m.structures.length,419)
  assert.equal(m.subsurface.layers.length,85)
  assert.equal(m.subsurface.flights.length,139)
  assert.equal(m.subsurface.slopes.length,61)
@@ -107,15 +107,15 @@ test('Standalone Reserve layers and underground references',()=>{
  assert.ok(m.subsurface.flights.every(([,ends])=>ends.length===2&&ends.every(Boolean)))
  assert.equal(data.features.filter(f=>f.kind==='exit_pad'&&!f.navOnly).length,0)
  assert.equal(m.structures.filter(s=>s[0]==='portal').length,0)
- assert.deepEqual(['full_wall','low_wall','mid_wall'].map(k=>m.fences.filter(f=>f[0]===k).length),[414,72,27])
+ assert.deepEqual(['full_wall','low_wall','mid_wall'].map(k=>m.fences.filter(f=>f[0]===k).length),[370,72,27])
  assert.deepEqual(['danger_small','danger'].map(k=>data.features.filter(f=>f.kind===k).length),[1,3])
  assert.equal(pois.find(p=>p.exits?.some(e=>e.name==='EXFIL_Bunker_D2')).floor,-1)
  assert.ok(data.features.every(f=>f.kind!=='floor shadow'))
 })
 for(const [key,tiers,props,labels,red] of [
- ['customs',[509,201,1332],311,23,5],['woods',[143,165,415],80,23,64],
- ['lighthouse',[219,369,459],386,22,290],['reserve',[72,27,414],66,26,4],['shoreline',[555,408,847],67,17,27],['streets-of-tarkov',[1125,1468,555],380,18,137],
- ['interchange',[924,271,624],267,9,25],['ground-zero',[445,213,158],173,14,14]
+ ['customs',[509,201,1334],311,23,5],['woods',[144,165,415],80,23,64],
+ ['lighthouse',[219,370,460],386,22,290],['reserve',[72,27,370],66,26,4],['shoreline',[384,370,720],111,17,27],['streets-of-tarkov',[675,861,418],383,18,137],
+ ['interchange',[810,219,439],482,9,25],['ground-zero',[354,204,156],176,14,14]
 ])test(key+' standalone tiers, boundary, bilingual sites and isolated QEM props',()=>{
  const {data}=JSON.parse(readFileSync('maps/'+key+'.json'))
  assert.equal(data.author,'Northline')
@@ -209,7 +209,7 @@ for(const [key,n,faces,hash] of [
  assert.equal(createHash('sha256').update(p.array).digest('hex'),hash)
  water.geometry.dispose();water.material.dispose()
  if(key==='lighthouse'){
-  assert.equal(m.skirts.length,5253)
+  assert.equal(m.skirts.length,5227)
   assert.equal(m.props.ranges.length,386)
   assert.equal(m.hole_nodes,2100)
   assert.equal(m.bridges,4)

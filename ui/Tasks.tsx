@@ -101,6 +101,7 @@ export function Tasks(props:Props){
  </article>
  </main>
 }
+import {WikiGuide} from './WikiGuide'
 function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;current:Task;locked:boolean;set:(s:Status)=>void;go:(id:string)=>void;parents:Task[];children:Task[]}){
  const {maps,open,names,get,log}=props
  const [spots,load]=useState<Record<string,Goal[]>>({})
@@ -133,6 +134,7 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  <p><MapPin/>{uiText(t.maps.map(label).join('、')||'不限地图')} <span>+{(t.xp||0).toLocaleString()} EXP</span></p></div>
  <div><div className="seg">{(['pending','active','done'] as const).map(s=><Button key={s} disabled={locked} aria-pressed={get(t.id)===s} onClick={()=>set(s)}>{uiText(statusName[s])}</Button>)}</div>
  {locked&&<p>{uiText("日志已完成")}</p>}</div></div>
+ <WikiGuide link={t.wikiLink}/>
  <div className="cols">
  <div><h2><Crosshair/>{uiText("任务目标")} <small>{t.goals.length}</small></h2>
  {t.goals.map((g,i)=><div className="objective" key={g.id}>

@@ -12,3 +12,5 @@
 - 地图标记资源见 [图标许可](public/tarkov-icons/LICENSE)，保留 Oskar Risberg 的 MIT 声明。B2-2 应用标志与系统图标不属于该图标集。
 - Escape from Tarkov、商标和相关游戏美术归 Battlestate Games 及相应权利人所有。Northline 是独立项目。
 - 应用依赖以 `package-lock.json` 与 `src-tauri/Cargo.lock` 为版本清单，Tauri、Three.js、React 等依赖仍适用各自许可。
+
+- [Escape from Tarkov Wiki](https://escapefromtarkov.fandom.com/) 社区指引由用户展开时在线读取。节选、图片及图注保留原来源，详见各任务原文、页面历史与图片说明。安装包不含这些内容。

@@ -134,8 +134,14 @@ def compile_map(root,key,pack=None):
             info['solids']=[a for a in previous['solids'] if a[0]=='hard']
         if 'hard' in pack:info['solids']=[[a['kind'],a['base_y_m'],a['top_y_m'],a['polygon']] for a in pack['hard']]
     if pack and 'street' in pack:info['street']=pack['street']
-    head=dump([info,points])
     raw=b''.join(gzip.decompress((pack[k] if pack else root/f'{key}_terrain_{k}.bin.gz').read_bytes()) for k in ('dem','holes'))
+    from native_openings import opening_patch
+    patch=opening_patch(info,raw,openings,pack.get('boundary') if pack else None)
+    if patch:
+        if set(dict(patch['offsets'])).intersection(info.get('border',{}).get('skip',[])):
+            raise ValueError('Overlapping terrain patch owners')
+        info['openings']=patch
+    head=dump([info,points])
     data=gzip.compress(struct.pack('<I',len(head))+head+raw+mesh,mtime=0)
     Path(f'maps/{name}.relief.bin').write_bytes(data)
     print(name,len(data))

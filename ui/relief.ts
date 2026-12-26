@@ -8,6 +8,7 @@ import {rockGeometry,rockMesh,type Rocks} from './rocks_lowpoly.ts'
 
 import {propMesh,type Props,type Underground} from './reserve-detail.ts'
 interface Meta extends Layers{
+ openings?:{vertices:[number,number,number][];indices:number[];offsets:[number,number][];rims:[number,number][];area:number;native:number;cell:number}
  draw_terrain?:boolean
  water?:['river'|'sea'|'lake'|'pond',[number,number,number][][]][]
  props?:Props
@@ -51,9 +52,10 @@ export function decodeRelief(raw:ArrayBuffer){
  }
  // Each unpaired edge bordering a missing cell gets a vertical retaining
  // face only. Duplicate vertices keep the terrain normals smooth at the rim.
+ const patch=m.openings
  const rimIDs=new Set(Array.from(nearHole,i=>index[i]))
  const edges=new Map<number,[number,number]>()
- for(let i=0;i<cells.length;i+=3)for(let k=0;k<3;k++){
+ if(!patch)for(let i=0;i<cells.length;i+=3)for(let k=0;k<3;k++){
   const a=cells[i+k],b=cells[i+(k+1)%3]
   if(!rimIDs.has(a)&&!rimIDs.has(b))continue
   const key=Math.min(a,b)*n+Math.max(a,b)
@@ -77,11 +79,24 @@ export function decodeRelief(raw:ArrayBuffer){
   }
   rimIndices.push(start+2,start,start+1,start+2,start+1,start+3)
  }
+ // Only the native opening outline receives a retaining wall. Side faces
+ // use separate normals and do not bridge doorways or alter the support map.
+ if(patch)for(const pair of patch.rims){
+  const start=(positions.length+rim.length)/3
+  for(const id of pair){
+   const [x,y,z]=patch.vertices[id]
+   rim.push(-x,y,z,-x,y-5,z)
+   rimUV.push(-1,1,-1,0)
+  }
+  rimIndices.push(start+2,start,start+1,start+2,start+1,start+3)
+ }
  // Keep raw DEM and hole topology for sampling. Swap the perimeter only for drawing.
  let drawCells=cells
  const fringe:number[]=[],fringeUV:number[]=[],fringeIndices:number[]=[]
- if(m.border){
-  const skip=new Set(m.border.skip)
+ const patches=new Map(patch?.offsets.map(([cell,start],k)=>[cell,[start,patch.offsets[k+1]?.[1]??patch.indices.length]] as const))
+ if(m.border||patch){
+  const skip=new Set(m.border?.skip)
+  for(const i of patches.keys())skip.add(i)
   drawCells=[]
   for(let j=0;j<cells.length;j+=3){
    const a=cells[j],b=cells[j+1],c=cells[j+2]
@@ -90,7 +105,7 @@ export function decodeRelief(raw:ArrayBuffer){
    if(!skip.has(row*cols+col))drawCells.push(a,b,c)
   }
   const ids=new Map<string,number>()
-  for(const [x,y,z] of m.border.triangles){
+  for(const [x,y,z] of m.border?.triangles??[]){
    const key=x+','+z
    let id=ids.get(key)
    if(id==null){
@@ -101,11 +116,32 @@ export function decodeRelief(raw:ArrayBuffer){
    fringeIndices.push(id)
   }
  }
+ if(patch){
+  const base=(positions.length+rim.length+fringe.length)/3
+  for(const [x,y,z] of patch.vertices){
+   fringe.push(-x,y,z)
+   fringeUV.push((x-minX)/step/(cols-1),(z-minZ)/step/(rows-1))
+  }
+  for(const i of patch.indices)fringeIndices.push(base+i)
+ }
  const sample=(x:number,z:number)=>{
   const u=(x-minX)/step,v=(z-minZ)/step
   if(u<0||v<0||u>cols-1||v>rows-1)return
   const j=Math.min(cols-2,Math.floor(u)),k=Math.min(rows-2,Math.floor(v)),i=k*cols+j
   const a=u-j,b=v-k
+  const span=patches.get(i)
+  if(patch&&span){
+   // Use the same clipped triangles for marker, navigation and terrain hits.
+   const at=(k:number)=>patch.vertices[patch.indices[k]]
+   for(let t=span[0];t<span[1];t+=3){
+    const [X,Y,Z]=at(t),[U,V,W]=at(t+1),[P,Q,R]=at(t+2)
+    const det=(U-X)*(R-Z)-(W-Z)*(P-X)
+    if(det<=0)continue
+    const l=((x-X)*(R-Z)-(z-Z)*(P-X))/det,r=((U-X)*(z-Z)-(W-Z)*(x-X))/det
+    if(l>=-1e-7&&r>=-1e-7&&l+r<=1.0000001)return Y+l*(V-Y)+r*(Q-Y)
+   }
+   return
+  }
   // Sample precisely the triangle used by the index buffer, including hole edges.
   const A=heights[i],B=heights[i+1],C=heights[i+cols],D=heights[i+cols+1]
   if(a===0&&b===0)return Number.isFinite(A)?A:undefined

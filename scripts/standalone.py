@@ -128,7 +128,9 @@ def build(name,layer,d2=None):
         for row in get('street_mesh')['surfaces']:
             bands[row['band']].append(row['triangles_xyz'] if code=='streets' else list(clip_street(row['triangles_xyz'],boundary)))
         pack['street']=bands
-    if dem.get('draw_terrain',True) and 'boundary_clip' in paths:pack['border']=clip_border(pack,get('boundary_clip')['polygon'])
+    if dem.get('draw_terrain',True) and 'boundary_clip' in paths:
+        pack['boundary']=get('boundary_clip')['polygon']
+        pack['border']=clip_border(pack,pack['boundary'])
     from shapely.ops import unary_union
     wells=unary_union([Polygon(p[0],p[1:]).buffer(0) for a in pack['portals']
                          if a['source']=='verified_opening' for p in a['polygon']])

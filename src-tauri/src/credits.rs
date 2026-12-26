@@ -13,7 +13,10 @@ pub fn open_credit(window: tauri::WebviewWindow, id: String) -> Result<(), Strin
     if window.label() != "main" {
         return Err("仅主窗口可打开链接".into());
     }
-    let url = credit_url(&id).ok_or("未知来源")?;
+    let url = match id.strip_prefix("wiki:") {
+        Some(slug) if valid_slug(slug) => wiki_url(slug)?,
+        _ => credit_url(&id).ok_or("未知来源")?.to_string(),
+    };
     let target: Vec<u16> = url.encode_utf16().chain([0]).collect();
     // Only fixed HTTPS destinations; no user-controlled URI, arguments or shell commands.
     let result = unsafe {
@@ -33,4 +36,51 @@ fn only_open_known_credits() {
     for id in ["", "file:///x", "data/other", "https://example.com"] {
         assert!(credit_url(id).is_none());
     }
+}
+
+fn valid_slug(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 180 && !s.starts_with('.') && !s.split('/').any(|part| matches!(part,"."|".."))
+        && !s.starts_with('/') && !s.contains("//")
+        && s.chars().all(|c| c.is_ascii_alphanumeric() || "_-!().',?/’".contains(c))
+}
+
+fn wiki_url(slug: &str) -> Result<String, String> {
+    let mut url = reqwest::Url::parse("https://escapefromtarkov.fandom.com/wiki").unwrap();
+    url.path_segments_mut().unwrap().push(slug);
+    Ok(url.to_string())
+}
+
+#[tauri::command]
+pub async fn wiki_api(window: tauri::WebviewWindow, slug: String, section: Option<u32>, files: Option<Vec<String>>) -> Result<String, ()> {
+    if window.label() != "main" || !valid_slug(&slug) { return Err(()); }
+    let mut url = reqwest::Url::parse("https://escapefromtarkov.fandom.com/api.php?format=json&formatversion=2").map_err(|_| ())?;
+    {
+        let mut query = url.query_pairs_mut();
+        if let Some(names) = files {
+            if names.is_empty() || names.len()>20 || names.iter().any(|s| s.len()>180 || s.contains('|') || !s.starts_with("File:")) { return Err(()); }
+            query.append_pair("action","query").append_pair("titles",&names.join("|"))
+                .append_pair("prop","imageinfo").append_pair("iiprop","url|size").append_pair("iiurlwidth","640");
+        } else {
+            query.append_pair("action","parse").append_pair("page",&slug).append_pair("redirects","1");
+            if let Some(n)=section {
+                query.append_pair("section",&n.to_string()).append_pair("prop","text|images");
+            } else { query.append_pair("prop","sections"); }
+        }
+    }
+    let client=reqwest::Client::builder().timeout(std::time::Duration::from_secs(6))
+        .redirect(reqwest::redirect::Policy::none()).user_agent("Northline/0.1 (EFT quest guide)").build().map_err(|_| ())?;
+    let mut res=client.get(url).send().await.map_err(|_| ())?;
+    if !res.status().is_success() {return Err(());}
+    let mut bytes=Vec::new();
+    while let Some(chunk)=res.chunk().await.map_err(|_| ())? {
+        if bytes.len()+chunk.len()>1048576 {return Err(());}
+        bytes.extend_from_slice(&chunk);
+    }
+    String::from_utf8(bytes).map_err(|_| ())
+}
+
+#[test]
+fn wiki_only_accepts_page_names() {
+    assert!(valid_slug("First_in_Line"));
+    for s in ["..","//example.org","%2e%2e","bad#x","a:b","a\nb"] { assert!(!valid_slug(s)); }
 }

@@ -1853,6 +1853,7 @@ dependencies = [
  "crc32fast",
  "flate2",
  "png",
+ "reqwest",
  "rfd",
  "serde",
  "serde_json",

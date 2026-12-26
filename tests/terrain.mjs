@@ -107,7 +107,7 @@ for(const {key,vertexCount} of read('maps/manifest.json').maps){
   if(['shoreline','interchange'].includes(key)){
    const parts=features.filter(f=>f.tower)
    assert.deepEqual(['half_wall','landmark','shaft'].map(kind=>parts.filter(f=>f.kind===kind||kind==="half_wall"&&f.kind==="low_wall").length),
-    key==='shoreline'?[979,432,14]:[1211,3166,14])
+    key==='shoreline'?[898,432,14]:[2157,3166,14])
   }
   const passes=terrainPasses(g.getAttribute('info').array,terrain.groundVertices)
   const paint=passes.filter(p=>!p.depth)
@@ -153,7 +153,8 @@ import {decodeRelief} from '../ui/relief.ts'
 test('Reserve DEM preserves the mask, section datums and D2 depth',()=>{
  const r=decodeRelief(Uint8Array.from(gunzipSync(readFileSync('maps/reserve.relief.bin'))).buffer)
  assert.deepEqual([r.outside,r.holes,r.positions.length/3,r.cells.length/3],[38559,1112,46913,92421])
- assert.equal(r.rimIndices.length/3,948)
+ assert.equal(r.rimIndices.length/3,2*r.m.openings.rims.length)
+ assert.equal(r.m.openings.rims.length,1540)
  for(let i=0;i<r.rim.length;i+=6){
   assert.equal(r.rim[i],r.rim[i+3])
   assert.equal(r.rim[i+2],r.rim[i+5])
@@ -200,11 +201,11 @@ test('Updated stair surveys and both Interchange wells are open through the comp
 import {reliefKey} from '../ui/relief.ts'
 import {model} from '../ui/model.ts'
 for(const [key,valid,holes,missing,rocks,hard,sites] of [
- ['reserve',46913,1112,0,182,0,5415],
- ['shoreline',317816,52,1518,701,119,5479],
- ['interchange',205426,15,0,418,103,901],
- ['ground-zero',25875,0,0,102,110,1237],
- ['ground-zero-21',25875,0,0,102,110,1237]
+ ['reserve',46913,1112,0,182,0,5303],
+ ['shoreline',317816,52,1518,701,119,5576],
+ ['interchange',205426,15,0,418,103,916],
+ ['ground-zero',25875,0,0,102,110,1252],
+ ['ground-zero-21',25875,0,0,102,110,1252]
 ]){
  test(key+' clean terrain, exposed openings, supports and public loot anchors',()=>{
   const raw=Uint8Array.from(gunzipSync(readFileSync('maps/'+reliefKey(key)+'.relief.bin'))).buffer
@@ -288,3 +289,51 @@ test('basement walls fit measured upper decks without shrinking the active cut',
  assert.ok(checked>100)
  g.dispose()
 })
+
+for(const [map,nativeCount,margin] of [['reserve',5920,0],['lighthouse',14561,0],['interchange',24,0],['shoreline',199,14]]){
+ test(map+' opening patches preserve native area, voids and the local DEM plane',()=>{
+  const raw=Uint8Array.from(gunzipSync(readFileSync('maps/'+map+'.relief.bin')))
+  const r=decodeRelief(raw.buffer),m=r.m,p=m.openings
+  const bytes=new DataView(raw.buffer),offset=4+bytes.getUint32(0,true)
+  const Y=i=>m.minY+bytes.getUint16(offset+2*i,true)*m.quantum_m
+  assert.equal(p.native,nativeCount)
+  const base=r.fringeIndices.length-p.indices.length
+  const shift=(r.positions.length+r.rim.length)/3
+  const holes=[]
+  let total=0
+  for(const [i,[cell,start]] of p.offsets.entries()){
+   const X=m.minX+(cell%m.cols)*2,Z=m.minZ+Math.floor(cell/m.cols)*2
+   let area=0
+   for(let j=start;j<(p.offsets[i+1]?.[1]??p.indices.length);j+=3){
+    const tri=[0,1,2].map(t=>{
+     const idx=(r.fringeIndices[base+j+t]-shift)*3
+     const x=-Math.fround(r.fringe[idx]),y=Math.fround(r.fringe[idx+1]),z=Math.fround(r.fringe[idx+2])
+     const u=(x-X)/2,v=(z-Z)/2
+     assert.ok(u>=0&&u<=1&&v>=0&&v<=1)
+     const h=u+v<=1?Y(cell)*(1-u-v)+Y(cell+1)*u+Y(cell+m.cols)*v:
+      Y(cell+1)*(1-v)+Y(cell+m.cols)*(1-u)+Y(cell+m.cols+1)*(u+v-1)
+     assert.ok(Math.abs(y-h)<.001,'off-plane or cross-cell vertex')
+     return [x,y,z]
+    })
+    const [[x,,z],[u,,v],[a,,b]]=tri
+    const signed=((u-x)*(b-z)-(a-x)*(v-z))/2
+    assert.ok(signed>0&&signed<=2)
+    area+=signed
+   }
+   assert.ok(area<=4.00001)
+   holes.push({X,Z,area:4-area})
+   total+=4-area
+  }
+  // Shoreline crosses an extra 14 square metres of missing samples.
+  assert.ok(Math.abs(total-nativeCount*p.cell**2-margin)<.003)
+  if(map==='reserve'){
+   for(const [x,z,u,v,count,old] of [[-132,74,-72,110,1580,1146],[-182,22,-144,86,1699,1218],[-36,172,-16,190,195,216]]){
+    const gap=holes.filter(q=>q.X>=x&&q.X<u&&q.Z>=z&&q.Z<v).reduce((a,q)=>a+q.area,0)
+    assert.ok(Math.abs(gap-count*p.cell**2)<.001)
+    assert.ok(old-gap>100)
+   }
+   assert.equal(r.sample(-25.3,181.5),undefined)
+   assert.ok(Number.isFinite(r.sample(-32,182)))
+  }
+ })
+}
