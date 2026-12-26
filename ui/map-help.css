@@ -81,6 +81,10 @@
 #filter-panel .poi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 #filter-panel .poi button{min-width:0;width:100%;padding-inline:3px;gap:3px;white-space:nowrap}
 #filter-panel .poi .legendIcon{width:16px;height:17px}
+#filter-panel #seasonal-docs .lootOptions{grid-template-columns:repeat(2,minmax(0,1fr))}
+#filter-panel #seasonal-docs button{white-space:nowrap;gap:3px}
+#seasonal-docs button span{overflow:hidden;text-overflow:ellipsis}
+html[lang=en] #filter-panel #seasonal-docs button{font-size:11px;padding-inline:3px}
 html[lang=en] #filter-panel .poi button{font-size:11px}
 #radar-panel .radarOptions>div>select,#radar-panel .radarOptions>div>span{width:180px;max-width:100%;flex:none}
 #radar-panel .radarOptions>div>span button{flex:1;padding-inline:3px}

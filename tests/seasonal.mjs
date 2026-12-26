@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {sitesOf} from '../ui/sections.ts'
-import {historicalPoints,ordinaryCount,ordinaryLoot,seasonalPoints,seasonalTitle} from '../ui/seasonal.ts'
+import {docKey,documentKinds,selectedPools,historicalPoints,ordinaryCount,ordinaryLoot,seasonalPoints,seasonalTitle} from '../ui/seasonal.ts'
 import {loadMapPrefs,saveLayers} from '../ui/map-preferences.ts'
 
 const json=file=>JSON.parse(readFileSync(file))
@@ -27,9 +27,10 @@ test('EOL pools are unique, preserve XYZ, local levels and every candidate',()=>
 })
 test('Seasonal docs is independently persisted and opt-in',()=>{
  const mem=new Map(),store={getItem:k=>mem.get(k),setItem:(k,v)=>mem.set(k,v)}
- assert.ok(!loadMapPrefs(store).pois.includes('seasonal'))
- saveLayers({pois:['seasonal'],trail:false},store)
- assert.deepEqual(loadMapPrefs(store).pois,['seasonal'])
+ const [a,b]=documentKinds(map.seasonal).map(i=>docKey(i.id))
+ assert.equal(selectedPools(map.seasonal,loadMapPrefs(store).pois).length,0)
+ saveLayers({pois:[a,b,'seasonal','doc:bad',a],trail:false},store)
+ assert.deepEqual(loadMapPrefs(store).pois,[a,b])
  saveLayers({pois:[],trail:false},store)
  assert.deepEqual(loadMapPrefs(store).pois,[])
 })
@@ -78,4 +79,26 @@ test('Sandbox variants share one set of 30 S1 points including unbound floors',(
  assert.equal(a.filter(p=>!p.building_id).length,11)
  assert.equal(a.filter(p=>p.floor_label==='2F').length,12)
  assert.ok(a.some(p=>p.building_id==='empire'&&p.floor===2&&Math.abs(p.x-61.8761)<.001))
+})
+
+test('Document buttons count pools, multi-select returns each pool once and lists matches first',()=>{
+ const kinds=documentKinds(map.seasonal)
+ assert.deepEqual(kinds.map(i=>i.count),[47,47,47,47,47,31,31])
+ const narrow=kinds.slice(-2).map(i=>docKey(i.id))
+ const selected=selectedPools(map.seasonal,narrow)
+ assert.equal(selected.length,31)
+ assert.equal(new Set(selected.map(p=>p.id)).size,31)
+ assert.ok(selected.every(p=>p.matched===2&&p.items.length===7&&narrow.includes(docKey(p.icon))))
+ assert.equal(selectedPools(map.seasonal,[...narrow,docKey(kinds[0].id)]).length,47)
+ const gz=historicalPoints('ground-zero')
+ assert.deepEqual(documentKinds(gz).map(i=>i.count),[15,15])
+ const ids=new Set(json('overrides/document-ids.json'))
+ assert.equal(ids.size,16)
+ for(const {key} of json('maps/manifest.json').maps){
+  const docs=key===map.data.key?map.seasonal:historicalPoints(key)
+  for(const kind of documentKinds(docs)){
+   assert.ok(ids.has(kind.id))
+   assert.equal(selectedPools(docs,[docKey(kind.id)]).length,kind.count)
+  }
+ }
 })

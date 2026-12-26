@@ -1,4 +1,5 @@
-import {historicalPoints,ordinaryCount} from './seasonal'
+import {documentURL,useDocumentIcons} from './document-icons'
+import {historicalPoints,ordinaryCount,documentKinds,docKey} from './seasonal'
 import {transitsFor,type TransitPack} from './transit'
 import {refreshKey} from './map-refresh'
 import {MapHelp,useMapPanel} from './MapHelp'
@@ -209,6 +210,21 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
 
 type Props={side:Side;pve:boolean;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:{map:string;uid:string};session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;apply:()=>void;live:boolean;toggle:()=>void;fix?:Position}
 import {WikiGuide} from './WikiGuide'
+function DocumentFilters({points,pois,toggle}:{points:NonNullable<Bundle['seasonal']>;pois:string[];toggle:(key:string)=>void}){
+ const en=useLocale()==='en'
+ const kinds=useMemo(()=>documentKinds(points),[points])
+ useDocumentIcons(kinds.map(i=>i.id))
+ const short:Record<string,string>={'Blueprints and technical documentation':'Blueprints','PMC personnel files':'PMC files','Project documentation':'Project docs','Financial documents':'Financial docs','User documentation':'User docs','Medical documents':'Medical docs','Technical documentation':'Tech docs','Test documentation':'Test docs','蓝图与技术文档':'蓝图文档','PMC 个人档案':'PMC 档案'}
+ return <div className="layerGroup lootFilter" id="seasonal-docs">
+  <h3>{en?'Seasonal docs':'赛季文件'} <small>{kinds.filter(i=>pois.includes(docKey(i.id))).length} / {kinds.length}</small></h3>
+  <div className="lootOptions">{kinds.map(i=>{
+   const title=en?i.en:i.zh,key=docKey(i.id)
+   return <Button key={i.id} data-document={i.id} title={title} aria-label={title+' '+i.count} aria-pressed={pois.includes(key)} onClick={()=>toggle(key)}>
+    <img className="legendIcon" src={documentURL(i.id)} alt=""/><span>{short[title]??title}</span><small>{i.count}</small>
+   </Button>
+  })}</div>
+ </div>
+}
 function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,get,change,log,state,setState,open,hidden,apply,live,toggle,fix}:Props){
  const {mini}=hud
  const mirror=useMirror()
@@ -323,7 +339,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  <OverlaySettings hud={hud} controls/>
  {shell&&<section><Button id="local-position" aria-pressed={live} onClick={toggle}><Radio/> {uiText("本地坐标")} / {uiText(live?'已开启':'已关闭')}</Button></section>}
  <section><div className="trailtools" data-samples={history.length} data-visible={view.trail}>
- <span><LegendIcon name="trail"/>{uiText("历史足迹")} <small>{history.length}</small></span>
+ <span>{uiText("历史足迹")} <small>{history.length}</small></span>
 
  <Switch.Root id="trail" className="switch" checked={view.trail} onCheckedChange={trail=>update({trail})} aria-label={uiText("历史足迹")}><Switch.Thumb/></Switch.Root>{history.length>0&&<Button id="clear-trail" onClick={()=>trail([])}>{uiText("清空")}</Button>}</div></section>
  </div>}
@@ -343,9 +359,9 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
   <Button id="exit-transit" aria-pressed={view.pois.includes('transit')} onClick={()=>showPoi('transit')}><LegendIcon name="transit"/>{english?'Transit':'转移'} <small>{bundle.transits?.length??0}</small></Button></div>
  </div>
  <div className="layerGroup">
- <div className="row poi"><Button aria-pressed={view.pois.includes('lock')} onClick={()=>showPoi('lock')}><LegendIcon name="lock"/>{uiText('锁门')}</Button>
-  {!!bundle.seasonal?.length&&<Button id="seasonal-docs" aria-pressed={view.pois.includes('seasonal')} onClick={()=>showPoi('seasonal')}><LegendIcon name="seasonal"/>{english?'Seasonal docs':'赛季文件'} <small>{bundle.seasonal.length}</small></Button>}</div>
+ <div className="row poi"><Button aria-pressed={view.pois.includes('lock')} onClick={()=>showPoi('lock')}><LegendIcon name="lock"/>{uiText('锁门')}</Button></div>
  </div>
+ {!!bundle.seasonal?.length&&<DocumentFilters points={bundle.seasonal} pois={view.pois} toggle={showPoi}/>}
  <LootFilters control={loot} counts={bundle.lootCounts}/>
  </section>
  </div>}

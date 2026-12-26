@@ -79,6 +79,37 @@ pub async fn wiki_api(window: tauri::WebviewWindow, slug: String, section: Optio
     String::from_utf8(bytes).map_err(|_| ())
 }
 
+fn allowed_document(id: &str) -> bool {
+    id.len() == 24 && id.bytes().all(|b| b.is_ascii_hexdigit())
+        && serde_json::from_str::<Vec<&str>>(include_str!("../../overrides/document-ids.json"))
+            .is_ok_and(|ids| ids.contains(&id))
+}
+
+#[tauri::command]
+pub async fn document_icon(id: String) -> Result<tauri::ipc::Response, ()> {
+    if !allowed_document(&id) { return Err(()); }
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(6))
+        .redirect(reqwest::redirect::Policy::none()).build().map_err(|_| ())?;
+    let mut res = client.get(format!("https://assets.tarkov.dev/{id}-base-image.webp?v=1400"))
+        .send().await.map_err(|_| ())?;
+    if res.status() != reqwest::StatusCode::OK { return Err(()); }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = res.chunk().await.map_err(|_| ())? {
+        if bytes.len() + chunk.len() > 131072 { return Err(()); }
+        bytes.extend_from_slice(&chunk);
+    }
+    if !bytes.starts_with(b"RIFF") || bytes.get(8..12) != Some(b"WEBP") { return Err(()); }
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+#[test]
+fn document_allowlist_is_closed() {
+    assert!(allowed_document("6a3182b72fd891345e047eef"));
+    assert!(!allowed_document("000000000000000000000000"));
+    assert!(!allowed_document("../6a3182b72fd891345e047eef"));
+}
+
 #[test]
 fn wiki_only_accepts_page_names() {
     assert!(valid_slug("First_in_Line"));

@@ -16,6 +16,30 @@ export default defineConfig({define:{__PRODUCT_NAME__:JSON.stringify(app.product
   transformIndexHtml(html){return html.replace(/<title>.*?<\/title>/,()=>'<title>'+app.productName+'</title>')},
   configureServer(server){
    mapHmr(server)
+   const docs=new Set<string>(JSON.parse(readFileSync('overrides/document-ids.json','utf8')))
+   server.middlewares.use('/__dev/document-icon',async(req,res)=>{
+    const id=req.url?.slice(1)??''
+    if(req.method!=='GET'||!docs.has(id)){res.statusCode=404;res.end();return}
+    try{
+     const response=await fetch('https://assets.tarkov.dev/'+id+'-base-image.webp?v=1400',{redirect:'error',signal:AbortSignal.timeout(6000)})
+     if(!response.ok||!response.body)throw Error()
+     const bytes:Buffer[]=[]
+     let size=0
+     const reader=response.body.getReader()
+     while(true){
+      const {done,value:part}=await reader.read()
+      if(done)break
+      size+=part.length
+      if(size>131072){await reader.cancel();throw Error()}
+      bytes.push(Buffer.from(part))
+     }
+     const body=Buffer.concat(bytes)
+     if(body.toString('ascii',0,4)!=='RIFF'||body.toString('ascii',8,12)!=='WEBP')throw Error()
+     res.setHeader('Content-Type','image/webp')
+     res.setHeader('Cache-Control','no-store')
+     res.end(body)
+    }catch{res.statusCode=502;res.end()}
+   })
    server.middlewares.use('/__dev/stash',stashDev)
    const ids=JSON.parse(readFileSync('maps/manifest.json','utf8')).maps.map((m:{key:string})=>m.key)
    server.middlewares.use('/__dev/qa-annotations',qaServer(server.config.root,new Set(ids)))

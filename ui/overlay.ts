@@ -3,6 +3,7 @@ import {estimate,left,type Layer} from './btr'
 import {formatTime} from './raid-clock'
 import type {LootLevels} from './loot-levels'
 import type {LootMotion,Chip} from './loot-motion'
+import {documentTile} from './document-icons'
 import {mapSprite} from './sprites'
 import type {Badge} from './extracts'
 import {beacon,floorName} from './model'
@@ -10,7 +11,7 @@ import {groups,type Match,type Cluster,type Needs} from './loot'
 import type {Actor} from './types'
 import type {board} from './scene'
 
-type Anchor={mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
+type Anchor={icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
 export type Hit={sx:number;sy:number;w:number;h:number;anchor?:Anchor;group?:Cluster;alpha?:number}
 export type Exclusion={left:number;right:number;top:number;bottom:number}
 type Engine=ReturnType<typeof board>
@@ -150,11 +151,13 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  motion.layout(hits.filter((m):m is Chip=>!!m.group),t,reduce||rebuilt,changed)
  function draw({sx,sy,w,h,anchor:a,group:g}:Hit){
   const type=a?.type||g!.group,pin=type==='highlight',site=type==='site'
-  const exit=type==='seasonal'?mapSprite('seasonal'):type==='transit'?mapSprite('transit'):a?.badge&&mapSprite(a.badge)
+  const exit=type==='seasonal'?documentTile(a?.icon):type==='transit'?mapSprite('transit'):a?.badge&&mapSprite(a.badge)
   if(exit){ctx.drawImage(exit,sx-15,sy-15,30,30);return}
-  const tile=g?mapSprite(g.pinned?'pinned':g.needed?'needs':g.group):type==='stairs'||type==='lock'?mapSprite(type):null
+  const tile=g?mapSprite(g.pinned?'pinned':g.needed?'needs':g.group):type==='lock'?mapSprite(type):null
   if(tile&&(!g||g.count===1)){
+   if(g?.pinned){ctx.save();ctx.shadowColor='#68ffce';ctx.shadowBlur=7}
    ctx.drawImage(tile,sx-iconSize/2,sy-iconSize/2,iconSize,iconSize)
+   if(g?.pinned)ctx.restore()
    return
   }
   const ink=pin?'#181710':g?(g.pinned?'#68ffce':g.needed?'#ffcf54':type==='medical'?'#ffac90':type==='loose'?'#c3d4df':'#ecd4a4'):
@@ -246,10 +249,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    ctx.save()
    ctx.translate(actor[0],actor[1])
    ctx.rotate(Math.atan2(ahead[0]-actor[0],actor[1]-ahead[1]))
-   ctx.beginPath()
-   ctx.moveTo(0,-12);ctx.lineTo(8,8);ctx.lineTo(0,4);ctx.lineTo(-8,8);ctx.closePath()
-   ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle='#10181a';ctx.stroke()
-   ctx.fillStyle='#b4fff2';ctx.fill()
+   ctx.drawImage(mapSprite('player'),-13,-13,26,26)
    ctx.restore()
   }
   const nextBtr=state&&btr?.clock?.paused===undefined&&left(btr?.clock??null,now)>0?

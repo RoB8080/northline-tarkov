@@ -50,6 +50,25 @@ export function ordinaryLoot(points:LootPoint[]){
  }
  return result
 }
+export const docKey=(id:string)=>'doc:'+id
+export function documentKinds(points:Seasonal[]){
+ const kinds=new Map<string,{id:string;zh:string;en:string;count:number}>()
+ for(const point of points)for(const item of point.items){
+  const found=kinds.get(item.itemId)
+  if(found)found.count++
+  else kinds.set(item.itemId,{id:item.itemId,zh:item.name.replace(/（第[一二]赛季）$/,''),en:item.en.replace(/ \(Season \d+\)$/,''),count:1})
+ }
+ return Array.from(kinds.values()).sort((a,b)=>b.count-a.count||a.id.localeCompare(b.id))
+}
+export function selectedPools(points:Seasonal[],keys:string[]){
+ const selected=new Set(keys)
+ return points.flatMap(point=>{
+  const matches=point.items.filter(i=>selected.has(docKey(i.itemId)))
+  if(!matches.length)return []
+  const others=point.items.filter(i=>!selected.has(docKey(i.itemId)))
+  return [{...point,items:[...matches,...others],icon:matches[0].itemId,matched:matches.length}]
+ })
+}
 export function seasonalTitle(p:Seasonal,en:boolean){
  const season=p.season??2
  const historical='referenceOnly' in p&&p.referenceOnly

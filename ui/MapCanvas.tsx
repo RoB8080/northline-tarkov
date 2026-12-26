@@ -1,5 +1,6 @@
 import {undergroundOnly} from './sections'
-import {seasonalTitle} from './seasonal'
+import {useDocumentIcons} from './document-icons'
+import {seasonalTitle,selectedPools} from './seasonal'
 import {transitTitle} from './transit'
 import {restoreSlice,cameraFrame} from './map-refresh'
 import {demandFrames} from './performance.ts'
@@ -56,20 +57,23 @@ export function MapCanvas(props:Props){
  const ctrl=state.current,site=ctrl?.active,en=language==='en'
  function restore(){ctrl?.reset();wake.current()}
  function step(by:number){ctrl?.step(by);wake.current()}
+ const pools=useMemo(()=>selectedPools(bundle.seasonal??[],view.pois),[bundle,view.pois])
+ const iconVersion=useDocumentIcons([...new Set(pools.map(p=>p.icon))])
+ useEffect(()=>{wake.current()},[iconVersion])
  const labels=useMemo(()=>{
   const tasks=goals.filter(g=>g.uid!==props.pin?.uid).map((g,i)=>{
    const idx=props.routing&&route?route.direct.legs.findIndex(l=>(route.stops[l.to] as Goal&Fix).uid===g.uid):i
    return {...g,type:'task',label:(props.routing?(idx<0?'!':String(idx+1).padStart(2,'0'))+'  ':'')+taskName(g.task,g.name)+(g.candidate?' ?':''),title:uiText(g.place)+' / '+taskName(g.task,g.name)+(g.candidate?' (候选位置)':'')}
   }).sort((a,b)=>a.label.localeCompare(b.label))
-  const docs=view.pois.includes('seasonal')?(bundle.seasonal??[]).map(p=>({
-   x:p.x,y:p.y,z:p.z,bid:p.bid,floor:p.floor,mixed:'mixed' in p&&p.mixed,type:'seasonal',label:'',title:seasonalTitle(p,language==='en')
-  })):[]
+  const docs=pools.map(p=>({
+   x:p.x,y:p.y,z:p.z,bid:p.bid,floor:p.floor,icon:p.icon,matched:p.matched,mixed:'mixed' in p&&p.mixed,type:'seasonal',label:'',title:seasonalTitle(p,language==='en')
+  }))
   const transits=view.pois.includes('transit')?(bundle.transits??[]).map(p=>({
    x:p.x,y:p.y,z:p.z,floor:p.floor??undefined,type:'transit',label:'',title:transitTitle(p,language==='en')
   })):[]
   const sites=bundle.data.labels.filter(l=>!l.size).map(({text,zh,position:[x,z]})=>({x,z,type:'site',floor:1,title:text,label:language==='en'?text:zh||translations[text]||text}))
   return [...(props.pin?[{...props.pin,type:'highlight',title:uiText(props.pin.place),label:taskName(props.pin.task,props.pin.name)}]:[]),...transits,...docs,...tasks,...mapLabels(bundle.pois,view.pois),...sites]
- },[bundle,route,goals,props.pin,props.routing,view.pois,language])
+ },[bundle,route,goals,props.pin,props.routing,view.pois,language,pools])
  const anchors=useRef(labels);anchors.current=labels
  useEffect(()=>{
   const raster=!!bundle.data.raster
@@ -328,7 +332,12 @@ export function MapCanvas(props:Props){
    const [title,...items]=content.split('\n')
    const heading=document.createElement('strong')
    heading.textContent=title
-   box.replaceChildren(heading,items.join('\n'))
+   box.replaceChildren(heading,...items.map((text,i)=>{
+    const line=document.createElement('div')
+    line.textContent=text
+    if(i<(h.anchor?.matched??0))line.className='docSelected'
+    return line
+   }))
   }else if(h.anchor?.badge){
    const lines=content.split('\n')
    box.replaceChildren(...lines.map((line,index)=>{
