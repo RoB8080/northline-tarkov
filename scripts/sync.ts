@@ -1,14 +1,14 @@
-import {gzipSync} from 'node:zlib'
+import {gzipSync,gunzipSync} from 'node:zlib'
 import {compileBtr,type Station} from './btr.ts'
 import {compileExits} from './extracts.ts'
 import type {ExitRecord,POI} from '../ui/extracts.ts'
 import {compileLoot,type LootSource,type ContainerNames} from './loot.ts'
-import {readFileSync,writeFileSync,existsSync,mkdirSync,renameSync} from 'node:fs'
+import {unlinkSync,readFileSync,writeFileSync,existsSync,mkdirSync,renameSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {spawnSync} from 'node:child_process'
 import {model,markers,box} from '../ui/model.ts'
 import type {Anchor} from '../ui/model.ts'
-import type {World,Task,Position,Feature,Vec,NavConfig,MapEntry,Log} from '../ui/types.ts'
+import type {Goal,World,Task,Position,Feature,Vec,NavConfig,MapEntry,Log} from '../ui/types.ts'
 interface Region extends LootSource{btrStops?:Station[];normalizedName:string;id:string;scenePath:string;spawns:{sides:string[];categories:string[];position:Position}[];extracts:ExitRecord[];locks:{key:string;position:Position}[]}
 type Zone={map:string;positions?:Position[];position?:Position}
 interface Catalog{itemNames:Record<string,string>;tasks:{id:string;factionName:Task['factionName'];name:string;trader:string;minPlayerLevel:number;traderRequirements?:{requirementType:'level'|'reputation';value:number;compareMethod:string;trader:string}[];experience:number;taskRequirements:{task:string;status:string[]}[];map?:string;neededKeys?:{map:string;keys:string[]}[];objectives:{id:string;type:string;count?:number;items?:string[];questItem?:string;foundInRaid?:boolean;optional?:boolean;targetNames?:string[];requiredKeys?:(string|string[])[];zones?:Zone[];possibleLocations?:Zone[];maps?:string[]}[]}[]}
@@ -27,6 +27,16 @@ function save(p:string,data:unknown){
  for(let i=0;;i++){
   try{return renameSync(tmp,p)}
   catch(e){
+   if(i===8&&/^maps\/[a-z0-9-]+(?:\.loot)?\.(json|bin)$/.test(p)&&(e as NodeJS.ErrnoException).code==='EPERM'){
+    // A Windows file watcher may keep a non-deletable handle on a generated asset.
+    const previous=readFileSync(p)
+    try{
+     writeFileSync(p,bytes)
+     if(!readFileSync(p).equals(bytes))throw Error('Generated asset write mismatch')
+    }catch(err){writeFileSync(p,previous);throw err}
+    unlinkSync(tmp)
+    return
+   }
    if(i===8||!['EPERM','EBUSY','EACCES'].includes((e as NodeJS.ErrnoException).code||''))throw e
    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,50*(i+1))
   }
@@ -76,6 +86,14 @@ export function raster(cost:Uint8Array){
  }
  return runs
 }
+function updateNavigation(key:string,cfg:NavConfig,data:World){
+ if(data.author!=='Northline'||key!=='customs')return
+ const bid=data.features.find(f=>f.tower==='dorm3'&&f.kind==='floor')!.bid
+ cfg.portals=[[bid,179,192,180,189],[bid,174,142,174,146]]
+ cfg.landings=[]
+ cfg.stairs=[]
+ if(cfg.bridge)cfg.bridge={...cfg.bridge,feature:data.features.findIndex(f=>f.group==='Surface/bridge')}
+}
 export function compile(key:string,input:Input,world:Region,cat:Catalog,points:Anchor[],overrides:Override={}){
  const {features,viewbox,meta}=input
  for(const f of features)if(!f.level&&f.kind==='building'&&!f.group.startsWith('Buildings/'))f.group='Buildings/'+f.group
@@ -88,6 +106,7 @@ export function compile(key:string,input:Input,world:Region,cat:Catalog,points:A
  const geo=model(data)
  const frame=box(bounds).map((n,i)=>i<2?Math.floor(n)-4:Math.ceil(n)+4)
  const cfg:NavConfig={frame,scale:(frame[2]-frame[0])*(frame[3]-frame[1])>850000?.5:1,generic:true,links:[],fords:[],stairs:[],landings:[],portals:[],...overrides}
+ updateNavigation(key,cfg,data)
  const graph=network(data,geo,cfg)
  cfg.raster=raster(graph.outside.cost)
  const locks=(world.locks||[]).filter(l=>l.key&&l.position).map(l=>({...l.position,key:cat.itemNames[l.key]||'锁房'}))
@@ -120,7 +139,69 @@ export function inheritGroundFactions(records:ExitRecord[],base:ExitRecord[]){
   return matches.length===1?{...e,faction:matches[0].faction}:e
  })
 }
+function packOnly(name='reserve'){
+ if(!['reserve','customs','woods','shoreline','interchange','ground-zero','lighthouse','streets-of-tarkov'].includes(name))throw Error('Unknown standalone map')
+ const job=spawnSync(process.env.PYTHON||'python',['-B','scripts/standalone.py',name],{stdio:'inherit',windowsHide:true})
+ if(job.error||job.status)throw job.error||Error('Standalone adapter failed')
+ const input=read<Input>(`.local/${name}.geo.json`)
+ for(const key of name==='ground-zero'?[name,'ground-zero-21']:[name]){
+ const packet=read<{data:World;cfg:NavConfig;marks:Goal[]}>(`maps/${key}.json`)
+ const data=packet.data
+ Object.assign(data,{features:input.features,viewbox:input.viewbox,author:input.meta.author,
+  bounds:input.meta.bounds,rotation:input.meta.coordinateRotation,labels:input.meta.labels})
+ if(['shoreline','customs','woods','lighthouse','streets-of-tarkov'].includes(name))data.heights=[]
+ const refresh=name==='woods'||name==='customs'||name==='reserve'||name==='interchange'||name==='shoreline'||name==='lighthouse'||name==='streets-of-tarkov'
+ const geo=model({...data,relief:Uint8Array.from(gunzipSync(readFileSync('maps/'+name+'.relief.bin'))).buffer})
+ if(refresh){
+   const updated=packet as typeof packet & {pois:(POI & {y?:number;floor?:number})[]}
+   updated.pois=updated.pois.filter(p=>p.type!=='stairs')
+   for(const p of updated.pois)if(p.y!=null)p.floor=geo.elevation({x:p.x,y:p.y,z:p.z})
+   for(const f of data.features)if(f.stairId&&f.parts?.length){
+    const [x,z]=f.rings[0][0]
+    updated.pois.push({x,z,type:'stairs',name:'楼梯',floor:f.level})
+   }
+ }
+ if(['woods','lighthouse','streets-of-tarkov'].includes(name)){
+   const w=packet as typeof packet & {btr:NonNullable<ReturnType<typeof compileBtr>>}
+   w.btr=compileBtr(data,w.btr.stops.filter(s=>s.source).map(s=>({x:s.x,y:s.y!,z:s.z,name:s.source!})))!
+ }
+ const [x,z,u,v]=box(data.bounds)
+ packet.cfg.frame=[Math.floor(x)-4,Math.floor(z)-4,Math.ceil(u)+4,Math.ceil(v)+4]
+ updateNavigation(key,packet.cfg,data)
+ delete packet.cfg.raster
+ const graph=network(data,geo,packet.cfg)
+ packet.cfg.raster=raster(graph.outside.cost)
+ for(const mark of packet.marks){
+  const owner=geo.sectionAt(mark.x,mark.z,undefined,mark.y)
+  const b=owner?geo.buildings[owner.id-1]:geo.byPoint([mark.x,mark.z])
+  if(refresh||name==='customs'||name==='woods')mark.floor=geo.elevation(mark)
+  if(owner&&Math.abs(owner.y-mark.y)<3.5)mark.floor=owner.floor
+  mark.bid=b?.id??0
+  mark.place=b?.name??'室外'
+ }
+ const loot=read<{points:(Position&{bid:number;floor:number})[]}>(`maps/${key}.loot.json`)
+ for(const p of loot.points){
+  const owner=geo.sectionAt(p.x,p.z,undefined,p.y)
+  p.bid=owner?.id??geo.byPoint([p.x,p.z])?.id??0
+  if(owner&&Math.abs(owner.y-p.y)<3.5)p.floor=owner.floor
+  if(refresh)p.floor=geo.elevation(p)
+ }
+ const g=geometry(data.features)
+ data.terrain=g.userData.terrain
+ const mesh=Buffer.concat(['position','tint','info'].map(k=>Buffer.from(g.getAttribute(k).array.buffer)))
+ g.dispose()
+ const manifest=read<{maps:MapEntry[]}>('maps/manifest.json')
+ const entry=manifest.maps.find(m=>m.key===key)!
+ Object.assign(entry,{features:data.features.length,stairs:graph.stairLinks.length,nodes:graph.total,vertexCount:mesh.length/32})
+ save(`maps/${key}.bin`,key==='reserve'?mesh:gzipSync(mesh,{level:9}))
+ save(`maps/${key}.json`,packet)
+ save(`maps/${key}.loot.json`,loot)
+ save('maps/manifest.json',manifest)
+ console.log(entry)
+ }
+}
 export function main(args:string[]){
+ if(args[0]==='--pack-only')return packOnly(args[1])
  for(const p of ['.local','maps','sources','overrides'])mkdirSync(p,{recursive:true})
  const p=spawnSync(process.env.PYTHON||'python',['-B','-X','utf8','scripts/download.py',...args.map(k=>k==='ground-zero-21'?'ground-zero':k==='night-factory'?'factory':k)],{windowsHide:true,stdio:'inherit'})
  if(p.error||p.status)throw p.error||Error('Map source failed')
@@ -145,7 +226,7 @@ export function main(args:string[]){
     {...w,lootContainers:w.lootContainers.filter(within),lootLoose:w.lootLoose.filter(within)}:w
   const loot=compileLoot(bundle.data,lootSource,pve.lootContainers,cat.itemNames)
   save('maps/'+key+'.loot.json',loot)
-  save('maps/'+key+'.bin',['shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(key)?gzipSync(mesh,{level:9}):mesh);save('maps/'+key+'.json',{...bundle,lootCounts:loot.counts})
+  save('maps/'+key+'.bin',['lighthouse','customs','woods','shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(key)?gzipSync(mesh,{level:9}):mesh);save('maps/'+key+'.json',{...bundle,lootCounts:loot.counts})
   console.log(key,'loot',loot.points.length,loot.counts)
   manifest.maps=manifest.maps.filter(m=>m.key!==key).concat(entry)
   console.log(entry, 'selected',bundle.marks.filter(m=>log.active.includes(m.task)).length)

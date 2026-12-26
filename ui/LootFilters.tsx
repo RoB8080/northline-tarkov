@@ -1,3 +1,5 @@
+import {useLocale} from './Language'
+import {uiText} from './i18n'
 import {useState,useEffect,useMemo,useRef} from 'react'
 import {useMirror} from './mirror'
 import {Search} from 'lucide-react'
@@ -26,11 +28,13 @@ export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status)
  },[key,enabled,pack])
  const active=tasks.filter(t=>get(t.id)==='active').map(t=>t.id).join(',')
  const required=useMemo(()=>needs(tasks,get,log.objectives),[tasks,active,log.objectives])
- const catalog=useMemo(()=>looseCatalog(pack?.points||[]),[pack])
+ const language=useLocale()
+ const points=useMemo(()=>language==='en'?pack?.points.map(p=>({...p,name:uiText(p.name),items:p.items.map(i=>({...i,name:uiText(i.name)}))})):pack?.points,[pack,language])
+ const catalog=useMemo(()=>looseCatalog(points||[]),[points])
  // Typing into a closed layer only updates suggestions, not the render cache.
  const {enabled:groups,highlight,pins}=filter
  const query=groups.includes('loose')?filter.query:''
- const matches=useMemo(()=>filterLoot(pack?.points||[],{enabled:groups,highlight,pins,query},required),[pack,groups,highlight,pins,query,required])
+ const matches=useMemo(()=>filterLoot(points||[],{enabled:groups,highlight,pins,query},required),[points,groups,highlight,pins,query,required])
  return {catalog,searching,search,filter,set,ready:!!pack,error,required,matches}
 }
 
@@ -48,18 +52,18 @@ export function LootFilters({control,counts}:{control:ReturnType<typeof useLoot>
  }
  return <>
   <div className="layerGroup lootFilter" data-loot-ready={ready}>
-   <h3>物资容器 <small>{enabled.filter(k=>k!=='loose').length} / {categories.length-1}</small></h3>
+   <h3>{uiText("物资容器")} <small>{enabled.filter(k=>k!=='loose').length} / {categories.length-1}</small></h3>
    <div className="lootOptions">{categories.filter(k=>k!=='loose').map(k=>{
     return <Button key={k} id={'loot-'+k} aria-pressed={enabled.includes(k)} onClick={()=>flip(k)}>
-     <LegendIcon name={k}/>{groups[k]}<small>{counts[k]}</small></Button>
+     <LegendIcon name={k}/>{uiText(groups[k])}<small>{counts[k]}</small></Button>
    })}</div>
   </div>
   <div className="layerGroup lootFilter">
-   <h3>散落物资 <small id="loot-status">{(loose||pins.length)&&ready?matches.filter(p=>p.group==='loose').length+' 个位置':loose||pins.length?'加载中':'已关闭'}</small></h3>
-   <div className="loose"><Button id="loot-loose" aria-pressed={loose} onClick={()=>flip('loose')}><LegendIcon name="loose"/>散落物资 <small>{counts.loose}</small></Button>
-    <Button id="loot-needs" aria-pressed={highlight} onClick={()=>set({...filter,enabled:on,highlight:!highlight})}><LegendIcon name="needs"/>任务需求 {highlight?matches.filter(p=>p.needed).length:''}</Button></div>
+   <h3>{uiText("散落物资")} <small id="loot-status">{uiText((loose||pins.length)&&ready?matches.filter(p=>p.group==='loose').length+' 个位置':loose||pins.length?'加载中':'已关闭')}</small></h3>
+   <div className="loose"><Button id="loot-loose" aria-pressed={loose} onClick={()=>flip('loose')}><LegendIcon name="loose"/>{uiText("散落物资")} <small>{counts.loose}</small></Button>
+    <Button id="loot-needs" aria-pressed={highlight} onClick={()=>set({...filter,enabled:on,highlight:!highlight})}><LegendIcon name="needs"/>{uiText("任务需求")} {highlight?matches.filter(p=>p.needed).length:''}</Button></div>
    <ItemPicker control={control}/>
-   {(error||enabled.length>0&&!ready)&&<div className="lootHint">{error?'加载失败，请重新打开':'读取中…'}</div>}
+   {(error||enabled.length>0&&!ready)&&<div className="lootHint">{uiText(error?'加载失败，请重新打开':'读取中…')}</div>}
   </div>
  </>
 }
@@ -95,10 +99,10 @@ function ItemPicker({control}:{control:ReturnType<typeof useLoot>}){
  return <>
   <div className="itemPicker" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))search(false)}}>
    <div className="search"><Search/>
-    <input id="loot-search" ref={input} role="combobox" autoComplete="off" aria-label="搜索本图散落物品"
+    <input id="loot-search" ref={input} role="combobox" autoComplete="off" aria-label={uiText("搜索本图散落物品")}
      aria-expanded={searching} aria-controls="loose-results" aria-autocomplete="list"
      aria-activedescendant={searching&&current>=0?rowId(current):undefined}
-     placeholder="搜索并钉选本图散落物品" value={query} onFocus={open} onClick={open}
+     placeholder={uiText("搜索并钉选本图散落物品")} value={query} onFocus={open} onClick={open}
      onChange={e=>change(e.target.value)} onKeyDown={e=>{
       if(e.nativeEvent.isComposing)return
       if(e.key==='Escape'){search(false);return}
@@ -112,24 +116,24 @@ function ItemPicker({control}:{control:ReturnType<typeof useLoot>}){
        choose(results[current].itemId)
       }
      }}/>
-    {query&&<Button aria-label="清空搜索" onClick={()=>{input.current?.focus();change('')}}>清空</Button>}
+    {query&&<Button aria-label={uiText("清空搜索")} onClick={()=>{input.current?.focus();change('')}}>{uiText("清空")}</Button>}
    </div>
-   {searching&&<div id="loose-results" ref={list} className={up?'above':''} role="listbox" aria-label="候选刷新物品">
-    {!results.length&&<div className="emptyItem">{error?'加载失败，请重新打开':!ready?'读取中…':query?'无匹配物品':'无可钉选物品'}</div>}
+   {searching&&<div id="loose-results" ref={list} className={up?'above':''} role="listbox" aria-label={uiText("候选刷新物品")}>
+    {!results.length&&<div className="emptyItem">{uiText(error?'加载失败，请重新打开':!ready?'读取中…':query?'无匹配物品':'无可钉选物品')}</div>}
     {results.map(({itemId,name,count},i)=>
-     <div key={itemId} id={rowId(i)} role="option" aria-selected={i===current} title={name}
+     <div key={itemId} id={rowId(i)} role="option" aria-selected={i===current} title={uiText(name)}
       onMouseDown={e=>e.preventDefault()} onClick={()=>choose(itemId)}>
-      <span>{name}</span>{required.has(itemId)&&<em>{required.get(itemId)?'任务 FIR':'任务'}</em>}<small>{count} 处</small>
+      <span>{uiText(name)}</span>{required.has(itemId)&&<em>{uiText(required.get(itemId)?'任务 FIR':'任务')}</em>}<small>{count} {uiText("处")}</small>
      </div>)}
    </div>}
   </div>
   {pins.length>0&&<div className="itemPins">
    {pins.map(id=>{
     const item=catalog.get(id)
-    return item&&<div className="itemPin" key={id}><LegendIcon name="pinned"/><span title={item.name}>{item.name}</span>
-     <b>({item.count})</b><Button aria-label={'取消钉选'+item.name} onClick={()=>set(last=>({...last,pins:last.pins.filter(k=>k!==id)}))}>×</Button></div>
+    return item&&<div className="itemPin" key={id}><LegendIcon name="pinned"/><span title={uiText(item.name)}>{uiText(item.name)}</span>
+     <b>({item.count})</b><Button aria-label={uiText('取消钉选'+item.name)} onClick={()=>set(last=>({...last,pins:last.pins.filter(k=>k!==id)}))}>×</Button></div>
    })}
-   <Button className="clearPins" onClick={()=>set(last=>({...last,pins:[]}))}>清空钉选</Button>
+   <Button className="clearPins" onClick={()=>set(last=>({...last,pins:[]}))}>{uiText("清空钉选")}</Button>
   </div>}
  </>
 }

@@ -1,3 +1,5 @@
+import {localLevel} from './sections.ts'
+import {reliefFor} from './relief.ts'
 import type {World,Vec,Position} from './types.ts'
 // Gameplay coordinates stay in metres. Flip X only at the Three scene boundary.
 export const deck = (f:number) => f < 0 ? -3.55 : (f-1)*3.55
@@ -33,7 +35,7 @@ export function model(data:World) {
   data.features.filter(f=>f.group.startsWith('Buildings/')).forEach((f,i)=>{
     if(f.tower){
       hosts.set(f.tower,buildings[i])
-      buildings[i].name=f.tower==='mall'?'ULTRA':'发电站'
+      buildings[i].name=data.author==='Northline'&&f.kind==='extent'?f.group.slice('Buildings/'.length):f.tower==='mall'?'ULTRA':'发电站'
     }
   })
   // A survey sheet can span several legacy building IDs. Keep their independent masks.
@@ -46,7 +48,8 @@ export function model(data:World) {
   }
   for (const f of data.features) {
     if(!f.level)continue
-    const host=f.tower&&hosts.get(f.tower)
+    const host=f.tower?hosts.get(f.tower):undefined
+    if(f.kind==='cover'){f.bid=host?.id??0;continue}
     if(host){
       f.bid=host.id
       if(f.kind==='floor')host.levels.add(f.level)
@@ -63,14 +66,14 @@ export function model(data:World) {
     f.bid=parent?.id||0
     if(f.kind==='floor'||f.kind==='locked')parent?.levels.add(f.level)
   }
-  // Customs retains the indexed legacy graph for its surveyed portals and routes.
+  // A surveyed building keeps its own vertical datum.
   // Two treatment buildings share one upstream footprint, but have different decks.
   const decks=new Map<string,Map<number,number>>()
   const sites=new Map<number,Map<string,Vec>>()
-  const surveyedMap=['shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(data.key)
+  const surveyedMap=['customs','woods','lighthouse','shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(data.key)
   const survey=new Map<string,{bounds:Vec;layers:Map<number,number>}>()
   if(data.key==='customs'||surveyedMap){
-    for(const f of data.features)if(f.tower&&f.baseY!=null){
+    for(const f of data.features)if(f.tower&&f.baseY!=null&&f.kind!=='cover'){
       if(!decks.has(f.tower))decks.set(f.tower,new Map())
       decks.get(f.tower)!.set(f.level,f.baseY)
       if(!sites.has(f.bid))sites.set(f.bid,new Map())
@@ -99,7 +102,7 @@ export function model(data:World) {
     if(list)for(const [key,bounds] of list)if(list.size===1||inBox([x,z],bounds))return decks.get(key)?.get(floor)
   }
   const heights=new Map<number,Map<number,number>>()
-  for(const f of data.features)if(f.baseY!=null&&f.bid){
+  for(const f of data.features)if(f.baseY!=null&&f.bid&&f.kind!=='cover'){
     if(!heights.has(f.bid))heights.set(f.bid,new Map())
     heights.get(f.bid)!.set(f.level,f.baseY)
   }
@@ -110,7 +113,62 @@ export function model(data:World) {
   function localSite(x:number,z:number){
     for(const [key,site] of survey)if(inBox([x,z],site.bounds,.25))return key
   }
-  const height=(floor:number,x:number,z:number)=>{
+  const terrain=reliefFor(data.relief)
+  const specs=terrain?.m.building_sections?.buildings
+  const sections=specs?.flatMap((b,i)=>b.levels.map(l=>({id:i+1,l,areas:(l.footprint as Vec[][][]).map(poly=>({poly,bounds:box(poly[0])}))})))
+  function sectionAt(x:number,z:number,floor?:number,near?:number){
+    const pt=[x,z]
+    let result:{id:number;floor:number;y:number}|undefined,best=Infinity
+    for(const s of sections??[]){
+      if(floor!=null&&s.l.ordinal!==floor)continue
+      if(!s.areas.some(({bounds,poly})=>inBox(pt,bounds)&&contains(pt,poly[0])&&!poly.slice(1).some(r=>contains(pt,r))))continue
+      const l=localLevel(s.l,{x,z})
+      const delta=near==null?0:Math.abs(l.floor_y-near)+(near<l.floor_y-.25||near>l.ceiling_y+.25?100:0)
+      if(delta<best){result={id:s.id,floor:l.ordinal,y:l.floor_y};best=delta}
+    }
+    return result
+  }
+  const district=terrain?.city?data.features.filter(f=>f.kind==='floor'&&f.tower==='gz'&&f.level===1&&f.altitude!==22.8)
+   .map(f=>({f,bounds:box(f.rings[0])})):[]
+  const height=(floor:number,x:number,z:number,sourceY?:number)=>{
+    if(terrain){
+      const pinned=terrain.anchor(x,z,sourceY)
+      if(pinned!=null)return pinned
+      if(sections){
+       const local=sectionAt(x,z,floor,sourceY)
+       const street=terrain.m.street?terrain.support(x,z,sourceY,floor):undefined
+       if(street!=null&&(floor===1||floor<0)&&(!local||Math.abs(local.y-street)<.55||specs?.[local.id-1].building_id==='gz_underground'))return street
+       if(local)return local.y
+       if(terrain.m.draw_terrain===false)return street??sourceY??(floor<0?14:22.8)
+      }
+      const site=localSite(x,z),slab=site?decks.get(site)?.get(floor):undefined
+      if(terrain.m.draw_terrain===false){
+       const support=terrain.support(x,z,sourceY,floor)
+       if(sourceY!=null&&support!=null&&Math.abs(sourceY-support)<Math.abs(sourceY-(slab??Infinity)))return support
+       return slab??support??sourceY??deck(floor)
+      }
+      if(floor<0&&terrain.m.subsurface&&sourceY==null){
+       let closest:number|undefined
+       for(const [,height,polygons] of terrain.m.subsurface.layers){
+        if(height>0||!polygons.some(poly=>poly.reduce((inside,line)=>inside!==contains([x,z],line),false)))continue
+        if(closest==null||height>closest)closest=height
+       }
+       if(closest!=null)return closest
+      }
+      if(floor<0)return slab??sourceY??(terrain.city?14.1:-12)
+      if(terrain.city&&floor===1)for(const {f,bounds} of district){
+       if(inBox([x,z],bounds)&&f.rings.reduce((inside,r)=>inside!==contains([x,z],r),false))return f.altitude!
+      }
+      if(sourceY!=null&&terrain.city&&floor===1){
+       const support=terrain.support(x,z,sourceY)
+       if(support!=null&&Math.abs(support-sourceY)<3)return support
+      }
+      const id=byPoint([x,z])?.id??0
+      const surface=terrain.surface(x,z)
+      if(terrain.city)return (floor===1&&surface!=null&&surface>17?surface:slab)??sourceY??22.8
+      if((data.key==="customs"||data.key==="woods")&&slab==null&&sourceY!=null&&surface!=null&&sourceY>surface+2)return sourceY
+      return slab??heights.get(id)?.get(floor)??surface??sourceY??terrain.m.minY
+    }
     if(surveyedMap){
       const key=localSite(x,z)
       if(key)return decks.get(key)?.get(floor)??deck(floor)
@@ -120,6 +178,10 @@ export function model(data:World) {
     return siteDeck(id,floor,x,z)??heights.get(id)?.get(floor)??deck(floor)
   }
   const elevation=({x,y,z}:Position)=>{
+    if(sections){
+      const level=sectionAt(x,z,undefined,y)
+      if(level&&Math.abs(level.y-y)<3.5)return level.floor
+    }
     const key=localSite(x,z)
     if(key){
       const layers=survey.get(key)!.layers
@@ -129,6 +191,10 @@ export function model(data:World) {
       return selected
     }
     const b=byPoint([x,z])
+    if(terrain?.m.draw_terrain===false){
+      const below=terrain.support(x,z,y,-1),above=terrain.support(x,z,y,1)
+      if(below!=null&&below<0&&Math.abs(y-below)<2.5&&Math.abs(y-below)<Math.abs(y-(above??Infinity)))return -1
+    }
     const ext=data.heights.filter(e=>y>=e.lo&&y<e.hi&&inBox([x,z],box([e.a,e.b])))
     // Resolve overlapping dormitory height intervals using the individual footprint.
     const match=ext.filter(e=>data.key==='interchange'||data.key==='reserve'||!b||b.levels.has(e.floor)||e.floor===4||e.floor===-1)
@@ -137,7 +203,7 @@ export function model(data:World) {
     if((!data.key||data.key==='customs')&&b?.levels.has(2)&&y>=3.1)return 2
     return 1
   }
-  return {buildings,byPoint,elevation,height}
+  return {buildings,byPoint,elevation,height,sectionAt}
 }
 
 export const dampAngle=(a:number,b:number,k:number)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k

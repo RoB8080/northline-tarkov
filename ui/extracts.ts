@@ -28,7 +28,7 @@ export function activeExits(poi:ExitPOI,on:string[]){
  if(!entries.length)return
  const badge:Badge=entries.length===2?'dual':entries[0].faction||'unknown'
  const anchor=entries.length===1?entries[0].position:poi
- return {type:'extract',floor:poi.floor,x:anchor.x,z:anchor.z,label:'',badge,title:entries.map(describeExit).join('\n')}
+ return {type:'extract',floor:poi.floor,x:anchor.x,y:anchor.y,z:anchor.z,label:'',badge,title:entries.map(describeExit).join('\n')}
 }
 export function mapLabels(pois:POI[],on:string[]){
  const result:{x:number;z:number;floor?:number;type:string;label:string;title:string;badge?:Badge}[]=[]

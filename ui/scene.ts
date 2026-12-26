@@ -1,4 +1,8 @@
-import {terrainPasses,storeyBatches,clusterIndex} from './terrain-passes.ts'
+import {pixelRatio} from './performance.ts'
+import {cutRegion} from './sections.ts'
+import {bunkerMesh} from './reserve-detail.ts'
+import {terrainMesh,reliefFor,drapeShells} from './relief.ts'
+import {capBasementWalls,terrainPasses,storeyBatches,clusterIndex} from './terrain-passes.ts'
 import {Line2} from 'three/addons/lines/Line2.js'
 import {LineGeometry} from 'three/addons/lines/LineGeometry.js'
 import {LineMaterial} from 'three/addons/lines/LineMaterial.js'
@@ -8,7 +12,8 @@ import * as T from 'three'
 import {ribbonLayer,type Frame} from './ribbon.ts'
 import {beacon,deck,box,model} from './model.ts'
 import type {Goal,World} from './types.ts'
-export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:ArrayBuffer,invalidate:()=>void=()=>{}) {
+import {sitesOf,localLevel} from './sections.ts'
+export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:ArrayBuffer,invalidate:()=>void=()=>{},mini=false) {
   const surfaceY=model(data).height
   const renderer=new T.WebGLRenderer({canvas,stencil:true,antialias:true,powerPreference:'low-power',alpha:true})
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,2,6000)
@@ -18,56 +23,104 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   }))
   patrol.renderOrder=3;patrol.frustumCulled=false;patrol.visible=false;scene.add(patrol)
   let loop:Layer['route']|undefined
-  const pathOverlay=ribbonLayer(scene)
+  const pathOverlay=ribbonLayer(scene,surfaceY)
   const mask=document.createElement('canvas');mask.width=mask.height=256
   const maskTexture=new T.CanvasTexture(mask)
   maskTexture.flipY=false
-  let masked=0
+  const heights=new Float32Array(256*256*2)
+  const cutY=new T.DataTexture(heights,256,256,T.RGFormat,T.FloatType)
+  cutY.needsUpdate=true
+  let masked=''
+  const relief=reliefFor(data.relief)
+  const sites=sitesOf(data,relief?.m.building_sections,relief?.m.subsurface)
+  const limits=new Float32Array(Math.max(1,...sites.map(b=>b.id),data.features.filter(f=>f.group.startsWith('Buildings/')).length)+1).fill(99)
+  const ceilings=new T.DataTexture(limits,limits.length,1,T.RedFormat,T.FloatType)
+  ceilings.needsUpdate=true
+  let limitKey=''
   const footprints=data.features.filter(f=>f.group.startsWith('Buildings/'))
-  const uniforms={footprint:{value:maskTexture},rect:{value:new T.Vector4()},cut:{value:new T.Vector4()},actor:{value:new T.Vector2()}}
+  const uniforms={cutY:{value:cutY},localClip:{value:new T.Vector2(0,0)},ceilings:{value:ceilings},footprint:{value:maskTexture},rect:{value:new T.Vector4()},cut:{value:new T.Vector4()},actor:{value:new T.Vector2()}}
   const geo=new T.BufferGeometry()
+
+  if(relief)binary=binary.slice(0)
   const n=binary.byteLength/32
   for(const [name,start,width] of [['position',0,3],['tint',3,3],['info',6,2]] as const)
     geo.setAttribute(name,new T.BufferAttribute(new Float32Array(binary,start*n*4,n*width),width))
   const ground=data.terrain?.groundVertices??0
+  const landscape=relief&&terrainMesh(relief,geo,ground,uniforms,sites)
+  const bunker=relief?.m.subsurface&&bunkerMesh(relief.m.subsurface)
+  const lowerStreet=landscape?.getObjectByName('street-B1')
+  if(lowerStreet)scene.add(lowerStreet)
+  if(bunker)scene.add(bunker)
+  if(landscape&&relief){
+    scene.add(landscape)
+    if(relief.rockData){
+      const sun=new T.DirectionalLight(0xfff6e9,2.45)
+      sun.position.set(-.48,.78,-.4)
+      scene.add(new T.AmbientLight(0xe1ebff,1.65),sun)
+    }
+    const positions=geo.getAttribute('position'),tags=geo.getAttribute('info')
+    // Draping is limited to inherited non-surveyed terrain decals and shells.
+    const surveyed=new Set(data.features.filter(a=>a.tower&&a.level===1&&a.baseY!=null).map(a=>a.bid))
+    const bases=new Map<number,number>()
+    data.features.filter(f=>f.group.startsWith('Buildings/')).forEach((a,i)=>{
+     const ring=a.rings[0],mid=ring.reduce(([x,z],[u,v])=>[x+u/ring.length,z+v/ring.length],[0,0])
+     const y=relief.surface(mid[0],mid[1])
+     if(y!=null)bases.set(i+1,y)
+    })
+    const end=data.terrain?.legacyEnd??ground
+    drapeShells(positions,tags,ground,end,relief,surveyed,bases)
+  }
   const coverage=new Uint8Array(n).fill(255)
   // Precompute the distance from a shaft's top to the cutaway wall cap.
-  for(const [start,end] of data.terrain?.flightRanges??[])coverage.fill(216,start,end)
+  // Solid stairs are rendered once in the opaque pass.
   const trim=new Float32Array(n),positions=geo.getAttribute('position')
-  for(const [start,edge,end,lower,upper] of data.terrain?.stairBodies??[]){
-    coverage.fill(208,start,edge)
+  for(const [start,,end,lower,upper] of data.terrain?.stairBodies??[]){
+
     if(upper===lower)continue
     for(let i=start;i<end;i++)if(positions.getY(i)>deck(lower)+.05)trim[i]=deck(upper)-deck(lower)-.95
   }
   for(const [start,end,base,amount] of data.terrain?.cuts??[]){
     for(let i=start;i<end;i++)trim[i]=positions.getY(i)>base+.05?amount:0
   }
+  if(relief?.m.street&&!relief.m.building_sections)capBasementWalls(positions,geo.getAttribute('info'),data.terrain?.wallRanges??[],data.terrain?.cuts??[],relief.support,trim)
   geo.setAttribute('trimHeight',new T.BufferAttribute(trim,1))
   for(const [start,end] of data.terrain?.landmarkRanges??[])coverage.fill(195,start,end)
   for(const [start,end] of data.terrain?.hazards??[])coverage.fill(128,start,end)
   geo.setAttribute('coverage',new T.BufferAttribute(coverage,1,true))
-  const surface=(depth:boolean)=>new T.ShaderMaterial({
+  const surface=(depth:boolean,solid=false,wall=false)=>new T.ShaderMaterial({
+    defines:solid?{SOLID_STAIR:1}:wall?{OPAQUE_WALL:1}:{},
     depthWrite:depth,depthTest:depth,
-    side:T.DoubleSide,uniforms,transparent:true,forceSinglePass:true,
-    vertexShader:`attribute float coverage;varying float opacity;attribute vec3 tint;attribute vec2 info;varying vec3 col;varying vec4 p;
+    side:T.DoubleSide,uniforms,transparent:depth&&!solid&&!wall,forceSinglePass:true,
+    vertexShader:`uniform highp sampler2D ceilings;varying float limitY;varying vec3 surfacePoint;attribute float coverage;varying float opacity;attribute vec3 tint;attribute vec2 info;varying vec3 col;varying vec4 p;
     attribute float trimHeight;uniform vec4 cut;uniform vec2 actor;
     void main(){
       opacity=coverage;col=tint;p=vec4(position.xz,info);
+      limitY=cut.x==3.?texelFetch(ceilings,ivec2(int(info.y+.5),0),0).r:99.;
       vec3 pos=position;
       if(trimHeight>0.){
-        float upper=info.x<0.?1.:floor(info.x)+1.;
+        float upper=info.x<0.&&info.x>=-1.?1.:floor(info.x)+1.;
         bool sliced=cut.x<.5||(cut.x>1.5&&cut.z>0.&&abs(info.y-cut.z)<.1)
           ||(cut.x>.5&&cut.x<1.5&&distance(pos.xz,actor)<cut.w);
-        if(sliced&&upper>cut.y)pos.y-=trimHeight;
+        if((sliced&&cut.x<3.&&upper>cut.y)||(cut.x==3.&&abs(info.x-limitY)<.1))pos.y-=trimHeight;
       }
+      surfacePoint=pos;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
       if(trimHeight>0.)gl_Position.z-=.000001*gl_Position.w;
     }`,
-    fragmentShader:`varying float opacity;uniform vec4 cut;uniform vec2 actor;uniform sampler2D footprint;uniform vec4 rect;varying vec3 col;varying vec4 p;
+    fragmentShader:`uniform vec2 localClip;varying float limitY;varying vec3 surfacePoint;varying float opacity;uniform vec4 cut;uniform vec2 actor;uniform sampler2D footprint;uniform vec4 rect;varying vec3 col;varying vec4 p;
     void main(){
       float dist=distance(p.xy,actor);
       // Interpolated floor IDs can differ from an integer by a few ulps.
       float level=floor(p.z*2.+.5)*.5;
+      if(cut.x==3.&&level>limitY+.01)discard;
+      // Adjacent roofs can overhang an independently surveyed annex.
+      // Trim only their overlap above the selected deck, preserving the rest of the host.
+      if(localClip.x>0. && p.w>.5 && abs(p.w-localClip.x)>.1 && surfacePoint.y>localClip.y){
+        vec3 ray=surfacePoint-cameraPosition;
+        vec2 deckXZ=surfacePoint.xz+ray.xz*((localClip.y-1.15-surfacePoint.y)/min(-.001,ray.y));
+        vec2 uv=(vec2(-deckXZ.x,deckXZ.y)-rect.xy)/rect.zw;
+        if(all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.)))&&texture2D(footprint,uv).a>.5)discard;
+      }
       bool upper=level>cut.y;
       if(upper && (cut.x<0.5 || (cut.x>1.5 && cut.z>0. && abs(p.w-cut.z)<.1)))discard;
       if(cut.x>1.5 && cut.y<0. && cut.z>0. && upper && p.w<.5){
@@ -80,16 +133,32 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
         alpha*=smoothstep(cut.w,cut.w+3.,dist);
         if(alpha<=0.)discard;
       }
-      if(level>1.)alpha*=.87;
+      if(level>1.&&fract(level)==0.)alpha*=.87;
       vec3 c=col;
-      if(cut.z>0. && abs(p.w-cut.z)<.1 && !upper)c+=vec3(.024,.075,.081);
+      if(cut.x<3. && cut.z>0. && abs(p.w-cut.z)<.1 && !upper)c+=vec3(.024,.075,.081);
+      #ifdef SOLID_STAIR
+        vec3 normal=normalize(cross(dFdx(surfacePoint),dFdy(surfacePoint)));
+        float slope=abs(normal.y);
+        float light=max(dot(normal,normalize(vec3(-.42,.82,-.39))),0.);
+        vec3 stone=level<0.?vec3(.123,.108,.088):level==1.?vec3(.186,.170,.137):vec3(.257,.250,.202);
+        // Linear lighting and a narrow, distance-filtered tread edge on inclines only.
+        float rise=surfacePoint.y/.17;
+        float aa=max(.001,fwidth(rise));
+        float edge=1.-smoothstep(.025,.025+aa,abs(fract(rise+.5)-.5));
+        c=stone*(.78+.40*light);
+        if(slope>.25&&slope<.999)c+=vec3(.034,.032,.028)*edge*(1.-smoothstep(.18,.5,aa));
+        alpha=1.;
+      #endif
+      #ifdef OPAQUE_WALL
+        alpha=1.;
+      #endif
       gl_FragColor=vec4(c,alpha);
       #include <colorspace_fragment>
     }`
   })
   const info=geo.getAttribute('info').array as Float32Array
   const wallRanges=data.terrain?.wallRanges
-  const groups:{level:number;body:T.Mesh;depth?:T.Mesh;cluster?:ReturnType<typeof clusterIndex>}[]=[]
+  const groups:{level:number;body:T.Mesh;cluster?:ReturnType<typeof clusterIndex>}[]=[]
   const frustum=new T.Frustum(),clipMatrix=new T.Matrix4()
   function partGeometry(){
     const part=new T.BufferGeometry()
@@ -104,32 +173,54 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     return obj
   }
   for(const pass of terrainPasses(info,ground)){
+    if(landscape&&!pass.depth)continue
     if(wallRanges&&pass.depth)continue
     const part=partGeometry()
     part.setDrawRange(pass.start,pass.count)
     addTerrain(part,surface(pass.depth),pass.order)
   }
   if(wallRanges){
-    let ref=0
-    for(const {indices,order,level,wall} of storeyBatches(info,ground,wallRanges)){
+    const details=new Int32Array(n)
+    for(const [start,end] of data.terrain?.landmarkRanges??[])details.fill(start+1,start,end)
+    for(const {indices,order,level,wall,solid} of storeyBatches(info,ground,wallRanges,data.terrain?.solidStairs)){
       const part=partGeometry()
-      const cluster=indices.length>=4096?clusterIndex(indices,positions.array as Float32Array):undefined
+      const cluster=indices.length>=384?clusterIndex(indices,positions.array as Float32Array,{trim,details}):undefined
       part.setIndex(new T.BufferAttribute(cluster?.indices??indices,1).setUsage(T.DynamicDrawUsage))
-      const paint=surface(true)
-      const body=addTerrain(part,paint,order)
-      if(!wall){groups.push({level,body,cluster});continue}
-      // Both passes share geometry, trim, cutaway discard and depth transform.
-      // The per-storey stencil also resolves coplanar faces at exactly equal depth.
-      const pre=surface(true)
-      pre.colorWrite=false
-      pre.depthWrite=true
-      const depth=addTerrain(part,pre,order-.01)
-      paint.depthFunc=T.LessEqualDepth
-      paint.stencilRef=++ref
-      paint.stencilFunc=T.NotEqualStencilFunc
-      paint.stencilZPass=T.ReplaceStencilOp
-      groups.push({level,body,depth,cluster})
+      const paint=surface(true,solid,wall)
+      // Street coverage is independent of the former wall blending pass.
+      if(wall&&level<0&&relief?.m.street){
+        paint.stencilWrite=true
+        paint.stencilFunc=T.EqualStencilFunc
+        paint.stencilFuncMask=0x80
+        paint.stencilRef=0
+        paint.stencilWriteMask=0
+      }
+      groups.push({level,body:addTerrain(part,paint,order),cluster})
     }
+  }
+  const outdoors:{geometry:T.BufferGeometry;cluster:ReturnType<typeof clusterIndex>}[]=[]
+  for(const root of [landscape,lowerStreet,bunker])root?.traverse(obj=>{
+    if(!(obj instanceof T.Mesh))return
+    const geometry:T.BufferGeometry=obj.geometry
+    const pos=geometry.getAttribute('position')
+    const old=geometry.getIndex()
+    const count=old?.count??pos.count
+    if(count<384)return
+    const src=old?Uint32Array.from(old.array):Uint32Array.from({length:count},(_,i)=>i)
+    const cluster=clusterIndex(src,pos.array as Float32Array,{parts:geometry.userData.parts,faces:true})
+    geometry.userData.sourceFaces=cluster.faces
+    geometry.setIndex(new T.BufferAttribute(cluster.indices,1).setUsage(T.DynamicDrawUsage))
+    outdoors.push({geometry,cluster})
+  })
+  const previousClip=new T.Matrix4()
+  let previousHeight=-1
+  function cull(geometry:T.BufferGeometry,cluster:ReturnType<typeof clusterIndex>){
+    const count=cluster.update(frustum.planes,{eye:camera.position,pixels:size.y*camera.projectionMatrix.elements[5]})
+    if(count===null)return
+    const index=geometry.getIndex()!
+    index.clearUpdateRanges()
+    if(count){index.addUpdateRange(0,count);index.needsUpdate=true}
+    geometry.setDrawRange(0,count)
   }
   const sheets=new Map<number,T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>>()
   let disposed=false
@@ -150,7 +241,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     }
   }
   const grid=new T.GridHelper(2400,120,0x453f33,0x262621)
-  grid.position.y=-4.4
+  grid.position.y=relief?Math.min(-24,relief.m.minY-10):-4.4
   scene.add(grid)
   const group=new T.Group()
   group.renderOrder=8;scene.add(group)
@@ -230,7 +321,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h)return
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
+    renderer.setPixelRatio(pixelRatio(devicePixelRatio,mini))
     renderer.setSize(w,h,false);size.set(w,h)
   }
   const observer=new ResizeObserver(resize);observer.observe(canvas);resize()
@@ -239,6 +330,15 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     vec.set(-x,y,z).project(camera)
     if(vec.z>1||vec.z< -1)return [-1e5,-1e5]
     return [(vec.x+1)*size.x*.5,(1-vec.y)*size.y*.5]
+  }
+  const qa={
+    clippedAt(p:T.Vector3,rock:boolean){
+      const rect=uniforms.rect.value
+      const u=Math.floor((-p.x-rect.x)*256/rect.z),v=Math.floor((p.z-rect.y)*256/rect.w)
+      return uniforms.cut.value.z>0&&uniforms.cut.value.y<0&&u>=0&&u<256&&v>=0&&v<256&&p.y>heights[(v*256+u)*2+Number(rock)]
+    },
+    camera,geo,data,landscape,bunker,lowerStreet,footprints,groups,frame:null as Frame|null,
+    capture:()=>renderer.render(scene,camera),onFrame:()=>{},restore:()=>{}
   }
   function draw(s:Frame,t:number,loot:Match[],btr?:Layer){
     patrol.visible=!!btr&&!(s.mode==='A'&&s.floor<1)
@@ -255,46 +355,69 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     }
     if(btr)patrol.material.dashScale=12/Math.max(1,s.view.range/size.y*10)
     const {player:pose,view:v,mode,floor,bid,radius}=s
+    const underground=mode==='D'?[...s.cuts?.values()??[]].some(v=>v<0):floor<0
+    if(bunker)bunker.visible=underground
+    if(lowerStreet)lowerStreet.visible=underground
+    if(landscape)landscape.visible=!(mode==='A'&&floor<1)
     group.visible=!!pose
     const p=pose||{x:10000,z:10000,yaw:0,h:0}
     const aspect=size.x/size.y,H=v.range/2, tilt=v.pitch*Math.PI/180
     const range=H/Math.tan(camera.fov*Math.PI/360),offset=range*Math.cos(tilt)
-    const targetY=!s.override&&pose?pose.h:surfaceY(floor,v.x,v.z)
+    const chosen=mode==='D'?sites.find(b=>b.id===bid)?.levels.find(l=>l.ordinal===floor&&l.sheet):undefined
+    const targetY=!s.override&&pose?pose.h:chosen?localLevel(chosen,v).floor_y:surfaceY(floor,v.x,v.z)
     camera.near=Math.max(2,range*.1)
     camera.far=range+3200
     camera.position.set(-v.x+Math.sin(v.yaw)*offset,targetY+range*Math.sin(tilt),v.z-Math.cos(v.yaw)*offset)
     camera.lookAt(-v.x,targetY,v.z)
     camera.aspect=aspect
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
-    if(floor<0 && mode==='C' && bid && masked!==bid){
-      const ring=footprints[bid-1].rings[0],bounds=box(ring)
-      const [x,z,right,bottom]=bounds,ctx=mask.getContext('2d')!
+    const nextKey=Array.from(s.cuts??[]).join('|')
+    if(nextKey!==limitKey){
+      limitKey=nextKey;limits.fill(99)
+      for(const [id,l] of s.cuts??[])limits[id]=l
+      ceilings.needsUpdate=true
+    }
+    const below=mode==='D'?sites.filter(b=>limits[b.id]<(b.cut?.below??0)):[]
+    const local=!below.length&&chosen&&floor>0&&s.cuts?.size===1?chosen:undefined
+    uniforms.localClip.value.set(local?bid:0,local?local.floor_y+1.15:0)
+    const maskId=local?'L'+bid+'/'+floor:below.length?'D'+below.map(b=>b.id+'-'+limits[b.id]).join(','):mode==='C'&&floor<0&&footprints[bid-1]?'C'+bid:''
+    if(maskId&&masked!==maskId){
+      const regions=below.map(b=>cutRegion(b,limits[b.id])!)
+      const polygons=local?local.footprint as number[][][][]:below.length?regions.flatMap(r=>r.polygons):[[footprints[bid-1].rings[0]]]
+      const [x,z,right,bottom]=box(polygons.flat(2)),ctx=mask.getContext('2d')!
       uniforms.rect.value.set(x,z,right-x,bottom-z)
-      ctx.clearRect(0,0,256,256);ctx.beginPath()
-      for(const p of ring)ctx.lineTo((p[0]-x)*256/(right-x),(p[1]-z)*256/(bottom-z))
-      ctx.closePath();ctx.fill();maskTexture.needsUpdate=true;masked=bid
+      ctx.clearRect(0,0,256,256)
+      const raster=(paths:number[][][][])=>{for(const poly of paths){
+        ctx.beginPath()
+        for(const ring of poly){
+          ring.forEach((p,i)=>ctx[i?'lineTo':'moveTo']((p[0]-x)*256/(right-x),(p[1]-z)*256/(bottom-z)))
+          ctx.closePath()
+        }
+        ctx.fill('evenodd')
+      }
+      }
+      heights.fill(regions.length?1e6:-1e6)
+      for(const region of regions){
+        ctx.clearRect(0,0,256,256);raster(region.polygons)
+        const pixels=ctx.getImageData(0,0,256,256).data
+        for(let j=0;j<pixels.length;j+=4)if(pixels[j+3]>=128){
+          const i=j/2
+          heights[i]=Math.min(heights[i],region.terrain)
+          heights[i+1]=Math.min(heights[i+1],region.rocks)
+        }
+      }
+      cutY.needsUpdate=true
+      ctx.clearRect(0,0,256,256);raster(polygons)
+      maskTexture.needsUpdate=true;masked=maskId
     }
     frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    for(const {level,body,depth,cluster} of groups){
-      body.visible=mode!=='A'||level<=floor
-      if(cluster&&body.visible){
-        const n=cluster.update(frustum.planes)
-        if(n!=null){
-          const index=body.geometry.getIndex()!
-          index.clearUpdateRanges()
-          if(n){index.addUpdateRange(0,n);index.needsUpdate=true}
-          body.geometry.setDrawRange(0,n)
-        }
-        body.visible=body.geometry.drawRange.count!==0
-      }
-      if(!depth)continue
-      const blend=level>1||(mode==='B'&&level>floor)
-      depth.visible=body.visible&&blend
-      const mat=body.material as T.ShaderMaterial
-      mat.depthWrite=!blend
-      mat.stencilWrite=blend
+    if(previousHeight!==size.y||!previousClip.equals(clipMatrix)){
+      previousHeight=size.y;previousClip.copy(clipMatrix)
+      for(const {geometry,cluster} of outdoors)cull(geometry,cluster)
+      for(const {body,cluster} of groups)if(cluster)cull(body.geometry,cluster)
     }
-    uniforms.cut.value.set('ABC'.indexOf(mode),floor,bid,radius)
+    for(const {level,body} of groups)body.visible=(mode!=='A'||level<=floor)&&body.geometry.drawRange.count!==0
+    uniforms.cut.value.set('ABCD'.indexOf(mode),below.length?-1:floor,mode==='D'?Number(below.length>0):bid,radius)
     uniforms.actor.value.set(-p.x,p.z)
     group.position.set(-p.x,(p.h)+.24,p.z)
     group.rotation.y=Math.PI-(p.yaw??0)
@@ -314,8 +437,8 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     for(const {goals,rings,stems,lines,ends} of beacons){
       let n=0
       for(const m of goals){
-        if(((data.raster||((data.key==='the-lab'||data.key?.endsWith('factory'))&&s.override))&&m.floor!==floor)||!s.active.has(m.uid)||(mode==='A'&&m.floor>floor))continue
-        const {base,tip,radius}=beacon(m.floor,v.range,surfaceY(m.floor,m.x,m.z)+.04)
+        if((mode==='D'&&m.floor>limits[m.bid])||((data.raster||((data.key==='the-lab'||data.key?.endsWith('factory'))&&s.override&&mode!=='D'))&&m.floor!==floor)||!s.active.has(m.uid)||(mode==='A'&&m.floor>floor))continue
+        const {base,tip,radius}=beacon(m.floor,v.range,surfaceY(m.floor,m.x,m.z,m.y)+.04)
         stamp.position.set(-m.x,base,m.z)
         stamp.rotation.x=-Math.PI/2;stamp.scale.setScalar(radius);stamp.updateMatrix()
         rings.setMatrixAt(n,stamp.matrix)
@@ -330,10 +453,10 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     if(v.range<80){
       stamp.rotation.x=0;stamp.scale.setScalar(1)
       for(const m of loot){
-        if(!visible(m,mode,floor,pose,radius))continue
-        const [x,y]=project(m.x,surfaceY(m.floor,m.x,m.z)+.22,m.z)
+        if(mode==='D'?m.floor>limits[m.bid??0]:!visible(m,mode,floor,pose,radius))continue
+        const [x,y]=project(m.x,surfaceY(m.floor,m.x,m.z,m.y)+.22,m.z)
         if(x<0||y<0||x>size.x||y>size.y)continue
-        stamp.position.set(-m.x,surfaceY(m.floor,m.x,m.z)+.22,m.z);stamp.updateMatrix()
+        stamp.position.set(-m.x,surfaceY(m.floor,m.x,m.z,m.y)+.22,m.z);stamp.updateMatrix()
         goods.setMatrixAt(goods.count,stamp.matrix)
         goods.setColorAt(goods.count++,m.pinned.length?mint:m.needed?gold:silver)
         if(goods.count===goods.instanceMatrix.count)break
@@ -344,6 +467,9 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     pathOverlay(s,t,size)
     for(const [level,sheet] of sheets)sheet.visible=level===(sheets.has(floor)?floor:1)
     renderer.render(scene,camera)
+    qa.frame=s
+    if(import.meta.env.DEV)qa.restore=()=>draw(s,t,loot,btr)
+    qa.onFrame()
   }
   function dispose(){
     disposed=true
@@ -356,7 +482,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
         for(const m of [o.material].flat())m.dispose()
       }
     })
-    maskTexture.dispose();renderer.dispose()
+    cutY.dispose();ceilings.dispose();maskTexture.dispose();renderer.dispose()
   }
-  return {project,surfaceY,size,draw,dispose,stats:()=>renderer.info.render}
+  return {sites,qa,project,surfaceY,measured:!!relief,size,draw,dispose,stats:()=>renderer.info.render}
 }

@@ -1,9 +1,66 @@
 import {gunzipSync} from 'node:zlib'
-import {terrainPasses,storeyBatches,clusterIndex} from '../ui/terrain-passes.ts'
+import {capBasementWalls,terrainPasses,storeyBatches,clusterIndex} from '../ui/terrain-passes.ts'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {geometry} from '../ui/geometry.ts'
+
+import {BufferAttribute} from 'three'
+import {drapeShells} from '../ui/relief.ts'
+import {rockGeometry,rockMesh} from '../ui/rocks_lowpoly.ts'
+for(const [map,instances,vertices,faces,maxEdge] of [
+ ['lighthouse',2047,97278,166251,67],['streets-of-tarkov',27,489,775,7],
+ ['woods',441,27803,51019,46],['customs',349,8054,14221,20],
+ ['reserve',182,8900,16249,40],['shoreline',701,35518,57106,55],
+ ['interchange',418,26914,43069,65],['ground-zero',102,2509,4146,4]
+]){
+test(map+' QEM replaces every prism with one flat indexed mesh',()=>{
+ const r=decodeRelief(Uint8Array.from(gunzipSync(readFileSync('maps/'+map+'.relief.bin'))).buffer)
+ const spec=r.m.rocks_lowpoly
+ assert.equal(r.m.solids.some(s=>s[0]==='rock'),false)
+ assert.equal(new Set(spec.ranges.map(a=>a[0])).size,instances)
+ const g=rockGeometry(spec,r.rockData)
+ assert.deepEqual([g.attributes.position.count,g.index.count/3,g.groups.length],[vertices,faces,0])
+ const mesh=rockMesh(g,r.m,r.mask,{},r.heights)
+ assert.equal(mesh.userData.visibleAt({x:1e4,y:0,z:0}),false)
+ assert.ok(mesh.material.flatShading&&!mesh.material.transparent)
+ const offset=spec.vertices*6,wide=map==='lighthouse'
+ assert.equal(g.index.array.BYTES_PER_ELEMENT,wide?4:2)
+ assert.deepEqual([...g.index.array.slice(0,3)],[0,4,2].map(i=>wide?r.rockData.getUint32(offset+i*2,true):r.rockData.getUint16(offset+i,true)))
+ if(wide)r.rockData.setUint32(offset,0xffffffff,true)
+ else r.rockData.setUint16(offset,65535,true)
+ assert.throws(()=>rockGeometry(spec,r.rockData),/index/)
+ mesh.material.dispose()
+ g.dispose()
+})
+
+
+
+test(map+' rock edges stay inside their instance diagonal and audited size limit',()=>{
+ const r=decodeRelief(Uint8Array.from(gunzipSync(readFileSync('maps/'+map+'.relief.bin'))).buffer)
+ const spec=r.m.rocks_lowpoly,g=rockGeometry(spec,r.rockData)
+ const p=g.attributes.position,idx=g.index.array
+ for(let j=0;j<p.count;j++)assert.ok(Math.hypot(p.getX(j),p.getY(j),p.getZ(j))>0)
+ let first=0
+ for(const [id,,faces,,scale] of spec.ranges){
+  const bound=Math.min(maxEdge,65535*Math.hypot(...scale))+.0001
+  for(let j=first;j<first+faces*3;j+=3)for(let k=0;k<3;k++){
+   const a=idx[j+k],b=idx[j+(k+1)%3]
+   assert.ok(Math.hypot(p.getX(a)-p.getX(b),p.getY(a)-p.getY(b),p.getZ(a)-p.getZ(b))<=bound,id)
+  }
+  first+=faces*3
+ }
+})
+
+}
+test('No-data at any corner suppresses only the affected shell triangle',()=>{
+ for(const missing of [1,2,3]){
+  const pos=new BufferAttribute(new Float32Array([1,1,1,2,1,1,3,1,2,4,1,1,5,1,1,6,1,2]),3)
+  const tags=new BufferAttribute(new Float32Array(12).fill(1),2)
+  drapeShells(pos,tags,0,6,{city:false,surface:x=>x===-missing?undefined:5},new Set(),new Map())
+  assert.deepEqual([...pos.array],[...Array(9).fill(0),4,6,1,5,6,1,6,6,2])
+ }
+})
 
 const read=p=>JSON.parse(readFileSync(p))
 for(const {key,vertexCount} of read('maps/manifest.json').maps){
@@ -20,7 +77,7 @@ for(const {key,vertexCount} of read('maps/manifest.json').maps){
   const pos=g.getAttribute('position')
   assert.equal(pos.count,vertexCount)
   const file=readFileSync('maps/'+key+'.bin')
-  const packed=['shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(key)?gunzipSync(file):file
+  const packed=['lighthouse','customs','woods','shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(key)?gunzipSync(file):file
   let offset=0
   for(const k of ['position','tint','info']){
    const bytes=Buffer.from(g.getAttribute(k).array.buffer)
@@ -29,12 +86,15 @@ for(const {key,vertexCount} of read('maps/manifest.json').maps){
   }
   assert.equal(offset,packed.length)
   if(terrain.wallRanges){
-   const bins=storeyBatches(g.getAttribute('info').array,terrain.groundVertices,terrain.wallRanges)
+   const bins=storeyBatches(g.getAttribute('info').array,terrain.groundVertices,terrain.wallRanges,terrain.solidStairs)
    const seen=new Uint8Array(vertexCount),walls=new Uint8Array(vertexCount)
    for(const [a,b] of terrain.wallRanges)walls.fill(1,a,b)
+   const solids=new Uint8Array(vertexCount)
+   for(const e of emitted)if(['stair-parts','stairs','shaft'].includes(e.style))solids.fill(1,e.start,e.start+e.count)
    for(const bin of bins){
     for(const i of bin.indices){
      assert.equal(walls[i],Number(bin.wall))
+     assert.equal(solids[i],Number(bin.solid))
      assert.equal(seen[i]++,0)
     }
     const c=clusterIndex(bin.indices,g.getAttribute('position').array)
@@ -46,8 +106,8 @@ for(const {key,vertexCount} of read('maps/manifest.json').maps){
   }
   if(['shoreline','interchange'].includes(key)){
    const parts=features.filter(f=>f.tower)
-   assert.deepEqual(['half_wall','landmark','shaft'].map(kind=>parts.filter(f=>f.kind===kind).length),
-    key==='shoreline'?[563,432,14]:[358,3166,14])
+   assert.deepEqual(['half_wall','landmark','shaft'].map(kind=>parts.filter(f=>f.kind===kind||kind==="half_wall"&&f.kind==="low_wall").length),
+    key==='shoreline'?[979,432,14]:[1211,3166,14])
   }
   const passes=terrainPasses(g.getAttribute('info').array,terrain.groundVertices)
   const paint=passes.filter(p=>!p.depth)
@@ -59,7 +119,7 @@ for(const {key,vertexCount} of read('maps/manifest.json').maps){
     assert.equal(order,g.getAttribute('info').getX(i)<0?-3:-1)
   }
   const ground=emitted.filter(e=>e.start<terrain.groundVertices)
-  assert.deepEqual(ground.map(e=>e.index),features.flatMap((f,i)=>!f.level&&f.kind!=='building'&&f.kind!=='extent'?[i]:[]))
+  assert.deepEqual(ground.map(e=>e.index),features.flatMap((f,i)=>!f.navOnly&&!f.level&&f.kind!=='building'&&f.kind!=='extent'?[i]:[]))
   const rows=emitted.map(e=>({...e,...features[e.index]}))
   for(const row of rows){
    const {start,count,kind,group,style,rings}=row
@@ -76,9 +136,9 @@ for(const {key,vertexCount} of read('maps/manifest.json').maps){
    }
   }
   if(key==='lighthouse'){
-   const first=name=>rows.find(e=>e.group===name).start
-   assert.ok(first('water')<first('land')&&first('land')<first('lakes'))
-   assert.ok(first('lakes')<first('islands')&&first('islands')<first('roads'))
+   assert.equal(rows.filter(f=>f.kind==='danger_small').length,281)
+   assert.equal(rows.filter(f=>f.kind==='danger').length,9)
+   assert.equal(new Set(features.filter(a=>a.kind==='floor').map(a=>a.tower+'/'+a.level)).size,126)
   }
   g.dispose()
  })
@@ -87,4 +147,144 @@ test('unsupported and empty features fail the build explicitly',()=>{
  const feature={level:0,group:'test',rings:[]}
  assert.throws(()=>geometry([{...feature,kind:'unmapped'}]),/Unmapped SVG material/)
  assert.throws(()=>geometry([{...feature,kind:'land'}]),/No triangles/)
+})
+
+import {decodeRelief} from '../ui/relief.ts'
+test('Reserve DEM preserves the mask, section datums and D2 depth',()=>{
+ const r=decodeRelief(Uint8Array.from(gunzipSync(readFileSync('maps/reserve.relief.bin'))).buffer)
+ assert.deepEqual([r.outside,r.holes,r.positions.length/3,r.cells.length/3],[38559,1112,46913,92421])
+ assert.equal(r.rimIndices.length/3,948)
+ for(let i=0;i<r.rim.length;i+=6){
+  assert.equal(r.rim[i],r.rim[i+3])
+  assert.equal(r.rim[i+2],r.rim[i+5])
+ }
+ assert.ok(r.cells.every(i=>i>=0&&i<r.positions.length/3))
+ assert.equal(r.anchor(-121.48,172.25,-17),-17)
+ assert.ok(r.sample(-121.48,172.25)>11)
+ assert.equal(r.anchor(-77.12,-20.02,-6.28),-6.98)
+ const {features,terrain}=read('maps/reserve.json').data
+ assert.equal(terrain.legacyEnd,terrain.groundVertices)
+ const foundations=features.filter(f=>f.kind==="floor")
+ assert.equal(new Set(foundations.map(f=>f.tower)).size,28)
+ for(const f of foundations){
+  assert.ok(Number.isFinite(f.baseY))
+  const site=r.m.building_sections.buildings.find(b=>b.building_id===f.tower)
+  const level=site.levels.find(l=>l.ordinal===f.level)
+  assert.equal(f.altitude,level.floor_y)
+  assert.ok(f.baseY===level.floor_y||level.floor_patches.some(p=>p.y===f.baseY))
+ }
+ assert.equal(foundations.find(f=>f.tower==='dome').baseY,18.95216)
+})
+test('Updated stair surveys and both Interchange wells are open through the compiled painter pass',()=>{
+ for(const key of ['ground-zero','ground-zero-21','interchange']){
+  const {features,terrain}=read('maps/'+key+'.json').data
+  const stairs=features.filter(f=>f.stairId)
+  if(key.startsWith('ground')){
+   assert.equal(stairs.filter(f=>f.stairSource==='collider').length,13)
+   assert.ok(!stairs.some(f=>f.stairId==='gz-14'))
+   assert.equal(stairs.find(f=>f.stairId==='gz-19').parts.filter(p=>p.low).length,15)
+   continue
+  }
+  assert.equal(stairs.filter(f=>f.stairSource==='collider').length,17)
+  const raw=gunzipSync(readFileSync('maps/interchange.bin'))
+  const v=new Float32Array(raw.buffer,raw.byteOffset,terrain.groundVertices*3)
+  for(const [x,z] of [[89.75,-50.05],[89.75,-59.14],[89.34,-55.56],[-60.8643,-54.48]]){
+   for(let i=0;i<v.length;i+=9){
+    const side=(a,b)=>(v[b]-v[a])*(z-v[a+2])-(v[b+2]-v[a+2])*(-x-v[a])
+    const a=side(i,i+3),b=side(i+3,i+6),c=side(i+6,i)
+    assert.ok(Math.min(a,b,c)<=0&&Math.max(a,b,c)>=0,'occluded at '+x+' triangle '+i/9)
+   }
+  }
+ }
+})
+import {reliefKey} from '../ui/relief.ts'
+import {model} from '../ui/model.ts'
+for(const [key,valid,holes,missing,rocks,hard,sites] of [
+ ['reserve',46913,1112,0,182,0,5415],
+ ['shoreline',317816,52,1518,701,119,5479],
+ ['interchange',205426,15,0,418,103,901],
+ ['ground-zero',25875,0,0,102,110,1237],
+ ['ground-zero-21',25875,0,0,102,110,1237]
+]){
+ test(key+' clean terrain, exposed openings, supports and public loot anchors',()=>{
+  const raw=Uint8Array.from(gunzipSync(readFileSync('maps/'+reliefKey(key)+'.relief.bin'))).buffer
+  const r=decodeRelief(raw)
+  const {m}=r
+  assert.deepEqual([r.positions.length/3,r.holes,m.missing_tile_nodes],[valid,holes,missing])
+  assert.deepEqual(['rock','hard'].map(k=>m.solids.filter(a=>a[0]===k).length+(k==="rock"?m.rocks_lowpoly?.ranges.length??0:0)),[rocks,hard])
+  assert.equal(m.skirts.length,sites)
+  assert.ok(m.skirts.every(([,top,bottom,edges])=>top>bottom&&edges.length>0))
+  const v=new DataView(raw),start=4+v.getUint32(0,true),n=m.cols*m.rows
+  for(let i=0;i<r.positions.length;i+=3){
+   const j=(-r.positions[i]-m.minX)/2+(r.positions[i+2]-m.minZ)/2*m.cols
+   assert.ok(v.getUint16(start+j*2,true)<65534)
+   assert.equal(v.getUint8(start+n*2+(j>>3))&(1<<(j&7)),0)
+  }
+  const {data,pois}=read('maps/'+key+'.json')
+  const file=readFileSync('maps/'+key+'.bin')
+  const packed=Uint8Array.from(file[0]===31?gunzipSync(file):file).buffer
+  const count=packed.byteLength/32
+  const pos=new BufferAttribute(new Float32Array(packed,0,count*3),3)
+  const tags=new BufferAttribute(new Float32Array(packed,count*24,count*2),2)
+  const {groundVertices,legacyEnd}=data.terrain
+  drapeShells(pos,tags,groundVertices,legacyEnd,r,new Set(),new Map())
+  for(let j=groundVertices;j<legacyEnd;j+=3){
+   const zeros=[j,j+1,j+2].filter(i=>!pos.getX(i)&&!pos.getY(i)&&!pos.getZ(i)).length
+   assert.ok(zeros===0||zeros===3,key+' mixed origin triangle '+j)
+  }
+  data.relief=raw
+  const {height}=model(data)
+  const items=read('maps/'+key+'.loot.json').points
+  for(const a of [...items,...pois.flatMap(p=>p.exits?.map(e=>e.position)??[])]){
+   const h=r.anchor(a.x,a.z,a.y)
+   assert.ok(Number.isFinite(h),JSON.stringify([a.x,a.y,a.z]))
+   assert.equal(height(a.floor,a.x,a.z,a.y),h)
+  }
+  if(r.city){
+   assert.ok(r.surface(33.24,86.4)>24&&r.surface(36.49,72.05)>23)
+   assert.ok(data.features.filter(a=>a.group==='Ground-U'||a.group==='Tarmac-U').every(a=>a.navOnly))
+   assert.equal(height(-1,124.81,64.11),14.075)
+   assert.equal(height(1,112.11,191.13),23.16083)
+   const rails=data.features.filter(a=>a.kind==='mid_wall'&&a.level===1&&a.tower==='terra')
+   assert.ok(rails.length>0)
+   assert.ok(rails.every(a=>a.extrudeM===1.4))
+  }
+  if(key==='interchange'){
+   assert.equal(m.portals.filter(a=>a[1]==='verified_opening').length,10)
+   assert.equal(height(-1,-47.73,44.06,22.97),21.3255)
+   assert.equal(height(1,89.72,-54.56),27.0865)
+  }
+  if(key==='shoreline'){
+   assert.equal(m.skirts.find(a=>a[0]==='radar')[1],18.5809)
+   assert.equal(height(-1,-256.87,-149.78,-7.71),-8.3)
+  }
+ })
+}
+
+test('basement walls fit measured upper decks without shrinking the active cut',()=>{
+ const key='ground-zero'
+ const {data}=read('maps/'+key+'.json')
+ const r=decodeRelief(Uint8Array.from(gunzipSync(readFileSync('maps/'+key+'.relief.bin'))).buffer)
+ const g=geometry(data.features),pos=g.attributes.position,info=g.attributes.info
+ const t=data.terrain,trim=new Float32Array(pos.count)
+ const at=(y,floor)=>r.support(83.97,-47.19,y,floor)
+ assert.ok(Math.abs(at(14,-1)-14.004)<.002&&Math.abs(at(22,1)-22.597)<.002)
+ for(const [a,b,base,amount] of t.cuts)
+  for(let j=a;j<b;j++)if(pos.getY(j)>base+.05)trim[j]=amount
+ capBasementWalls(pos,info,t.wallRanges,t.cuts,r.support,trim)
+ let checked=0
+ for(const [a,b,base] of t.cuts){
+  if(info.getX(a)>=0||!t.wallRanges.some(([s,e])=>a>=s&&b<=e))continue
+  for(let j=a;j<b;j++){
+   const x=-pos.getX(j),z=pos.getZ(j),h=pos.getY(j)
+   if(h<base+.05||Math.hypot(x-83.97,z+47.19)>30)continue
+   const slab=r.support(x,z,base,1)
+   if(slab==null||slab<=base+.05)continue
+   assert.ok(h<slab)
+   assert.ok(h-trim[j]<=base+1.121 && (h<base+1.12||Math.abs(h-trim[j]-base-1.12)<.009),[x,z,h,trim[j],base].join())
+   checked++
+  }
+ }
+ assert.ok(checked>100)
+ g.dispose()
 })

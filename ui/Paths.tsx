@@ -1,3 +1,4 @@
+import {uiText} from './i18n'
 import {VersionPanel,type Updates} from './Updates'
 import {OverlaySettings,type Hud} from './WindowHud'
 import {useEffect,useState} from 'react'
@@ -24,19 +25,19 @@ export function Paths({invoke,reset,hud,updates}:{updates:Updates;hud:Hud;invoke
   finally{wait(false)}
  }
  return <main className="consolePage scroll"><div className="accountGrid settingsPage" id="paths">
-   <div className="settingsLeft"><div className="directories"><h2>游戏目录</h2>
+   <div className="settingsLeft"><div className="directories"><h2>{uiText("游戏目录")}</h2>
    {(['logs','screens'] as const).map(field=>{
     const infoNow=info||empty
     const logs=field==='logs',manual=logs?infoNow.manualLogs:infoNow.manualScreens,ready=logs?infoNow.logsReady:infoNow.screensReady
     return <section key={field}>
-     <strong>{logs?'战局日志':'游戏截图'}</strong>
-     {invoke&&<span data-ready={ready}>{ready?(manual?'手动指定':'自动识别'):'目录不可用'}</span>}
-     <output className="pathValue">{!invoke?'未连接桌面端':(logs?infoNow.logs.join('\n'):infoNow.screens)||'未找到目录'}</output>
-     <Button id={'pick-'+field} disabled={busy||!invoke} onClick={()=>void refresh(field)}>选择文件夹</Button>
-     <Button disabled={busy||!invoke} onClick={()=>void refresh(field,true)}>{manual?'恢复自动识别':'重新检测'}</Button>
+     <strong>{uiText(logs?'战局日志':'游戏截图')}</strong>
+     {invoke&&<span data-ready={ready}>{uiText(ready?(manual?'手动指定':'自动识别'):'目录不可用')}</span>}
+     <output className="pathValue">{uiText(!invoke?'未连接桌面端':(logs?infoNow.logs.join('\n'):infoNow.screens)||'未找到目录')}</output>
+     <Button id={'pick-'+field} disabled={busy||!invoke} onClick={()=>void refresh(field)}>{uiText("选择文件夹")}</Button>
+     <Button disabled={busy||!invoke} onClick={()=>void refresh(field,true)}>{uiText(manual?'恢复自动识别':'重新检测')}</Button>
     </section>
    })}
-   <p role="status">{error||(busy?'读取中…':'')}</p></div>
+   <p role="status">{uiText(error||(busy?'读取中…':''))}</p></div>
    <OverlaySettings hud={hud} windowOnly monitors={screens}/><VersionPanel updates={updates}/></div>
    <OverlaySettings hud={hud}/>
   </div></main>

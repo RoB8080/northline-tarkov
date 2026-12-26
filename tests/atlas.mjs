@@ -1,3 +1,4 @@
+import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -24,7 +25,7 @@ test('map:sync compiles both cached public SVGs, preserves local overrides and p
   const {mesh,bundle,entry}=compile(key,read('.local/'+key+'.geo.json'),w,cat,byMap[w.id],override)
   assert.deepEqual(manifest.maps.find(m=>m.key===key),entry)
   assert.ok(mesh.length>0&&mesh.length===entry.vertexCount*32)
-  assert.ok(mesh.equals(readFileSync('maps/'+key+'.bin')))
+  assert.ok(mesh.equals(gunzipSync(readFileSync('maps/'+key+'.bin'))))
   const geo=model(bundle.data)
   const {raster,...cfg}=bundle.cfg
   const baked=network(bundle.data,geo,bundle.cfg)
@@ -568,7 +569,7 @@ test('楼梯井贴合相邻楼板，顶层不穿顶，立体块与轮廓共用�
    for(let i=start;i<start+count;i++){
     heights.add(pos.getY(i))
     assert.equal(info.getY(i),bid??0)
-    assert.ok(tint.getZ(i)>tint.getX(i))
+    assert.ok(tint.getX(i)>tint.getZ(i))
    }
    if(!body){
     assert.equal(heights.size,1)
@@ -635,5 +636,5 @@ test('new regions preserve PvE extractions, independent task sets and local floo
   assert.ok(read('maps/'+key+'.loot.json').points.length>0)
  }
  assert.deepEqual(pack('factory').data.features,pack('night-factory').data.features)
- assert.deepEqual([...new Set(pack('interchange').data.features.map(f=>f.level))].sort(),[-1,0,1,2])
+ assert.deepEqual([...new Set(pack('interchange').data.features.filter(f=>f.tower==="mall"&&f.kind==="floor").map(f=>f.level))].sort(),[-1,1,2])
 })

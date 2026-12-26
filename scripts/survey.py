@@ -39,7 +39,7 @@ def attach_stairs(key, features):
     return features
 
 
-def survey(key, base, layer):
+def survey(key, base, layer, standalone=False):
     factory = key == 'factory'
     name, ox, oz = {
         'ground-zero': ('GroundZero', -96, 375),
@@ -50,19 +50,6 @@ def survey(key, base, layer):
         'interchange': ('Interchange', -223, 207),
     }[key]
     root = ET.parse(Path('overrides', name + '.svg')).getroot()
-    if key == 'ground-zero':
-        for f in base:
-            if f['kind'] == 'floor':
-                f['navOnly'] = True
-    if key == 'interchange':
-        # Legacy shop and mezzanine overlays used levels 2/3. Keep only the outdoor map.
-        base = [f for f in base if not f['level']]
-        layer['layers'] = []
-        # Bind the two sites independently, even without a legacy building polygon.
-        for name, bounds in [('mall', (-200,-316,115,207)), ('mall_power', (-223,-368,-190,-340))]:
-            x,z,u,v = bounds
-            base.append(dict(kind='extent', group='Buildings/'+name, tower=name, level=0,
-                             rings=[[[x,z],[u,z],[u,v],[x,v],[x,z]]]))
     groups = root.findall('{*}g')
     floors = {}
     for group in groups:
@@ -71,13 +58,21 @@ def survey(key, base, layer):
     if factory:
         base = [dict(kind='extent', group='Buildings/Factory', level=0,
                      rings=[[[-106,-112],[102,-112],[102,87],[-106,87],[-106,-112]]])]
+    measured = key in ('interchange','shoreline','ground-zero')
+    if measured:
+        import json
+        levels = json.loads(Path('overrides/TerrainLevels.json').read_bytes())[key.replace('-', '_')]
+        for tower, ys in floors.items():
+            for label in ys:
+                ys[label] = levels.get(tower, {}).get(label, ys[label])
+    if standalone and key in ('customs','streets-of-tarkov'):measured=True
     for group in groups:
         tower, label = group.attrib['data-building'], group.attrib['data-floor']
         ys = floors[tower]
         y = ys[label]
         upper = min((h for h in ys.values() if h > y), default=None)
         # The elevated passage has no ground floor. Align with both wing decks.
-        origin = (ys['2F'] - 2.9 if tower == 'link' else ys['1F']) - .04
+        origin = 0 if measured else (ys['2F'] - 2.9 if tower == 'link' else ys['1F']) - .04
         for section in group.findall('{*}g'):
             for path in section.findall('{*}path'):
                 rings = []
@@ -89,17 +84,19 @@ def survey(key, base, layer):
                     rings.append(ring+[ring[0]])
                 kind = path.attrib['data-kind']
                 item = dict(group='Survey/'+section.attrib['id'], kind=kind, tower=tower,
-                            level=level(label), rings=rings, altitude=y, baseY=round(y-origin,3))
+                            level=level(label), rings=rings, altitude=y, baseY=y if measured else round(y-origin,3))
                 if kind == 'stairs':
                     link = path.attrib['data-connect']
                     lo, hi = link.split(':')
                     if lo != label or ys[hi] <= y:
                         raise ValueError('Invalid flight '+link)
-                    item.update(connect=link, topY=round(ys[hi]-origin,3), upperLevel=level(hi),
+                    item.update(connect=link, topY=ys[hi] if measured else round(ys[hi]-origin,3), upperLevel=level(hi),
                                 kind='stairs' if factory else 'shaft')
-                elif upper is not None and kind == 'walls':
-                    item.update(topY=round(upper-origin,3),
+                elif upper is not None and kind in ('walls','full_wall'):
+                    item.update(topY=upper if measured else round(upper-origin,3),
                                 upperLevel=level(next(k for k,h in ys.items() if h == upper)))
+                if measured and 'data-base-m' in path.attrib:
+                    item.update(baseY=float(path.attrib['data-base-m']), altitude=float(path.attrib['data-base-m']))
                 wall_layer(section,item)
                 base.append(item)
     if not factory:

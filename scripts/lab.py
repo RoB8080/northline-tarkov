@@ -7,12 +7,15 @@ def wall_layer(section, feature):
     layer = section.get('data-layer')
     if layer == 'full_wall':
         feature['kind'] = 'walls'
-    elif layer == 'half_wall':
-        height = float(section.attrib['data-extrude-m'])
-        if height != .68 or height >= feature.get('topY', float('inf')) - feature['baseY']:
+        if 'topY' not in feature and not feature.get('tower'):
+            feature['topY']=feature['baseY']+2.8
+    elif layer in ('half_wall','low_wall','mid_wall'):
+        expected = 1.40 if layer == 'mid_wall' else .68
+        height = float(section.get('data-extrude-m',expected))
+        if height != expected or height >= feature.get('topY', float('inf')) - feature['baseY']:
             raise ValueError('Invalid sill height')
         feature.pop('topY', None)
-        feature.update(kind='half_wall', extrudeM=height)
+        feature.update(kind='low_wall' if layer=='half_wall' else layer, extrudeM=height)
 
 
 def laboratory(layer):
@@ -52,11 +55,16 @@ def laboratory(layer):
 
 
 def indoors(reserve, base, layer):
-    """Survey height is absolute. Reserve has a flat terrain datum per building."""
+    """Align the measured Reserve storeys and their footings in world metres."""
+    import json
     doc = ET.parse(Path('overrides', 'ReserveUpper.svg' if reserve else 'TheLabyrinth.svg')).getroot()
     ox, oz = (-190,210) if reserve else (-55,80)
     groups = doc.findall('{*}g')
     heights = {(g.get('data-building'), int(g.get('data-floor'))):float(g.get('data-y')) for g in groups}
+    sites = json.loads(Path('overrides/ReserveHeights.json').read_bytes()) if reserve else {}
+    if reserve:
+        for key, level in heights:
+            heights[key,level] = sites[key]['levels'][level-1]
     features = list(base)
     if not reserve:
         features.append(dict(group='Buildings/Maze',kind='extent',level=0,
@@ -64,7 +72,7 @@ def indoors(reserve, base, layer):
     for group in groups:
         key, level = group.get('data-building'), int(group.get('data-floor'))
         y = heights[key,level]
-        origin = heights[key,1]
+        origin = .04 if reserve else heights[key,1]
         for section in group.findall('{*}g'):
             for path in section.findall('{*}path'):
                 kind = path.get('data-kind')
@@ -75,9 +83,11 @@ def indoors(reserve, base, layer):
                     if len(ring)<3: raise ValueError('Degenerate footprint')
                     rings.append(ring+[ring[0]])
                 item = dict(kind=kind,group='Survey/'+section.get('id'),rings=rings,
-                            tower=key,level=level,altitude=y,baseY=round(y-origin+.04,3))
+                            tower=key,level=level,altitude=y,baseY=y if reserve else round(y-origin+.04,3))
                 if (key,level+1) in heights:
-                    item['topY']=round(heights[key,level+1]-origin+.04,3)
+                    item['topY']=heights[key,level+1] if reserve else round(heights[key,level+1]-origin+.04,3)
+                if reserve and level == 1 and kind == "floor":
+                    item["footing"] = sites[key]["skirt"]
                 wall_layer(section, item)
                 if kind=='stairs':
                     if 'topY' not in item: raise ValueError('Missing upper storey')

@@ -1849,8 +1849,14 @@ name = "northline"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "cc",
+ "crc32fast",
+ "flate2",
+ "png",
  "rfd",
+ "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-updater",

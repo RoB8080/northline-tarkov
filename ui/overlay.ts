@@ -1,3 +1,4 @@
+import {pixelRatio} from './performance.ts'
 import {estimate,left,type Layer} from './btr'
 import {formatTime} from './raid-clock'
 import type {LootLevels} from './loot-levels'
@@ -9,7 +10,7 @@ import {groups,type Match,type Cluster,type Needs} from './loot'
 import type {Actor} from './types'
 import type {board} from './scene'
 
-type Anchor={station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
+type Anchor={y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
 export type Hit={sx:number;sy:number;w:number;h:number;anchor?:Anchor;group?:Cluster;alpha?:number}
 export type Exclusion={left:number;right:number;top:number;bottom:number}
 type Engine=ReturnType<typeof board>
@@ -54,7 +55,7 @@ export function describe(hit:Hit,required:Needs){
 
 export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[],loot:Match[],player:Actor|null,mode:string,floor:number,radius:number,blocks:Exclusion[],motion:LootMotion,t:number,reduce:boolean,levels:LootLevels,range:number,btr?:Layer,mini=false){
  const {size:{x:width,y:height},project}=engine
- const ratio=Math.min(1.5,devicePixelRatio),canvas=ctx.canvas
+ const ratio=pixelRatio(devicePixelRatio,mini),canvas=ctx.canvas
  if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
   canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio)
  }
@@ -80,7 +81,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   if(a.floor&&mode==='A'&&a.floor>floor)return
   const task=a.type==='task'||a.type==='highlight'
   const level=a.floor??1
-  const [x,y]=project(a.x,task?beacon(level,range,engine.surfaceY(level,a.x,a.z)+.04).tip:engine.surfaceY(level,a.x,a.z)+.4,a.z)
+  const [x,y]=project(a.x,task?beacon(level,range,engine.surfaceY(level,a.x,a.z,a.y??undefined)+.04).tip:engine.surfaceY(level,a.x,a.z,a.y??undefined)+.4,a.z)
   if(x<0||x>width||y<0||y>height)return
   if(task)a={...a,label:a.label+'   '+floorName(level)}
   const w=a.station?(btr?.sight?38:14):a.badge?15:a.label?Math.ceil(ctx.measureText(a.label).width/2)+padX:12
@@ -110,7 +111,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  const halfWidth=badgeWidths(ctx)
  let points=0
  for(const c of clusters){
-  const [sx,sy]=project(c.x,engine.surfaceY(c.floor,c.x,c.z)+.35,c.z)
+  const [sx,sy]=project(c.x,(engine.measured?c.points.reduce((h,p)=>h+engine.surfaceY(p.floor,p.x,p.z,p.y),0)/c.points.length:engine.surfaceY(c.floor,c.x,c.z))+.35,c.z)
   if(sx< -60||sy< -30||sx>width+60||sy>height+30)continue
   const w=halfWidth(c.count),h=c.count>1?chipHalf:12
   points+=c.points.length

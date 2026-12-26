@@ -1,3 +1,4 @@
+import {uiText} from './i18n'
 import {floating,useMirror} from './mirror'
 import {desktopFeed} from './desktop-feed'
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode,type Dispatch,type SetStateAction} from 'react'
@@ -104,16 +105,16 @@ export function RaidClock({names,go}:{names:Record<string,string>;go?:(key:strin
  const urgency=left<180?'danger':left<600?'warn':'normal'
  const ratio=Math.min(1,left*1000/clock.duration)
  return <div className="raidClock" ref={holder} data-urgency={urgency} data-paused={paused}>
-  <Button id="raid-map" disabled={!go} onClick={()=>{show(false);go?.(map)}} title={go?'返回当前战局地图':'当前地图尚未收录'}>
-   <span className="raidSignal"/>{names[map]||map}
+  <Button id="raid-map" disabled={!go} onClick={()=>{show(false);go?.(map)}} title={uiText(go?'返回当前战局地图':'当前地图尚未收录')}>
+   <span className="raidSignal"/>{uiText(names[map]||map)}
   </Button>
-  <Button id="raid-toggle" aria-label={'校时 '+formatTime(left)} aria-expanded={open} aria-controls="raid-controls"
-   data-urgency={urgency} onClick={()=>show(!open)} title={paused?'已暂停':sources[clock.source]}>
+  <Button id="raid-toggle" aria-label={uiText('校时 '+formatTime(left))} aria-expanded={open} aria-controls="raid-controls"
+   data-urgency={urgency} onClick={()=>show(!open)} title={uiText(paused?'已暂停':sources[clock.source])}>
    <b>{formatTime(left)}</b>
   </Button>
   <span className="raidProgress" style={{transform:'scaleX('+ratio+')'}}/>
-  {open&&<div id="raid-controls" role="group" aria-label="战局校时">
-   <div className="clockHeading">战局计时<small>{sources[clock.source]}</small></div>
+  {open&&<div id="raid-controls" role="group" aria-label={uiText("战局校时")}>
+   <div className="clockHeading">{uiText("战局计时")}<small>{sources[clock.source]}</small></div>
     <div className="clockAdjust">{[-60,-10,10,60].map(s=>
      <Button key={s} data-seconds={s} onClick={()=>set(adjust(clock,performance.now(),s*1000))}>
       {s>0?'+':''}{Math.abs(s)===60?s/60+'m':s+'s'}
@@ -124,21 +125,21 @@ export function RaidClock({names,go}:{names:Record<string,string>;go?:(key:strin
      set(paused?{...clock,paused:direct}:{...clock,end:performance.now()+direct})
      write('')
     }}>
-     <input aria-label="剩余时间" maxLength={5} placeholder="MM:SS" value={draft}
+     <input aria-label={uiText("剩余时间")} maxLength={5} placeholder="MM:SS" value={draft}
       aria-invalid={!!draft&&direct===null} onChange={e=>write(e.target.value)}/>
-     <Button type="submit" disabled={direct===null}>校准</Button>
+     <Button type="submit" disabled={direct===null}>{uiText("校准")}</Button>
     </form>
     <div className="clockAdjust">
      <Button id="raid-pause" onClick={()=>{
       const t=performance.now()
       set(paused?{...clock,paused:undefined,end:t+clock.paused!}:{...clock,paused:Math.max(0,clock.end-t)})
-     }}>{paused?'继续':'暂停'}</Button>
+     }}>{uiText(paused?'继续':'暂停')}</Button>
      <Button id="raid-reset" onClick={()=>{
       write('')
       set({...clock,end:clock.base,paused:undefined})
-     }}>重置</Button>
+     }}>{uiText("重置")}</Button>
     </div>
-    {offline&&<p>日志离线，沿用上次读数</p>}
+    {offline&&<p>{uiText("日志离线，沿用上次读数")}</p>}
   </div>}
  </div>
 }

@@ -25,6 +25,7 @@ function roadway(world:World){
  const grid=new Grid(box(world.bounds),1,1,0,0)
  const {cost,w}=grid
  for(const f of world.features){
+  if(['surface_asphalt','surface_gravel','surface_dirt','surface_paving'].includes(f.kind))grid.fill(f.rings,1)
   if(f.kind.startsWith('road_'))grid.stroke(f.rings,1)
   if(f.kind==='tarmac'&&/^roads?$/i.test(f.group))grid.fill(f.rings,1)
  }
@@ -35,6 +36,13 @@ function roadway(world:World){
   for(let i=w;i<cost.length-w;i++)if(distance[i]===pass&&distance[i-1]>=pass&&distance[i+1]>=pass&&distance[i-w]>=pass&&distance[i+w]>=pass)distance[i]++
  }
  for(let i=0;i<cost.length;i++)if(cost[i])cost[i]=7-distance[i]
+ if(world.key==='woods'&&world.author==='Northline'){
+  // Gaps in mapped roads: allow costly overland connectors, never cross a lake.
+  const passable=new Grid(box(world.bounds),1,1,0,0)
+  for(const f of world.features)if(f.kind==='land')passable.fill(f.rings,1)
+  for(const f of world.features)if(['water','danger','danger_small','extent'].includes(f.kind))passable.fill(f.rings,0)
+  for(let k=0;k<cost.length;k++)if(!cost[k]&&passable.cost[k])cost[k]=95
+ }
  const dirs=[1,-1,w,-w,w+1,w-1,-w+1,-w-1]
  const prev=new Int32Array(cost.length),best=new Float64Array(cost.length)
  function connect(a:number,b:number){

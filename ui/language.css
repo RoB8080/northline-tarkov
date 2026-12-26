@@ -1,0 +1,16 @@
+.langToggle{display:inline-flex;align-items:center;gap:5px;height:24px;white-space:nowrap;border:1px solid #534b3c;background:#1a1b1b;border-radius:5px;padding:0 8px;font:600 11px Arial;color:#888782;cursor:pointer;flex-shrink:0}
+.langToggle:hover,.langToggle:focus-visible{border-color:#c7b289}
+.langToggle .lit{color:#edcf95}
+html[lang=en] .journal .qnode{padding-block:6px}
+html[lang=en] .qnode strong{
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
+ white-space:normal;line-height:1.2;overflow-wrap:anywhere;flex-shrink:0;
+}
+:lang(en) button{white-space:nowrap}
+
+html[lang=en] .catalog .record,html[lang=en] .taskname{min-width:0;overflow:hidden}
+.questTitle{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.taskname small,.taskname svg,.record svg{flex-shrink:0}
+html[lang=en] .catalog .record{padding-inline:12px;gap:8px}
+html[lang=en] .catalog .record .questTitle{flex:1}
+html[lang=en] .rail .poi button{font-size:12px;gap:4px}

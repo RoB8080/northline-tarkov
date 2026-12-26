@@ -3,6 +3,7 @@ import {deck} from './model.ts'
 import type {Vec,Source,Result,Actor} from './types.ts'
 type Segment={a:Vec;b:Vec;kind:string;source?:Source;start:number;end:number;index:number}
 export interface Frame{
+ cuts?:Map<number,number>
  player:Actor|null;mode:string;bid:number;radius:number;floor:number;override:number
  view:{x:number;z:number;pitch:number;yaw:number;range:number}
  nav:{segments:Segment[]}|null; active:Set<string>; trail:Actor[]
@@ -19,7 +20,7 @@ export function lines(result:Result){
  }
  return {segments}
 }
-export function ribbonLayer(scene:T.Scene){
+export function ribbonLayer(scene:T.Scene,height:(level:number,x:number,z:number)=>number=deck){
  const uniforms={viewport:{value:new T.Vector2()},clock:{value:0},unit:{value:1}}
  const mat=new T.ShaderMaterial({
   uniforms,transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
@@ -88,7 +89,7 @@ export function ribbonLayer(scene:T.Scene){
    }
    const positions:Vec=[],other:Vec=[],params:Vec=[]
    for(const e of [...current.segments].reverse()){
-    const pt=(a:Vec)=>[-a[0],deck(a[2])+.31,a[1]]
+    const pt=(a:Vec)=>[-a[0],height(a[2],a[0],a[1])+.31,a[1]]
     for(const [reverse,sign] of [[0,1],[0,-1],[1,1],[1,1],[0,-1],[1,-1]]){
      positions.push(...pt(reverse?e.b:e.a));other.push(...pt(reverse?e.a:e.b),reverse?-1:1)
      params.push(sign,reverse?e.end:e.start,e.index,e.kind==='stairs'?1:0)

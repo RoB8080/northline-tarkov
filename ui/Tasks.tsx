@@ -1,3 +1,4 @@
+import {locale,uiText} from './i18n'
 import {project} from './advance'
 import type {Levels} from './advance'
 import {useEffect,useMemo,useState} from 'react'
@@ -18,9 +19,9 @@ function flip<T,>(values:T[],v:T){return values.includes(v)?values.filter(x=>x!=
 function Multi({label,options,chosen,change}:{label:string;options:[string,string,number][];chosen:string[];change:(v:string[])=>void}){
  const [open,set]=useState(false)
  return <div className="multi" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))set(false)}} onKeyDown={e=>{if(e.key==='Escape'){set(false);e.currentTarget.querySelector('button')?.focus()}}}>
- <Button aria-label={label+'筛选'} aria-expanded={open} onClick={()=>set(!open)}>{label}　{chosen.length||'全部'} ▾</Button>
- {open&&<div className="multiList"><Button onClick={()=>change([])}>清空{label}选择</Button>
- {options.map(([k,n,count])=><label key={k}><input type="checkbox" checked={chosen.includes(k)} onChange={()=>change(flip(chosen,k))}/>{label==='商人'&&<TraderAvatar name={n}/>}{n}<small>{count}</small></label>)}</div>}</div>
+ <Button aria-label={uiText(label+'筛选')} aria-expanded={open} onClick={()=>set(!open)}>{uiText(label)}　{uiText(chosen.length||'全部')} ▾</Button>
+ {open&&<div className="multiList"><Button onClick={()=>change([])}>{uiText("清空")} {uiText(label)} {uiText("选择")}</Button>
+ {options.map(([k,n,count])=><label key={k}><input type="checkbox" checked={chosen.includes(k)} onChange={()=>change(flip(chosen,k))}/>{label==='商人'&&<TraderAvatar name={n}/>}{uiText(n)}<small>{count}</small></label>)}</div>}</div>
 }
 export function Tasks(props:Props){
  const {tasks,names,get,change,log,hidden,sync}=props
@@ -67,31 +68,31 @@ export function Tasks(props:Props){
  function viewButton(k:JournalMode){return <Button key={k} data-mode={k} aria-pressed={!target&&mode===k} onClick={()=>{
   if(k==='clusters'&&!current.parents.length&&!base.children.get(current.id)?.length)expand(true)
   openMore(false);aim('');select(current.id);switchMode(k);recenter(n=>n+1)
- }}>{modes[k]}</Button>}
+ }}>{uiText(modes[k])}</Button>}
  const locked=log.done.includes(current.id)
  const set=(s:Status)=>{if(!locked)change(current.id,s)}
  return <main className="journal">
  <aside className="catalog">
- <div className="pad"><h2><FolderOpen/> 任务目录 <small>{list.length} / {tasks.length}</small></h2>
- <label className="search"><Search/><input id="task-search" placeholder="搜索任务、商人或 ID" value={filter.term} onChange={e=>apply({term:e.target.value})}/>
- <Button aria-label="清除筛选" onClick={()=>apply(clean)}>重置</Button></label>
+ <div className="pad"><h2><FolderOpen/> {uiText("任务目录")} <small>{list.length} / {tasks.length}</small></h2>
+ <label className="search"><Search/><input id="task-search" placeholder={uiText("搜索任务、商人或 ID")} value={filter.term} onChange={e=>apply({term:e.target.value})}/>
+ <Button aria-label={uiText("清除筛选")} onClick={()=>apply(clean)}>{uiText("重置")}</Button></label>
  <div className="multirow">
  <Multi label="地图" chosen={filter.maps} change={maps=>apply({maps})} options={[...new Set(tasks.flatMap(t=>t.maps))].map(k=>[k,names[k]||k,tasks.filter(t=>t.maps.includes(k)).length])}/>
  <Multi label="商人" chosen={filter.traders} change={traders=>apply({traders})} options={[...new Set(tasks.map(t=>t.trader))].sort().map(k=>[k,k,tasks.filter(t=>t.trader===k).length])}/></div>
  <div className="stageGrid">{(Object.keys(stages) as Stage[]).map(k=><Button key={k} data-stage={k} aria-pressed={filter.stages.includes(k)} onClick={()=>apply({stages:flip(filter.stages,k)})}>
- <span className="checkBox" aria-hidden="true">{filter.stages.includes(k)&&<Check/>}</span>{stages[k]}<small>{tasks.filter(t=>matches(t,{...filter,stages:[k]},get)).length}</small></Button>)}</div>
+ <span className="checkBox" aria-hidden="true">{filter.stages.includes(k)&&<Check/>}</span>{uiText(stages[k])}<small>{tasks.filter(t=>matches(t,{...filter,stages:[k]},get)).length}</small></Button>)}</div>
  </div>
- <div className="scroll">{list.length?list.map(t=><Button key={t.id} data-id={t.id} className={'record '+stage(t,get)} aria-pressed={current.id===t.id} onClick={()=>go(t.id)}><TraderAvatar name={t.trader}/><span>{t.name}<small>{t.trader}　{stages[stage(t,get)]}</small></span>{get(t.id)==='done'?<Check/>:<ChevronRight/>}</Button>):<p className="pad">无匹配任务</p>}</div>
- {log.at&&<div className="sync"><Button id="sync-log" onClick={async()=>{try{await sync();setMsg('已刷新，保留手工设置')}catch{setMsg('同步失败，保留当前进度')}}}><RefreshCw/>同步日志</Button><small>{msg||'已确认 '+log.done.length+' 项完成'}</small></div>}
+ <div className="scroll">{list.length?list.map(t=><Button key={t.id} data-id={t.id} className={'record '+stage(t,get)} aria-pressed={current.id===t.id} onClick={()=>go(t.id)}><TraderAvatar name={t.trader}/><span className="questTitle" title={t.name}>{t.name}<small>{t.trader}　{uiText(stages[stage(t,get)])}</small></span>{get(t.id)==='done'?<Check/>:<ChevronRight/>}</Button>):<p className="pad">{uiText("无匹配任务")}</p>}</div>
+ {log.at&&<div className="sync"><Button id="sync-log" onClick={async()=>{try{await sync();setMsg('已刷新，保留手工设置')}catch{setMsg('同步失败，保留当前进度')}}}><RefreshCw/>{uiText("同步日志")}</Button><small>{msg?uiText(msg):locale()==='en'?log.done.length+' verified':'已确认 '+log.done.length+' 项完成'}</small></div>}
  </aside>
  <article className="workspace">
- <div className="viewbar"><Button id="tree-tab" aria-pressed={tree} onClick={()=>{toggle(true);go(current.id)}}><GitFork/>全景任务树</Button>
- <Button id="detail-tab" aria-pressed={!tree} onClick={()=>toggle(false)}><ClipboardList/>任务详情</Button>
+ <div className="viewbar"><Button id="tree-tab" aria-pressed={tree} onClick={()=>{toggle(true);go(current.id)}}><GitFork/>{uiText("全景任务树")}</Button>
+ <Button id="detail-tab" aria-pressed={!tree} onClick={()=>toggle(false)}><ClipboardList/>{uiText("任务详情")}</Button>
  {tree&&<div className="compare">{(['frontier','all'] as const).map(k=>viewButton(k))}
  <div className="moreViews" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))openMore(false)}} onKeyDown={e=>{if(e.key==='Escape'){openMore(false);e.currentTarget.querySelector('button')?.focus()}}}>
- <Button id="more-views" aria-expanded={more} aria-pressed={!target&&!['frontier','all'].includes(mode)} onClick={()=>openMore(!more)}>{target||['frontier','all'].includes(mode)?'更多视图':modes[mode]} ▾</Button>
+ <Button id="more-views" aria-expanded={more} aria-pressed={!target&&!['frontier','all'].includes(mode)} onClick={()=>openMore(!more)}>{uiText(target||['frontier','all'].includes(mode)?'更多视图':modes[mode])} ▾</Button>
  {more&&<div>{(['ll','trader','matrix','clusters'] as const).map(k=>viewButton(k))}</div>}</div></div>}</div>
- {tree&&!graph.cells.size?<div className="pad"><Button onClick={()=>showHistory(true)}>显示历史</Button><Button onClick={()=>showIsolates(true)}>显示独立任务</Button></div>:tree?<QuestTree
+ {tree&&!graph.cells.size?<div className="pad"><Button onClick={()=>showHistory(true)}>{uiText("显示历史")}</Button><Button onClick={()=>showIsolates(true)}>{uiText("显示独立任务")}</Button></div>:tree?<QuestTree
   levels={props.levels} projection={projection}
   history={history} isolates={isolates} onHistory={()=>showHistory(!history)} onIsolates={()=>showIsolates(!isolates)}
   onFocus={()=>{aim(target?'':current.id);select(target||current.id);recenter(n=>n+1)}}
@@ -119,45 +120,45 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  const label=(m:string)=>names[m]||m
  function chips(rows:Task[],before:boolean){
   if(!rows.length)return null
-  return <div className="links"><small>{before?'前置任务':'后续任务'}</small>
+  return <div className="links"><small>{uiText(before?'前置任务':'后续任务')}</small>
    {rows.map(u=>{
     const rule=(before?t:u).parents.find(p=>p.id===(before?u.id:t.id))
-    return <Button key={u.id} className={'chip '+get(u.id)} onClick={()=>go(u.id)}><i/>{u.name}
-     {rule&&condition(rule.status)!=='完成'&&<small>需{condition(rule.status)}</small>}<ArrowRight/></Button>
+    return <Button key={u.id} className={'chip '+get(u.id)} onClick={()=>go(u.id)}><i/>{uiText(u.name)}
+     {rule&&condition(rule.status)!=='完成'&&<small>{uiText("需")}{uiText(condition(rule.status))}</small>}<ArrowRight/></Button>
    })}</div>
  }
  return <div className="brief scroll">
  <div className="sheet">
- <div className="dossier"><div><div className="brow"><TraderAvatar name={t.trader}/>{t.trader}　/　 LV {t.level||1}</div><h1>{t.name}</h1>
- <p><MapPin/>{t.maps.map(label).join('、')||'不限地图'} <span>+{(t.xp||0).toLocaleString()} EXP</span></p></div>
- <div><div className="seg">{(['pending','active','done'] as const).map(s=><Button key={s} disabled={locked} aria-pressed={get(t.id)===s} onClick={()=>set(s)}>{statusName[s]}</Button>)}</div>
- {locked&&<p>日志已完成</p>}</div></div>
+ <div className="dossier"><div><div className="brow"><TraderAvatar name={t.trader}/>{t.trader}　/　 LV {t.level||1}</div><h1>{uiText(t.name)}</h1>
+ <p><MapPin/>{uiText(t.maps.map(label).join('、')||'不限地图')} <span>+{(t.xp||0).toLocaleString()} EXP</span></p></div>
+ <div><div className="seg">{(['pending','active','done'] as const).map(s=><Button key={s} disabled={locked} aria-pressed={get(t.id)===s} onClick={()=>set(s)}>{uiText(statusName[s])}</Button>)}</div>
+ {locked&&<p>{uiText("日志已完成")}</p>}</div></div>
  <div className="cols">
- <div><h2><Crosshair/>任务目标 <small>{t.goals.length}</small></h2>
+ <div><h2><Crosshair/>{uiText("任务目标")} <small>{t.goals.length}</small></h2>
  {t.goals.map((g,i)=><div className="objective" key={g.id}>
  <b>{String(i+1).padStart(2,'0')}</b><div>
- <strong>{action[g.type]||g.type} {g.targets.map(v=>v==='Savage'?'Scav':v).join(' / ')} {g.optional?'（可选）':''}</strong>
- {g.maps.length>0&&<p>{g.maps.map(label).join('、')}</p>}
- {g.items.length>0&&<p>{g.items.length===1?g.items[0]:'可用 '+g.items.length+' 种物品'}</p>}
- {g.fir===true&&<em>FIR 局内拾取</em>}
- {g.fir===false&&<small>无需 FIR</small>}
+ <strong>{uiText(action[g.type]||g.type)} {g.targets.map(v=>v==='Savage'?'Scav':v).join(' / ')} {uiText(g.optional?'（可选）':'')}</strong>
+ {g.maps.length>0&&<p>{uiText(g.maps.map(label).join('、'))}</p>}
+ {g.items.length>0&&<p>{uiText(g.items.length===1?g.items[0]:'可用 '+g.items.length+' 种物品')}</p>}
+ {g.fir===true&&<em>{uiText("FIR 局内拾取")}</em>}
+ {g.fir===false&&<small>{uiText("无需 FIR")}</small>}
  </div><span>{g.count?'× '+g.count:''}{(log.objectives.includes(g.id)||locked&&!g.optional)&&<Check/>}</span>
  </div>)}
- {t.goals.some(g=>g.items.length)&&<h2><PackageOpen/>物品需求</h2>}
- {t.goals.filter(g=>g.items.length).map(g=><div key={g.id} className="material"><div><strong>{action[g.type]} {g.count||1} 件</strong>{g.fir&&<em>FIR</em>}</div>
- <div>{g.items.map(k=><span key={k}>{k}</span>)}</div></div>)}
+ {t.goals.some(g=>g.items.length)&&<h2><PackageOpen/>{uiText("物品需求")}</h2>}
+ {t.goals.filter(g=>g.items.length).map(g=><div key={g.id} className="material"><div><strong>{uiText(action[g.type])} {g.count||1} {uiText("件")}</strong>{g.fir&&<em>FIR</em>}</div>
+ <div>{g.items.map(k=><span key={k}>{uiText(k)}</span>)}</div></div>)}
  </div>
- <div>{linked.length>0&&<h2><MapPin/>地图位置</h2>}
- {failed&&<p className="warning">暂时无法加载地图</p>}
+ <div>{linked.length>0&&<h2><MapPin/>{uiText("地图位置")}</h2>}
+ {failed&&<p className="warning">{uiText("暂时无法加载地图")}</p>}
  
  {linked.map(k=><div key={k} className="locations">
- <Button onClick={()=>open(k)}>{label(k)} <small>{k.toUpperCase()}</small><ChevronRight/></Button>
+ <Button onClick={()=>open(k)}>{uiText(label(k))} <small>{k.toUpperCase()}</small><ChevronRight/></Button>
  {spots[k]?.map(p=><Button key={p.uid} className="spot" onClick={()=>open(k,p.uid)}>
- <Crosshair/><span>{p.place}　{floorName(p.floor)} {p.candidate?'候选点':''}
+ <Crosshair/><span>{uiText(p.place)}　{uiText(floorName(p.floor))} {uiText(p.candidate?'候选点':'')}
  <small>X {p.x.toFixed(1)}　Y {p.y.toFixed(1)}　Z {p.z.toFixed(1)}</small></span><ArrowRight/></Button>)}
  </div>)}
- {keys.length>0&&<h2><KeyRound/>钥匙要求</h2>}
- {keys.map(k=><div className="keyitem" key={k}><KeyRound/>{k}</div>)}
+ {keys.length>0&&<h2><KeyRound/>{uiText("钥匙要求")}</h2>}
+ {keys.map(k=><div className="keyitem" key={k}><KeyRound/>{uiText(k)}</div>)}
  </div></div>
  {(parents.length>0||children.length>0)&&<footer>{chips(parents,true)}{chips(children,false)}</footer>}
  </div>

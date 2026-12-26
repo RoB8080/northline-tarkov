@@ -139,7 +139,7 @@ export function network(data:World,geo:ReturnType<typeof model>,cfg:NavConfig){
   if(kind==='stairs')stairLinks.push({source,line})
  }
  const waters=fs.filter(f=>f.kind==='water')
- const wet=(pt:Vec)=>waters.some(f=>f.rings.some(r=>contains(pt,r)))
+ const wet=(pt:Vec)=>waters.some(f=>f.rings.reduce((hit,r)=>hit!==contains(pt,r),false))
  if(cfg.raster){
   let i=0
   for(const run of cfg.raster){const end=i+Math.floor(run/16);outside.cost.fill(run%16,i,end);i=end}
@@ -147,6 +147,7 @@ export function network(data:World,geo:ReturnType<typeof model>,cfg:NavConfig){
  }else{
  for(const f of fs)if(f.kind==='land')outside.fill(f.rings,13)
  for(const f of fs){
+  if(f.kind.startsWith('surface_'))outside.fill(f.rings,/asphalt|paving/.test(f.kind)?10:13)
   if(f.kind.startsWith('road_'))outside.stroke(f.rings,f.kind.includes('gravel')?11:10,
    f.kind.endsWith('large')?5:f.kind.endsWith('medium')?4:2)
  }
@@ -160,11 +161,11 @@ export function network(data:World,geo:ReturnType<typeof model>,cfg:NavConfig){
  }
  if(cfg.bridge){
   const {feature,minX,maxX}=cfg.bridge
-  const road=fs[feature]
+  const road=data.author==='Northline'?fs.find(f=>f.group==='Surface/bridge')!:fs[feature]
   if(road.kind!=='road_tarmac road_large')throw Error('missing bridge centreline')
   const via=road.rings[0].filter(([x])=>x>=minX&&x<=maxX).map(([x,z])=>[x,z,1])
   if(!via.some(wet)||wet(via[0])||wet(via.at(-1)!))throw Error('bridge does not span water')
-  link(outside.nearest(via[0]),outside.nearest(via.at(-1)!),'bridge',via,feature)
+  link(outside.nearest(via[0]),outside.nearest(via.at(-1)!),'bridge',via,fs.indexOf(road))
  }
  for(const [type,list] of [['shortcut',cfg.links],['ford',cfg.fords]] as const)for(const {a,b} of list){
   const u=outside.nearest(a),v=outside.nearest(b)
@@ -174,7 +175,9 @@ export function network(data:World,geo:ReturnType<typeof model>,cfg:NavConfig){
  }
  const factory=data.key?.endsWith('factory')
  const indoor=fs.filter(f=>f.level&&f.bid&&!((['customs','shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(data.key))&&f.tower))
- const stairs=indoor.filter(f=>f.kind==='stairs')
+ const dorms=data.key==='customs'&&data.author==='Northline'
+ if(dorms)indoor.push(...fs.filter(f=>f.tower==='dorm3'||f.tower==='dorm2').filter(f=>f.level&&f.bid&&f.kind!=='cover'))
+ const stairs=indoor.filter(f=>f.kind==='stairs'||f.kind==='shaft')
  const bids=new Set(stairs.map(f=>f.bid).concat(cfg.stairs.map(s=>s.bid)))
  if(data.key==='the-labyrinth')bids.add(1)
  for(const bid of bids){
@@ -182,14 +185,14 @@ export function network(data:World,geo:ReturnType<typeof model>,cfg:NavConfig){
   for(const floor of new Set(features.map(f=>f.level))){
    const floorFeatures=features.filter(f=>f.level===floor)
    const outline=geo.buildings[bid-1].ring
-   const area=add(box([...outline,...floorFeatures.flatMap(f=>f.rings.flat())]),factory||data.key?.startsWith('the-lab')?4:[19,27,37,51].includes(bid)?4:2,floor,bid)
-   if(!factory&&!data.key?.startsWith('the-lab'))area.blocked=wallTest(floorFeatures)
+   const area=add(box([...outline,...floorFeatures.flatMap(f=>f.rings.flat())]),dorms?6:factory||data.key?.startsWith('the-lab')?4:[19,27,37,51].includes(bid)?4:2,floor,bid)
+   if(!dorms&&!factory&&!data.key?.startsWith('the-lab'))area.blocked=wallTest(floorFeatures)
    const floors=floorFeatures.filter(f=>f.kind==='floor')
    if(!floors.length&&floor===1)area.fill([outline],12)
    for(const f of floors)area.fill(f.rings,11)
-   for(const f of features.filter(f=>f.kind==='stairs'&&(f.level===floor||
+   for(const f of features.filter(f=>(f.kind==='stairs'||f.kind==='shaft')&&(f.level===floor||
      f.upperLevel===floor||(f.connect==='B1:1F'&&floor===1)||(f.connect==='1F:2F'&&floor===2))))area.fill(f.rings,12)
-   for(const f of floorFeatures)if(f.kind==='walls'||f.kind==='half_wall'){
+   for(const f of floorFeatures)if(['walls','full_wall','low_wall','mid_wall','half_wall'].includes(f.kind)){
      area.fill(f.rings,0)
      area.stroke(f.rings,0)
    }
@@ -231,6 +234,14 @@ export function network(data:World,geo:ReturnType<typeof model>,cfg:NavConfig){
  for(const {bid,floor,a,b,note} of cfg.landings){
   const g=layer(bid,floor)
   link(g.nearest(a,.4),g.nearest(b,.4),'landing',[],note)
+ }
+ if(data.key==='woods')for(const f of fs.filter(a=>a.kind==='access'&&a.level===-1)){
+  const floors=fs.filter(a=>a.bid===f.bid&&a.level===-1&&a.kind==='floor')
+  const g=add(box(floors.flatMap(a=>a.rings.flat())),4,-1,f.bid)
+  for(const floor of floors)g.fill(floor.rings,11)
+  for(const wall of fs.filter(a=>a.bid===f.bid&&a.level===-1&&(a.kind==='walls'||a.kind.endsWith('_wall'))))g.fill(wall.rings,0)
+  const [lo,hi]=f.rings[0]
+  link(g.nearest(lo,5),outside.nearest(hi,6),'stairs',[],fs.indexOf(f))
  }
  const total=grids.at(-1)!.end
  // Retain the A* frontier per destination. A fixed admissible potential keeps

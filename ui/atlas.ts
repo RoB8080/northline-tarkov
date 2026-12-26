@@ -50,10 +50,23 @@ export function router({data,cfg}:Bundle){
   const floor=p.floor??geo.elevation(p)
   const grid=nav.layer(bid,floor)
   const key=(g:typeof nav.outside,r:number)=>{try{return g?.nearest([p.x,p.z],r)}catch{return undefined}}
-  const k=key(grid,3)??(floor===1?key(nav.outside,12):undefined)
+  let k=key(grid,3)??(floor===1?key(nav.outside,12):undefined)
+  let approachFloor:number|undefined
+  if(k==null&&data.key==='customs'&&bid&&!grid&&floor>1&&geo.buildings[bid-1]?.levels.has(floor)){
+   // No surveyed indoor links. Route only to a reachable perimeter point.
+   const ring=geo.buildings[bid-1].ring
+   let best=Infinity
+   for(let i=0;i<ring.length;i++){
+    const [x,z]=ring[i],dx=ring[(i+1)%ring.length][0]-x,dz=ring[(i+1)%ring.length][1]-z
+    const t=Math.max(0,Math.min(1,((p.x-x)*dx+(p.z-z)*dz)/(dx*dx+dz*dz||1)))
+    const u=x+t*dx,v=z+t*dz,gap=Math.hypot(u-p.x,v-p.z)
+    if(gap>=best)continue
+    try{k=nav.outside.nearest([u,v],3);best=gap;approachFloor=floor}catch{continue}
+   }
+  }
   if(k==null)return null
   const [x,z,f]=nav.pos(k)
-  return {...p,x,z,floor:f,bid:k<nav.outside.end?0:bid,k,h:geo.height(f,x,z),snap:Math.hypot(x-p.x,z-p.z)}
+  return {...p,approachFloor,x,z,floor:f,bid:k<nav.outside.end?0:bid,k,h:geo.height(f,x,z),snap:Math.hypot(x-p.x,z-p.z)}
  }
  function pair(a:Fix,b:Fix,live:boolean):Leg|null|undefined{
   if(a.k===-1&&crossing){

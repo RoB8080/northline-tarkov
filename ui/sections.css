@@ -1,0 +1,18 @@
+.localFloors{position:absolute;left:20px;top:47%;transform:translateY(-50%);display:grid;gap:6px;padding:11px;width:120px;box-sizing:border-box;grid-template-columns:minmax(0,1fr);background:#121517f5;border:1px solid #514d40;border-radius:5px;box-shadow:0 6px 20px #0004;text-align:center}
+.localFloors strong,.localFloors .buildingPicker{font:600 12px/1.35 system-ui;color:#ede7d8;overflow-wrap:anywhere;min-height:20px;display:flex;align-items:center;justify-content:center}
+.localFloors .buildingPicker{position:relative;justify-content:space-between;gap:4px;text-align:left}
+.buildingPicker svg{flex:none;color:#c7b289}
+.buildingPicker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;color:#ede7d8;background:#202324}
+.buildingPicker:focus-within{outline:1px solid #c7b289}
+.localFloors small{display:flex;align-items:center;justify-content:center;gap:4px;font:11px/16px system-ui;color:#bbb9ae}
+.localFloors .cutLocked{color:#dec38e}
+.localFloors div:has(+button){border-bottom:1px solid #424037;padding-bottom:5px}
+.localFloors div{display:grid;gap:3px;max-height:42vh;overflow:auto}
+.localFloors button{display:block;width:100%;height:31px;background:#232627;border:1px solid #383b3a;color:#cbc9bd;font:600 13px system-ui,sans-serif;font-variant-numeric:tabular-nums;border-radius:2px;cursor:pointer}
+.localFloors button:hover{border-color:#ab996f;color:#fff}
+.localFloors button[aria-pressed=true]{background:#c7b289;color:#191917;border-color:#ddc798}
+.localFloors>button{font:12px system-ui;background:none;border-color:#534b3b;color:#dbc69b}
+.cutChoices button{white-space:nowrap;padding:0 4px;font-size:12px}
+.cutRadius{display:flex;align-items:center;gap:10px;margin-top:10px;color:#bbb9ae;font-size:12px}
+.cutRadius input{min-width:0;width:0;flex:1;accent-color:#c7b289}
+.cutRadius output{font:12px monospace;color:#dbc69b}

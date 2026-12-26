@@ -1,0 +1,115 @@
+.stash{height:calc(100dvh - 66px);padding:18px 24px 22px;display:grid;grid-template-rows:46px minmax(0,1fr);gap:14px;background:#0d0e10;color:#dedcd5}
+.stash button,.stTop,.stCaption,.stPack,.stLegend,.stPair,.stSearch,.stMove,.stTwo,.stPanel h3{display:flex;align-items:center}
+.stash button,.stash input{border:1px solid #393a36;background:#20211f;min-height:36px;padding:0 13px;border-radius:4px;font-size:13px;justify-content:center}
+.stash button:disabled{opacity:.4}
+.stash button:enabled:hover,.stash button[aria-pressed=true]{background:#332d23;color:#edd29e;border-color:#89734e}
+.stash button.stGold{background:#c7b289;color:#161713;font-weight:bold;border-color:#d2bd95}
+.stash button.stGold:enabled:hover{background:#ead4aa;color:#151512}
+.stTop,.stCaption,.stLegend,.stPack,.stSearch,.stMove,.stTwo{gap:10px}
+.stash strong{display:block;font-size:18px;line-height:1.45;font-weight:600;overflow-wrap:anywhere}
+.stTop strong{font-size:21px;margin-right:12px}
+.stPack{color:#abc5a3;font:13px var(--mono);padding-right:8px}
+.stLayout{display:grid;grid-template-columns:clamp(190px,17vw,260px) minmax(0,1fr) clamp(295px,24vw,370px);min-height:0;gap:16px}
+.stPanel,.stBoard{border:1px solid #34352f;border-radius:6px;background:#151618;min-width:0;overflow:auto}
+.stPanel{padding:20px}
+.stPanel h3{color:#c7b289;justify-content:space-between;font-size:13px;letter-spacing:.06em;font-weight:600;margin:22px 0 12px;border-top:1px solid #33342e;padding-top:20px}
+.stPanel h3:first-child{border:0;margin-top:0;padding-top:0}
+.stPanel button:is(.stTab,.stQueue,.stChoice,.stFlag){width:100%;justify-content:space-between;min-height:42px;text-align:left;margin-bottom:6px}
+.stPanel button.stTab{justify-content:start;gap:14px;font-size:14px}
+.stTab svg{margin-left:auto}
+.stPanel button.stQueue{font:13px var(--mono);color:#ddba73;min-height:34px}
+.stPair,.stPanel button.stFlag{justify-content:space-between;color:#b2b2a9;font-size:13px;min-height:36px}
+.stPair b,.stMove{color:#e5e2d9;font:15px var(--mono);display:flex;gap:8px}
+.stGreen,.stPair b.stGreen{color:#8ac3a0}
+.stAmber,.stPair b.stAmber{color:#eac071}
+.stBoard{display:grid;grid-template-rows:48px minmax(0,1fr) 42px;background:radial-gradient(#242727,#101113 75%);overflow:hidden}
+.stCaption,.stLegend{padding:0 18px;background:#17181a;border-bottom:1px solid #33342e;font-size:13px}
+.stCaption button{margin-left:auto;min-height:29px}
+.stLegend{border:0;border-top:1px solid #33342e;justify-content:center;gap:22px;color:#dac195}
+.stView{display:grid;place-items:center;container-type:size;margin:16px}
+.stGrid{position:relative;background-image:linear-gradient(#4446 1px,transparent 1px),linear-gradient(90deg,#4446 1px,transparent 1px);outline:1px solid #58574e}
+.stGrid button.stBox{display:block;position:absolute;border:0;min-height:0;padding:0;overflow:hidden;opacity:1;border-radius:0;background:#131414}
+.stBox span{position:absolute;top:50%;left:50%;pointer-events:none}
+.stBox:after,.stDest{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 1px #7cbb9488}
+.stBox.ask:after{box-shadow:inset 0 0 0 2px #efb544;background:#e6a1271c}
+.stBox.active:after,.stBox:enabled:hover:after{box-shadow:inset 0 0 0 2px #fff4c7,inset 0 0 0 5px #f7b937;background:#f1c26f28}
+.stBox svg{position:absolute;left:2px;bottom:2px;color:#ffd27c}
+.stDest{inset:auto;pointer-events:none;box-shadow:inset 0 0 0 2px #83f6ba;background:repeating-linear-gradient(135deg,#5cce902f 0 5px,#84edb25c 5px 8px)}
+.stStage{position:absolute;left:0;right:0;border-top:2px dashed #dfc091;pointer-events:none}
+.stTwo>*{flex:1;min-width:0}
+.stTwo{margin-bottom:14px;gap:6px}
+.stRight button.stFlag{border:0;padding:0;background:none}
+.stFlag i{width:32px;height:17px;background:#41423f;border-radius:12px;padding:3px}
+.stFlag i:before{content:'';display:block;background:#ddd;width:11px;height:11px;border-radius:50%}
+.stFlag[aria-checked=true] i{background:#b79f74}
+.stFlag[aria-checked=true] i:before{transform:translateX(15px);background:#1a1a16}
+.stash input{background:#101113;width:100%}
+.stash input[type=number]{width:72px;margin-bottom:6px}
+.stSearch{border:1px solid #474740;padding-left:10px;background:#101113;margin-bottom:12px;color:#918a79}
+.stSearch input{border:none;color:#dfd9ce;padding:0}
+.stPanel button.stChoice{height:auto;padding:9px 12px;line-height:1.45}
+
+.stRight [role=alert],.stRight [role=status],.stText{font-size:13px;padding:10px;background:#302a22;color:#efc58a;overflow-wrap:anywhere;max-height:100px;overflow:auto;margin-bottom:14px}
+.stMove{margin:14px 0;flex-wrap:wrap;align-items:center;color:#e1c48c}
+.stash progress{accent-color:#c7b289;width:100%;height:7px;margin-bottom:22px}
+.stEmpty{display:grid;justify-items:center;gap:14px;color:#c7b289}
+.stEmpty svg{width:48px;height:48px;stroke-width:1}
+@media(max-width:1320px){header nav button{padding:0 10px;min-width:94px} .stash{padding:10px}.stPanel{padding:14px}}
+@media(max-width:1100px){header nav button{min-width:78px;font-size:13px;padding:0 7px}header nav button svg{display:none}}
+.stash i{transform:none}
+.stBand{position:absolute;width:100%;background:repeating-linear-gradient(135deg,#d0bb8936 0 6px,#20160599 6px 10px);border:1px solid #c7b289;pointer-events:none}
+.stCrop{position:fixed;inset:0;background:#090a0bf7;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.stCrop>button{position:absolute;right:18px;top:12px}
+.stCrop>div{position:relative}
+.stCrop img{max-width:95vw;max-height:84vh;cursor:crosshair;touch-action:none}
+.stCrop span{position:absolute;border:2px solid #efc58a;background:#efc58a14;pointer-events:none}
+
+.stOptions{position:relative;z-index:5}
+.stOptions summary{display:grid;place-items:center;cursor:pointer;height:36px;width:36px;border:1px solid #393a36;background:#20211f;border-radius:4px}
+.stOptions summary:hover,.stOptions[open] summary{border-color:#89734e;color:#dac195}
+.stOptions>div{position:absolute;right:0;top:42px;padding:14px;display:grid;gap:12px;background:#191a1c;border:1px solid #454438;border-radius:5px;box-shadow:0 8px 24px #0008;white-space:nowrap}
+.stVerified,.stSwitch,.stItem,.stStepper,.stNext{display:flex;align-items:center;gap:8px}
+.stVerified{gap:5px}
+.stVerified svg{width:15px}
+.stSwitch{margin-left:auto;gap:0}
+.stSwitch button{border-radius:0;font-size:12px}
+.stSwitch button:first-child{border-radius:4px 0 0 4px}
+.stSwitch button:last-child{border-radius:0 4px 4px 0}
+.stRight{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.stScroll{overflow:auto;flex:1;padding:18px 20px}
+.stFooter{border-top:1px solid #34352f;padding:14px 20px}
+.stFooter button{width:100%;gap:8px;height:40px}
+.stItem{gap:12px;margin:6px 0}
+.stItem>div{display:grid;place-items:center;flex:none;width:48px;height:48px;background:#101113;outline:1px solid #49483f}
+.stItem strong{font-size:16px}
+.stChoice svg{opacity:0;flex:none}
+.stChoice:is(:hover,:focus-visible,[aria-pressed=true]) svg{opacity:1}
+.stRight .stPair{min-height:32px}
+.stRight .stStepper{margin:4px 0}
+.stStepper button{padding:0;width:30px;min-height:29px;font:16px var(--mono)}
+.stStepper output{min-width:22px;text-align:center;color:#ebdfc9;font:14px var(--mono)}
+.stPair b.stMuted{font-family:inherit;font-size:13px;color:#999c99}
+.stActions{margin-top:12px}
+.stActions button{padding:0 3px;gap:5px;white-space:nowrap}
+.stActions button:nth-child(2){flex:.7}
+.stRight progress{margin-bottom:12px}
+.stNext{min-height:32px;font-size:13px}
+.stNext span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stNext small{font:12px var(--mono);color:#a2a398}
+.stNext small:first-child{min-width:22px}
+.stView{margin:32px 32px 14px 38px}
+.stScale{display:flex;position:absolute;color:#969993;font:10px var(--mono);pointer-events:none}
+.stScale.x{left:0;right:0;bottom:100%;height:22px}
+.stScale.y{top:0;bottom:0;right:100%;width:32px;flex-direction:column}
+.stScale span{flex:1;display:grid;place-items:center}
+.stScale .lit{color:#f4cd83;background:#cba65e1a;font-weight:bold}
+.stBox:not(.ask,.active):not(:hover):after{inset:1px;border:1.5px solid #77cdaac9;box-shadow:inset 0 0 0 .5px #77cdaaaa}
+.stGrid.guide button.stBox:not(.active):after{inset:1px;box-shadow:none;border:0;background:transparent}
+.stGrid.guide.moving button.stBox:not(.active):after{background:#08090b66}
+.stGrid.guide button.stBox.frozen:not(.active):after{border:1px dashed #80858488}
+.guide .stBox svg{color:#949892}
+.guide .stBox.active:after{box-shadow:inset 0 0 0 3px #f8cd7c;background:#e7bb5a29}
+.guide .stDest{box-shadow:inset 0 0 0 2px #68efc1;background:repeating-linear-gradient(135deg,#34c19538 0 5px,#71efc573 5px 8px)}
+.stStage{border-color:#999b90}
+.stBand{background:repeating-linear-gradient(135deg,#17161288 0 6px,#0b0c0dcc 6px 10px)}
+@media(max-width:1320px){.stScroll{padding:14px}.stVerified{font-size:12px}.stVerified svg{display:none}}

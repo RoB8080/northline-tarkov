@@ -1,3 +1,4 @@
+import {uiText} from './i18n'
 import {GateBadges} from './GateSettings'
 import type {Projection,Levels} from './advance'
 import {useLayoutEffect,useRef} from 'react'
@@ -96,26 +97,26 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
  const active=(id:string)=>match.has(id)
  return <div className="treeView">
  <div className="treeTools">
-  <Button title="缩小" id="zoom-out" onClick={()=>zoom(.82)}><ZoomOut/></Button><output ref={percent}/>
-  <Button title="放大" id="zoom-in" onClick={()=>zoom(1.22)}><ZoomIn/></Button>
-  <Button onClick={()=>locate(true)} id="fit"><Expand/>全部任务</Button>
-  <Button id="locate" onClick={()=>locate()}><LocateFixed/>定位选中</Button>
-  {front?<><Button id="tree-history" aria-pressed={history} onClick={onHistory}>{history?'折叠历史':'展开已完成历史'}</Button>
-   <Button id="tree-isolates" aria-pressed={isolates} onClick={onIsolates}>{isolates?'收起':'展开'}独立任务 {graph.singles.length}</Button></>:summary?
-  <Button className="leaveFocus" onClick={onFocus}>退出聚焦</Button>:split?<><select aria-label="跳转分区" value={lane?.name} onChange={e=>{
+  <Button title={uiText("缩小")} id="zoom-out" onClick={()=>zoom(.82)}><ZoomOut/></Button><output ref={percent}/>
+  <Button title={uiText("放大")} id="zoom-in" onClick={()=>zoom(1.22)}><ZoomIn/></Button>
+  <Button onClick={()=>locate(true)} id="fit"><Expand/>{uiText("全部任务")}</Button>
+  <Button id="locate" onClick={()=>locate()}><LocateFixed/>{uiText("定位选中")}</Button>
+  {front?<><Button id="tree-history" aria-pressed={history} onClick={onHistory}>{uiText(history?'折叠历史':'展开已完成历史')}</Button>
+   <Button id="tree-isolates" aria-pressed={isolates} onClick={onIsolates}>{uiText(isolates?'收起 独立任务':'展开 独立任务')} {graph.singles.length}</Button></>:summary?
+  <Button className="leaveFocus" onClick={onFocus}>{uiText("退出聚焦")}</Button>:split?<><select aria-label={uiText("跳转分区")} value={lane?.name} onChange={e=>{
    const l=lanes.find(v=>v.name===e.target.value)
    if(l?.first){select(l.first);jump(0,l.y)}
-  }}>{lanes.map(l=><option key={l.name} value={l.name} disabled={!l.count}>{l.name}　{l.count}</option>)}</select>
-  {mode==='clusters'?<Button aria-pressed={expanded} onClick={fold}>{expanded?'收起':'展开'}独立任务 {graph.singles.length}</Button>:<small>{cross} 条跨区依赖</small>}</>:null}
+  }}>{lanes.map(l=><option key={l.name} value={l.name} disabled={!l.count}>{uiText(l.name)}　{l.count}</option>)}</select>
+  {mode==='clusters'?<Button aria-pressed={expanded} onClick={fold}>{uiText(expanded?'收起 独立任务':'展开 独立任务')} {graph.singles.length}</Button>:<small>{cross} {uiText("条跨区依赖")}</small>}</>:null}
  </div>
- {summary&&<div className="focusBar"><strong>目标　{summary.name}</strong><span>未完成前置 <b>{summary.remaining}</b></span><span>最高等级 <b>Lv.{summary.level}</b></span><span>最高好感 <b>LL{summary.ll}</b></span></div>}
- {front&&<div className="advanceHead"><div ref={headings}>{projection!.columns.map(c=><span key={c.x} style={{left:c.x}}>{c.label}　<b>{c.count}</b></span>)}</div></div>}
+ {summary&&<div className="focusBar"><strong>{uiText("目标")}　{uiText(summary.name)}</strong><span>{uiText("未完成前置")} <b>{summary.remaining}</b></span><span>{uiText("最高等级")} <b>Lv.{summary.level}</b></span><span>{uiText("最高好感")} <b>LL{summary.ll}</b></span></div>}
+ {front&&<div className="advanceHead"><div ref={headings}>{projection!.columns.map(c=><span key={c.x} style={{left:c.x}}>{uiText(c.label)}　<b>{c.count}</b></span>)}</div></div>}
  {split&&<div className="laneNav">
- {mode==='ll'?lanes.map(l=><Button key={l.name} disabled={!l.count} aria-pressed={l===lane} onClick={()=>{select(l.first);jump(0,l.y)}}>{l.name}　{l.count}</Button>):
- mode==='matrix'?sections.map((b,i)=><Button key={b.name} disabled={!matrix[atLane][i].length} aria-pressed={matrix[atLane][i].includes(center)} onClick={()=>visit(atLane,i)}>{b.name}　{matrix[atLane][i].length}</Button>):
- mode==='trader'?<span>纵向按商人分区　横向按前置深度展开</span>:<span>{lanes.length-Number(expanded)} 个依赖簇　{cells.size} 个展开任务</span>}
+ {mode==='ll'?lanes.map(l=><Button key={l.name} disabled={!l.count} aria-pressed={l===lane} onClick={()=>{select(l.first);jump(0,l.y)}}>{uiText(l.name)}　{l.count}</Button>):
+ mode==='matrix'?sections.map((b,i)=><Button key={b.name} disabled={!matrix[atLane][i].length} aria-pressed={matrix[atLane][i].includes(center)} onClick={()=>visit(atLane,i)}>{uiText(b.name)}　{matrix[atLane][i].length}</Button>):
+ mode==='trader'?<span>{uiText("纵向按商人分区　横向按前置深度展开")}</span>:<span>{lanes.length-Number(expanded)} {uiText("个依赖簇")}　{cells.size} {uiText("个展开任务")}</span>}
  </div>}
- <div ref={panel} className="graphArea" aria-label="全景任务关系画布"
+ <div ref={panel} className="graphArea" aria-label={uiText("全景任务关系画布")}
   onWheel={e=>{const r=e.currentTarget.getBoundingClientRect();const view=currentView.current;move(zoomAt(view,view.scale*Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top))}}
   onPointerDown={e=>{moved.current=false;drag.current={x:e.clientX,y:e.clientY,view:currentView.current}}}
   onPointerMove={e=>{
@@ -129,7 +130,7 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
   <div className="graphPlane" ref={plane} style={{willChange:'transform'}}>
   {lanes.map((l,i)=><div key={l.name} className={'questBand '+(i%2?'odd':'')} style={{top:l.y,height:l.h,width}}>
    {(sections.length?sections:[{name:'',x:0,w:width}]).map(b=><div className="bandBlock" key={b.x} style={{left:b.x,width:b.w}}>
-    {Array.from({length:Math.ceil(b.w/1080)},(_,j)=><b key={j} style={{left:j*1080}}>{(mode==='trader'||mode==='matrix')&&<TraderAvatar name={l.name}/>}{l.name}　{b.name||l.count+' 项'}</b>)}
+    {Array.from({length:Math.ceil(b.w/1080)},(_,j)=><b key={j} style={{left:j*1080}}>{(mode==='trader'||mode==='matrix')&&<TraderAvatar name={l.name}/>}{uiText(l.name)}　{uiText(b.name||l.count+' 项')}</b>)}
    </div>)}
   </div>)}
   {front&&projection!.columns.map(c=><div className={'advanceBand'+(c.label.startsWith('进行')?' hot':'')} key={c.x} style={{left:c.x-14,height:height+24}}/>)}
@@ -152,26 +153,26 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
     const t=c.task,state=stage(t,get)
     return <button key={t.id} className={'qnode '+state+(projection?' gated':'')+(c===center?' chosen':'')+(chain.has(t.id)?' linked':active(t.id)||projection?'':' dim')}
      aria-pressed={c===center} data-id={t.id} style={{width:W,height:H,left:c.x,top:c.y}}
-     onClick={e=>{if(!moved.current||!e.detail)select(t.id)}} onDoubleClick={detail} title={t.name}>
-     <small><TraderAvatar name={t.trader}/><span className="traderName">{t.trader}</span>{projection?<GateBadges task={t} levels={levels}/>:<b>{mode==='ll'||mode==='matrix'?'LL'+tier(t):'LV '+(t.level||1)}</b>}</small><strong>{t.name}</strong>
+     onClick={e=>{if(!moved.current||!e.detail)select(t.id)}} onDoubleClick={detail} title={uiText(t.name)}>
+     <small><TraderAvatar name={t.trader}/><span className="traderName">{t.trader}</span>{projection?<GateBadges task={t} levels={levels}/>:<b>{uiText(mode==='ll'||mode==='matrix'?'LL'+tier(t):'LV '+(t.level||1))}</b>}</small><strong>{uiText(t.name)}</strong>
     </button>
   })}
   </div>
   {mode==='matrix'&&<details open className="crossIndex" onPointerDown={e=>e.stopPropagation()} onWheel={e=>e.stopPropagation()}>
-   <summary>商人门槛矩阵　/　全部任务</summary>
-   <table><thead><tr><th>商人</th>{sections.map(b=><th key={b.x}>{b.name}</th>)}</tr></thead>
-    <tbody>{lanes.map((l,row)=><tr key={l.name} className={row===atLane?'marked':''}><th><TraderAvatar name={l.name}/>{l.name}</th>
-     {matrix[row].map((block,col)=><td key={col}><button disabled={!block.length} aria-label={l.name+' '+sections[col].name}
+   <summary>{uiText("商人门槛矩阵　/　全部任务")}</summary>
+   <table><thead><tr><th>{uiText("商人")}</th>{sections.map(b=><th key={b.x}>{uiText(b.name)}</th>)}</tr></thead>
+    <tbody>{lanes.map((l,row)=><tr key={l.name} className={row===atLane?'marked':''}><th><TraderAvatar name={l.name}/>{uiText(l.name)}</th>
+     {matrix[row].map((block,col)=><td key={col}><button disabled={!block.length} aria-label={uiText(l.name+' '+sections[col].name)}
        aria-pressed={block.includes(center)} onClick={()=>visit(row,col)}>{block.length||'–'}</button></td>)}</tr>)}</tbody>
    </table>
   </details>}
 
  </div>
  <div className="actionbar">
-  <div><small><TraderAvatar name={current.trader}/>{current.trader}</small><strong>{current.name}</strong></div>
-  <Button id="focus-upstream" aria-pressed={!!summary} onClick={onFocus}>{summary?'退出聚焦':'聚焦前置链'}</Button>
-  <Button disabled={locked} onClick={()=>set('active')} aria-pressed={get(current.id)==='active'}><Play/>进行中</Button>
-  <Button disabled={locked} onClick={()=>set('done')} aria-pressed={get(current.id)==='done'}><Check/>完成</Button>
-  <Button id="view-detail" className="primary" onClick={detail}>查看详情 <ChevronRight/></Button>
+  <div><small><TraderAvatar name={current.trader}/>{current.trader}</small><strong>{uiText(current.name)}</strong></div>
+  <Button id="focus-upstream" aria-pressed={!!summary} onClick={onFocus}>{uiText(summary?'退出聚焦':'聚焦前置链')}</Button>
+  <Button disabled={locked} onClick={()=>set('active')} aria-pressed={get(current.id)==='active'}><Play/>{uiText("进行中")}</Button>
+  <Button disabled={locked} onClick={()=>set('done')} aria-pressed={get(current.id)==='done'}><Check/>{uiText("完成")}</Button>
+  <Button id="view-detail" className="primary" onClick={detail}>{uiText("查看详情")} <ChevronRight/></Button>
  </div></div>
 }

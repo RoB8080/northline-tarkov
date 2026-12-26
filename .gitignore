@@ -47,3 +47,9 @@ DESIGN.md
 
 maps/the-lab.*.webp
 maps/the-labyrinth.*.webp
+.qa-annotations/
+*.zip
+*.onnx
+*.safetensors
+*.onnx.data
+*.dll

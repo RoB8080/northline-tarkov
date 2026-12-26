@@ -1,0 +1,175 @@
+import {uiText} from './i18n'
+import {useState,useLayoutEffect,useRef} from 'react'
+import {createRoot} from 'react-dom/client'
+import {createPortal} from 'react-dom'
+import {MapPin,Trash2,Pencil,Download,Upload,Copy,X} from 'lucide-react'
+import {pick,screenshot,type Board} from './qa-pick'
+import {mergePins,tags,imageName,type Pin} from './qa-data'
+import type {View} from './MapCanvas'
+import './qa.css'
+const local=import.meta.env.DEV&&['127.0.0.1:5179','localhost:5179'].includes(location.host)
+type Params={c:HTMLCanvasElement;engine:Board;update:(v:Partial<View>)=>void;tool:HTMLElement}
+function photo(a:Pin,op:'get'|'put'|'delete',image?:string){
+ return new Promise<string|undefined>((resolve,reject)=>{
+  const open=indexedDB.open('northline-pins',1)
+  open.onupgradeneeded=()=>open.result.createObjectStore('photos')
+  open.onerror=reject
+  open.onsuccess=()=>{
+   const db=open.result,tx=db.transaction('photos',op==='get'?'readonly':'readwrite')
+   const store=tx.objectStore('photos'),key=a.mapId+'/'+a.created
+   const req=op==='put'?store.put(image,key):op==='delete'?store.delete(key):store.get(key)
+   tx.oncomplete=()=>{db.close();resolve(op==='get'?req.result:undefined)}
+   tx.onabort=()=>{db.close();reject()}
+  }
+ })
+}
+export function mount(c:HTMLCanvasElement,engine:Board,update:Params['update']){
+ const el=document.createElement('section'),tool=c.parentElement!.querySelector<HTMLElement>('.tool')!
+ el.className='qa-host';c.parentElement!.append(el)
+ const root=createRoot(el)
+ root.render(<Panel {...{c,engine,tool,update}}/>)
+ return ()=>{engine.qa.onFrame=()=>{};queueMicrotask(()=>{root.unmount();el.remove()})}
+}
+function Panel({c,engine,tool,update}:Params){
+ const {qa}=engine,mapId=qa.data.key,key='northline.annotations.'+mapId
+ const [rows,setRows]=useState<Pin[]>(()=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}})
+ const [open,toggle]=useState(false),[draft,edit]=useState<Pin>(),[confirm,clear]=useState(false)
+ const [msg,notice]=useState(''),[path,setPath]=useState(''),[busy,wait]=useState(false)
+ const file=useRef<HTMLInputElement>(null),pins=useRef<HTMLDivElement>(null),image=useRef(''),clock=useRef(0)
+ const [focus,select]=useState(0)
+ function toast(t:string){notice(t);clearTimeout(clock.current);clock.current=window.setTimeout(()=>notice(''),5000)}
+ function store(next:Pin[]){
+  try{localStorage.setItem(key,JSON.stringify(next))}catch{toast('存储空间不足，请先导出');return false}
+  setRows(next);setPath('');clear(false);return true
+ }
+ function close(){toggle(false);edit(undefined);clear(false)}
+ function jump(a:Pin){
+  const {x,z,pitch,yaw,range}=a.camera.view
+  update({x,z,pitch,yaw,range,mode:a.cut.mode,floor:a.cut.override,follow:false,replayCuts:a.cut.sections?.slice()})
+  select(a.id)
+ }
+ function remove(items:Pin[]){
+  if(store(rows.filter(a=>!items.includes(a))))for(const a of items)void photo(a,'delete').catch(()=>{})
+ }
+ async function save(){
+  if(!draft||busy)return
+  const newPin=!rows.some(r=>r.id===draft.id)
+  wait(true)
+  try{
+   if(newPin&&local&&image.current)await photo(draft,'put',image.current)
+   if(store(newPin?[...rows,draft]:rows.map(a=>a.id===draft.id?draft:a))){
+    edit(undefined);select(draft.id);localStorage.setItem('northline.pin.tag',draft.tag)
+   }
+  }catch{toast('本地保存失败，请检查可用空间')}finally{wait(false)}
+ }
+ useLayoutEffect(()=>{
+  function keys(e:KeyboardEvent){
+   if(!c.offsetWidth||busy)return
+   if(e.altKey&&e.code==='KeyM'&&!e.repeat){
+    e.preventDefault();if(open)close();else toggle(true)
+   }else if(e.key==='Escape'&&open&&!e.isComposing){
+    e.preventDefault();e.stopPropagation()
+    if(draft)edit(undefined);else if(confirm)clear(false);else close()
+   }
+  }
+  const down=(e:PointerEvent)=>{
+   if(!open||e.button!==0||!e.shiftKey)return
+   e.preventDefault();e.stopImmediatePropagation()
+   if(draft||busy)return
+   const rect=c.getBoundingClientRect(),u=(e.clientX-rect.left)/rect.width,v=(e.clientY-rect.top)/rect.height
+   const hit=pick(engine,u,v)
+   if(!hit){toast('未命中地图');return}
+   const id=rows.reduce((n,r)=>Math.max(n,r.id),0)+1
+   if(local){qa.capture();image.current=screenshot(c,u,v)}
+   const tag=localStorage.getItem('northline.pin.tag')||''
+   clear(false);notice('');edit({...hit,id,image:imageName(id),note:'',created:new Date().toISOString(),tag:tags.includes(tag)?tag:'地图纠错'})
+  }
+  const click=(e:MouseEvent)=>{if(open&&(e.shiftKey||draft))e.stopImmediatePropagation()}
+  window.addEventListener('keydown',keys,true);c.addEventListener('pointerdown',down,true);c.addEventListener('click',click,true)
+  return ()=>{window.removeEventListener('keydown',keys,true);c.removeEventListener('pointerdown',down,true);c.removeEventListener('click',click,true)}
+ },[open,rows,draft,confirm,busy])
+ const shown=draft?[...rows.filter(a=>a.id!==draft.id),draft]:rows
+ useLayoutEffect(()=>{
+  qa.onFrame=()=>{
+   if(!pins.current)return
+   shown.forEach(({scene:s},i)=>{
+    const el=pins.current!.children[i] as HTMLElement
+    const [x,y]=engine.project(-s.x,s.y,s.z)
+    el.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-100%)'
+   })
+  }
+  qa.onFrame()
+  return ()=>{qa.onFrame=()=>{}}
+ },[shown,open])
+ const payload={version:1,mapId,annotations:rows}
+ function download(){
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}))
+  link.download='northline-qa-'+mapId+'-'+Date.now()+'.json'
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+ }
+ // Imported JSON intentionally omits screenshots. Redraw a clean frame at
+ // the saved pose when an original is unavailable on this device.
+ function recapture(a:Pin){
+  const restore=qa.restore
+  try{
+   engine.draw({view:a.camera.view,mode:a.cut.mode,cuts:new Map(a.cut.sections),floor:a.floor,override:a.cut.override,
+    bid:a.cut.bid>0&&a.cut.bid<=qa.footprints.length?a.cut.bid:0,radius:23,player:null,
+    nav:null,trail:[],active:new Set()},0,[])
+   const [x,y]=engine.project(-a.scene.x,a.scene.y,a.scene.z)
+   if(x<0||y<0||x>engine.size.x||y>engine.size.y)throw Error()
+   return screenshot(c,x/engine.size.x,y/engine.size.y)
+  }finally{restore()}
+ }
+ async function send(){
+  wait(true)
+  try{
+   const images=await Promise.all(rows.map(a=>photo(a,'get')))
+   const annotations=rows.map((a,i)=>{
+    const captured=!!images[i]
+    if(!captured)images[i]=recapture(a)
+    return {...a,screenshotSource:captured?'original':'replayed'}
+   })
+   const r=await fetch('/__dev/qa-annotations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,annotations,images})})
+   if(!r.ok)throw Error()
+   const {path,dir}=await r.json()
+   toast(dir);setPath(path)
+  }catch{toast('保存失败，请检查开发服务与文件大小')}finally{wait(false)}
+ }
+ return <>
+ {createPortal(<button className="qa-toggle" title="Alt+M" aria-pressed={open} onClick={()=>open?close():toggle(true)}><MapPin/>{uiText("标记")}</button>,tool)}
+ {open&&<>
+ <div className="qa-pins" ref={pins}>{shown.map(a=><button key={a.id} title={uiText(a.tag)+' '+a.note} onClick={()=>jump(a)} aria-current={a.id===(draft?.id??focus)}>#{a.id}</button>)}</div>
+ <section className="qa-box" onKeyDown={e=>e.stopPropagation()}>
+ <div className="qa-line"><b>{uiText("地图标记")}</b><small>{mapId.toUpperCase()}　/　{rows.length}</small><button aria-label={uiText("关闭标记")} onClick={close}><X/></button></div>
+ {draft?<form onSubmit={e=>{e.preventDefault();void save()}}>
+ <div className="qa-pos">#{draft.id}　{draft.kind}　{[draft.world.x,draft.world.y,draft.world.z].map(n=>n.toFixed(2)).join(' / ')}</div>
+ <div className="qa-tags">{tags.map(tag=><button key={tag} type="button" aria-pressed={tag===draft.tag} onClick={()=>edit({...draft,tag})}>{uiText(tag)}</button>)}</div>
+ <input autoFocus onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();void save()}}} placeholder={uiText("备注")} maxLength={240} value={draft.note} onChange={e=>edit({...draft,note:e.target.value})}/>
+ <div className="qa-actions"><button type="button" onClick={()=>edit(undefined)}>{uiText("取消")}</button><button className="qa-gold" disabled={busy}>{uiText("保存标记")}</button></div>
+ </form>:<>
+ <div className="qa-helper"><kbd>Shift</kbd> {uiText("+ 左键添加")}{rows.length>0&&<button disabled={busy} onClick={()=>confirm?remove(rows):clear(true)}>{uiText(confirm?'确认清空':'清空')}</button>}</div>
+ <div className="qa-list">{rows.map(a=><div className="qa-row" key={a.id} aria-current={focus===a.id}>
+ <button title={uiText("返回标记机位")} onClick={()=>jump(a)}><b>#{a.id}</b><span>{uiText(a.tag)}<small>{a.note||a.layer}</small></span></button>
+ <button title={uiText("编辑备注")} disabled={busy} onClick={()=>{clear(false);edit(a)}}><Pencil/></button>
+ <button title={uiText("删除标记")} disabled={busy} onClick={()=>remove([a])}><Trash2/></button></div>)}</div>
+ <div className="qa-actions">
+ <input ref={file} type="file" hidden accept=".json" onChange={async e=>{
+  const f=e.target.files?.[0];e.target.value=''
+  if(!f)return
+  try{
+   if(f.size>3000000)throw Error('标记文件过大')
+   const next=mergePins(rows,await f.text(),mapId)
+   if(store(next))toast('已导入 '+(next.length-rows.length)+' 条')
+  }catch(e){toast(e instanceof SyntaxError?'JSON 格式错误':(e as Error).message)}
+ }}/>
+ <button disabled={busy} onClick={()=>file.current?.click()}><Upload/>{uiText("导入 JSON")}</button>
+ <button disabled={!rows.length} onClick={download}><Download/>{uiText("导出 JSON")}</button>
+ </div>
+ {local&&<div className="qa-actions"><button className="qa-gold" disabled={busy||!rows.length} onClick={send}>{uiText("保存给 Agent")}</button>
+ {path&&<button onClick={()=>navigator.clipboard.writeText(path).then(()=>toast('路径已复制'),()=>toast(path))}><Copy/>{uiText("复制路径")}</button>}</div>}
+ </>}
+ {msg&&<output>{uiText(msg)}</output>}
+ </section></>}
+ </>
+}

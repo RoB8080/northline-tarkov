@@ -1,0 +1,185 @@
+import type {World,Vec} from './types.ts'
+import {box,contains} from './model.ts'
+
+import {connect,type Portal} from './links.ts'
+type Patch={polygon:Vec[][][];y:number}
+export type Level={connector?:boolean;links?:Map<number,number>;subsurface?:boolean;sheet?:string;floor_patches?:Patch[];ceiling_patches?:Patch[];ordinal:number;label:string;floor_y:number;ceiling_y:number;footprint?:unknown}
+type Section={cut_rocks_on_select?:boolean;cut_below_ordinal?:number;cut_terrain_on_select?:boolean;subsurface_ids?:string[];kind?:string;cover_indices?:number[];footprint?:Vec[][][];building_id:string;levels:Level[];name?:string;name_en?:string}
+export type Cap={building_id:string;bottom_y:number;top_y:number;is_cap:boolean;id?:string;surface_id?:string;footprint?:unknown;polygon?:unknown}
+export type Sections={portals?:Portal[];schema_version?:number;background?:Section[];buildings:Section[];surfaces?:Cap[];shells_and_caps?:Cap[];underground_facilities?:Section[]}
+export type Site={cut?:{terrain:boolean;rocks:boolean;below:number;footprint:Vec[][][]};terrainCut?:Vec[][][];id:number;key:string;name:string;en:string;rings:Vec[][];bounds:Vec;levels:Level[]}
+type XZ={x:number;z:number}
+const facilityNames:Record<string,string>={zb014:'ZB-014',zb016:'ZB-016',tunnel:'公路隧道',scav_bunker:'拾荒者地堡',mountain_cache:'山地储藏室',peak_shelter:'山顶避难所',chalet:'木屋',oldgas:'旧加油站',zb1011:'ZB-1011',zb1012:'ZB-1012'}
+const names:Record<string,string>={tunnel:'Road Tunnel',mountain_cache:'Mountain Cache',peak_shelter:'Peak Shelter',scav_bunker:'Scav Bunker',oldgas:'Old Gas Station',chalet:'Chalet',dorm3:'Three-story dorms',dorm2:'Two-story dorms',fort:'Fortress',gas:'New gas station',red:'Big Red',labx:'Crackhouse',power:'Power Station',chem:'Chemical Plant',treat:'South treatment',treatN:'North treatment',frame:'Construction',pump:'Pump station',link:'Skybridge',west:'West Wing',east:'East Wing',admin:'Administration',bp:'Black Pawn',wp:'White Pawn',bn:'Black Knight',wn:'White Knight',bb:'Black Bishop',wb:'White Bishop',king:'King',dome:'Radar Dome',mall:'ULTRA',mall_power:'Power station',factory:'Factory',maze:'Labyrinth',terra:'TerraGroup',office:'Kyshperski',pine:'Pinewood',con:'Concordia',tower:'Lighthouse',hotel:'Hotel',hydro:'Power station',weather:'Weather Station',pier:'Pier Office',lex:'LexOs',school:'School',chek:'Chek 15'}
+export function ringsOf(raw:unknown):Vec[][]{
+ if(!Array.isArray(raw)||!raw.length)return []
+ if(typeof raw[0]?.[0]==='number')return raw.length>=3?[raw]:[]
+ return raw.flatMap(ringsOf)
+}
+export function sitesOf(data:World,meta?:Sections,underground?:import("./reserve-detail").Underground){
+ const hosts=data.features.filter(f=>f.group.startsWith('Buildings/'))
+ const defs=[...meta?.buildings??[],...meta?.underground_facilities??[]]
+ const sites:Site[]=[]
+ const add=(id:number,key:string,name:string,base:Vec[][],spec?:Section)=>{
+  const ys=new Map<number,number[]>()
+  if(!spec)for(const f of data.features){
+   if(f.bid!==id||!f.level||!['floor','walls','full_wall','stairs','shaft'].includes(f.kind))continue
+   const y=f.altitude??f.baseY
+   if(y==null)continue
+   if(!ys.has(f.level))ys.set(f.level,[])
+   ys.get(f.level)!.push(y)
+  }
+  const planes=[...ys].sort(([a],[b])=>a-b).map(([n,v])=>({ordinal:n,label:n<0?'B'+(-n):n+'F',floor_y:v.sort((a,b)=>a-b)[v.length>>1]}))
+  const levels:Level[]=spec?[...spec.levels].sort((a,b)=>a.floor_y-b.floor_y):planes.map((p,i)=>({...p,ceiling_y:planes[i+1]?.floor_y??p.floor_y+3}))
+  const terrainCut=spec?.cut_terrain_on_select?spec.footprint:undefined
+  const cut=spec?.footprint&&(terrainCut||spec.cut_rocks_on_select||spec.cut_below_ordinal!=null)?
+   {terrain:!!terrainCut,rocks:spec.cut_rocks_on_select??!!terrainCut,below:spec.cut_below_ordinal??0,footprint:spec.footprint}:undefined
+  if(terrainCut&&levels.length){
+   const links=underground?.layers.filter(([id])=>spec?.subsurface_ids?.includes(id))??[]
+   for(const [label,y,polygons] of links.sort((a,b)=>b[1]-a[1])){
+    const upper=levels[0]
+    if(y>=upper.floor_y)continue
+    levels.unshift({ordinal:Math.min(0,upper.ordinal)-1,label,floor_y:y,ceiling_y:upper.floor_y,
+     subsurface:true,sheet:label,footprint:polygons})
+   }
+  }
+  const outlines=levels.flatMap(l=>ringsOf(l.footprint)),rings=outlines.length?outlines:base
+  if(!levels.length||!rings.length)return
+  if(levels.some(l=>!l.ordinal||!(l.ceiling_y>l.floor_y)))throw Error('Invalid building levels '+key)
+  const en=spec?.name_en??(key.startsWith('auto_')||key.startsWith('island_')?'Building '+id:key==='gz_underground'?'Underground':undefined)??(data.key==='streets-of-tarkov'&&key==='mall'?'Klimova Mall':names[key]??(key.startsWith('zb')?facilityNames[key]:undefined)??(/^[\x20-\x7e]+$/.test(name)?name:key)).replaceAll('_',' ')
+  const hangar=levels.some(l=>l.subsurface)
+  sites.push({id,key,cut,terrainCut,name:spec?.name??facilityNames[key]??(hangar?'地堡机库':name),en:hangar?'Bunker Hangar':en,levels,rings,bounds:box(rings.flat())})
+ }
+ hosts.forEach((f,i)=>{
+  const name=f.group.slice(10),key=f.tower??name
+  add(i+1,key,name,f.rings,defs.find(s=>s.building_id===key))
+ })
+ for(const def of defs)if(!hosts.some(f=>(f.tower??f.group.slice(10))===def.building_id))add(hosts.length+1+defs.indexOf(def),def.building_id,def.building_id,[],def)
+ connect(sites,data.features,ringsOf,meta?.portals)
+ return sites
+}
+export function distance(b:Site,p:XZ){
+ let closest=Infinity
+ for(const ring of b.rings){
+  if(contains([p.x,p.z],ring))return 0
+  let prev=ring[ring.length-1]
+  for(const q of ring){
+   const dx=q[0]-prev[0],dz=q[1]-prev[1],x=p.x-prev[0],z=p.z-prev[1]
+   const t=Math.max(0,Math.min(1,(x*dx+z*dz)/(dx*dx+dz*dz||1)))
+   closest=Math.min(closest,Math.hypot(x-t*dx,z-t*dz));prev=q
+  }
+ }
+ return closest
+}
+const inside=(polys:Vec[][][],p:XZ)=>polys.some(poly=>poly.length&&contains([p.x,p.z],poly[0])&&!poly.slice(1).some(r=>contains([p.x,p.z],r)))
+export function localLevel(l:Level,p:XZ){
+ const at=(patches?:Patch[])=>patches?.find(a=>inside(a.polygon,p))?.y
+ const floor_y=at(l.floor_patches)??l.floor_y,ceiling=at(l.ceiling_patches)??l.ceiling_y
+ return {...l,floor_y,ceiling_y:ceiling>floor_y?ceiling:l.ceiling_y}
+}
+export function matchLevel(site:Site,y:number,previous?:number,p?:XZ){
+ const inPlace=p?site.levels.filter(l=>l.sheet&&inside(l.footprint as Vec[][][],p)):[]
+ const levels=p?(inPlace.length?inPlace:site.levels).map(l=>localLevel(l,p)):site.levels
+ const prev=levels.find(l=>l.ordinal===previous)
+ if(prev&&y>=prev.floor_y-.4&&y<=prev.ceiling_y+.4)return prev.ordinal
+ const gap=(l:Level)=>Math.max(l.floor_y-y,y-l.ceiling_y,0)
+ return levels.reduce((a,b)=>gap(b)<=gap(a)?b:a).ordinal
+}
+const initial=(s:Site)=>s.levels.find(l=>l.ordinal===1)?.ordinal??s.levels.at(-1)!.ordinal
+export function undergroundCuts(site:Site,ordinal:number){
+ return site.levels.filter(l=>l.subsurface&&l.ordinal<=ordinal)
+}
+export function cutRegion(site:Site,ordinal:number){
+ const l=site.levels.find(a=>a.ordinal===ordinal)
+ if(!l||ordinal>=(site.cut?.below??0))return
+ const linked=undergroundCuts(site,ordinal)
+ const polygons=site.cut?site.cut.footprint.concat(linked.flatMap(a=>a.footprint as Vec[][][])):
+  l.sheet?l.footprint as Vec[][][]:site.rings.map(r=>[r])
+ const y=Math.min(l.floor_y,...linked.map(a=>a.floor_y))
+ return {polygons,terrain:site.cut?.terrain===false?1e6:y,rocks:site.cut?.rocks===false?1e6:y}
+}
+export class Slicer{
+ sites:Site[]
+ active?:Site
+ locked=false
+ cuts=new Map<number,number>()
+ auto=new Map<number,number>()
+ manual=new Map<number,{level:number;origin:XZ}>()
+ player?:XZ
+ preferred=0
+ pending=0
+ since=0
+ constructor(sites:Site[]){this.sites=sites}
+ near(p:XZ,r:number){
+  return this.sites.flatMap(b=>{
+   const [l,t,h,u]=b.bounds
+   if(p.x<l-r||p.x>h+r||p.z<t-r||p.z>u+r)return []
+   const d=distance(b,p)
+   return d<=r?[{b,d}]:[]
+  }).sort((a,b)=>a.d-b.d)
+ }
+ reset(){
+  this.preferred=0;this.active=undefined;this.locked=false;this.pending=0;this.cuts.clear();this.auto.clear();this.manual.clear();this.player=undefined
+ }
+ get linkedCount(){
+  return this.sites.filter(b=>this.cuts.has(b.id)&&!b.levels.find(l=>l.ordinal===this.cuts.get(b.id))?.connector).length
+ }
+ sync(site:Site,ordinal:number){
+  this.cuts=new Map(site.levels.find(l=>l.ordinal===ordinal)?.links??[[site.id,ordinal]])
+ }
+ lock(site?:Site){
+  if(!site){this.reset();return}
+  this.pending=0;this.locked=true;this.active=site
+  this.sync(site,this.cuts.get(site.id)??initial(site))
+ }
+ free(p:XZ&{range:number},now:number){
+  if(this.player)this.reset()
+  if(this.locked)return
+  // Prefer an annex inside a larger upper-level footprint after the usual dwell.
+  const area=({bounds:[x,z,u,v]}:Site)=>(u-x)*(v-z)
+  const nearby=p.range<140?this.near(p,4):[]
+  const b=nearby.filter(a=>a.d===0).sort((a,b)=>area(a.b)-area(b.b))[0]?.b??nearby[0]?.b
+  if(this.active&&p.range<140&&distance(this.active,p)<=8){
+   if(!b||area(b)>=area(this.active)||distance(b,p)>0){this.pending=0;return}
+  }else{this.active=undefined;this.cuts.clear()}
+  if(!b){this.pending=0;return}
+  if(this.pending!==b.id){this.pending=b.id;this.since=now}
+  if(now-this.since>=180){this.cuts.clear();this.active=b;this.sync(b,initial(b));this.pending=0}
+ }
+ follow(p:XZ&{y:number},radius=20){
+  if(!this.player)this.reset()
+  this.player=p
+  const list=this.near(p,Math.max(18,Math.min(radius,25)))
+  const next=new Map<number,number>()
+  this.cuts.clear()
+  for(const {b} of list){
+   const level=matchLevel(b,p.y,this.auto.get(b.id),p)
+   next.set(b.id,level)
+   const o=this.manual.get(b.id)
+   if(o&&Math.hypot(p.x-o.origin.x,p.z-o.origin.z)>8)this.manual.delete(b.id)
+   this.cuts.set(b.id,this.manual.get(b.id)?.level??level)
+  }
+  const gap=(b:Site)=>{
+   const l=localLevel(b.levels.find(a=>a.ordinal===next.get(b.id))!,p)
+   return Math.max(0,l.floor_y-p.y,p.y-l.ceiling_y)
+  }
+  list.sort((a,b)=>a.d-b.d||gap(a.b)-gap(b.b))
+  this.auto=next
+  for(const id of this.manual.keys())if(!next.has(id))this.manual.delete(id)
+  if(!next.has(this.preferred))this.preferred=0
+  this.active=list.find(a=>this.preferred===a.b.id)?.b??list.find(a=>this.manual.has(a.b.id))?.b??list[0]?.b
+ }
+ choose(level:number){
+  const site=this.active
+  if(!site?.levels.some(l=>l.ordinal===level))return
+  if(this.player)this.manual.set(site.id,{level,origin:{...this.player}})
+  else return this.sync(site,level)
+  this.cuts.set(site.id,level)
+ }
+ step(by:number){
+  const b=this.active
+  if(!b)return
+  const next=b.levels[b.levels.findIndex(l=>l.ordinal===this.cuts.get(b.id))+by]
+  if(next)this.choose(next.ordinal)
+ }
+}

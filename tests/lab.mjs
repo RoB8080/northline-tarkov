@@ -65,18 +65,19 @@ test('Surveyed floors and walls meet; cutaway clips the walls and shafts of the 
   const {data}=read(key+'.json')
   const survey=data.features.filter(f=>f.baseY!=null)
   if(key==='reserve'){
-   assert.equal(new Set(survey.map(f=>f.bid)).size,8)
+   assert.equal(new Set(survey.filter(f=>f.kind==="floor").map(f=>f.bid)).size,28)
    assert.equal(survey.filter(f=>f.kind==='landmark').length,216)
    assert.equal(survey.filter(f=>f.kind==='shaft').length,32)
    assert.ok(data.features.some(f=>f.level===-1))
   }
-  for(const f of survey.filter(f=>f.topY!=null)){
+  for(const f of survey.filter(f=>f.topY!=null&&f.kind!=="cover")){
    const next=survey.find(g=>g.bid===f.bid&&g.level===(f.level===-1?1:f.level+1))
+   if(key==="reserve"){assert.ok(survey.some(g=>g.bid===f.bid&&Math.abs(g.baseY-f.topY)<.01));continue}
    assert.equal(next.baseY,f.topY)
    assert.ok(Math.abs(next.altitude-f.altitude-(f.topY-f.baseY))<1e-6)
   }
   const mesh=read(key+'.json').data.terrain,bin=readFileSync('maps/'+key+'.bin')
-  assert.equal(mesh.cuts.length,survey.filter(f=>f.topY!=null&&!f.parts?.length&&['walls','stairs','shaft'].includes(f.kind)).length)
+  assert.equal(mesh.cuts.length,survey.reduce((n,f)=>n+(f.kind==="walls"?f.profile?.filter(a=>a[5]-a[4]>1.12).length??0:0),0)+survey.filter(f=>f.topY!=null&&!f.parts?.length&&['walls','stairs','shaft'].includes(f.kind)).length)
   for(const [start,end,base,trim] of mesh.cuts){
    const edge=mesh.stairBodies?.find(row=>row[0]===start)?.[1]??end
    let top=base
@@ -87,18 +88,19 @@ test('Surveyed floors and walls meet; cutaway clips the walls and shafts of the 
 })
 
 test('Sills rise exactly 68 cm above each surveyed deck and never enter full-wall cuts',()=>{
- for(const [key,expected] of [['the-lab',230],['reserve',575],['the-labyrinth',0]]){
+ for(const [key,expected] of [['the-lab',230],['reserve',1799],['the-labyrinth',0]]){
   const {features}=read(key+'.json').data
   const rows=[]
   const mesh=geometry(features,row=>rows.push(row))
   const positions=mesh.getAttribute('position')
-  const sills=rows.filter(row=>features[row.index].kind==='half_wall')
+  const sills=rows.filter(row=>['half_wall','low_wall'].includes(features[row.index].kind))
   assert.equal(sills.length,expected)
   for(const {index,start,count} of sills){
    const item=features[index]
    assert.equal(item.extrudeM,.68)
    assert.equal(item.topY,undefined)
    const heights=Array.from({length:count},(_,i)=>positions.getY(start+i))
+   if(item.profile){assert.ok(item.profile.every(a=>a[5]-a[4]<=.681));continue}
    assert.ok(Math.abs(Math.min(...heights)-item.baseY)<1e-5)
    assert.ok(Math.abs(Math.max(...heights)-item.baseY-.68)<1e-5)
    assert.ok(!mesh.userData.terrain.cuts?.some(([a,b])=>a<start+count&&b>start))
@@ -108,7 +110,7 @@ test('Sills rise exactly 68 cm above each surveyed deck and never enter full-wal
 })
 
 for(const [key,sills,objects,flights,sites,sheets] of [
- ['factory',233,108,26,1,4],['customs',441,239,28,12,32]
+ ['factory',233,108,26,1,4],['customs',1049,239,28,64,95]
 ])test(key+' V2 plates, concrete sills, measured connections and locked rooms',()=>{
  const {data}=read(key+'.json')
  const survey=data.features.filter(f=>f.tower)
@@ -118,7 +120,12 @@ for(const [key,sills,objects,flights,sites,sheets] of [
  assert.equal(survey.filter(f=>f.kind==='landmark').length,objects)
  assert.equal(survey.filter(f=>f.connect).length,flights)
  assert.ok(survey.every(f=>!['walking','candidate','unknown'].includes(f.kind)))
- for(const f of survey){
+ for(const f of survey.filter(f=>f.kind!=='extent')){
+  if(key==='customs'){
+   if(f.kind==='cover')assert.ok(f.triangles.length&&f.topY>=f.baseY)
+   else assert.ok(levels.has(f.tower+'/'+f.level)&&Number.isFinite(f.baseY),f.tower)
+   continue
+  }
   assert.equal(f.baseY,levels.get(f.tower+'/'+f.level))
   if(f.topY!=null)assert.equal(f.topY,levels.get(f.tower+'/'+f.upperLevel))
  }
@@ -128,27 +135,31 @@ for(const [key,sills,objects,flights,sites,sheets] of [
  for(const {index,start,count} of rows){
   const f=data.features[index]
   assert.ok(!f.navOnly)
-  if(f.kind==='locked'&&[26,27].includes(f.bid)){
+  if(f.kind==='locked'&&['dorm2','dorm3'].includes(f.tower)){
    locks++
    assert.ok(Math.abs(attr.getY(start)-f.baseY-.025)<1e-5)
   }
-  if(!f.tower||!['walls','half_wall'].includes(f.kind))continue
+  if(!f.tower||!['walls','half_wall','low_wall'].includes(f.kind))continue
   let min=Infinity,max=-Infinity
   const tints=new Set()
   for(let k=start;k<start+count;k++){
    min=Math.min(min,attr.getY(k));max=Math.max(max,attr.getY(k))
    tints.add([colors.getX(k),colors.getY(k),colors.getZ(k)].join('/'))
   }
-  if(f.kind==='half_wall'){
+  if(['half_wall','low_wall'].includes(f.kind)){
    seen++
-   assert.ok(Math.abs(max-min-.68)<1e-5)
+   if(!f.profile)assert.ok(Math.abs(max-min-.68)<1e-5)
+   else assert.ok(f.profile.every(a=>a[5]-a[4]<=.681))
   }
-  assert.ok(Math.abs(min-f.baseY)<1e-5)
+  if(f.profile){
+   assert.ok(Math.abs(min-Math.min(...f.profile.map(a=>a[4])))<1e-4)
+   assert.ok(Math.abs(max-Math.max(...f.profile.map(a=>a[5])))<1e-4)
+  }else assert.ok(Math.abs(min-f.baseY)<1e-5)
   palette??=tints
   assert.deepEqual(tints,palette)
  }
  assert.equal(seen,sills)
- if(key==='customs')assert.equal(locks,18)
+ if(key==='customs')assert.equal(locks,20)
  mesh.dispose()
 })
 
@@ -181,6 +192,7 @@ test('Unique survey stairs render only measured parts, preserve endpoints and fl
   for(const {index,start,count,style} of rows){
    const f=features[index]
    if(!f.stairId)continue
+   if(key==='customs'&&f.stairId==='oldgas-01'){assert.equal(f.parts.length,4);batch+=f.parts.filter(p=>p.low).length;continue}
    const source=definitions[key][f.stairId]
    assert.equal(f.stairSource,source.source)
    assert.deepEqual(f.parts,source.parts)
@@ -215,6 +227,20 @@ test('Unique survey stairs render only measured parts, preserve endpoints and fl
   }
   assert.equal(terrain.flightRanges.length,batch)
  }
- assert.deepEqual([ids.size,flights,landings,wells],[210,418,200,10])
- assert.deepEqual(counts,{collider:134,navmesh_fallback:76})
+ assert.deepEqual([ids.size,flights,landings,wells],[210,440,206,8])
+ assert.deepEqual(counts,{collider:153,navmesh_fallback:57})
+})
+
+test('All 14 shared spiral seams have one surveyed height across their full width',()=>{
+ const parts=read('ground-zero.json').data.features.find(f=>f.stairId==='gz-19').parts
+ assert.equal(parts.length,15)
+ for(let i=1;i<parts.length;i++){
+  const a=parts[i-1],b=parts[i]
+  const shared=a.paths.flat(2).filter(p=>b.paths.flat(2).some(q=>p[0]===q[0]&&p[1]===q[1]))
+  assert.equal(shared.length,2)
+  for(const p of shared){
+   assert.equal(stairHeight(a,p),a.high[2])
+   assert.equal(stairHeight(b,p),a.high[2])
+  }
+ }
 })

@@ -1,0 +1,31 @@
+.tool .qa-toggle,.qa-box button,.qa-line,.qa-actions,.qa-helper,.qa-row,.qa-tags{display:flex;align-items:center;gap:6px}
+.qa-box{position:absolute;z-index:11;right:22px;top:68px;width:min(325px,calc(100% - 44px));padding:14px;background:#141618fa;border:1px solid #514a3b;border-top:2px solid #c7b289;box-shadow:0 12px 32px #0007;font-size:13px;max-height:calc(100% - 90px);overflow:auto}
+.qa-line b{font-size:16px;font-weight:600;letter-spacing:.04em}
+.qa-line small{color:#c7b289;margin-left:6px}
+.qa-line button,.qa-helper button{margin-left:auto}
+.qa-box button{justify-content:center;padding:0 7px;border:1px solid transparent;color:#d7d5cb;border-radius:2px}
+.qa-box button:hover:not(:disabled){color:#fce6b8;border-color:#75674c}
+.qa-box button:disabled{opacity:.42}
+.qa-tags{flex-wrap:wrap;margin:12px 0;gap:4px}
+.qa-box .qa-tags button{padding:0 5px;font-size:12px;flex:auto}
+.qa-tags button,.qa-actions button,kbd{border:1px solid #414238;background:#202221}
+.qa-tags button[aria-pressed=true],.qa-box .qa-gold{border-color:#99855b;background:#362f23;color:#ead2a4}
+.qa-pos,.qa-helper{color:#b7b6ab;margin-top:10px;font-size:12px}
+.qa-pos{font:13px Consolas,monospace;color:#d0b98c}
+.qa-helper kbd{padding:2px 6px}
+.qa-actions{margin-top:9px}
+.qa-actions button{flex:1;min-height:34px}
+.qa-list{max-height:32vh;overflow:auto;margin:10px 0}
+.qa-row{border-top:1px solid #383735;padding:5px 0;gap:0}
+.qa-row[aria-current=true]{background:#c7b2890c;box-shadow:inset 2px 0 #c7b289}
+.qa-row button:first-child{justify-content:start;flex:1;min-width:0;text-align:left;gap:10px}
+.qa-row b{color:#d9bf90;font:15px Consolas,monospace}
+.qa-row span,.qa-row small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.qa-row small{margin-top:2px;font-size:12px;color:#a5a699}
+.qa-box input:not([hidden]){width:100%;border:1px solid #545140;background:#0f1112;padding:9px 10px}
+.qa-box output{display:block;overflow-wrap:anywhere;color:#dfcaa2;font-size:12px;margin-top:10px}
+.qa-pins button{position:absolute;top:0;left:0;z-index:6;min-height:0;padding:3px 7px;border:1px solid #ffae8c;border-radius:4px;background:#9c3425;color:white;font:bold 14px/19px Consolas,monospace;box-shadow:0 3px 10px #000a;margin-top:-16px}
+.qa-pins button:before,.qa-pins button:after{content:'';position:absolute;left:50%;background:#ff7555;transform:translateX(-50%)}
+.qa-pins button:before{top:100%;height:16px;width:2px}
+.qa-pins button:after{top:calc(100% + 12px);width:9px;height:9px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 4px #ff553366}
+.qa-pins button[aria-current=true]{background:#cc422d;border-color:white}

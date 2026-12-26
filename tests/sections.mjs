@@ -1,0 +1,178 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {Slicer,sitesOf,matchLevel,undergroundCuts,cutRegion} from '../ui/sections.ts'
+import {obstacles} from '../ui/support.ts'
+const read=k=>JSON.parse(fs.readFileSync('maps/'+k+'.json'))
+const footprint=[[0,0],[10,0],[10,10],[0,10],[0,0]]
+const levels=[-2,-1,1,2].map((ordinal,i)=>({ordinal,label:String(ordinal),floor_y:(i-2)*3,ceiling_y:(i-1)*3,footprint}))
+const meta={buildings:[{building_id:'wing',levels}],surfaces:[{id:'roof',building_id:'wing',bottom_y:6,top_y:7,is_cap:true,footprint}]}
+const sites=sitesOf({features:[]},meta),site=sites[0]
+const point=(x,range=80)=>({x,z:5,range})
+test('13 compiled entrances each expose independently surveyed rooms',()=>{
+ const maps=read('manifest').maps
+ assert.equal(maps.length,13)
+ for(const {key} of maps){
+  const b=sitesOf(read(key).data)
+  assert.ok(b.length,key)
+  for(const s of b)assert.ok(s.levels.every(l=>l.ordinal!==0&&l.ceiling_y>l.floor_y),s.key)
+ }
+})
+test('Free focus requires a continuous dwell, and releases only beyond the outer rim',()=>{
+ const s=new Slicer(sites)
+ s.free(point(-4,140),0);assert.equal(s.pending,0)
+ s.free(point(-4),1);s.free(point(-5),100);s.free(point(-4),110)
+ s.free(point(-4),289);assert.equal(s.active,undefined)
+ s.free(point(-4),290);assert.equal(s.active,site)
+ s.free(point(-8),400);assert.equal(s.active,site)
+ s.free(point(-8.1),420);assert.equal(s.cuts.size,0)
+})
+test('Locked basement stays cut at a distance and skips ordinal zero',()=>{
+ const s=new Slicer(sites)
+ s.lock(site);s.step(-1);s.step(-1);s.free(point(80,350),400)
+ assert.equal(s.cuts.get(1),-2)
+ s.step(1);s.step(1);assert.equal(s.cuts.get(1),1)
+ s.lock();assert.equal(s.cuts.size,0)
+})
+test('Door approach, adjustable radius and manual override expiry',()=>{
+ const s=new Slicer(sites),follow=(x,r)=>s.follow({...point(x),y:.2},r)
+ follow(-21);assert.equal(s.cuts.size,0)
+ follow(-20);assert.equal(s.cuts.get(1),1)
+ s.choose(2);follow(-12);assert.equal(s.cuts.get(1),2)
+ follow(-11);assert.equal(s.cuts.get(1),1)
+ follow(-25,25);assert.equal(s.cuts.get(1),1)
+ s.choose(-1);s.reset();follow(-20);assert.equal(s.cuts.get(1),1)
+})
+test('Altitude hysteresis brackets both sides by 40 cm',()=>{
+ assert.equal(matchLevel(site,3.39,1),1)
+ assert.equal(matchLevel(site,3.41,1),2)
+ assert.equal(matchLevel(site,2.61,2),2)
+ assert.equal(matchLevel(site,2.59,2),1)
+ assert.equal(matchLevel(site,-.41,1),-1)
+})
+test('Shoreline skybridge opens both wings at their own second deck, leaves admin closed',()=>{
+ const relief=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/shoreline.relief.bin'))).buffer)
+ const s=new Slicer(sitesOf(read('shoreline').data,relief.m.building_sections))
+ assert.equal(s.sites.find(b=>b.id===88).key,'link')
+ s.follow({x:-251.5,z:-90,y:-.75})
+ assert.deepEqual([...s.cuts].sort(),[[1,2],[2,2],[88,1]])
+ s.preferred=1
+ s.follow({x:-251.5,z:-90,y:-.75})
+ s.choose(1);assert.deepEqual([...s.cuts].sort(),[[1,1],[2,2],[88,1]])
+})
+test('Section-only B2 buildings and solid caps are associated by building_id',()=>{
+ assert.deepEqual(site.levels.map(l=>l.ordinal),[-2,-1,1,2])
+ const mesh=obstacles({building_sections:meta,skirts:[],solids:[]},()=>0,sites)
+ const tag=mesh.getAttribute('section')
+ assert.ok(tag.count>0)
+ for(let i=0;i<tag.count;i++){assert.equal(tag.getX(i),1);assert.equal(tag.getY(i),99)}
+ mesh.dispose()
+})
+import {gunzipSync} from 'node:zlib'
+import {decodeRelief} from '../ui/relief.ts'
+for(const [k,n,total,count,limit] of [['woods',91,96,151,35],['lighthouse',91,126,381,54],['customs',64,95,425,70],['ground-zero',38,56,549,220],['reserve',28,51,189,82],['interchange',69,72,1196,251],['shoreline',88,120,313,32],['streets-of-tarkov',123,201,1093,103]]){
+ test(k+' section v2 ownership, wall profiles, floor numbering and cover edge bounds',()=>{
+  const r=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/'+k+'.relief.bin'))).buffer)
+  const {buildings}=r.m.building_sections
+  assert.equal(buildings.length,n)
+  const levels=buildings.flatMap(b=>b.levels)
+  assert.equal(levels.length,total)
+  assert.ok(levels.every(l=>l.ordinal!==0&&l.floor_y<l.ceiling_y&&l.sheet))
+  if(k==='customs')assert.equal(levels.find(l=>l.sheet.endsWith('/boiler_shelter_B1.svg')).ordinal,-2)
+  else if(k==='ground-zero'||k==='streets-of-tarkov')assert.equal(r.cells.length,0)
+  if(k==='shoreline'||k==='streets-of-tarkov')assert.equal(r.m.props.colors.filter(([kind])=>kind==='vehicle').length,k==='shoreline'?61:378)
+  const features=read(k).data.features
+  if(k==='streets-of-tarkov'){
+   const slicer=new Slicer(sitesOf({features},r.m.building_sections))
+   const aim={x:183.33,z:121.23,range:35}
+   for(const t of [0,180])slicer.free({...aim,x:188,z:109},t)
+   assert.equal(slicer.active.key,'med')
+   slicer.free(aim,200);assert.equal(slicer.active.key,'med')
+   slicer.free(aim,381);assert.equal(slicer.active.key,'auto_7f9dcf27fc69')
+   assert.equal(slicer.cuts.size,1)
+  }
+  if(['woods','lighthouse','customs'].includes(k)){
+   const sites=sitesOf({features},r.m.building_sections)
+   const cuts=sites.filter(s=>s.cut)
+   assert.equal(cuts.length,k==='woods'?5:k==='lighthouse'?4:6)
+   for(const b of cuts){
+    const y=b.levels.find(l=>l.ordinal===-1).floor_y
+    assert.deepEqual(cutRegion(b,-1),{terrain:y,rocks:y,polygons:b.cut.footprint})
+    assert.equal(cutRegion(b,1),undefined)
+   }
+   if(k==='lighthouse'){
+    assert.ok(features.some(f=>f.tower==='chalet'&&f.level===-1&&f.upperLevel===1&&f.parts?.length===1))
+    assert.equal(r.m.surface_spans.find(a=>a[2]==='tilted_shell')[1],1360)
+    assert.equal(r.m.surface_spans.find(a=>a[2]==='open_frame')[1],344)
+   }
+   if(k==='customs'){
+    assert.equal(r.m.surface_spans.filter(a=>a[2]==='raised_deck').length,146)
+    assert.equal(r.m.props.colors.filter(a=>a[0]==='tank').length,63)
+   }
+  }
+  const covers=features.filter(f=>f.kind==='cover')
+  if(k==='reserve'){
+   const sites=sitesOf({features},r.m.building_sections,r.m.subsurface)
+   const hangar=sites.find(s=>s.key==='auto_e20c25208e93')
+   const lids=covers.filter(c=>c.bid===hangar.id)
+   assert.deepEqual(['vault','portal_frame','gate'].map(kind=>lids.filter(c=>c.group==='Cover/'+kind).length),[4,1,8])
+   assert.ok(hangar.terrainCut.length)
+   assert.deepEqual(hangar.levels.map(l=>l.label),['south-006','B1'])
+   assert.equal(hangar.levels[0].floor_y,-12.2506)
+   const slicer=new Slicer(sites)
+   slicer.lock(hangar)
+   assert.deepEqual(undergroundCuts(hangar,slicer.cuts.get(hangar.id)).map(l=>l.sheet),['south-006'])
+   for(const l of hangar.levels){
+    slicer.choose(l.ordinal)
+    assert.ok(lids.every(f=>f.level>slicer.cuts.get(hangar.id)&&f.level<=1))
+   }
+   slicer.reset()
+   assert.equal(slicer.cuts.size,0)
+  }
+  const index=new Map(covers.map(c=>[c.surfaceIndex,c]))
+  assert.equal(index.size,count)
+  assert.equal(covers.length,count)
+  for(const b of buildings)for(const i of b.cover_indices)assert.equal(index.get(i).tower,b.building_id)
+  for(const f of covers)for(const tri of f.triangles){
+   assert.equal(tri.length,3)
+   tri.forEach((p,i)=>assert.ok(Math.hypot(...p.map((x,j)=>x-tri[(i+1)%3][j]))<limit))
+  }
+  const profiles=features.flatMap(f=>f.profile??[])
+  assert.ok(profiles.length>1000&&profiles.every(a=>a.every(Number.isFinite)&&a[5]>a[4]))
+ })
+}
+
+test('Shoreline free cut links the skybridge and both adjoining 2F levels across different ordinals',()=>{
+ const m=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/shoreline.relief.bin'))).buffer).m
+ const s=new Slicer(sitesOf(read('shoreline').data,m.building_sections))
+ for(const t of [0,181])s.free({x:-220,z:-88,range:80},t)
+ assert.equal(s.active.key,'west')
+ s.choose(2)
+ const cuts=()=>Object.fromEntries(s.sites.filter(b=>s.cuts.has(b.id)).map(b=>[b.key,s.cuts.get(b.id)]))
+ assert.deepEqual(cuts(),{west:2,admin:3,east:2,link:1})
+ assert.equal(s.linkedCount,3)
+ s.lock(s.active);s.free(point(500),400)
+ assert.equal(s.cuts.size,4)
+ s.choose(3);assert.deepEqual(cuts(),{west:3})
+ s.choose(2);s.lock();assert.equal(s.cuts.size,0)
+})
+test('No relaying through ordinary buildings, shared solid walls or nearby disconnected rooms',()=>{
+ const buildings=[0,10,20,30.5].map((offset,i)=>({building_id:String(i),levels:[{...levels[2],footprint:footprint.map(([x,z])=>[x+offset,z])}]}))
+ const cut=(features=[],portals=[])=>{
+  const s=new Slicer(sitesOf({features},{buildings,portals}))
+  s.lock(s.sites[0]);return [...s.cuts.keys()]
+ }
+ assert.deepEqual(cut(),[1,2])
+ const walls=[{bid:1,group:'wall',profile:[[10,0,10,10,0,3]]}]
+ assert.deepEqual(cut(walls),[1])
+ assert.deepEqual(cut(walls,[{from:{building_id:'0',ordinal:1},to:{building_id:'1',ordinal:1}}]),[1,2])
+})
+
+test('Terrain and rock cuts have independent switches and a strict local threshold',()=>{
+ const site={levels,cut:{below:-1,terrain:false,rocks:true,footprint:[[footprint]]}}
+ assert.equal(cutRegion(site,-1),undefined)
+ const r=cutRegion(site,-2)
+ assert.equal(r.rocks,-6)
+ assert.ok(r.terrain>1000)
+ assert.deepEqual(r.polygons,[[footprint]])
+})

@@ -1,3 +1,4 @@
+import {uiText} from './i18n'
 import {useEffect,useRef,useState} from 'react'
 import {Download,RefreshCw} from 'lucide-react'
 import {Button} from './components/ui/button'
@@ -65,18 +66,18 @@ export function VersionPanel({updates:u}:{updates:Updates}){
   phase==='failed'?'更新未完成，请重试':phase==='finished'?'已启动安装程序':downloading?
    (progress.verifying?'校验安装包…':percent===undefined?((progress.bytes||0)/1048576).toFixed(1)+' MiB':percent+'%'):''
  return <div className="versionPanel">
-  <div><h2>应用版本与更新</h2><div className="versionLine" role="status">
-    <b>v{info.version}{(ready||downloading)&&' → v'+latest}</b>{status}</div></div>
+  <div><h2>{uiText("应用版本与更新")}</h2><div className="versionLine" role="status">
+    <b>v{info.version}{(ready||downloading)&&' → v'+latest}</b>{uiText(status)}</div></div>
   <Button id="check-update" disabled={!info.configured||downloading||phase==='checking'||phase==='finished'}
-    onClick={ready?u.install:u.check}>{ready||downloading?<Download/>:<RefreshCw/>}{ready?'立即更新':downloading?'更新中':'检查更新'}</Button>
+    onClick={ready?u.install:u.check}>{ready||downloading?<Download/>:<RefreshCw/>}{uiText(ready?'立即更新':downloading?'更新中':'检查更新')}</Button>
   <div className="credits">
-   <span>数据与底图致谢</span>
+   <span>{uiText("数据与底图致谢")}</span>
    <a href="https://tarkov.dev" target="_blank" rel="noopener noreferrer"
     onClick={e=>{if(u.openCredit){e.preventDefault();void u.openCredit('data')}}}>tarkov.dev ↗</a>
    <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer"
-    onClick={e=>{if(u.openCredit){e.preventDefault();void u.openCredit('license')}}}>Shebuka (CC BY-NC-SA 4.0)</a>
+    onClick={e=>{if(u.openCredit){e.preventDefault();void u.openCredit('license')}}}>Northline (CC BY-NC-SA 4.0)</a>
    {u.linkError&&<span role="alert">{u.linkError}</span>}
   </div>
-  {downloading&&<progress aria-label="更新下载进度" max={100} value={percent}/>}
+  {downloading&&<progress aria-label={uiText("更新下载进度")} max={100} value={percent}/>}
  </div>
 }

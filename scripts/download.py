@@ -1,7 +1,7 @@
 """Scoped public source cache. No game interaction."""
 import json,sys,urllib.request,urllib.parse
 from pathlib import Path
-from svg_map import parse
+
 from survey import attach_stairs
 
 offline='--offline' in sys.argv
@@ -25,7 +25,6 @@ def source(name,url,legacy,validate):
     return src
 
 def main():
-    import re
     meta=source('atlas-meta.json','https://raw.githubusercontent.com/the-hideout/tarkov-dev/main/src/data/maps.json','maps.json',lambda d:any(t['normalizedName']=='customs' for t in json.loads(d)))
     world=source('atlas-pve.json','https://json.tarkov.dev/pve/maps','pve-maps.json',lambda d:json.loads(d)['data']['maps'])
     catalog=json.loads(meta.read_bytes())
@@ -36,7 +35,21 @@ def main():
     for entry in catalog:
         key=entry['normalizedName']
         if key not in ids and '--all' not in sys.argv:continue
-        layer=next((s for s in entry['maps'] if s.get('svgPath')),None)
+        base='ground-zero' if key=='ground-zero-21' else key
+        if base in ('customs','woods','shoreline','interchange','ground-zero','lighthouse','streets-of-tarkov'):
+            from standalone import build
+            plan=build(base,next((m for m in entry['maps'] if m.get('layers')),{'layers':[]}))
+            Path(f'.local/{key}.geo.json').write_text(json.dumps(plan,separators=(',',':')),encoding='utf8')
+            built.append(key)
+            continue
+        if key=='reserve':
+            from standalone import reserve
+            region=next(w for w in json.loads(world.read_bytes())['data']['maps'].values() if w['normalizedName']==key)
+            plan=reserve(next(m for m in entry['maps'] if m.get('layers')),next(e for e in region['extracts'] if e['name']=='EXFIL_Bunker_D2'))
+            Path('.local/reserve.geo.json').write_text(json.dumps(plan,separators=(',',':')),encoding='utf8')
+            built.append(key)
+            continue
+        layer=next((s for s in entry['maps'] if s.get('layers')),{'coordinateRotation':0})
         if key=='factory':
             from survey import survey
             plan=survey(key,[],layer)
@@ -58,27 +71,6 @@ def main():
             Path('.local/the-labyrinth.geo.json').write_text(json.dumps(plan),encoding='utf8')
             built.append(key)
             continue
-        if not layer:
-            print('No source SVG:',key);continue
-        url=layer['svgPath']
-        if not re.fullmatch('https://assets[.]tarkov[.]dev/maps/svg/[a-zA-Z0-9_-]+[.]svg',url) or not re.fullmatch('[a-z0-9-]+',key):raise ValueError('Unexpected source URL')
-        name=url.split('/')[-1]
-        try:
-            svg=source('atlas-'+name,url,name,lambda d:b'<svg' in d and b'<!ENTITY' not in d)
-            audit={}
-            viewbox,features=parse(svg,layer,audit)
-            if key=='reserve':
-                from lab import indoors
-                features=indoors(True,features,layer)
-            if key in ('customs','shoreline','interchange','ground-zero','streets-of-tarkov'):
-                from survey import survey
-                features=survey(key,features,layer)
-            if not any(f['kind']=='land' for f in features):raise ValueError('No land mask')
-            Path('.local',key+'.geo.json').write_text(json.dumps(dict(features=attach_stairs(key,features),viewbox=viewbox,meta=layer,audit=audit),separators=(',',':')),encoding='utf8')
-            built.append(key)
-        except Exception as e:
-            if key in ids:raise
-            print('Skipped',key,e)
-    if not built or set(ids)-set(built):raise ValueError('Unsupported map or unavailable SVG')
+    if not built or set(ids)-set(built):raise ValueError('Unsupported map or missing standalone pack')
     Path('.local/downloads.json').write_text(json.dumps(dict(keys=built,pve=str(world))),encoding='utf8')
 if __name__=='__main__':main()

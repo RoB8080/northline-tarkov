@@ -23,11 +23,22 @@ Northline 只读游戏生成的本地明文日志和截图文件名，不读取�
 
 本项目为非官方工具，未获得游戏方的合规认证。使用前请核对当前游戏规则与地图作者的使用要求。
 
+## 离线导入独立地图包
+
+需要 Node.js、Python 3 和 Shapely 2.1 以上版本（GEOS 3.10+）。用下列命令校验相邻工作区提供的 ZIP，也可以传入含 manifest.json 的目录。导入器只读取清单中的相对路径，校验长度和 SHA-256，拒绝脚本、链接与越界路径。清单哈希用于完整性校验，不能代替来源认证。
+
+```sh
+npm run import:map-pack -- --from ../packs/reserve_standalone_v1.zip
+npm run build:reserve-pack
+```
+
+通过校验的版本缓存在已忽略的 `.local/map-packs/`。储备站适配器复用仓内的 V2 楼板裁切、楼梯分段、公开点位及高程索引，独立重编译无需提取工具或上游 SVG。扩展包通过 underground JSON 绘制 B1、D2 与南侧地堡，地下 SVG 仅供参考。钢蓝色斜跑匹配两端楼层，其余坡面与楼板同色。次要建筑轮廓与门扇为静态示意。
+
 ## 数据与底图致谢
 
-- [tarkov.dev](https://tarkov.dev) 提供地图元数据、任务、撤离点、物资与图标来源。感谢项目维护者与社区贡献者。
-- [Shebuka 与 SVG 地图贡献者](https://github.com/the-hideout/tarkov-dev-svg-maps) 提供矢量底图，采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可。Northline 对矢量图层做了坐标转换、重着色与三维挤出。相关改编底图沿用同一许可，保留署名，仅限非商业用途。
-- 上游另有[用途限制说明](https://github.com/the-hideout/tarkov-dev-svg-maps#license--use-restrictions)，明确列出游戏内雷达、ESP 浮层和自动化脚本。公开分发带独立小地图的版本前，应确认具体使用范围。其他素材与商标权利归各自权利人所有。
+- [tarkov.dev](https://tarkov.dev) 的 GraphQL API 与静态数据提供地图元数据、任务、撤离点、物资与图标来源。感谢项目维护者与社区贡献者。
+- 13 个地图入口均采用 Northline 独立底图。8 个室外独立包通过清单和逐文件 SHA-256 校验，灯塔和街区分别使用实测地形与分层街面网格。
+
 
 ## 许可与署名
 
@@ -35,7 +46,7 @@ Northline 只读游戏生成的本地明文日志和截图文件名，不读取�
 |---|---|
 | Northline 自有软件 | PolyForm Noncommercial 1.0.0，保留署名和版权声明 |
 | [实验室](overrides/TheLab.svg)、[迷宫](overrides/TheLabyrinth.svg)、[储备站楼层](overrides/ReserveUpper.svg)、[日夜工厂](overrides/Factory.svg)、[海关建筑](overrides/CustomsBuildings.svg)、[海岸线建筑](overrides/ShorelineBuildings.svg)、[ULTRA 与发电站](overrides/Interchange.svg)、[中心区](overrides/GroundZero.svg)、[街区建筑](overrides/StreetsBuildings.svg)、[楼梯分段](overrides/StairDirections.json) 独立制图贡献及 B2-2 标志与应用图标 | CC BY-NC-SA 4.0，署名、非商业、相同方式共享 |
-| Shebuka 底图、数据、头像、地图标记及依赖 | 依各自许可，详见[第三方材料清单](THIRD_PARTY_LICENSES.md) |
+| 数据、头像、地图标记及依赖 | 依各自许可，详见[第三方材料清单](THIRD_PARTY_LICENSES.md) |
 
 各权利人保留其商业授权权利。禁止将本项目用于外挂、内存或网络雷达、ESP 透视、游戏自动化脚本和像素机器人。完整范围及终止规则见 [LICENSE](LICENSE)。
 

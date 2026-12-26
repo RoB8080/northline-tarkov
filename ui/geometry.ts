@@ -20,6 +20,8 @@ function surfaces(rings:Vec[][]) {
 // Ground primitives are submitted in SVG traversal order, independent of material.
 // Closed areas and stroked paths are different SVG primitives even for the same road.
 const fills:Record<string,string>={
+ surface_lawn:'#516947',surface_grass:'#414e37',surface_gravel:'#514c43',surface_dirt:'#67543e',surface_paving:'#505351',
+ surface_asphalt:'#48535c',surface_plaza:'#6a6659',surface_rail:'#96785a',
  misc:'#585b58',chopper:'#52624c',structure:'#66655a',land:'#292c29',trees:'#2e3c31',water:'#234655',cement:'#484d4e',gravel:'#564c40',
  tarmac:'#63717d',dirt_road:'#63533f',wood:'#695443',pier:'#80664c',
  rock:'#3e4041',mountains:'#444649',plane:'#918778'
@@ -85,6 +87,18 @@ export function stairHeight(part:StairPart,p:Vec){
   const {low:a,high:b}=part,dx=b[0]-a[0],dz=b[1]-a[1]
   const length2=dx*dx+dz*dz
   if(!length2||b[2]<=a[2])throw Error('Invalid flight axis')
+  // At a bend the survey axis ends at the midpoint of a transverse edge.
+  // Projecting the two corners independently would open a wedge at the joint.
+  for(const paths of part.paths)for(const loop of paths){
+    const i=loop.findIndex(v=>v[0]===p[0]&&v[1]===p[1])
+    if(i<0)continue
+    for(const j of [1,loop.length-1]){
+      const q=loop[(i+j)%loop.length]
+      for(const end of [a,b]){
+        if(Math.hypot((p[0]+q[0])/2-end[0],(p[1]+q[1])/2-end[1])<.001)return end[2]
+      }
+    }
+  }
   const t=Math.min(1,Math.max(0,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/length2))
   return a[2]+(b[2]-a[2])*t
 }
@@ -118,11 +132,11 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
       }
     })
   }
-  function ribbon(rings:Vec[][],h:number,w:number,c:string,f:number,id:number,rise=0){
+  function ribbon(rings:Vec[][],h:number,w:number,c:string,f:number,id:number,rise=0,minLength=.001){
     const rgb=color(c),shade=rgb.map(a=>a*.61)
     for(const ring of rings)for(let i=1;i<ring.length;i++){
       const p=ring[i-1],q=ring[i],dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
-      if(len<.001)continue
+      if(len<minLength)continue
       const offset=(v:Vec,s:number)=>[v[0]+s*dz*w/len*.5,v[1]-s*dx*w/len*.5]
       const a=offset(p,1),b=offset(p,-1),d=offset(q,1),e=offset(q,-1)
       if(w>=4 && i>1){
@@ -139,11 +153,12 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
     }
   }
   let building=0
+  const solidStairs:[number,number][]=[]
   const flightRanges:[number,number][]=[]
   const wallRanges:[number,number][]=[]
   const landmarkRanges:[number,number][]=[]
   const cuts:[number,number,number,number][]=[]
-  const surveyed=new Set(features.filter(x=>x.tower&&x.kind==='walls'&&x.bid).map(x=>x.bid))
+  const surveyed=new Set(features.filter(x=>x.tower&&(x.kind==='walls'||x.kind==='full_wall')&&x.bid).map(x=>x.bid))
   const stairBodies:[number,number,number,number,number][]=[]
   const levels=new Map<number,Set<number>>()
   const footprints=new Set<string>()
@@ -157,9 +172,12 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
   }
   const hazards:[number,number][]=[]
   const paint=(item:Feature)=>{
-    const {kind:k,group,level,rings,bid=0}=item
+    const {kind,group,level,rings,bid=0}=item
+    const k=kind==='full_wall'?'walls':kind==='half_wall'?'low_wall':kind
     const y=item.baseY??(level?deck(level)+.04:-.2),f=level||1
     const name=group.split('/')[0].toLowerCase()
+    if(k==='exit_pad'){face(rings,item.exitY??-17,'#756953',-1,0);return k}
+    if(group==='Surface/soil'){face(rings,y,'#39372e',f,bid);return 'land'}
     if(k==='building'&&!level){
       const id=++building
       if(surveyed.has(id)){
@@ -185,21 +203,42 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
       ribbon(rings,y+.045,.35,'#83adb2',f,bid)
       return 'passage'
     }
-    if(k==='half_wall'&&item.baseY!=null){
-      const h=item.extrudeM
-      if(h==null||!Number.isFinite(h)||h<=0)throw new Error('Invalid sill height')
+    if(k==='cover'&&item.triangles){
+      const cap=color(wallTop),side=color(wallSide)
+      for(const tri of item.triangles){
+        const [a,b,c]=tri
+        const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],u=c[0]-a[0],v=c[1]-a[1],w=c[2]-a[2]
+        const ny=Math.abs(dz*u-dx*w)/Math.max(1e-8,Math.hypot(dy*w-dz*v,dz*u-dx*w,dx*v-dy*u))
+        const rgb=side.map((s,i)=>s+(cap[i]-s)*ny*.72)
+        for(const [x,h,z] of tri)put([x,z],h===0?0:h,rgb,f,bid)
+      }
+      return k
+    }
+    if(item.profile){
+      for(const [x,z,u,v,lo,hi] of item.profile){
+        const start=points.length/3,edge=[[[x||0,z||0],[u||0,v||0]]]
+        ribbon(edge,lo||0,.04,wallSide,f,bid,hi-lo,.0005)
+        ribbon(edge,hi||0,.12,wallTop,f,bid,0,.0005)
+        if(k==='walls'&&hi-lo>1.12&&points.length/3>start)cuts.push([start,points.length/3,lo,hi-lo-1.12])
+      }
+      return k
+    }
+    if(k==='mid_wall'||k==='low_wall'){
+      const h=k==='mid_wall'?1.40:.68
+      if(item.extrudeM!=null&&item.extrudeM!==h)throw new Error('Invalid sill height')
       for(const loop of rings)ribbon([loop],y,.04,wallSide,f,bid,h)
       face(rings,y+h,wallTop,f,bid)
       return k
     }
-    if(item.baseY!=null&&(k==='landmark'||k==='walls')){
-      const wall=k==='walls',h=wall?(item.topY!=null?item.topY-y:1.12):.38,start=points.length/3
+    if(kind==='full_wall'||item.baseY!=null&&(k==='landmark'||k==='walls')){
+      const wall=k==='walls',h=wall?(item.topY!=null?item.topY-y:kind==='full_wall'&&!item.tower?2.8:1.12):.38,start=points.length/3
       for(const loop of rings)ribbon([loop],y,.04,wall?wallSide:'#3c4243',f,bid,h)
       face(rings,y+h-(wall&&item.topY!=null?.008:0),wall?wallTop:'#363e42',f,bid)
       if(wall&&h>1.12)cuts.push([start,points.length/3,y,h-1.12])
       return k
     }
     if(k==='floor'&&item.baseY!=null){
+      // Perimeter skirts are separate, portal-trimmed geometry.
       face(rings,y,f<0?'#5c564e':f===1?'#736e62':'#858477',f,bid)
       return k
     }
@@ -208,8 +247,8 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
       for(const part of item.parts){
         const start=points.length/3
         const flight='low' in part
-        const top=color(flight?'#59a3be':f<0?'#5c564e':f===1?'#736e62':'#858477')
-        const side=color(flight?'#245570':'#514f49')
+        const top=color(f<0?'#5c564e':f===1?'#736e62':'#858477')
+        const side=color('#605c53')
         for(const paths of part.paths){
           const height=(p:Vec)=>origin+stairHeight(part,p)
           triangles(paths,tri=>{
@@ -237,17 +276,17 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
       const loops=rings.map(r=>r[0][0]===r.at(-1)![0]&&r[0][1]===r.at(-1)![1]?r:[...r,r[0]])
       // Identical upper landing: the storey below already owns the shaft.
       if(down&&footprints.has(signature(bid,prev,rings))){
-        ribbon(loops,top+.02,.024,'#c6f1ff',f,bid)
+        ribbon(loops,top+.02,.024,'#817c71',f,bid)
         return k
       }
-      face(rings,item.topY==null?top:top-.008,'#5598af',lower,bid)
+      face(rings,item.topY==null?top:top-.008,'#797467',lower,bid)
       for(const loop of loops)for(let i=1;i<loop.length;i++){
         const p=loop[i-1],q=loop[i]
         const light=Math.abs(q[0]-p[0])>Math.abs(q[1]-p[1])
-        ribbon([[p,q]],base,.04,light?'#326580':'#24485e',lower,bid,top-base)
+        ribbon([[p,q]],base,.04,light?'#686358':'#605c53',lower,bid,top-base)
       }
       const edge=points.length/3
-      ribbon(loops,top+.012,.048,'#a6e5ef',lower,bid)
+      ribbon(loops,top+.012,.048,'#817c71',lower,bid)
       if(item.topY!=null)cuts.push([start,points.length/3,base,top-base-.95])
       stairBodies.push([start,edge,points.length/3,lower,upper])
       return k
@@ -285,8 +324,8 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
       ribbon(rings,y,.24,fills.rock,f,bid)
       return style
     }
-    face(rings,y,fills[style],f,bid)
-    if(k==='water')ribbon(rings,y,.85,'#4b7079',f,bid)
+    face(rings,y,group==='Green'?'#516947':group==='Fountain'?'#374f50':fills[style],f,bid)
+    if(k==='water')ribbon(rings,y,group==='Fountain'?.24:.85,group==='Fountain'?'#506666':'#4b7079',f,bid)
     if(style==='pier'||style==='plane')ribbon(rings,y,.42,'#b19b7a',f,bid)
     return style
   }
@@ -297,19 +336,25 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
     if(a.navOnly||a.kind==='extent'||a.kind==='void')return
     const start=points.length/3,style=paint(a),count=points.length/3-start
     if(!count)throw Error(`No triangles for SVG element ${index}: ${a.kind} / ${a.group}`)
-    if(a.kind==='half_wall'||a.kind==='walls'){
+    if(['full_wall','low_wall','mid_wall','half_wall','walls'].includes(a.kind)){
       const last=wallRanges.at(-1)
       if(last&&last[1]===start)last[1]+=count
       else wallRanges.push([start,start+count])
     }
+    if(style==='stair-parts'||style==='stairs'||style==='shaft')solidStairs.push([start,start+count])
     if(a.kind==='landmark')landmarkRanges.push([start,start+count])
     audit?.({index,start,count,style})
   }
   features.forEach((a,i)=>{if(ground(a))emit(a,i)})
   const groundVertices=points.length/3
-  features.forEach((a,i)=>{if(!ground(a))emit(a,i)})
+  const measured=features.some(a=>a.tower&&a.baseY!=null&&a.altitude===a.baseY&&(['bp','gz','mall','east'].includes(a.tower)||!!a.profile))
+  let legacyEnd:number|undefined
+  features.forEach((a,i)=>{
+    if(a.tower&&a.kind!=='extent'&&legacyEnd==null)legacyEnd=points.length/3
+    if(!ground(a))emit(a,i)
+  })
   const g=new T.BufferGeometry()
-  g.userData.terrain={groundVertices,hazards,...(flightRanges.length?{flightRanges}:{}),...(wallRanges.length?{wallRanges}:{}),...(cuts.length?{cuts}:{}),...(landmarkRanges.length?{landmarkRanges}:{}),...(stairBodies.length?{stairBodies}:{})}
+  g.userData.terrain={groundVertices,hazards,...(measured?{legacyEnd}:{}),...(solidStairs.length?{solidStairs}:{}),...(flightRanges.length?{flightRanges}:{}),...(wallRanges.length?{wallRanges}:{}),...(cuts.length?{cuts}:{}),...(landmarkRanges.length?{landmarkRanges}:{}),...(stairBodies.length?{stairBodies}:{})}
   g.setAttribute('position',new T.Float32BufferAttribute(points,3))
   g.setAttribute('tint',new T.Float32BufferAttribute(colors,3))
   g.setAttribute('info',new T.Float32BufferAttribute(attrs,2))

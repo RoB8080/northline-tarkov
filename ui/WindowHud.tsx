@@ -1,3 +1,4 @@
+import {uiText} from './i18n'
 import {floating} from './mirror'
 import {freshness,recordKey,keyLabel,clampRange,type Radar} from './radar'
 import {useEffect,useLayoutEffect,useState,type MouseEvent} from 'react'
@@ -74,17 +75,17 @@ export function FloatingControls({hud,capturedAt}:{hud:Hud;capturedAt?:number}){
  return <>
  {hud.mini&&<Freshness capturedAt={capturedAt}/>}
  {state.mode==='edit'&&<div className="miniTools">
-  <button className="grip" title="拖动迷你窗" onMouseDown={dragMove}><GripHorizontal/></button>
-  {[-1,1].map(dir=><button key={dir} title={dir<0?'放大小地图':'缩小小地图'} onClick={()=>void save({...state,zoom:clampRange(state.zoom*(dir<0?.8:1.25))}).catch(e=>note(String(e)))}>{dir<0?'＋':'−'}</button>)}
-  <input aria-label="迷你窗透明度" type="range" min="45" max="100" value={value}
+  <button className="grip" title={uiText("拖动迷你窗")} onMouseDown={dragMove}><GripHorizontal/></button>
+  {[-1,1].map(dir=><button key={dir} title={uiText(dir<0?'放大小地图':'缩小小地图')} onClick={()=>void save({...state,zoom:clampRange(state.zoom*(dir<0?.8:1.25))}).catch(e=>note(String(e)))}>{dir<0?'＋':'−'}</button>)}
+  <input aria-label={uiText("迷你窗透明度")} type="range" min="45" max="100" value={value}
    onChange={e=>change(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit}/>
-  <small>{value}%</small>
-  <button title="锁定穿透" onClick={()=>mode('lock')}><LockKeyhole/></button>
-  <button title="隐藏小地图" onClick={()=>mode('normal')}><EyeOff/></button>
+  <small>{uiText(value)}%</small>
+  <button title={uiText("锁定穿透")} onClick={()=>mode('lock')}><LockKeyhole/></button>
+  <button title={uiText("隐藏小地图")} onClick={()=>mode('normal')}><EyeOff/></button>
  </div>}
  {(state.mode==='edit')&&['n','e','s','w','ne','se','sw','nw'].map(edge=>
   <div key={edge} className={'hudEdge edge-'+edge} onMouseDown={e=>drag(e,edge)}/>)}
- {hud.message&&<button className="hudAlert" role="alert" onClick={()=>note('')}>{hud.message}</button>}
+ {hud.message&&<button className="hudAlert" role="alert" onClick={()=>note('')}>{uiText(hud.message)}</button>}
  </>
  function dragMove(e:MouseEvent){drag(e)}
 }
@@ -97,7 +98,7 @@ function Freshness({capturedAt}:{capturedAt?:number}){
   return ()=>clearInterval(id)
  },[capturedAt])
  const {label,tone}=freshness(capturedAt,now)
- return <span className={'freshness '+tone}>{label}</span>
+ return <span className={'freshness '+tone}>{uiText(label)}</span>
 }
 
 export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false}:{hud:Hud;controls?:boolean;windowOnly?:boolean;monitors?:{id:string;width:number;height:number}[]}){
@@ -160,33 +161,33 @@ export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false
   commit({...draft,keys})
  }
  return <section className={'hudOptions '+(controls?'radarOptions':windowOnly?'windowRules':'keyBindings')}>
-  {controls?<><h2>小地图控制 <Button id="radar-switch" aria-expanded={state.enabled} aria-label="小地图独立窗" aria-pressed={state.enabled} onClick={()=>hud.mode(state.enabled?'off':'mini')}>{state.enabled?'已开启':'已关闭'}<i/></Button></h2>
+  {controls?<><h2>{uiText("小地图控制")} <Button id="radar-switch" aria-expanded={state.enabled} aria-label={uiText("小地图独立窗")} aria-pressed={state.enabled} onClick={()=>hud.mode(state.enabled?'off':'mini')}>{uiText(state.enabled?'已开启':'已关闭')}<i/></Button></h2>
   {state.enabled&&<>
-  <div>朝向<select aria-label="小地图朝向" value={draft.camera} onChange={e=>commit({...draft,camera:e.target.value as Radar['camera']})}>
-    <option value="north">指北固定</option><option value="heading">随视角</option>
+  <div>{uiText("朝向")}<select aria-label={uiText("小地图朝向")} value={draft.camera} onChange={e=>commit({...draft,camera:e.target.value as Radar['camera']})}>
+    <option value="north">{uiText("指北固定")}</option><option value="heading">{uiText("随视角")}</option>
   </select></div>
-  <div>贴边停靠<span>{(['left','center','right'] as const).map((dock,i)=><Button key={dock} aria-pressed={draft.dock===dock} onClick={()=>commit({...draft,dock},true)}>{['左上','中上','右上'][i]}</Button>)}</span></div>
-  <div>楼层剖切<span>{(['A','B','C'] as const).map((cut,i)=><Button key={cut} aria-pressed={draft.cut===cut} onClick={()=>commit({...draft,cut})}>{['全局','透视圈','当前楼栋'][i]}</Button>)}</span></div>
-  <label>小地图缩放<input type="range" min="40" max="800" value={840-draft.zoom} onChange={e=>set({...draft,zoom:840-Number(e.target.value)})} onPointerUp={()=>commit(draft)} onKeyUp={()=>commit(draft)}/><b>{draft.zoom} m</b></label>
-  <label>小地图透明度
+  <div>{uiText("贴边停靠")}<span>{(['left','center','right'] as const).map((dock,i)=><Button key={dock} aria-pressed={draft.dock===dock} onClick={()=>commit({...draft,dock},true)}>{uiText(['左上','中上','右上'][i])}</Button>)}</span></div>
+  <div>{uiText("楼层剖切")}<span>{(['A','B','C'] as const).map((cut,i)=><Button key={cut} aria-pressed={draft.cut===cut} onClick={()=>commit({...draft,cut})}>{uiText(['全局','透视圈','当前楼栋'][i])}</Button>)}</span></div>
+  <label>{uiText("小地图缩放")}<input type="range" min="40" max="800" value={840-draft.zoom} onChange={e=>set({...draft,zoom:840-Number(e.target.value)})} onPointerUp={()=>commit(draft)} onKeyUp={()=>commit(draft)}/><b>{draft.zoom} m</b></label>
+  <label>{uiText("小地图透明度")}
    <input type="range" min="45" max="100" value={draft.opacity[0]} onChange={e=>{
     const opacity:Config['opacity']=[...draft.opacity];opacity[0]=Number(e.target.value);set({...draft,opacity})
    }} onPointerUp={()=>commit(draft)} onKeyUp={()=>commit(draft)}/><b>{draft.opacity[0]}%</b></label></>}
   {feedback&&<p role="status">{feedback}</p>}</>:windowOnly?<>
-  <h2>小地图窗口</h2>
-  <div>目标显示器<select aria-label="目标显示器" value={state.monitor} onChange={e=>commit({...draft,monitor:e.target.value},true)}>
-   <option value="">自动探测塔科夫所在屏幕</option>{state.monitor&&!monitors.some(m=>m.id===state.monitor)&&<option disabled value={state.monitor}>显示器离线，自动定位</option>}{monitors.map((m,i)=><option key={m.id} value={m.id}>显示器 {i+1}　{m.width} × {m.height}</option>)}
+  <h2>{uiText("小地图窗口")}</h2>
+  <div>{uiText("目标显示器")}<select aria-label={uiText("目标显示器")} value={state.monitor} onChange={e=>commit({...draft,monitor:e.target.value},true)}>
+   <option value="">{uiText("自动探测塔科夫所在屏幕")}</option>{state.monitor&&!monitors.some(m=>m.id===state.monitor)&&<option disabled value={state.monitor}>{uiText("显示器离线，自动定位")}</option>}{monitors.map((m,i)=><option key={m.id} value={m.id}>{uiText("显示器")} {i+1}　{m.width} × {m.height}</option>)}
   </select></div>
-  <div>战局前台自动显隐<Button aria-label="战局前台自动显隐" id="auto-radar" aria-pressed={state.automatic} onClick={()=>commit({...draft,automatic:!state.automatic})}>{state.automatic?'已开启':'已关闭'}</Button></div>
+  <div>{uiText("战局前台自动显隐")}<Button aria-label={uiText("战局前台自动显隐")} id="auto-radar" aria-pressed={state.automatic} onClick={()=>commit({...draft,automatic:!state.automatic})}>{uiText(state.automatic?'已开启':'已关闭')}</Button></div>
   {feedback&&<p role="alert">{feedback}</p>}</>:<>
-  <h2>快捷键</h2>
+  <h2>{uiText("快捷键")}</h2>
   <article>{keyActions.map((label,i)=>{
    const value=i?draft.keys[i-1]:draft.screenshot
-   return <div className="binding" key={label}><span>{label}</span>
-   <Button aria-label={'录制'+label} data-record={i} aria-invalid={conflict===i} aria-pressed={armed===i} onClick={()=>{mark(null);show('');arm(armed===i?null:i)}}>{armed===i?'请按键…':keyLabel(value)||'未绑定'}</Button>
-   <Button data-clear={i} disabled={!value} aria-label={'清除'+label} title="清除绑定" onClick={()=>clear(i)}><X size={15}/></Button></div>
+   return <div className="binding" key={label}><span>{uiText(label)}</span>
+   <Button aria-label={uiText('录制'+label)} data-record={i} aria-invalid={conflict===i} aria-pressed={armed===i} onClick={()=>{mark(null);show('');arm(armed===i?null:i)}}>{uiText(armed===i?'请按键…':keyLabel(value)||'未绑定')}</Button>
+   <Button data-clear={i} disabled={!value} aria-label={uiText('清除'+label)} title={uiText("清除绑定")} onClick={()=>clear(i)}><X size={15}/></Button></div>
   })}</article>
   <footer><p role="alert">{feedback||state.error}</p>
-  <Button id="hud-reset" onClick={()=>{arm(null);commit({...draft,keys:defaults.keys,screenshot:defaults.screenshot})}}>恢复默认键位</Button></footer></>}
+  <Button id="hud-reset" onClick={()=>{arm(null);commit({...draft,keys:defaults.keys,screenshot:defaults.screenshot})}}>{uiText("恢复默认键位")}</Button></footer></>}
  </section>
 }

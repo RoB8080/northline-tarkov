@@ -31,18 +31,24 @@ test('only supported maps offer BTR, all candidate routes close on their startin
   }
  }
 })
-test('forest patrol waypoints follow mapped SVG roads, including return legs',()=>{
+test('forest patrol follows standalone roads with bounded gaps at off-road stops',()=>{
  const g=new Grid(box(woods.data.bounds),1,1,0,0)
- for(const f of woods.data.features)if(f.kind.startsWith('road_'))g.stroke(f.rings,1)
+ for(const f of woods.data.features)if(f.kind.startsWith('road_'))g.stroke(f.rings,1);else if(['surface_asphalt','surface_gravel','surface_dirt','surface_paving'].includes(f.kind))g.fill(f.rings,1)
+ let road=0,total=0
+ const land=new Grid(box(woods.data.bounds),1,1,0,0)
+ for(const f of woods.data.features)if(f.kind==='land')land.fill(f.rings,1)
+ for(const f of woods.data.features)if(['water','danger','danger_small'].includes(f.kind))land.fill(f.rings,0)
  for(const leg of Object.values(data.legs)){
   for(const [i,p] of leg.path.entries()){
    const prev=leg.path[i-1]??p
    for(let j=0;j<5;j++){
     const q=prev.map((v,k)=>v+(p[k]-v)*j/5)
-    assert.ok(g.nearest(q.slice(0,2),5)>=0)
+    total++
+    try{g.nearest(q.slice(0,2),5);road++}catch{assert.ok(land.nearest(q.slice(0,2),1.5)>=0)}
    }
   }
  }
+ assert.ok(road/total>.98)
 })
 test('pre-sighting never invents a vehicle, spawn window follows the clock',()=>{
  assert.equal(phase(data,null,0),'等待开局')
