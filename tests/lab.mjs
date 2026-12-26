@@ -244,3 +244,104 @@ test('All 14 shared spiral seams have one surveyed height across their full widt
   }
  }
 })
+
+// Area in XZ is unchanged by per-storey clipping. Vertical risers contribute zero.
+function capArea(g,start=0,count=g.attributes.position.count){
+ const p=g.attributes.position
+ let area=0
+ for(let i=start;i<start+count;i+=3){
+  const x=p.getX(i),z=p.getZ(i)
+  area+=Math.abs((p.getX(i+1)-x)*(p.getZ(i+2)-z)-(p.getZ(i+1)-z)*(p.getX(i+2)-x))/2
+ }
+ return area
+}
+function profiled(rings,kind='walls'){
+ return {kind,group:'test',tower:'room',level:1,bid:1,baseY:0,rings,
+  profile:rings.flatMap(r=>r.slice(1).map(([x,z],i)=>[...r[i],x,z,0,kind==='walls'?3:kind==='mid_wall'?1.4:.68]))}
+}
+test('profiled 38–70 cm walls fill the exact footprint, including corners and inner holes',()=>{
+ for(const w of [.38,.54,.70])for(const kind of ['walls','low_wall','mid_wall']){
+  const outer=[[0,0],[6,0],[6,4],[0,4],[0,0]]
+  const inner=[[w,w],[w,4-w],[6-w,4-w],[6-w,w],[w,w]]
+  const g=geometry([profiled([outer,inner],kind)])
+  assert.ok(Math.abs(capArea(g)-(24-(6-2*w)*(4-2*w)))<.00001)
+  const p=g.attributes.position
+  for(let i=0;i<p.count;i+=3){
+   const x=[0,1,2].reduce((n,j)=>n+p.getX(i+j),0)/-3,z=[0,1,2].reduce((n,j)=>n+p.getZ(i+j),0)/3
+   assert.ok(x<=w+1e-6||x>=6-w-1e-6||z<=w+1e-6||z>=4-w-1e-6)
+  }
+  g.dispose()
+ }
+})
+test('local height transitions retain the boundary runs and meet after cutaway',()=>{
+ const f=profiled([[[0,0],[2,0],[4,0],[4,.5],[2,.5],[0,.5],[0,0]]])
+ for(const i of [1,2,3])f.profile[i][5]=4
+ const g=geometry([f]),p=g.attributes.position,t=g.userData.terrain
+ assert.equal(capArea(g),2)
+ const trim=new Float32Array(p.count)
+ for(const [s,e,base,d] of t.cuts)for(let i=s;i<e;i++)if(p.getY(i)>base+.05)trim[i]=d
+ for(const span of t.capTrims??[])for(let i=1;i<span.length;i++)trim[span[0]+i-1]=span[i]/1000
+ for(let i=0;i<p.count;i++)if(p.getY(i)>0)assert.ok(Math.abs(p.getY(i)-trim[i]-1.12)<1e-5)
+ for(const [x,z,u,v,,h] of f.profile){
+  let found=false
+  for(let i=0;i<p.count;i+=3){
+   const tri=[i,i+1,i+2]
+   const at=(x,z)=>tri.some(j=>p.getX(j)===-x&&p.getZ(j)===z&&p.getY(j)===h)
+   if(at(x,z)&&at(u,v)&&tri.every(j=>p.getY(j)>0))found=true
+  }
+  assert.ok(found,'missing measured edge '+[x,z,u,v,h])
+ }
+ g.dispose()
+})
+test('a shared wall spanning two buildings emits one cap, assigned to both owners',()=>{
+ const f=profiled([[[0,0],[1,0],[2,0],[2,.5],[1,.5],[0,.5],[0,0]]])
+ const parts=[0,1].map(i=>({...f,bid:i+1,tower:'room'+i,profileSamples:null,
+  profile:f.profile.filter(([x,,u])=>Math.min(x,u)===0?!i:!!i)}))
+ parts[1].profile=parts[1].profile.map(r=>[...r.slice(0,4),12,15])
+ const rows=[],g=geometry(parts,row=>rows.push(row))
+ assert.ok(Math.abs(capArea(g)-1)<1e-6)
+ for(const r of rows){
+  assert.ok(capArea(g,r.start,r.count)>0)
+  for(let j=r.start;j<r.start+r.count;j++){
+   const h=g.attributes.position.getY(j)
+   assert.ok(h>=r.index*12&&h<=r.index*12+3)
+  }
+ }
+ g.dispose()
+})
+test('shared cap seams cannot be pulled below their own storey by adjacent cuts',()=>{
+ const walls=read('ground-zero.json').data.features.filter(f=>f.profile&&f.profileSamples===null)
+ assert.ok(walls.length)
+ const rows=[],g=geometry(walls,row=>rows.push(row)),pos=g.attributes.position
+ const trim=new Float32Array(pos.count)
+ for(const [start,...mm] of g.userData.terrain.capTrims??[])mm.forEach((v,i)=>trim[start+i]=v/1000)
+ for(const {index,start,count} of rows){
+  const lo=Math.min(...walls[index].profile.map(r=>r[4]))
+  for(let i=start;i<start+count;i++)assert.ok(pos.getY(i)-trim[i]>=lo-.001)
+ }
+ g.dispose()
+})
+test('both Customs dorms have full cap coverage across all five floors',()=>{
+ const {features}=read('customs.json').data
+ const walls=features.filter(f=>f.profile&&['dorm2','dorm3'].includes(f.tower))
+ const rows=[],g=geometry(walls,row=>rows.push(row)),levels=new Set()
+ for(const {index,start,count} of rows){
+  const f=walls[index]
+  levels.add(f.tower+'/'+f.level)
+  const p=g.attributes.position,edges=new Set()
+  const point=(x,z,h)=>[x,z,h].map(Math.fround).join(',')
+  const edge=(a,b)=>a<b?a+'|'+b:b+'|'+a
+  for(let j=start;j<start+count;j+=3){
+   if(!capArea(g,j,3))continue
+   const tri=[j,j+1,j+2].map(v=>point(-p.getX(v),p.getZ(v),p.getY(v)))
+   tri.forEach((a,i)=>edges.add(edge(a,tri[(i+1)%3])))
+  }
+  for(const [x,z,u,v,,h] of f.profile){
+   assert.ok(edges.has(edge(point(x,z,h),point(u,v,h))),f.tower+' missing cap boundary '+[x,z,u,v,h])
+  }
+  const area=f.rings.reduce((total,r,j)=>total+(j?-1:1)*Math.abs(r.slice(1).reduce((s,[x,z],i)=>s+Math.fround(r[i][0])*Math.fround(z)-Math.fround(r[i][1])*Math.fround(x),0))/2,0)
+  assert.ok(Math.abs(capArea(g,start,count)-area)<.00025,f.tower+'/'+index)
+ }
+ assert.equal(levels.size,5)
+ g.dispose()
+})

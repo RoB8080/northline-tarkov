@@ -110,6 +110,9 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   for(const [start,end,base,amount] of data.terrain?.cuts??[]){
     for(let i=start;i<end;i++)trim[i]=positions.getY(i)>base+.05?amount:0
   }
+  for(const span of data.terrain?.capTrims??[]){
+    for(let j=1;j<span.length;j++)trim[span[0]+j-1]=span[j]/1000
+  }
   if(relief?.m.street&&!relief.m.building_sections)capBasementWalls(positions,geo.getAttribute('info'),data.terrain?.wallRanges??[],data.terrain?.cuts??[],relief.support,trim)
   geo.setAttribute('trimHeight',new T.BufferAttribute(trim,1))
   for(const [start,end] of data.terrain?.landmarkRanges??[])coverage.fill(195,start,end)

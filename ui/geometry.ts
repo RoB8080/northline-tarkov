@@ -1,4 +1,5 @@
 import type {Feature,Vec,StairPart} from './types.ts'
+import {wallCaps} from './wall-caps.ts'
 import * as T from 'three'
 import {deck,contains} from './model.ts'
 function area(r:Vec[]) {
@@ -155,6 +156,7 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
   let building=0
   const solidStairs:[number,number][]=[]
   const flightRanges:[number,number][]=[]
+  const capTrims:number[][]=[]
   const wallRanges:[number,number][]=[]
   const landmarkRanges:[number,number][]=[]
   const cuts:[number,number,number,number][]=[]
@@ -171,6 +173,7 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
     if(a.kind==='stairs')footprints.add(signature(a.bid??0,a.level,a.rings))
   }
   const hazards:[number,number][]=[]
+  const caps=wallCaps(features)
   const paint=(item:Feature)=>{
     const {kind,group,level,rings,bid=0}=item
     const k=kind==='full_wall'?'walls':kind==='half_wall'?'low_wall':kind
@@ -215,11 +218,28 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
       return k
     }
     if(item.profile){
-      for(const [x,z,u,v,lo,hi] of item.profile){
-        const start=points.length/3,edge=[[[x||0,z||0],[u||0,v||0]]]
-        ribbon(edge,lo||0,.04,wallSide,f,bid,hi-lo,.0005)
-        ribbon(edge,hi||0,.12,wallTop,f,bid,0,.0005)
+      const patches=caps(item),top=color(wallTop),side=color(wallSide)
+      const mixed:{p:Vec;run:number[];rgb:Vec}[]=[]
+      for(const run of item.profile){
+        const [x,z,u,v,lo,hi]=run,start=points.length/3
+        ribbon([[[x||0,z||0],[u||0,v||0]]],lo||0,.04,wallSide,f,bid,hi-lo,.0005)
+        for(const {tips,side:joint} of patches.get(run)??[]){
+          const rgb=joint?side:top
+          if(k==='walls'&&tips.some(t=>t.run[4]!==lo||t.run[5]!==hi)){
+            for(const {p,run} of tips)mixed.push({p,run,rgb})
+          }else for(const t of tips)put(t.p,t.run[5]||0,rgb,f,bid)
+        }
         if(k==='walls'&&hi-lo>1.12&&points.length/3>start)cuts.push([start,points.length/3,lo,hi-lo-1.12])
+      }
+      // A transition triangle can span three different cut heights. Keep its
+      // per-vertex deltas in survey millimetres, outside the uniform run ranges.
+      if(mixed.length){
+        const span=[points.length/3]
+        for(const {p,run,rgb} of mixed){
+          put(p,run[5]||0,rgb,f,bid)
+          span.push(Math.max(0,Math.round((run[5]-run[4]-1.12)*1000)))
+        }
+        capTrims.push(span)
       }
       return k
     }
@@ -354,7 +374,7 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
     if(!ground(a))emit(a,i)
   })
   const g=new T.BufferGeometry()
-  g.userData.terrain={groundVertices,hazards,...(measured?{legacyEnd}:{}),...(solidStairs.length?{solidStairs}:{}),...(flightRanges.length?{flightRanges}:{}),...(wallRanges.length?{wallRanges}:{}),...(cuts.length?{cuts}:{}),...(landmarkRanges.length?{landmarkRanges}:{}),...(stairBodies.length?{stairBodies}:{})}
+  g.userData.terrain={groundVertices,hazards,...(measured?{legacyEnd}:{}),...(solidStairs.length?{solidStairs}:{}),...(flightRanges.length?{flightRanges}:{}),...(wallRanges.length?{wallRanges}:{}),...(capTrims.length?{capTrims}:{}),...(cuts.length?{cuts}:{}),...(landmarkRanges.length?{landmarkRanges}:{}),...(stairBodies.length?{stairBodies}:{})}
   g.setAttribute('position',new T.Float32BufferAttribute(points,3))
   g.setAttribute('tint',new T.Float32BufferAttribute(colors,3))
   g.setAttribute('info',new T.Float32BufferAttribute(attrs,2))
