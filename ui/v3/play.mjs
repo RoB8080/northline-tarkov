@@ -29,3 +29,25 @@ export function sectionSites(buildings){
    rings,bounds:b.box,levels,terrainCut:levels.some(l=>l.ordinal<0)?b.footprint:undefined}
  })
 }
+
+// Floor surveys can supply several different perimeters. Keep all of them
+// for the coverage mask, but expose a single horizontal outline on the HUD.
+export function exteriorRing({clip,borders}){
+ const rims=clip.map(poly=>poly[0]).filter(r=>r?.length>=3)
+ if(rims.length===1)return rims[0]
+ const points=(rims.length?rims:borders).flat().sort(([a,b],[c,d])=>a-c||b-d)
+ if(points.length<3)return []
+ function half(list){
+  const side=[]
+  for(const p of list){
+   while(side.length>1){
+    const a=side.at(-2),b=side.at(-1)
+    if((b[0]-a[0])*(p[1]-a[1])>(b[1]-a[1])*(p[0]-a[0]))break
+    side.pop()
+   }
+   side.push(p)
+  }
+  return side.slice(0,-1)
+ }
+ return half(points).concat(half(points.reverse()))
+}

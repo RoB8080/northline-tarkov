@@ -28,7 +28,7 @@ import type {Actor,Goal,Fix,Bundle,Result} from './types'
 
 export type View={cutRadius?:number;exterior?:number;replayCuts?:[number,number][];x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode:string;floor:number;trail:boolean;pois:string[]}
 type Props={mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
-const translations:Record<string,string>={'Big Red':'大红仓库',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'骷髅楼','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'要塞',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
+const translations:Record<string,string>={Silos:'筒仓区','Blue Containers':'蓝色集装箱',Rafters:'高架走道',Maze:'迷宫','Big Red':'大红仓库',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'骷髅楼','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'要塞',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
 
 export function MapCanvas(props:Props){
  if(window.northlineProbe)window.northlineProbe.map++
@@ -92,7 +92,7 @@ export function MapCanvas(props:Props){
   const c=canvas.current!,engine=board(c,bundle.data,bundle.marks,binary,invalidate,props.mini,prior?.renderer)
   const slicer=prior?restoreSlice(prior.slicer,engine.sites):new Slicer(engine.sites)
   state.current=slicer
-  let focusTimer=0,signature='',oldMode='',lastExterior=frame.current.view.exterior
+  let lastRoom='',focusTimer=0,signature='',oldMode='',lastExterior=frame.current.view.exterior
   let pause:typeof frame.current.view|undefined,restored:View['replayCuts']
   clickSite.current=(u,v,label)=>{
    if(frame.current.view.follow)return false
@@ -244,6 +244,17 @@ export function MapCanvas(props:Props){
    const bid=slicer.active?.id??0
    const floor=dynamic?slicer.cuts.get(bid)??1:view.floor||player?.floor||1
    const mode=dynamic?'D':(!player&&view.floor)||(bundle.data.author==='Northline'&&view.floor===-1)?'A':view.mode
+   // Reframe once on entry, never chase the pointer when the user pans.
+   // A district's midpoint may fall far outside all surveyed chambers.
+   const room=dynamic&&bid&&floor<0&&!track?bid+'/'+floor:''
+   if(room&&lastRoom!==room){
+    const point=engine.native?.roomTarget(bid,floor,view.x,view.z,view.range)
+    if(point&&(point[0]!==view.x||point[2]!==view.z)){
+     v.x=point[0];v.z=point[2]
+     p.update({x:v.x,z:v.z})
+    }
+   }
+   lastRoom=room
    const sig=bid?[bid,floor,+slicer.locked,+!!track,slicer.manual.size,...slicer.auto.keys(),...slicer.cuts].join('/'):''
    if(sig!==signature){signature=sig;setPanel(sig)}
    const allowed=(a:{x:number;z:number;y?:number|null;bid?:number;floor?:number;type?:string})=>{
@@ -454,9 +465,9 @@ export function MapCanvas(props:Props){
  </button></div>}
  {!props.mini&&panel&&site&&ctrl&&<div className="localFloors" data-count={ctrl.cuts.size}>
   {view.follow&&ctrl.auto.size>1?<label className="buildingPicker">
-   <span>{en?site.en:site.name}</span><ChevronDown size={13} aria-hidden="true"/>
-   <select aria-label={en?'Building':'建筑'} value={site.id} onChange={e=>{ctrl.preferred=Number(e.target.value);wake.current()}}>{ctrl.sites.filter(s=>ctrl.auto.has(s.id)).map(s=><option value={s.id} key={s.id}>{en?s.en:s.name}</option>)}</select>
-  </label>:<strong>{en?site.en:site.name}</strong>}
+   <span>{en?site.en:translations[site.name]??site.name}</span><ChevronDown size={13} aria-hidden="true"/>
+   <select aria-label={en?'Building':'建筑'} value={site.id} onChange={e=>{ctrl.preferred=Number(e.target.value);wake.current()}}>{ctrl.sites.filter(s=>ctrl.auto.has(s.id)).map(s=><option value={s.id} key={s.id}>{en?s.en:translations[s.name]??s.name}</option>)}</select>
+  </label>:<strong>{en?site.en:translations[site.name]??site.name}</strong>}
   <small className={!view.follow&&ctrl.locked?'cutLocked':undefined}>{view.follow
    ?ctrl.manual.size?(en?'Manual':'手动'):ctrl.auto.size>1?(en?`Following (${ctrl.auto.size})`:`跟随 ${ctrl.auto.size} 栋`):(en?'Following':'自动跟随')
    :ctrl.locked?<><LockKeyhole size={11} aria-hidden="true"/>{en?'Locked':'已锁定'}</>:(en?'Focus':'聚焦')}</small>

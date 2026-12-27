@@ -8,7 +8,8 @@ import {shaders} from './shader.mjs'
 import {vegetation} from './vegetation.mjs'
 import {drape,hazardTexture} from './support.mjs'
 import {prepared} from './pack.mjs'
-import {has} from './focus.mjs'
+import {exteriorRing} from './play.mjs'
+import {has,levelTarget} from './focus.mjs'
 export {prepared,loadScene} from './pack.mjs'
 export {sceneKey} from './play.mjs'
 
@@ -31,11 +32,8 @@ function extentLayer(extent,bounds,height){
  }
  const tex=new T.CanvasTexture(canvas);tex.flipY=false
  const points=[]
- const unique=new Set()
- for(const ring of [...extent.clip.flat(),...extent.borders]){
-  const key=JSON.stringify(ring)
-  if(!ring.length||unique.has(key))continue
-  unique.add(key)
+ const ring=exteriorRing(extent)
+ if(ring.length){
   let a=ring.at(-1)
   for(const b of ring){
    const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2)
@@ -84,7 +82,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   scene.add(ground)
  }
  scene.add(fx.context,...world.nodes)
- const extent=extentLayer(play.extent,land.bounds,height)
+ const extent=extentLayer(play.extent,land.bounds,draw_terrain===false||land.queryOnly?()=>datum:height)
  overlay.add(extent.lines)
  u.extentMask.value=extent.tex
  const risk=play.hazards.length?hazardTexture(play.hazards,land.bounds,land.boundary,support):null
@@ -102,6 +100,13 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  setWinter(false)
  function at(x,z,floor){
   return buildings.filter(b=>has(b,x,z)).sort((a,b)=>Number(a.below!==(floor<0))-Number(b.below!==(floor<0))||a.size-b.size)
+ }
+ function roomTarget(id,ordinal,x,z,range){
+  const b=byId.get(id)
+  const i=allowed.get(id)?.levels.findIndex(l=>l.ordinal===ordinal)
+  if(!b||i==null||i<0)return
+  const l=b.levels[i]
+  return levelTarget(b,l,[x,l.y,z],range)
  }
  function surfaceY(floor,x,z,y){
   if(Number.isFinite(y))return y
@@ -230,7 +235,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   renderer.renderLists.dispose()
   renderer.info.autoReset=true
  }
- return {sites,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
+ return {sites,roomTarget,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
   groundCut:(x,z)=>!!u.globalBelow.value||!!u.below.value&&buildings.some(b=>selected[b.id*4+3]&&has(b,x,z)),
   includes:(id,x,z)=>{const b=byId.get(id);return b&&has(b,x,z)}}
 }

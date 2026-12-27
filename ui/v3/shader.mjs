@@ -210,7 +210,9 @@ void main(){
     #else
     float l=dot(shade,vec3(.24,.64,.12));
     albedo=mix(shade,vec3(.83,.97,1.14)*l,.59);
-    albedo=mix(albedo,vec3(.60,.69,.75),smoothstep(.74,.97,n.y)*.68);
+    bool indoorDeck=(selected||linked)&&role>.5&&abs(wp.y-(selected?baseY:slice.z))<.35&&abs(face.y)>.8;
+    if(indoorDeck)albedo=mix(vec3(.069,.080,.098),vec3(.085,.091,.102),below);
+    else albedo=mix(albedo,vec3(.60,.69,.75),smoothstep(.74,.97,n.y)*.68);
     #endif
    }
   #endif
@@ -236,7 +238,7 @@ void main(){
    float coverage=texture2D(extentMask,uv).r;
    if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))coverage=0.;
    float hatch=smoothstep(.38,.46,abs(fract((gl_FragCoord.x-gl_FragCoord.y)/13.)-.5));
-   lit=mix(vec3(.006,.009,.012)+lit*(.037-.018*hatch),
+   lit=mix(vec3(.006,.009,.012)+min(lit,vec3(.32))*(.013-.009*hatch),
            lit*mix(.72,1.,smoothstep(.77,.98,coverage)),smoothstep(.02,.23,coverage));
   }
   if(hazards>.5&&below<.5&&drape){

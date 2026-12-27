@@ -439,18 +439,18 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  {native&&<>
  <div className="layerGroup v3Controls">
  <h3>{english?'Spawns':'出生点'}</h3>
- <div className="row">{['pmc','scav','boss'].map(k=>{
+ <div className="row poi">{['pmc','scav','boss'].map(k=>{
   const id='spawn-'+k,count=k==='boss'?bundle.bosses?.length:native.play.spawns.filter(s=>s.type===id).length
   return <Button key={id} id={id} disabled={!count} aria-pressed={view.pois.includes(id)} onClick={()=>showPoi(id)}>{k==='pmc'?'PMC':k==='boss'?'Boss':'Scav'} <small>{count??0}</small></Button>
  })}</div></div>
  <div className="layerGroup v3Controls">
  <h3>{english?'Danger zones':'危险区'}</h3>
- <div className="row">{['mine','sniper'].map(k=>{
+ <div className="row poi">{['mine','sniper'].map(k=>{
   const mine=k==='mine',id='hide-'+k
   const count=native.play.hazards.filter(h=>h.group===(mine?'Minefield':'SniperFiringZone')).length+(mine?native.play.mines.length:0)
   return <Button key={k} id={'risk-'+k} disabled={!count} aria-pressed={!!count&&!view.pois.includes(id)} onClick={()=>showPoi(id)}><i className={k}/>{mine?(english?'Mines':'地雷'):(english?'Snipers':'狙击区')} <small>{count}</small></Button>
  })}</div></div>
- <div className="layerGroup v3Controls"><div className="row">
+ <div className="layerGroup v3Controls"><div className="row poi">
  {!!native.plants.length&&<Button id="vegetation" aria-pressed={view.pois.includes('vegetation')} onClick={()=>showPoi('vegetation')}>{english?'Vegetation':'植被'} <kbd>V</kbd></Button>}
  <Button id="wall-reveal" aria-pressed={!view.pois.includes('no-peel')} onClick={()=>showPoi('no-peel')}>{english?'Lower front walls':'前景墙让位'}</Button>
  </div></div></>}

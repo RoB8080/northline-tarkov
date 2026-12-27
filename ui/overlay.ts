@@ -84,16 +84,16 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   if(a.floor&&mode==='A'&&(a.type==='seasonal'?a.floor!==floor:a.floor>floor))return
   const task=a.type==='task'||a.type==='highlight'
   const level=a.floor??1
-  const [x,y]=project(a.x,(a.type==='transit'||a.type==='seasonal')&&a.y!=null?a.y:task?beacon(level,range,engine.surfaceY(level,a.x,a.z,a.y??undefined)+.04).tip:engine.surfaceY(level,a.x,a.z,a.y??undefined)+.4,a.z)
+  const [x,y]=project(a.x,a.station&&engine.native?engine.native.height(a.x,a.z)+.55:(a.type==='transit'||a.type==='seasonal')&&a.y!=null?a.y:task?beacon(level,range,engine.surfaceY(level,a.x,a.z,a.y??undefined)+.04).tip:engine.surfaceY(level,a.x,a.z,a.y??undefined)+.4,a.z)
   if(x<0||x>width||y<0||y>height)return
   if(task)a={...a,label:a.label+'   '+(a.floor_label??floorName(level))}
   const badge=a.type==='seasonal'&&documentBadge(a.matched)
   const w=a.type==='seasonal'?(badge?badge.x+badge.w:iconSize/2+2):a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(ctx.measureText(a.label).width/2)+padX:12
   const h=a.type==='seasonal'?12:a.type==='site'?10:a.badge||a.type==='transit'?15:12
   const sx=Math.round(x),sy=Math.round(y)-(task?h:0)
-  for(const dy of task?labelOffsets:a.type==='seasonal'?(a.mixed&&loot.length?[34,-34,62,-62,90,-90,0]:[0,26,-26,52,-52,78,-78,104,-104]):a.type==='btr'?[0,30,-30,60,-60]:(a.type==='extract'||a.type==='transit')?[0,-33,33,-66,66]:[0]){
+  for(const dy of task?labelOffsets:a.type==='seasonal'?(a.mixed&&loot.length?[34,-34,62,-62,90,-90,0]:[0,26,-26,52,-52,78,-78,104,-104]):(a.type==='extract'||a.type==='transit')?[0,-33,33,-66,66]:[0]){
    if(task&&(sy+dy<h||sy+dy>height-h))continue
-   if(crowded(sx,sy+dy,w,h))continue
+   if(!a.station&&crowded(sx,sy+dy,w,h))continue
    if(task&&dy)leaders.push([sx,sy+h,sy+dy+(dy<0?h:-h)])
    if(dy&&(a.badge||a.station||a.type==='seasonal'||a.type==='transit')){
     leaders.push([sx,sy,sy+dy])
@@ -111,11 +111,11 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    hits.push({sx,sy:sy+dy,w,h,anchor:a});break
   }
  }
- for(const a of anchors)if(a.type==='task'||a.type==='highlight'||a.type==='extract'||a.type==='transit'||a.type==='seasonal')place(a)
  if(btr)for(const stop of btr.data.stops){
   const active=btr.roads.some(leg=>leg.from===stop.id||leg.to===stop.id)
   place({...stop,station:stop.id,floor:1,type:'btr',label:'',title:stop.name+(active?'':'（其他线路）')})
  }
+ for(const a of anchors)if(a.type==='task'||a.type==='highlight'||a.type==='extract'||a.type==='transit'||a.type==='seasonal')place(a)
  for(const a of anchors)if(a.type==='lock'||a.type==='stairs'||a.type.startsWith('spawn-')||a.type==='mine')place(a)
  const start=performance.now()
  const {clusters,level,changed,rebuilt,revision}=levels.select(loot,range,height,mode,floor,player,radius)
@@ -160,8 +160,8 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  function draw({sx,sy,w,h,anchor:a,group:g}:Hit){
   const type=a?.type||g!.group,pin=type==='highlight',site=type==='site'
   if(type==='mine'){
-   ctx.save();ctx.fillStyle='#ff503a';ctx.strokeStyle='#261712';ctx.lineWidth=1.4
-   ctx.beginPath();ctx.arc(sx,sy,3.3,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.restore();return
+   ctx.save();ctx.fillStyle='#ff503a';ctx.strokeStyle='#101518';ctx.lineWidth=2
+   ctx.beginPath();ctx.arc(sx,sy,4,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.restore();return
   }
   if(type.startsWith('spawn-')){
    ctx.save();ctx.shadowBlur=4;ctx.shadowColor='#111519'
@@ -253,7 +253,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    if(!active&&id!==btr.selected)ctx.globalAlpha=.58
    const near=vehicle&&Math.abs(vehicle[0]-sx)<49&&Math.abs(vehicle[1]-sy)<22
    const showEta=eta!==undefined&&upcoming.has(id)&&!near
-   const x=sx-(showEta?23:0)
+   const x=sx
    icon(mapSprite('btr'),x-13,sy-13,26,26)
    if(id===btr.selected){
     ctx.strokeStyle='#ffe2a1';ctx.lineWidth=2
@@ -261,8 +261,8 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    }
    if(showEta){
     ctx.font=countFont
-    ctx.fillStyle='#081719ee';ctx.fillRect(sx-8,sy-9,44,18)
-    ctx.fillStyle='#a8efff';ctx.fillText(formatTime(eta),sx+14,sy+1)
+    ctx.fillStyle='#081719ee';ctx.fillRect(sx+15,sy-9,44,18)
+    ctx.fillStyle='#a8efff';ctx.fillText(formatTime(eta),sx+37,sy+1)
    }
    ctx.restore()
   }
