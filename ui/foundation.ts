@@ -110,7 +110,7 @@ export function foundationSeams(m:Layers,patch:Rim){
 
 // An underground slab is also an exterior threshold only where its edge
 // meets the DEM at grade and a nearby open rim crosses that same slab.
-export function thresholds(data:Underground,patch:Rim,sample:(x:number,z:number)=>number|undefined){
+export function thresholds(data:Underground,patch:Rim,sample:(x:number,z:number)=>number|undefined,measuredApproach=false){
  const faces:Triangle[]=[],paint:number[]=[]
  const vertices=[...new Set(patch.rims.flat())].map(i=>patch.vertices[i])
  for(const [,y,paths] of data.layers)for(const poly of paths){
@@ -164,7 +164,7 @@ export function thresholds(data:Underground,patch:Rim,sample:(x:number,z:number)
      paint.push(...a.uv,...c.uv,...a.uv,...a.uv,...c.uv,...c.uv)
     }
     quad(a.edge,c.edge,a.inner,c.inner)
-    if(a.toe&&c.toe)quad(a.toe,c.toe,a.edge,c.edge)
+    if(!measuredApproach&&a.toe&&c.toe)quad(a.toe,c.toe,a.edge,c.edge)
     a=c
    }
    break

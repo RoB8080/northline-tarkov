@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {distance,ringsOf,type Site} from './sections.ts'
 export type XZ=[number,number]
+const apron=(kind:string)=>kind==='opening_apron'||kind==='entrance_apron'
 type Rings=XZ[][]
 type XYZ=[number,number,number]
 export interface Layers{
@@ -37,6 +38,7 @@ export function supports(m:Layers,water?:[string,XYZ[][]][]){
    }
  }
  for(const [y,paths] of m.plates)triangles(paths,([x,z],[u,v],[s,t])=>add([x,y,z],[u,y,v],[s,y,t]))
+ const slopeStart=array.length
  for(const [a,b,c] of m.slopes)add(a,b,c)
  // Street triangles replace the coarser support drawing, but keep it for gaps in queries.
  const streetStart=array.length
@@ -67,7 +69,16 @@ export function supports(m:Layers,water?:[string,XYZ[][]][]){
   }
   return value
  }
- return {support,array:m.street?array.slice(streetStart,basementStart):array,basement:array.slice(basementStart,waterStart)}
+ // A surveyed slope is always queryable, but must have just one owner
+ // in the draw buffers. Send approaches to the painted deck and frames,
+ // shells and raised platforms to the solid obstacle pass.
+ let deck=m.street?array.slice(streetStart,basementStart):array
+ if(!m.street&&m.surface_spans?.length){
+  const solid=new Uint8Array(m.slopes.length)
+  for(const [first,count,kind] of m.surface_spans)if(!apron(kind))solid.fill(1,first,first+count)
+  deck=array.filter((_,i)=>i<slopeStart||!solid[Math.floor((i-slopeStart)/9)])
+ }
+ return {support,array:deck,basement:array.slice(basementStart,waterStart)}
 }
 export function obstacles(m:Layers,sample:(x:number,z:number)=>number|undefined,sites:Site[]=[]){
  const pos:number[]=[],colors:number[]=[],parts:[number,string,string][]=[]
@@ -151,6 +162,7 @@ export function obstacles(m:Layers,sample:(x:number,z:number)=>number|undefined,
  }
  // Surveyed decks and open frames use the existing double-sided obstacle batch.
  for(const [first,count,kind] of m.surface_spans??[]){
+  if(!m.street&&apron(kind))continue
   vertices.clear();parts.push([ids.length/3,kind,String(first)])
   color.set(kind==='bridge'||kind==='raised_deck'?'#777569':'#a09c90')
   for(let i=first;i<first+count;i++)for(const [x,y,z] of m.slopes[i])put([x,z],y)

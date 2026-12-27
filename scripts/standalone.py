@@ -95,7 +95,7 @@ def build(name,layer,d2=None):
     rocks=get('rock_metadata')
     structures=[[a['kind'],a['base_y_m'],a['top_y_m'],a['polygon'],a['id']] for a in get('structures')]
     fences=[[a['tier']+'_wall',[[x,z,y,a['extrude_m']] for x,z,y,_ in a['profile_xzyh']],a['id']] for a in get('walls')]
-    if name=='reserve' and ((len(floors),len(buildings))!=((51,28) if "building_sections" in paths else (28,8)) or len(rocks['instances'])!=182):
+    if name=='reserve' and ((len(floors),len(buildings))!=((64,40) if "building_sections" in paths else (28,8)) or len(rocks['instances'])!=182):
         raise ValueError('Incomplete Reserve v1 pack')
     pack=dict(terrain_dem=dem,rock_ids={a['id'] for a in rocks['instances']},
               surfaces=[],native_openings=get('native_openings'),portals=[],points=[],buildings=buildings,

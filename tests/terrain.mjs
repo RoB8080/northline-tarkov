@@ -221,26 +221,43 @@ test('Closed near-grade foundation seams need matching plinths and cannot bridge
 })
 test('Reserve pawn foundation transitions leave native voids intact and AA meets the measured floor',()=>{
  const r=decodeRelief(Uint8Array.from(gunzipSync(readFileSync('maps/reserve.relief.bin'))).buffer)
- for(const [x,z] of [[-111.59322,103.18748],[-154.46454,60.87685]]){
+ for(const [x,z,y] of [[-111.59322,103.18748,-7.00746],[-154.46454,60.87685,-7.00747]]){
   assert.equal(r.sample(x,z),undefined)
-  assert.ok(Math.abs(r.surface(x,z)+7.08)<.005)
+  assert.ok(Math.abs(r.surface(x,z)-y)<.0001)
+  assert.ok(r.apron.support(x,z)<y)
  }
+ assert.ok(Number.isFinite(r.surface(-111.59,102.4)))
  assert.equal(r.surface(-25.3,181.5),undefined)
  const y=r.m.subsurface.layers.find(a=>a[0]==='aa-085')[1]
  assert.equal(r.porch.array.length/3,r.porch.paint.length/2)
  assert.equal(r.porch.support(231.86,-5.94),undefined)
  assert.ok(Math.abs(r.sample(217.364,-10.801)-y)<.013)
  assert.equal(r.sample(220.5,-10.8),undefined)
+ assert.ok(Math.abs(r.surface(217.363785,-10.80098)+10.68558)<.0001)
  let last=r.surface(217,-10.8)
- for(let i=1;i<=75;i++){
-  const h=r.surface(217+.05*i,-10.8)
-  assert.ok(Math.abs(last-h)<.01)
+ for(let i=1;i<=375;i++){
+  const h=r.surface(217+.01*i,-10.8)
+  assert.ok(Math.abs(last-h)<.018)
   last=h
  }
  assert.ok(Math.abs(last-y)<.0001)
 })
 test('King second-floor wall retains each surveyed side and the perforated cap area',()=>{
  const {features}=read('maps/reserve.json').data
+ // Sample the twelve-metre band in facade coordinates at the survey cadence.
+ const samples=[]
+ for(const f of features.filter(f=>f.group==='Survey/king-2F-full_wall')){
+  for(const [x,z,u,v,lo,hi] of f.profile){
+   const n=Math.ceil(Math.hypot(x-u,z-v)-1e-8)
+   for(let j=0;j<n;j++){
+    const a=x+(u-x)*(j+.5)/n+50.39273,b=z+(v-z)*(j+.5)/n-37.23130
+    if(Math.abs(.9659258*a-.258819*b)<6&&Math.abs(.258819*a+.9659258*b)<.65)samples.push([lo,hi])
+   }
+  }
+ }
+ assert.equal(samples.length,38)
+ assert.equal(samples.filter(([lo])=>lo===-3.613).length,31)
+ assert.ok(samples.every(([lo,hi])=>lo>=-3.613&&hi===-.942))
  const wall=features.find(f=>f.group==='Survey/king-2F-full_wall'&&
   f.profile?.some(([x,z])=>Math.hypot(x+50.932,z-37.376)<.001))
  const mesh=geometry([wall])
@@ -281,7 +298,7 @@ test('Reserve DEM preserves the mask, section datums and D2 depth',()=>{
  const {features,terrain}=read('maps/reserve.json').data
  assert.equal(terrain.legacyEnd,terrain.groundVertices)
  const foundations=features.filter(f=>f.kind==="floor")
- assert.equal(new Set(foundations.map(f=>f.tower)).size,28)
+ assert.equal(new Set(foundations.map(f=>f.tower)).size,40)
  for(const f of foundations){
   assert.ok(Number.isFinite(f.baseY))
   const site=r.m.building_sections.buildings.find(b=>b.building_id===f.tower)

@@ -92,13 +92,34 @@ test('Reserve perimeter, prop and bunker geometry guards',()=>{
  for(const obj of [props,bunker]){obj.geometry.dispose();obj.material.dispose()}
 })
 
+test('Measured approaches paint once and solid frames and ramps retain XYZ in their own batch',()=>{
+ const r=decodeRelief(Uint8Array.from(gunzipSync(readFileSync('maps/reserve.relief.bin'))).buffer)
+ const {m}=r
+ const parts=obstacles(m,r.sample)
+ const solid=parts.userData.parts
+ const deck=[]
+ for(const [first,count,kind] of m.surface_spans){
+  const painted=kind==='opening_apron'||kind==='entrance_apron'
+  assert.equal(solid.some(([,name,id])=>name===kind&&id===String(first)),!painted)
+  if(painted)deck.push(...m.slopes.slice(first,first+count))
+ }
+ assert.deepEqual(r.array,deck.flat(2))
+ parts.dispose()
+ for(const [x,z,y] of [[91.8182,-123.70263,-6.68335],[85.53061,-145.44838,-6.63064],
+   [94.83532,-101.58264,-6.29166],[33.34073,26.34518,-2.27521],[31.60321,-71.00274,-5.55319]]){
+  assert.ok(Math.abs(r.support(x,z)-y)<.0001)
+ }
+ const dome=m.props.colors.findIndex(([kind])=>kind==='radome')
+ assert.equal(m.props.ranges[dome][2],444)
+})
+
 test('Standalone Reserve layers and underground references',()=>{
  const {data,pois}=JSON.parse(readFileSync('maps/reserve.json'))
  const {m}=decodeRelief(Uint8Array.from(gunzipSync(readFileSync('maps/reserve.relief.bin'))).buffer)
  assert.equal(data.author,'Northline')
  assert.equal(data.labels.filter(a=>a.zh&&a.text).length,26)
  assert.equal(new Set(data.features.filter(f=>f.group.startsWith('Surface/')).map(f=>f.group)).size,8)
- assert.equal(m.structures.length,398)
+ assert.equal(m.structures.length,309)
  assert.equal(m.subsurface.layers.length,85)
  assert.equal(m.subsurface.flights.length,139)
  assert.equal(m.subsurface.slopes.length,61)

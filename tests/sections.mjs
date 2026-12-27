@@ -90,7 +90,7 @@ test('Section-only B2 buildings and solid caps are associated by building_id',()
 })
 import {gunzipSync} from 'node:zlib'
 import {decodeRelief} from '../ui/relief.ts'
-for(const [k,n,total,count,limit] of [['woods',119,124,192,48],['lighthouse',104,139,390,57],['customs',77,108,463,70],['ground-zero',38,56,611,220],['reserve',28,51,195,82],['interchange',80,83,1215,251],['shoreline',125,157,381,63],['streets-of-tarkov',123,201,1169,107]]){
+for(const [k,n,total,count,limit] of [['woods',119,124,192,48],['lighthouse',104,139,390,57],['customs',77,108,463,70],['ground-zero',38,56,611,220],['reserve',40,64,206,82],['interchange',80,83,1215,251],['shoreline',125,157,381,63],['streets-of-tarkov',123,201,1169,107]]){
  test(k+' section v2 ownership, wall profiles, floor numbering and cover edge bounds',()=>{
   const r=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/'+k+'.relief.bin'))).buffer)
   const {buildings}=r.m.building_sections

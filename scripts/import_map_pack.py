@@ -55,7 +55,7 @@ def validate_pack(m,files):
     key=m['map_id']
     counts={'reserve':28,'customs':37,'woods':74,'shoreline':31,'interchange':5,'ground_zero':4,'lighthouse':44,'streets':46}
     v2=m.get('building_sections_version')==2
-    if v2:counts.update(woods=124,lighthouse=139,customs=108,ground_zero=17,shoreline=157,streets=201,reserve=51,interchange=83)
+    if v2:counts.update(woods=124,lighthouse=139,customs=108,ground_zero=17,shoreline=157,streets=201,reserve=64,interchange=83)
     indoor=key=='end_of_line'
     if indoor:
         check(v2 and m.get('profile')=='indoor_collision_v1' and m.get('draw_terrain') is False,'indoor contract')
@@ -132,6 +132,9 @@ def validate_pack(m,files):
             check(s['building_id'] and s['top_y']>=s['bottom_y'] and isinstance(s['is_cap'],bool),'section surface')
     floors=[a for a in m['files'] if a['role']=='floor_svg']
     check(len(floors)==counts[key],'floor count')
+    if v2 and key=='reserve':
+        sheets={l['sheet'] for b in sections['buildings'] for l in b['levels']}
+        check(len(sections['buildings'])==40 and sheets=={a['path'] for a in floors},'Reserve section coverage')
     for row in floors:
         check(math.isfinite(row['y_m']),'floor elevation')
         path='buildings/'+row['building']+'_'+row['floor']+'.svg'

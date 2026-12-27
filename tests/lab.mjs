@@ -67,7 +67,7 @@ test('Surveyed floors and walls meet; cutaway clips the walls and shafts of the 
   const {data}=read(key+'.json')
   const survey=data.features.filter(f=>f.baseY!=null)
   if(key==='reserve'){
-   assert.equal(new Set(survey.filter(f=>f.kind==="floor").map(f=>f.bid)).size,28)
+   assert.equal(new Set(survey.filter(f=>f.kind==="floor").map(f=>f.bid)).size,40)
    assert.equal(survey.filter(f=>f.kind==='landmark').length,216)
    assert.equal(survey.filter(f=>f.kind==='shaft').length,32)
    assert.ok(data.features.some(f=>f.level===-1))
@@ -90,7 +90,7 @@ test('Surveyed floors and walls meet; cutaway clips the walls and shafts of the 
 })
 
 test('Sills rise exactly 68 cm above each surveyed deck and never enter full-wall cuts',()=>{
- for(const [key,expected] of [['the-lab',230],['reserve',1463],['the-labyrinth',0]]){
+ for(const [key,expected] of [['the-lab',230],['reserve',1513],['the-labyrinth',0]]){
   const {features}=read(key+'.json').data
   const rows=[]
   const mesh=geometry(features,row=>rows.push(row))

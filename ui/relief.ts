@@ -166,10 +166,14 @@ export function decodeRelief(raw:ArrayBuffer){
  const {support,array,basement}=supports(m,m.key==='streets-of-tarkov'?m.water:undefined)
  // Preserve the native hole mask. Only surveyed foundations and at-grade
  // approaches can contribute to the display surface.
+ // Measured rims stop at the collision edge, which can still fall short of
+ // the visible plinth. Keep the lower DEM seam behind that higher shelf.
  const seams=patch?foundationSeams(m,patch):[]
- const entries=patch&&m.subsurface?thresholds(m.subsurface,patch,sample):undefined
- const porch=entries?.faces.length?{...supports({...m,plates:[],slopes:entries.faces,street:undefined}),paint:entries.paint}:undefined
- const apron=seams.length?supports({...m,plates:[],slopes:seams,street:undefined}):undefined
+ const hasApproach=m.surface_spans?.some(([,count,k])=>count>0&&k==='entrance_apron')
+ const entries=patch&&m.subsurface?thresholds(m.subsurface,patch,sample,hasApproach):undefined
+ const extra=(slopes:Layers['slopes'])=>supports({plates:[],slopes,skirts:[],portals:[],solids:[]})
+ const porch=entries?.faces.length?{...extra(entries.faces),paint:entries.paint}:undefined
+ const apron=seams.length?extra(seams):undefined
  const city=!!m.street
  const surface=(x:number,z:number)=>{
   const slab=support(x,z)
