@@ -472,7 +472,7 @@ export function MapCanvas(props:Props){
    }
    if(h?.anchor?.type.startsWith('spawn-')&&h.anchor.bid&&h.anchor.floor){
     const a=h.anchor
-    restore()
+    // replayCuts resets and locks atomically. Clearing here unmounts a same-floor panel.
     update({x:a.x,z:a.z,follow:false,range:54,mode:'D',floor:0,replayCuts:[[h.anchor.bid,h.anchor.floor]],door:undefined})
     return
    }
