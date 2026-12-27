@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {ordinaryLoot} from '../ui/seasonal.ts'
 import {looseCatalog,filterLoot,off} from '../ui/loot.ts'
-import {balance,itemSubtitle,materialLabel,shopping,levelKey,readLevels,listSlice,perSlot,photo,normalize,terms} from '../ui/item-index.ts'
+import {balance,compactCost,materialFit,itemSubtitle,materialLabel,shopping,levelKey,readLevels,listSlice,perSlot,photo,normalize,terms} from '../ui/item-index.ts'
 
 const load=k=>JSON.parse(gunzipSync(readFileSync('public/catalog/'+k+'.pack')))
 const base=load('shared'),data={...base,...load('pve')}
@@ -105,4 +105,24 @@ test('56px virtual rows remain bounded at both ends and after filtering',()=>{
   assert.ok(a>=0&&b<=n&&b-a<=22)
   if(y>=n*56)assert.equal(b,n)
  }
+})
+
+test('hideout stepper can reach every real level and currency labels preserve amounts',()=>{
+ for(const s of Object.values(data.stations))assert.deepEqual(s.levels,s.levels.map((_,i)=>i+1))
+ assert.equal(compactCost('RUB',25000),'₽25k')
+ assert.equal(compactCost('RUB',100000),'₽100k')
+ assert.equal(compactCost('EUR',200000),'€200k')
+ assert.equal(compactCost('USD',25000),'$25k')
+ assert.equal(compactCost('RUB',8500000),'₽8.5M')
+ assert.equal(compactCost('RUB',1234),'₽1,234')
+ assert.equal(compactCost('PSU',25),null)
+})
+test('two material rows allow exact fits and make space for +N only when needed',()=>{
+ assert.equal(materialFit([90,90,90,90],186,6,38),4)
+ assert.equal(materialFit([90,90,90,90,90],186,6,38),3)
+ assert.equal(materialFit([90,90,90,90,90],185,6,38),2)
+ assert.equal(materialFit([200,200,200],200,6,38),1)
+ assert.equal(materialFit([200,200],200,6,38),2)
+ assert.equal(materialFit([100,100,156,150],200,6,38),2)
+ assert.equal(materialFit([100,100,156,150],206,6,38),3)
 })

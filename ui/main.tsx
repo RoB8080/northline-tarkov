@@ -263,7 +263,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {page==='profile'&&<ProfilePage key={game} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} log={log} sync={sync}/>}
  {page==='settings'&&<Paths updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);note('路径已更新')}}/>}
  {!floating&&items&&<Items data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={home=>setPage(home?'hideout':'items')}
-  levels={hideout} save={hideout=>update(slot=>({...slot,hideout}))}
+  levels={hideout} save={apply=>update(slot=>({...slot,hideout:apply(slot.hideout)}))}
   showTask={id=>{journal({id});setPage('tasks')}}
   showMap={(map,item)=>{choose(map);focus({map,item});setPage('map')}}/>}
  {showIndex&&!items&&<div className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading items…':'读取物品库…')}</div>}

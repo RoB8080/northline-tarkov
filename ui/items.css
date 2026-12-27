@@ -84,22 +84,34 @@ header nav button{min-width:105px;padding-inline:15px}
 .stationGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0 18px 24px}
 .stationGrid:not(:has(.station))::before{content:'无匹配模块';padding:12px;color:#aaa}
 :lang(en) .stationGrid:not(:has(.station))::before{content:'No matches'}
-.station{padding:14px 15px;overflow:visible}
-.station h3{font-size:15px;font-weight:600;gap:9px}
+.station{padding:11px 13px;display:grid;grid-template-rows:26px 56px;gap:9px;height:115px}
+.stationHead{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.station h3{font-size:15px;font-weight:600;gap:8px;min-width:0}
+.station h3 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .station h3 svg,.market svg{color:#bba477}
-.station h3 small{margin-left:auto;color:#c1b28f}
 .station.targeted{border-color:#bf9b65}
 .station.complete{box-shadow:inset 2px 0 #87ab75}
-.complete h3 svg,.complete .materials span{color:#a0c197}
-.station .itemSegment{margin:12px 0}
-.station .itemSegment button{flex:1;padding:0;font:600 14px var(--mono);min-height:25px}
-.station .built{color:#93b584;background:#1b231e}
-.materials{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
-.materials button{gap:6px;min-height:25px;font-size:12px;border-radius:4px;border:1px solid #363835;background:#1c1f20;padding:3px 7px;max-width:100%}
+.levelStepper{display:grid;grid-template-columns:24px 38px 24px;align-items:center;height:26px;flex:none;border:1px solid #454642;border-radius:5px;background:#111315}
+.levelStepper button{justify-content:center;width:24px;height:24px;min-height:0;padding:0;background:#232627;color:#dcd8cd;border-radius:3px}
+.levelStepper button svg{width:14px;height:14px;stroke-width:2}
+.levelStepper button:disabled{color:#616361;background:#181a1b}
+.levelStepper b{text-align:center;color:#b2b4b4}
+.levelStepper .built{color:var(--gold)}
+.complete .levelStepper b,.complete h3 svg,.station.complete .materials>span{color:#a0c197}
+.materials{position:relative;min-width:0;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;align-items:flex-start}
+.materials button{flex:none;gap:5px;height:25px;min-height:0;white-space:nowrap;font-size:12px;border-radius:4px;border:1px solid #363835;background:#1c1f20;padding:0 7px;max-width:100%;width:max-content}
 .materials button span{min-width:0;max-width:14em}
 .materials button b,.materials button em{flex:none}
 .materials button b{color:var(--gold);font-size:12px}
 .materials>span{display:flex;align-items:center;gap:6px;padding:4px 0;color:#999d97;font-size:12px}
+.materials .unplaced{position:absolute;top:0;left:0;visibility:hidden}
+.materials .moreMaterials{width:38px;justify-content:center;color:#ebc98c;background:#2e281e;border-color:#645339;font-weight:600}
+.materialSheet{margin:auto;width:min(380px,90vw);background:#191b1c;border:1px solid #655b48;border-radius:8px;color:var(--paper)}
+.materialSheet h2{justify-content:space-between}
+.materialSheet h2 button{width:30px;justify-content:center}
+.materialSheet .materials{padding:12px;display:grid;grid-template-columns:minmax(0,1fr)}
+.materialSheet .materials button{width:100%;min-height:34px;height:auto;padding:6px 10px;text-align:left}
+.materialSheet .materials button span{flex:1;max-width:none;white-space:normal;overflow-wrap:anywhere}
 .buyList{width:340px;display:flex;flex-direction:column;background:#141617;border-left:1px solid #474035;box-shadow:-6px 0 18px #0002}
 .buyList h2{height:56px}
 .buyList h2 button{margin-left:auto;justify-content:center;width:28px}
@@ -110,16 +122,16 @@ header nav button{min-width:105px;padding-inline:15px}
 .buyList button>svg{width:13px;color:#857d6d}
 .buySummary,.buyList p{justify-content:space-between;padding:10px 18px;color:#a2a39d;background:#1c1e1e;border-bottom:1px solid #373939;font-size:12px}
 .resetStation{background:#191b1c;color:var(--paper);margin:auto;border:1px solid #746144;border-radius:7px;padding:18px}
-.resetStation::backdrop{background:#050608a8}
+.materialSheet::backdrop,.resetStation::backdrop{background:#050608a8}
 .resetStation p{padding:16px 20px}
-.resetStation button{display:inline-flex;margin:10px 8px 0 20px;border:1px solid #5b513e;border-radius:4px;padding:0 14px}
-.resetStation button:last-child{color:#f1caa2}
+.resetStation[open] button{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;line-height:1;min-height:34px;margin:10px 8px 0 20px;border:1px solid #5b513e;border-radius:4px;padding:0 14px}
+.resetStation[open] button:last-child{color:#f4b6a8;border-color:#935548;background:#402421}
+.resetStation[open] button:last-child:hover{color:#ffe1d9;background:#582e28;border-color:#b86c5c}
 @media(max-width:1240px){.sourceGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.homeSplit:has(.buyList) .stationGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.decision{width:calc(100% - 28px)}.stationBar button{padding:0 9px}.briefItem{flex-wrap:wrap}.keepMark{padding:7px}}
 @media(max-width:990px){.uses{grid-template-columns:1fr}.stationGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.stationBar,.market{flex-wrap:wrap}.stationBar .itemSearch{width:100%}.buyList{position:absolute;right:0;top:104px;bottom:0;max-width:90vw}.stock{width:310px}.quickTags button{font-size:11px}.stationBar{padding:12px}.sourceGrid button{padding:4px}.itemBar{gap:6px;padding:0 7px}}
 .itemBar>strong{color:var(--gold);font-size:14px;font-weight:600}
 .resetStation{max-width:min(450px,90vw)}
 .resetStation h2{padding:0 20px}
-.resetStation button{min-height:34px}
 @media(min-width:1241px){
  .itemsPage #shopping,.itemsPage .buyList h2 button{display:none}
 }

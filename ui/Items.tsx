@@ -1,14 +1,14 @@
-import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {Flame,Power,Fan,ShieldCheck,ShowerHead,Droplets,HeartPulse,Armchair,Radio,BookOpen,Lightbulb,Trophy,Wind,Sun,Beer,Bitcoin,TreePine,Dumbbell,BrickWall,Shirt,CircleDot} from 'lucide-react'
-import {ArrowUpRight,ArrowRight,Box,Boxes,Check,ChevronRight,ClipboardList,Coins,Component,Crosshair,FileText,KeyRound,Layers3,MapPinned,Package,PackageOpen,Pill,RotateCcw,Search,ShoppingBasket,Utensils,Wrench,X} from 'lucide-react'
+import {ArrowUpRight,ArrowRight,Box,Boxes,Check,ChevronRight,ClipboardList,Coins,Component,Crosshair,FileText,KeyRound,Layers3,MapPinned,Minus,Plus,Package,PackageOpen,Pill,RotateCcw,Search,ShoppingBasket,Utensils,Wrench,X} from 'lucide-react'
 import {useLocale} from './Language'
 import {uiText} from './i18n'
 import type {Log,Status,Task} from './types'
 import {modeName,type Game} from './profile'
-import {balance,containerRefs,itemSubtitle,materialLabel,listSlice,normalize,perSlot,photo,reference,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
+import {balance,compactCost,materialFit,containerRefs,itemSubtitle,materialLabel,listSlice,normalize,perSlot,photo,reference,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
 import './items.css'
 
-type Props={home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(levels:Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string)=>void}
+type Props={home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(apply:(levels:Record<string,number>)=>Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string)=>void}
 type Tr=(zh:string,en:string)=>string
 const num=(n:number)=>n.toLocaleString('en-US')
 const cash=(n?:number|null)=>n!=null&&n>0?'₽ '+num(n):'—'
@@ -25,6 +25,48 @@ function Art({item}:{item:Entry}){
  const kind=item.category[1]+' '+item.group[1]
  const Icon=/medic|pill|injector|trauma/i.test(kind)?Pill:/key/i.test(kind)?KeyRound:/ammo|weapon|magazine/i.test(kind)?Crosshair:/electronic|energy/i.test(kind)?Component:/food|drink/i.test(kind)?Utensils:/tool|material/i.test(kind)?Wrench:/cash|money|valuable/i.test(kind)?Coins:/documents|notes/i.test(kind)?FileText:Box
  return <span className="itemArt" aria-hidden="true"><Icon/>{!missing&&<img alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" src={photo(item)} onError={()=>fail(true)} onLoad={e=>e.currentTarget.classList.add('loaded')}/>}</span>
+}
+type Material={item:Entry;count:number;fir:boolean}
+function Materials({rows,name,lang,inspect}:{rows:Material[];name:string;lang:0|1;inspect:(id:string)=>void}){
+ const box=useRef<HTMLDivElement>(null),dialog=useRef<HTMLDialogElement>(null)
+ const [fit,setFit]=useState(rows.length)
+ const en=lang===1
+ useLayoutEffect(()=>{
+  const el=box.current!
+  const measure=()=>{
+   const space=el.getBoundingClientRect().width
+   if(!space)return
+   const widths=Array.from(el.children,c=>c.getBoundingClientRect().width)
+   const more=widths.pop()!
+   setFit(materialFit(widths,space,parseFloat(getComputedStyle(el).columnGap),more))
+  }
+  measure()
+  const observer=new ResizeObserver(measure)
+  observer.observe(el)
+  return ()=>observer.disconnect()
+ },[rows,lang])
+ const extra=rows.length-fit
+ function chip({item,count,fir}:Material,index:number,full=false){
+  const cost=compactCost(item.short[1],count)
+  const title=item.name[lang]+' ×'+num(count)+(fir?' FIR':'')
+  return <button key={item.id} className={!full&&index>=fit?'unplaced':''} title={title} aria-label={title}
+   onClick={()=>{dialog.current?.close();inspect(item.id)}}>
+   {cost&&!full?<b>{cost}</b>:<><span>{full?item.name[lang]:materialLabel(item,lang)}</span><b>×{num(count)}</b></>}{fir&&<em>FIR</em>}
+  </button>
+ }
+ return <>
+  <div className="materials" ref={box}>
+   {rows.map((row,i)=>chip(row,i))}
+   <button className={'moreMaterials'+(extra>0?'':' unplaced')} aria-haspopup="dialog"
+    aria-label={en?'Show all materials for '+name:'查看'+name+'全部物料'}
+    title={rows.slice(fit).map(({item,count})=>item.name[lang]+' ×'+num(count)).join('\n')}
+    onClick={()=>dialog.current?.showModal()}>+{extra}</button>
+  </div>
+  <dialog ref={dialog} className="materialSheet" aria-label={name}>
+   <h2>{name}<button aria-label={en?'Close':'关闭'} onClick={()=>dialog.current?.close()}><X/></button></h2>
+   <div className="materials">{rows.map((row,i)=>chip(row,i,true))}</div>
+  </dialog>
+ </>
 }
 function Chips({children}:{children:ReactNode}){return <div className="itemSegment">{children}</div>}
 function useList(){
@@ -66,6 +108,15 @@ export function Items({data,game,home,tab,levels,save,hidden,tasks,log,get,names
  const list=useList()
  const {items,stations,spots}=data
  const byId=useMemo(()=>new Map(items.map(i=>[i.id,i])),[items])
+ const materials=useMemo(()=>{
+  const groups=new Map<string,Material[]>()
+  for(const [,station,level,id,count,fir] of data.rows){
+   const key=station+'/'+level
+   if(!groups.has(key))groups.set(key,[])
+   groups.get(key)!.push({item:byId.get(id)!,count,fir})
+  }
+  return groups
+ },[data.rows,byId])
  const termsById=useMemo(()=>new Map(items.map(i=>[i.id,terms(i)])),[items])
  const groups=useMemo(()=>[...new Map(items.map(i=>[i.group[1],i.group])).values()].sort((a,b)=>a[lang].localeCompare(b[lang],lang?'en':'zh')),[items,lang])
  const available=useMemo(()=>new Set(tasks.map(i=>i.id)),[tasks])
@@ -122,9 +173,6 @@ export function Items({data,game,home,tab,levels,save,hidden,tasks,log,get,names
  function adjust(key:string){
   search('');choose(0);jump(key);tab(true)
  }
- function homeButton(i:Entry,count:number,fir:boolean){
-  return <button key={i.id} onClick={()=>inspect(i.id)} title={i.name[lang]}><span>{materialLabel(i,lang)}</span><b>×{num(count)}</b>{fir&&<em>FIR</em>}</button>
- }
  return <main hidden={hidden} className="itemsPage">
   <div className="itemBar">
    {home?<strong>{t('藏身处进度','Hideout progress')}</strong>:
@@ -165,13 +213,21 @@ export function Items({data,game,home,tab,levels,save,hidden,tasks,log,get,names
       const rows=data.rows.filter(r=>r[1]===key)
       const Icon=stationIcons[m.normalizedName]??Layers3
       const level=levels[key]||0,max=m.levels.at(-1)!,done=level===max
+      const step=(delta:number)=>save(prev=>({...prev,[key]:Math.max(0,Math.min(max,(prev[key]||0)+delta))}))
       const term=normalize(hq)
       if((state===1&&done)||(state===2&&!done)||term&&!normalize(m.names.join(' ')).includes(term)&&!rows.some(r=>termsById.get(r[3])!.includes(term)))return null
-      const next=rows.filter(r=>r[2]===level+1)
+      const next=materials.get(key+'/'+(level+1))
       return <article id={'station-'+key} key={key} className={'station'+(done?' complete':'')+(key===station?' targeted':'')}>
-       <h3>{done?<Check/>:<Icon/>}{m.names[lang]}<small>LV {level} / {max}</small></h3>
-       <Chips>{[0,...m.levels].map(n=><button key={n} aria-label={m.names[lang]+' LV '+n} className={n<level?'built':''} aria-pressed={n===level} onClick={()=>save({...levels,[key]:n})}>{n}</button>)}</Chips>
-       <div className="materials">{done?<span><Check/>{t('已满级','Max level')}</span>:next.length?next.map(r=>homeButton(byId.get(r[3])!,r[4],r[5])):<span>{t('下一级无物料需求','No materials required')}</span>}</div>
+       <div className="stationHead">
+        <h3 title={m.names[lang]}><Icon/><span>{m.names[lang]}</span></h3>
+        <div className="levelStepper" role="group" aria-label={m.names[lang]}>
+         <button aria-label={t('降低','Decrease ')+m.names[lang]+t('等级',' level')} disabled={level===0} onClick={()=>step(-1)}><Minus/></button>
+         <b aria-live="polite" className={level?'built':''}>{level}/{max}</b>
+         <button aria-label={t('提升','Increase ')+m.names[lang]+t('等级',' level')} disabled={done} onClick={()=>step(1)}><Plus/></button>
+        </div>
+       </div>
+       {done||!next?<div className="materials"><span>{done?<><Check/>{t('已满级','Max level')}</>:t('下一级无物料需求','No materials required')}</span></div>:
+        <Materials name={m.names[lang]} lang={lang} inspect={inspect} rows={next}/>}
       </article>
      })}
     </div></div>
@@ -186,7 +242,7 @@ export function Items({data,game,home,tab,levels,save,hidden,tasks,log,get,names
   </div>}
   <dialog className="resetStation" ref={modal} onCancel={()=>confirm(false)} onClose={()=>confirm(false)}>
    <h2>{t('重置藏身处等级？','Reset hideout levels?')}</h2><p>{modeName(game,!!lang)} / {t('全部模块将回到 0 级，任务进度保留。','All stations return to level 0. Task progress is kept.')}</p>
-   <button onClick={()=>modal.current?.close()}>{t('取消','Cancel')}</button><button onClick={()=>{save({});modal.current?.close()}}>{t('确认重置','Reset levels')}</button>
+   <button onClick={()=>modal.current?.close()}>{t('取消','Cancel')}</button><button onClick={()=>{save(()=>({}));modal.current?.close()}}>{t('确认重置','Reset levels')}</button>
   </dialog>
  </main>
 }

@@ -33,6 +33,26 @@ export function readLevels(text:string|null,stations:Catalog['stations']){
  }catch{}
  return out
 }
+export function compactCost(code:string,count:number){
+ const symbol=code==='RUB'?'₽':code==='EUR'?'€':code==='USD'?'$':''
+ if(!symbol)return null
+ if(count>=1_000_000&&count%100_000===0)return symbol+(count/1_000_000)+'M'
+ if(count>=1000&&count%100===0)return symbol+(count/1000)+'k'
+ return symbol+count.toLocaleString('en-US')
+}
+
+// Match flex-wrap packing, reserving a place for the overflow control only if needed.
+export function materialFit(widths:number[],space:number,gap:number,more:number){
+ let row=1,used=0,fit=0
+ for(const [i,width] of widths.entries()){
+  if(used&&used+gap+width>space){row++;used=0}
+  if(row>2)break
+  used+=width+(used?gap:0)
+  if(i===widths.length-1)return widths.length
+  if(row===1||used+gap+more<=space)fit=i+1
+ }
+ return fit
+}
 export type Demand={key:string;owner:string;count:number;fir:boolean;done:boolean;alternatives?:number;level?:number;findOnly?:boolean}
 export type Balance={tasks:Demand[];home:Demand[];total:number;fir:number;possible:number;built:number;needed:number;homeFir:number}
 export function balance(data:Catalog,levels:Levels,get:(id:string)=>Status,objectives:string[],available:Set<string>){
