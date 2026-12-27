@@ -1,4 +1,5 @@
 import {terrainClip} from './terrain-clip.ts'
+import {frost,linear} from './snow.ts'
 import {cutGLSL} from './cutaway.ts'
 import * as T from 'three'
 import {rockGeometry,type Rocks} from './rocks_lowpoly.ts'
@@ -191,6 +192,15 @@ export function bunkerMesh(data:Underground){
  g.userData.parts=parts
  g.userData.leaves=leaves
  const mesh=new T.Mesh(g,new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,flatShading:true,roughness:1}))
+ mesh.material.onBeforeCompile=s=>{
+  s.uniforms.winter=mesh.userData.winter??{value:false}
+  s.vertexShader='uniform bool winter;\n'+s.vertexShader.replace('#include <color_vertex>',`
+   #include <color_vertex>
+   if(winter){
+    if(distance(color,${linear('#ded5bd')})<.001)vColor=${frost.lowCap};
+    else if(distance(color,${linear('#776e60')})<.001||distance(color,${linear('#88765f')})<.001)vColor=${frost.below};
+   }`)
+ }
  mesh.name='underground'
  return mesh
 }

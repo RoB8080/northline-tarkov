@@ -1,4 +1,5 @@
 import {undergroundOnly} from './sections'
+import {useWinter} from './Coating'
 import {useDocumentIcons} from './document-icons'
 import {seasonalTitle,selectedPools} from './seasonal'
 import {transitTitle} from './transit'
@@ -36,6 +37,8 @@ export function MapCanvas(props:Props){
  const compass=useRef<HTMLSpanElement>(null)
  const gesture=useRef<Partial<View>>({}),timer=useRef(0)
  const height=useRef(1),moved=useRef(false)
+ const winter=useWinter()
+ const ice=useRef(winter);ice.current=winter
  const {view,bundle,binary,goals,route,update}=props
  const frame=useRef(props)
  if(frame.current.mini!==props.mini){
@@ -251,13 +254,14 @@ export function MapCanvas(props:Props){
    }
    const loot=singleFloor?filtered:dynamic&&bid?localLoot:p.loot
    const labels=singleFloor?anchors.current.filter(a=>a.floor===floor):dynamic&&bid?anchors.current.filter(allowed):anchors.current
+   engine.setWinter(ice.current)
    engine.draw({exterior:!!pause,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail)},t/1000,loot,p.btr)
    if(dynamic&&[...slicer.cuts.values()].some(level=>level<0)){
     if(groundFilter?.input!==loot||groundFilter.signature!==sig){
      groundFilter={input:loot,signature:sig,visible:loot.filter(m=>m.floor<1||!engine.groundCut(m.x,m.z))}
     }
    }else groundFilter=undefined
-   layout=paint(ctx,engine,labels,groundFilter?.visible??loot,player,mode,floor,radius,blocks,motion,t,reduced.matches,levels,v.range,p.btr,p.mini)
+   layout=paint(ctx,engine,labels,groundFilter?.visible??loot,player,mode,floor,radius,blocks,motion,t,reduced.matches,levels,v.range,p.btr,p.mini,ice.current)
    if(import.meta.env.DEV&&window.northlineProbe){
     Object.assign(window.northlineProbe,{sceneId:engine.qa.camera.uuid,matrix:engine.qa.camera.matrixWorld.toArray(),aim:engine.qa.target.toArray(),cuts:[...slicer.cuts],locked:slicer.locked,resources:{...engine.renderer.info.memory},model:binary.byteLength})
    }
@@ -313,7 +317,7 @@ export function MapCanvas(props:Props){
    clearTimeout(btrTimer);clearTimeout(timer.current);changes.disconnect();observer.disconnect();frames.dispose();engine.dispose(keep)
   }
  },[binary,bundle,props.mini])
- useEffect(()=>wake.current(),[view,labels,path,props.actor,props.history,props.hidden,props.loot,props.btr])
+ useEffect(()=>wake.current(),[winter,view,labels,path,props.actor,props.history,props.hidden,props.loot,props.btr])
  function commit(){
   clearTimeout(timer.current)
   if(Object.keys(gesture.current).length)frame.current.update(gesture.current)

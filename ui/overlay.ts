@@ -55,7 +55,7 @@ export function describe(hit:Hit,required:Needs){
   (list.length&&(c.group==='loose'||names.size>1)?'\n'+list.slice(0,limit).join('、')+(list.length>limit?' 等 '+list.length+' 种':''):'')
 }
 
-export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[],loot:Match[],player:Actor|null,mode:string,floor:number,radius:number,blocks:Exclusion[],motion:LootMotion,t:number,reduce:boolean,levels:LootLevels,range:number,btr?:Layer,mini=false){
+export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[],loot:Match[],player:Actor|null,mode:string,floor:number,radius:number,blocks:Exclusion[],motion:LootMotion,t:number,reduce:boolean,levels:LootLevels,range:number,btr?:Layer,mini=false,winter=false){
  const {size:{x:width,y:height},project}=engine
  const ratio=pixelRatio(devicePixelRatio,mini),canvas=ctx.canvas
  if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
@@ -152,12 +152,17 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  const focus=hits.some(m=>m.anchor?.type==='highlight')
  const fixed=hits.filter(m=>m.anchor)
  motion.layout(hits.filter((m):m is Chip=>!!m.group),t,reduce||rebuilt,changed)
+ function icon(tile:HTMLCanvasElement,x:number,y:number,w:number,h:number){
+  if(!winter)return ctx.drawImage(tile,x,y,w,h)
+  ctx.save();ctx.shadowColor='rgba(12,15,20,0.90)';ctx.shadowBlur=3*ratio
+  ctx.drawImage(tile,x,y,w,h);ctx.restore()
+ }
  function draw({sx,sy,w,h,anchor:a,group:g}:Hit){
   const type=a?.type||g!.group,pin=type==='highlight',site=type==='site'
   const exit=type==='seasonal'?documentTile(a?.icon):type==='transit'?mapSprite('transit'):a?.badge&&mapSprite(a.badge)
   if(exit){
    const size=type==='seasonal'?iconSize:30
-   ctx.drawImage(exit,sx-size/2,sy-size/2,size,size)
+   icon(exit,sx-size/2,sy-size/2,size,size)
    const badge=a?.type==='seasonal'&&documentBadge(a.matched)
    if(badge){
     const {x,y,w,h,text}=badge
@@ -173,7 +178,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   const tile=g?mapSprite(g.pinned?'pinned':g.needed?'needs':g.group):type==='lock'?mapSprite(type):null
   if(tile&&(!g||g.count===1)){
    if(g?.pinned){ctx.save();ctx.shadowColor='#68ffce';ctx.shadowBlur=7}
-   ctx.drawImage(tile,sx-iconSize/2,sy-iconSize/2,iconSize,iconSize)
+   icon(tile,sx-iconSize/2,sy-iconSize/2,iconSize,iconSize)
    if(g?.pinned)ctx.restore()
    return
   }
@@ -194,7 +199,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   if(a?.label)ctx.fillText(a.label,sx,sy+.5)
   else if(g&&tile){
    const left=sx-w+padX
-   ctx.drawImage(tile,left,sy-iconSize/2,iconSize,iconSize)
+   icon(tile,left,sy-iconSize/2,iconSize,iconSize)
    ctx.save();ctx.font=countFont;ctx.textAlign='left'
    ctx.fillText('×'+g.count,left+iconSize+gap,sy+.5)
    ctx.restore()
@@ -239,7 +244,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    const near=vehicle&&Math.abs(vehicle[0]-sx)<49&&Math.abs(vehicle[1]-sy)<22
    const showEta=eta!==undefined&&upcoming.has(id)&&!near
    const x=sx-(showEta?23:0)
-   ctx.drawImage(mapSprite('btr'),x-13,sy-13,26,26)
+   icon(mapSprite('btr'),x-13,sy-13,26,26)
    if(id===btr.selected){
     ctx.strokeStyle='#ffe2a1';ctx.lineWidth=2
     ctx.beginPath();ctx.moveTo(x-7,sy-14);ctx.lineTo(x+7,sy-14);ctx.stroke()

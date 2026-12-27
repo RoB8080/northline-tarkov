@@ -31,6 +31,10 @@
 .viewport .tool button:disabled{opacity:.4}
 .viewport .tool button:is([aria-expanded=true],[aria-pressed=true]),.viewport .questSummary[aria-expanded=true]{background:#d4af6a21;color:#f0d398;border-color:var(--lit);box-shadow:none}
 .toolRule{width:1px;height:17px;background:#ffffff24;margin:0 3px}
+.coatSetting{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border:1px solid #ffffff17;background:#141618;color:#dec598}
+.coatSetting span{display:flex;border:1px solid #d4af6a45;border-radius:6px;overflow:hidden}
+.coatSetting span button{border:none;border-radius:0;background:transparent;padding:5px 14px}
+.coatSetting span button[aria-pressed=true]{color:#f0d398;background:#d4af6a26}
 .tool #map-help{font:bold 17px var(--mono)}
 .tool .legendIcon,.mapDock .trailtools .legendIcon{width:19px;height:19px;object-fit:contain}
 #map-btr[data-active=true]{color:#f0d398;border-color:var(--lit);background:#d4af6a21}

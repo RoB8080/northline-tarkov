@@ -1,3 +1,4 @@
+import {Coating} from './Coating'
 import {locale,uiText} from './i18n'
 import {VersionPanel,type Updates} from './Updates'
 import {OverlaySettings,type Hud} from './WindowHud'
@@ -34,7 +35,7 @@ export function Paths({invoke,reset,hud,updates}:{updates:Updates;hud:Hud;invoke
   finally{wait(false)}
  }
  return <main className="consolePage scroll"><div className="accountGrid settingsPage" id="paths">
-   <div className="settingsLeft"><div className="directories"><h2>{uiText("游戏目录")}</h2>
+   <div className="settingsLeft"><Coating settings/><div className="directories"><h2>{uiText("游戏目录")}</h2>
    {(['logs','screens'] as const).map(field=>{
     const infoNow=info||empty
     const logs=field==='logs',manual=logs?infoNow.manualLogs:infoNow.manualScreens,ready=logs?infoNow.logsReady:infoNow.screensReady

@@ -1,3 +1,4 @@
+import {frost,linear} from './snow.ts'
 import {panHeight} from './camera-plane.ts'
 import {terrainClip} from './terrain-clip.ts'
 import {cutGLSL,approachDepth,retainingDepth} from './cutaway.ts'
@@ -282,6 +283,11 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
   float slope=clamp(dot(normalize(n),normalize(vec3(-.48,.78,-.4))),-.5,1.);
   float a=h/3.;float dx=max(.001,fwidth(a));float line=1.-smoothstep(0.,1.15*dx,abs(fract(a+.5)-.5));
   vec3 base=deck?vec3(.062,.066,.064):vec3(.023,.029,.023);
+  if(winter){
+   vec3 terrain=mix(${frost.grass},${frost.peak},smoothstep(0.,38.,h));
+   base=deck?(lowerDeck?${frost.below}:${frost.road}):mix(${frost.shadow},terrain,smoothstep(-.25,.8,slope));
+   if(!deck)base=mix(base,${frost.shadow},line*.19*smoothstep(.002,.02,dx)*(1.-smoothstep(.22,.5,dx)));
+  }
   vec2 wp=vec2(-world.x,world.y);
   #ifdef THRESHOLD
    wp=st;
@@ -295,12 +301,17 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
   if(deck)slope=.78;
   vec3 rgb=base*(.59+.62*slope)+vec3(.019,.017,.012)*smoothstep(-8.,24.,h);
   if(!deck)rgb+=vec3(.018,.022,.018)*line*smoothstep(.002,.02,dx)*(1.-smoothstep(.22,.5,dx));
+  if(winter)rgb=base;
   if(!deck&&st.x<0.)rgb=mix(vec3(.006),vec3(.022,.025,.022),st.y);
   #ifdef CUT_GHOST
    // Only this depth-free pass draws the transition. Even nearly transparent
    // terrain must not occlude a basement or set the street stencil bit.
    gl_FragColor=cut.x==0.?vec4(rgb*.72,mix(.15,.03,reveal))
                          :vec4(rgb*mix(1.,.72,reveal),mix(1.,.15,reveal));
+   if(winter){
+    float fade=cut.x==0.?1.:reveal;
+    gl_FragColor=vec4(mix(rgb,${frost.void}+rgb*.11,fade),mix(1.,.11,fade)*(1.-reveal*.8));
+   }
    if(!deck&&st.x<0.)gl_FragColor.a*=1.-reveal;
   #else
    gl_FragColor=vec4(rgb,1.);
@@ -312,13 +323,20 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
  const objects=new T.Mesh(obstacles(r.m,r.city?()=>undefined:r.sample,sites),new T.ShaderMaterial({
   transparent:true,side:T.DoubleSide,forceSinglePass:true,depthWrite:true,vertexColors:true,uniforms:shared,
   vertexShader:`varying vec3 tint;varying vec3 world;
-  attribute vec2 section;uniform highp sampler2D ceilings;uniform vec4 cut;
+  uniform bool winter;attribute vec2 section;uniform highp sampler2D ceilings;uniform vec4 cut;
   void main(){
    if(section.x>0.){
     float limit=cut.x==3.?texelFetch(ceilings,ivec2(int(section.x),0),0).r:cut.x==0.?cut.y:99.;
     if(limit<section.y){gl_Position=vec4(2.,2.,2.,1.);return;}
    }
-   world=position;tint=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   world=position;tint=color;
+   if(winter){
+    if(distance(color,${linear('#777569')})<.001)tint=${frost.road};
+    else if(distance(color,${linear('#ebe4cd')})<.001)tint=${frost.roof};
+    else if(distance(color,${linear('#717576')})<.001)tint=${frost.side};
+    else tint=${frost.concrete};
+   }
+   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`${cutGLSL}
   uniform vec4 cut;uniform vec2 actor; varying vec3 tint;varying vec3 world;
   void main(){
@@ -362,6 +380,23 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
  if(r.m.props&&r.propData)parts.push(propMesh(r.m.props,r.propData,shared,sites))
  if(r.m.water?.length){
   const water=waterMesh(r.m.water)
+  // Depth from the original DEM at the shoreline, without changing the water mesh.
+  const {cols,rows,minX,minZ,step_m}=r.m
+  const bed=new T.DataTexture(Uint8Array.from(r.heights,y=>Number.isFinite(y)?Math.max(1,Math.min(255,Math.round(y-r.m.minY)+1)):0),cols,rows,T.RedFormat)
+  bed.magFilter=bed.minFilter=T.LinearFilter;bed.needsUpdate=true
+  water.material.onBeforeCompile=s=>{
+   Object.assign(s.uniforms,{winter:shared.winter,bed:{value:bed},bounds:{value:new T.Vector4(minX,minZ,step_m,r.m.minY)}})
+   s.vertexShader='varying vec3 waterPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwaterPoint=position;')
+   s.fragmentShader='uniform bool winter; uniform sampler2D bed; uniform vec4 bounds; varying vec3 waterPoint;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    if(winter){
+     vec2 uv=((vec2(-waterPoint.x,waterPoint.z)-bounds.xy)/bounds.z+.5)/vec2(textureSize(bed,0));
+     float sampleY=texture2D(bed,uv).r*255.;
+     float depth=waterPoint.y-(sampleY-1.+bounds.w);
+     diffuseColor.rgb=mix(${frost.ice},${frost.shore},step(.99,sampleY)*(1.-smoothstep(0.,2.5,depth)));
+    }`)
+  }
+  water.material.addEventListener('dispose',()=>bed.dispose())
   if(r.m.draw_terrain===false&&r.m.key==='streets-of-tarkov'){
    const tunnel=parts.find(p=>p.name==='street-B1')
    if(!tunnel)throw Error('Missing tunnel deck')

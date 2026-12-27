@@ -1,3 +1,4 @@
+import {snow,winterBuilding,frost} from './snow.ts'
 import {uniqueEdges} from './btr'
 import {cameraAim,planeTarget,settleY} from './camera-plane.ts'
 import {pixelRatio} from './performance.ts'
@@ -26,6 +27,9 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     transparent:true,opacity:.92,depthTest:false,depthWrite:false
   }))
   patrol.renderOrder=3;patrol.frustumCulled=false;patrol.visible=false;scene.add(patrol)
+  const outline=new LineSegments2(patrol.geometry,patrol.material.clone())
+  outline.material.linewidth=4.4;outline.material.color.set('#121519')
+  outline.renderOrder=2.99;outline.frustumCulled=false;outline.visible=false;scene.add(outline)
   let roads:Layer['roads']|undefined
   const pathOverlay=ribbonLayer(scene,surfaceY)
   const mask=document.createElement('canvas');mask.width=mask.height=256
@@ -40,7 +44,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   ceilings.needsUpdate=true
   let limitKey=''
   const footprints=data.features.filter(f=>f.group.startsWith('Buildings/'))
-  const uniforms={...openings.uniforms,fadeHeight:{value:new T.Vector2()},localClip:{value:new T.Vector2(0,0)},ceilings:{value:ceilings},footprint:{value:maskTexture},rect:{value:new T.Vector4()},cut:{value:new T.Vector4()},actor:{value:new T.Vector2()}}
+  const uniforms={winter:{value:false},...openings.uniforms,fadeHeight:{value:new T.Vector2()},localClip:{value:new T.Vector2(0,0)},ceilings:{value:ceilings},footprint:{value:maskTexture},rect:{value:new T.Vector4()},cut:{value:new T.Vector4()},actor:{value:new T.Vector2()}}
   const geo=new T.BufferGeometry()
 
   if(relief)binary=binary.slice(0)
@@ -69,7 +73,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   const threshold=landscape?.getObjectByName('threshold')
   const lowerStreet=landscape?.getObjectByName('street-B1')
   if(lowerStreet)scene.add(lowerStreet)
-  if(bunker)scene.add(bunker)
+  if(bunker){bunker.userData.winter=uniforms.winter;scene.add(bunker)}
   if(landscape&&relief){
     scene.add(landscape)
     if(relief.rockData){
@@ -125,12 +129,13 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     defines:solid?{SOLID_STAIR:1}:wall?{OPAQUE_WALL:1}:{},
     depthWrite:depth,depthTest:depth,
     side:T.DoubleSide,uniforms,transparent:depth&&!solid&&!wall,forceSinglePass:true,
-    vertexShader:`uniform highp sampler2D ceilings;varying float limitY;varying vec3 surfacePoint;attribute float coverage;varying float opacity;attribute vec3 tint;attribute vec2 info;${wall?'flat ':''}varying vec3 col;varying vec4 p;
+    vertexShader:`${winterBuilding}
+ uniform highp sampler2D ceilings;varying float limitY;varying vec3 surfacePoint;attribute float coverage;varying float opacity;attribute vec3 tint;attribute vec2 info;${wall?'flat ':''}varying vec3 col;varying vec4 p;
     ${towers.size?'attribute float towerBase;varying float topBase;':''}
     attribute float trimHeight;uniform vec4 cut;uniform vec2 actor;
     void main(){
       ${towers.size?'topBase=towerBase;':''}
-      opacity=coverage;col=tint;p=vec4(position.xz,info);
+      opacity=coverage;col=coat(tint,info.x);p=vec4(position.xz,info);
       limitY=cut.x==3.?texelFetch(ceilings,ivec2(int(info.y+.5),0),0).r:99.;
       vec3 pos=position;
       if(trimHeight>0.){
@@ -144,6 +149,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       if(trimHeight>0.)gl_Position.z-=.000001*gl_Position.w;
     }`,
     fragmentShader:`${cutGLSL}
+    uniform bool winter;
     ${towers.size?'uniform vec2 fadeHeight;varying float topBase;':''}
     uniform vec2 localClip;varying float limitY;varying vec3 surfacePoint;varying float opacity;uniform vec4 cut;uniform vec2 actor;uniform sampler2D footprint;uniform vec4 rect;${wall?'flat ':''}varying vec3 col;varying vec4 p;
     void main(){
@@ -186,6 +192,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
         float rise=surfacePoint.y/.17;
         float aa=max(.001,fwidth(rise));
         float edge=1.-smoothstep(.025,.025+aa,abs(fract(rise+.5)-.5));
+        if(winter)stone=level<0.?${frost.below}:${frost.concrete};
         c=stone*(.78+.40*light);
         if(slope>.25&&slope<.999)c+=vec3(.034,.032,.028)*edge*(1.-smoothstep(.18,.5,aa));
         alpha=1.;
@@ -284,6 +291,16 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   const grid=new T.GridHelper(2400,120,0x453f33,0x262621)
   grid.position.y=data.sections?Math.min(...sites.flatMap(b=>b.levels.map(l=>l.floor_y)))-10:relief?Math.min(-24,relief.m.minY-10):-4.4
   scene.add(grid)
+  const winterGrid=new T.GridHelper(2400,120,snow.grid,snow.grid)
+  winterGrid.position.copy(grid.position);winterGrid.visible=false;scene.add(winterGrid)
+  const rocks=landscape?.getObjectByName('rocks_lowpoly') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>|undefined
+  function setWinter(on:boolean){
+    if(on===uniforms.winter.value)return
+    uniforms.winter.value=on
+    grid.visible=!on;winterGrid.visible=on
+    scene.background=on?new T.Color(snow.void):null
+    rocks?.material.color.set(on?snow.rock:0x53534f)
+  }
   const group=new T.Group()
   group.renderOrder=8;scene.add(group)
   const flat=(g:T.BufferGeometry,color:string,opacity=1)=>new T.Mesh(g,new T.MeshBasicMaterial({color,opacity,transparent:true,side:T.DoubleSide,forceSinglePass:true,depthTest:false,depthWrite:false}))
@@ -408,8 +425,11 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       patrol.geometry.dispose()
       patrol.geometry=new LineSegmentsGeometry().setPositions(vertices)
       patrol.computeLineDistances()
+      outline.geometry=patrol.geometry
     }
     if(btr)patrol.material.dashScale=12/Math.max(1,s.view.range/size.y*10)
+    outline.visible=patrol.visible&&uniforms.winter.value
+    outline.material.dashScale=patrol.material.dashScale
     const {player:pose,view:v,mode,floor,bid,radius}=s
     const underground=mode==='D'?[...s.cuts?.values()??[]].some(v=>v<0):floor<0
     if(bunker)bunker.visible=underground
@@ -559,5 +579,5 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     })
     openings.dispose();ceilings.dispose();maskTexture.dispose();renderer.renderLists.dispose();if(!keep)renderer.dispose()
   }
-  return {renderer,retain,freeAim,pivot:()=>pivotY,sites,qa,project,surfaceY,groundCut,measured:!!relief,size,draw,dispose,stats:()=>renderer.info.render}
+  return {renderer,setWinter,retain,freeAim,pivot:()=>pivotY,sites,qa,project,surfaceY,groundCut,measured:!!relief,size,draw,dispose,stats:()=>renderer.info.render}
 }

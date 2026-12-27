@@ -27,6 +27,7 @@ import {Map as MapIcon,Settings,UserRound,NotebookTabs,ChevronDown,RadarIcon,Tru
 import {Button} from './components/ui/button'
 import {Switch} from '@base-ui/react/switch'
 import {Tasks} from './Tasks'
+import {Coating} from './Coating'
 import {MapCanvas,type View} from './MapCanvas'
 import {selected,refresh} from './atlas'
 import {appendTrail,observation} from './trail'
@@ -333,6 +334,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  <Button disabled={!!data.raster} title={uiText(data.raster?"瓦片底图缺少可通行边界":routing?'收起路线':'规划路线')} id="plan" onClick={()=>plan(!routing)} aria-pressed={routing}><Route/></Button>
  <span className="pinSlot"/>
  <span className="toolRule"/>
+ <Coating/>
  <Button id="map-help" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls  ?':'地图操作  ?'} aria-expanded={panel==='help'} onClick={()=>togglePanel('help')}>?</Button>
  </div>
  {panel==='help'&&<MapHelp hasBtr={!!network} close={()=>togglePanel('help')}

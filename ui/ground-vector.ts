@@ -1,3 +1,4 @@
+import {groundKind,frost} from './snow.ts'
 import {hazardBoundary} from './hazard-boundary.ts'
 import * as T from 'three'
 import type {Relief} from './relief'
@@ -14,7 +15,7 @@ export function vectorIndex(r:Relief,g:T.BufferGeometry,count:number,features:im
   const det=(u-x)*(b-z)-(v-z)*(s-x)
   if(Math.abs(det)<1e-7)return
   const id=records.length/12
-  records.push(x,z,u,v,s,b,det,0,col.r,col.g,col.b,r.m.structures&&(rgb===0x9b392e||rgb===0x912f37)?1:0)
+  records.push(x,z,u,v,s,b,det,groundKind(rgb),col.r,col.g,col.b,r.m.structures&&(rgb===0x9b392e||rgb===0x912f37)?1:0)
   const a=Math.max(0,Math.floor((Math.min(z,v,b)-minZ)/step)),end=Math.min(h-1,Math.floor((Math.max(z,v,b)-minZ)/step))
   for(let j=a;j<=end;j++){
    const lo=minZ+j*step,hi=lo+step
@@ -71,6 +72,7 @@ export function vectorIndex(r:Relief,g:T.BufferGeometry,count:number,features:im
 export const vectorGLSL=`
  uniform highp sampler2D tiles,ids,tri;
  uniform vec3 origin;
+ uniform bool winter;
  ivec2 atIndex(int i){return ivec2(i%1024,i/1024);}
  vec3 vectorPaint(vec2 p,vec3 base){
   ivec2 tile=ivec2(floor((p-origin.xy)/origin.z));
@@ -84,6 +86,13 @@ export const vectorGLSL=`
    if(min(min(u,v),1.-u-v)>=-.000001){
     vec4 paint=texelFetch(tri,atIndex(t+2),0);
     if(paint.a>.5)return paint.rgb*mix(.24,1.,smoothstep(.55,.61,fract((p.x+p.y)/6.)));
+    if(winter){
+     if(cd.w==1.)return base;
+     if(cd.w==2.)return ${frost.dirt};
+     if(cd.w==3.)return ${frost.road};
+     if(cd.w==4.)return ${frost.plaza};
+     if(cd.w==5.)return ${frost.trees};
+    }
     return paint.rgb;
    }
   }
