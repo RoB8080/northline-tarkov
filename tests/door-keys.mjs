@@ -54,6 +54,13 @@ test('a door below a surface building resolves to its surveyed basement, even wi
  const near=()=>[1,-1].map(ordinal=>({b:{levels:[{ordinal,floor_y:ordinal*3,ceiling_y:ordinal*3+2.9}]},d:0}))
  assert.equal(doorLevel({near},{x:0,y:-2,z:0,floor:1}).ordinal,-1)
  assert.equal(doorLevel({near},{x:0,y:4,z:0,floor:-1}).ordinal,1)
+ const site={levels:[
+  {ordinal:1,floor_y:0,ceiling_y:3.6,sheet:'lower',footprint:[[[[0,0],[5,0],[5,5],[0,5]]]]},
+  {ordinal:2,floor_y:4.1,ceiling_y:7.7,sheet:'upper',footprint:[]}
+ ]}
+ const doors={near:()=>[{b:site,d:0}]}
+ assert.equal(doorLevel(doors,{x:1,y:5.1,z:2}).ordinal,2)
+ assert.equal(doorLevel(doors,{x:1,y:10,z:2}),undefined)
 })
 test('survey depth resolves 2 mm on distant paving without cutting close rooms or far corners',()=>{
  const bounds=[[-600,-500],[580,480]]

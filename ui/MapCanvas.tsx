@@ -243,6 +243,7 @@ export function MapCanvas(props:Props){
      const dest=doorLevel(slicer,lastDoor)
      doorCut=dest?dest.b.id+'/'+dest.ordinal:undefined
      if(dest){slicer.lock(dest.b);slicer.sync(dest.b,dest.ordinal)}
+     else pause=view // Outdoor vehicle or gate: do not enter an unrelated building.
     }
     if(track&&player)slicer.follow(player,radius)
     else if(!pause)slicer.free(engine.freeAim(v,t/1000),t,groundView)
@@ -257,7 +258,7 @@ export function MapCanvas(props:Props){
    // Reframe once on entry, never chase the pointer when the user pans.
    // A district's midpoint may fall far outside all surveyed chambers.
    const room=dynamic&&bid&&floor<0&&!track?bid+'/'+floor:''
-   const aimedDoor=dynamic&&slicer.locked&&doorCut===bid+'/'+floor&&view.door&&view.x===view.door.x&&view.z===view.door.z?view.door:undefined
+   const aimedDoor=dynamic&&(doorCut?slicer.locked&&doorCut===bid+'/'+floor:pause===view)&&view.door&&view.x===view.door.x&&view.z===view.door.z?view.door:undefined
    if(room&&lastRoom!==room&&!aimedDoor){
     const point=engine.native?.roomTarget(bid,floor,view.x,view.z,view.range)
     if(point&&(point[0]!==view.x||point[2]!==view.z)){

@@ -1,6 +1,6 @@
 import type {POI} from './extracts.ts'
 import type {Entry} from './item-index.ts'
-import {matchLevel,type Slicer} from './sections.ts'
+import {localLevel,matchLevel,type Slicer} from './sections.ts'
 
 export type Door=Exclude<POI,{type:'extract'}>
 export type DoorIndex=Record<string,[string,number,number,number][]>
@@ -64,11 +64,15 @@ export function saveKeys(map:string,keys:Selection){
 export function doorLevel(slicer:Slicer,p:Door){
  const candidates=slicer.near(p,4).flatMap(({b,d})=>{
   if(!b.levels.length)return []
-  const ordinal=p.y==null?p.floor:matchLevel(b,p.y,undefined,p)
-  const level=b.levels.find(l=>l.ordinal===ordinal)
-  if(!level)return []
-  const gap=p.y==null?0:Math.max(0,level.floor_y-p.y,p.y-level.ceiling_y)
-  return gap>1?[]:[{b,ordinal:level.ordinal,score:d+gap*4}]
+  const preferred=p.y==null?p.floor:matchLevel(b,p.y,undefined,p)
+  // At a doorway the handle can fall just outside the room polygon.
+  // Prefer that polygon only among storeys which can actually contain it.
+  return b.levels.flatMap(level=>{
+   const l=localLevel(level,p)
+   if(p.y==null)return level.ordinal===preferred?[{b,ordinal:level.ordinal,score:d}]:[]
+   if(p.y<l.floor_y-.65||p.y>l.ceiling_y+.2)return []
+   return [{b,ordinal:l.ordinal,score:d+(l.ordinal===preferred?0:.5)+Math.abs(p.y-l.floor_y-1)*.05}]
+  })
  })
  return candidates.sort((a,b)=>a.score-b.score)[0]
 }
