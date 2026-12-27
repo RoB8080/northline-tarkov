@@ -40,9 +40,11 @@ def props(paths,get,structures,key="reserve"):
         i+=3*count
     if not rows or (v,i)!=(spec['vertex_count'],spec['index_count']) or len(rows)!=spec.get('instance_count',len(rows)):raise ValueError('Incomplete prop mesh')
     meta=dict(vertices=v,indices=i,ranges=rows,colors=colors)
-    fields=('building_id','ordinal','bottom_y','top_y','is_cap')
+    fields=('building_id','ordinal','bottom_y','top_y','is_cap','section_role')
     def attachment(row):
         out={k:row[k] for k in fields if row.get(k) is not None}
+        if 'is_cap' in out and type(out['is_cap']) is not bool:raise ValueError('Invalid prop cap')
+        if 'section_role' in out and not isinstance(out['section_role'],str):raise ValueError('Invalid prop role')
         if 'ordinal' in out and (type(out['ordinal']) not in (int,float) or not out['ordinal']):
             raise ValueError('Invalid prop level')
         if 'bottom_y' in out and 'top_y' in out and not (-5000<out['bottom_y']<=out['top_y']<5000):

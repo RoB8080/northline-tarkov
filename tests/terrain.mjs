@@ -191,7 +191,7 @@ for(const {key,vertexCount} of read('maps/manifest.json').maps){
   if(key==='lighthouse'){
    assert.equal(rows.filter(f=>f.kind==='danger_small').length,281)
    assert.equal(rows.filter(f=>f.kind==='danger').length,9)
-   assert.equal(new Set(features.filter(a=>a.kind==='floor').map(a=>a.tower+'/'+a.level)).size,126)
+   assert.equal(new Set(features.filter(a=>a.kind==='floor').map(a=>a.tower+'/'+a.level)).size,127)
   }
   g.dispose()
  })

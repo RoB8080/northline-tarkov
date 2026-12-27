@@ -82,6 +82,8 @@ def compile_map(root,key,pack=None):
         count=len(s['slopes_xyz'])
         if s.get('kind') in ('bridge','inclined_surface') and count and not s.get('is_cap'):
             info['surface_spans'].append([offset,count,s.get('feature') or s['kind']])
+            if s.get('section_role') in ('support','perimeter') and s.get('building_id') and s.get('ordinal'):
+                info.setdefault('surface_owners',{})[offset]=[s['building_id'],s['ordinal']]
         offset+=count
     openings=load('native_openings')
     guards=load('portals')
@@ -122,7 +124,7 @@ def compile_map(root,key,pack=None):
         target=p.get('snap_y_m')
         points.append([x,z,y if target is None or p.get('review') else target,y,p['class'],int(bool(p.get('review')))])
     if pack:
-        info.update({k:pack[k] for k in ('subsurface','border','water','building_sections') if k in pack})
+        info.update({k:pack[k] for k in ('subsurface','border','water','building_sections','bridge_paint') if k in pack})
         if key=='reserve' and not points: points=json.loads(Path('overrides/ReserveAnchors.json').read_bytes())
         if key!='reserve' and pack.get('previous'):
             previous,anchors=pack['previous']

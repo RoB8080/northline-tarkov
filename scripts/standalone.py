@@ -41,6 +41,57 @@ def clip_street(tris,boundary):
             if (det>0)!=part.exterior.is_ccw:pts.reverse()
             yield [[round(i,5),round(y+dx*(i-x)+dz*(j-z),5),round(j,5)] for i,j in pts]
 
+def bridge_paint(surfaces,zones):
+    """Partition walkable bridge faces against the actual oriented mine volumes.
+    Keep original support triangles intact for elevation queries and picking.
+    """
+    from itertools import product
+    from shapely import MultiPoint, STRtree, union_all
+    boxes=[]
+    for zone in zones:
+        if zone['kind']!='minefield' or not zone['trigger'] or not zone.get('box_transform'):continue
+        corners=[tuple(row[3]+sum(a*b for a,b in zip(row,signs)) for row in zone['box_transform'])
+                 for signs in product((-.5,.5),repeat=3)]
+        boxes.append(corners)
+    if not boxes:return {}
+    tree=STRtree([MultiPoint([(x,z) for x,y,z in box]).convex_hull for box in boxes])
+    paint={}
+    offset=0
+    for s in surfaces:
+        tris=s['slopes_xyz']
+        first=offset
+        offset+=len(tris)
+        if s['kind']!='bridge' or s.get('is_cap') or s.get('feature'):continue
+        for i,tri in enumerate(tris,first):
+            face=Polygon([(x,z) for x,y,z in tri])
+            if face.area<1e-7:continue
+            (x,y,z),(u,v,w),(a,b,c)=tri
+            det=(u-x)*(c-z)-(a-x)*(w-z)
+            dx=((v-y)*(c-z)-(b-y)*(w-z))/det
+            dz=((b-y)*(u-x)-(v-y)*(a-x))/det
+            if math.hypot(dx,dz)>1:continue
+            sections=[]
+            for j in tree.query(face):
+                box=boxes[j]
+                delta=[q-y-dx*(p-x)-dz*(r-z) for p,q,r in box]
+                # Slice the 12 box edges on this face's plane before projecting to XZ.
+                points=[]
+                for k,(p,q,r) in enumerate(box):
+                    if abs(delta[k])<1e-8:points.append((p,r))
+                    for bit in (1,2,4):
+                        n=k|bit
+                        if delta[k]*delta[n]<0:
+                            t=delta[k]/(delta[k]-delta[n])
+                            points.append((p+(box[n][0]-p)*t,r+(box[n][2]-r)*t))
+                if len(points)>=3:
+                    section=MultiPoint(points).convex_hull
+                    if section.area>0:sections.append(section)
+            if not sections:continue
+            risk=union_all(sections)
+            if face.intersection(risk).area<1e-6:continue
+            paint[i]=[list(clip_street([tri],face.difference(risk))),list(clip_street([tri],risk))]
+    return paint
+
 def reserve(layer,d2):
     return build('reserve',layer,d2)
 
@@ -162,7 +213,8 @@ def build(name,layer,d2=None):
             a,b=sorted(t[1] for t in ends)
             fs.append(dict(group='Surface/bridge',kind='road_tarmac road_large',level=0,navOnly=True,
                 rings=[[[round(u+(v-u)*i/16,4) for u,v in zip(a,b)] for i in range(17)]]))
-    for zone in get('zones'):
+    zones=get('zones')
+    for zone in zones:
         if zone['kind'] not in ('minefield','sniper') or not zone['trigger']: continue
         for rings in zone['polygon']:
             fs.append(dict(group=zone['kind']+'/'+zone['id'],kind='danger' if zone['kind']=='sniper' else 'danger_small',level=0,rings=rings))
@@ -291,6 +343,8 @@ def build(name,layer,d2=None):
     labels=[dict(text=a['en'],zh=a['zh'],position=[a['x'],a['z']]) for a in sorted(get('labels'),key=lambda a:a['rank'])]
     meta=dict(bounds=[[dem['maxX'],dem['minZ']],[dem['minX'],dem['maxZ']]],coordinateRotation=180,
               layers=[dict(name=a['name'],extents=a.get('extents',[])) for a in layer['layers']],labels=labels,author='Northline')
+    paint=bridge_paint(pack['surfaces'],zones)
+    if paint:pack['bridge_paint']=paint
     compile_map(root,code,pack)
     if name in ('woods','streets-of-tarkov'):
         # Inflate the actual wet area by more than half a diagonal grid step.

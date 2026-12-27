@@ -90,7 +90,7 @@ test('Section-only B2 buildings and solid caps are associated by building_id',()
 })
 import {gunzipSync} from 'node:zlib'
 import {decodeRelief} from '../ui/relief.ts'
-for(const [k,n,total,count,limit] of [['woods',119,124,192,48],['lighthouse',104,139,390,57],['customs',77,108,463,70],['ground-zero',37,55,911,220],['reserve',40,64,693,82],['interchange',80,83,1215,251],['shoreline',125,157,381,63],['streets-of-tarkov',123,201,1169,107]]){
+for(const [k,n,total,count,limit] of [['woods',119,124,192,48],['lighthouse',105,140,391,57],['customs',77,108,463,70],['ground-zero',37,55,911,220],['reserve',40,64,693,82],['interchange',80,83,1215,251],['shoreline',125,157,381,63],['streets-of-tarkov',123,201,1169,107]]){
  test(k+' section v2 ownership, wall profiles, floor numbering and cover edge bounds',()=>{
   const r=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/'+k+'.relief.bin'))).buffer)
   const {buildings}=r.m.building_sections
@@ -396,6 +396,40 @@ function compiledSections(key){
  const sites=sitesOf(read(key).data,m.building_sections,m.subsurface)
  return {m,sites,s:new Slicer(sites)}
 }
+test('Lighthouse zero-nav room and roof cargo retain local supports at 1F',()=>{
+ const {m,propData}=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/lighthouse.relief.bin'))).buffer)
+ const {data}=read('lighthouse'),sites=sitesOf(data,m.building_sections)
+ const room=sites.find(s=>s.key==='auto_d37189e9010f'),yard=sites.find(s=>s.key==='auto_0e669e703ef6')
+ const f=data.features.find(a=>a.kind==='floor'&&a.tower===room.key)
+ const [rim]=f.rings
+ assert.ok(Math.abs(Math.abs(rim.slice(1).reduce((sum,[x,z],i)=>sum+x*rim[i][1]-z*rim[i][0],0))/2-56.479)<.001)
+ assert.equal(f.baseY,2.0148)
+ const roof=data.features.find(a=>a.kind==='cover'&&a.tower===room.key)
+ assert.equal(roof.triangles.length,297)
+ const s=new Slicer(sites)
+ s.lock(room)
+ assert.ok(f.level<=s.cuts.get(room.id)&&roof.level>s.cuts.get(room.id))
+ s.lock(yard)
+ const g=propMesh(m.props,propData,{},sites).geometry
+ const tags=g.attributes.section,totals={overhead:0,perimeter:0}
+ for(const a of m.props.instances.filter(a=>a.building_id===yard.key)){
+  for(const p of a.parts){
+   totals[p.section_role]++
+   for(let j=p.index_first;j<p.index_first+3*p.triangle_count;j++){
+    assert.equal(tags.getX(j),yard.id)
+    assert.equal(tags.getY(j)>s.cuts.get(yard.id),p.section_role==='overhead')
+   }
+  }
+ }
+ assert.deepEqual(totals,{overhead:19,perimeter:13})
+ const frame=obstacles(m,()=>undefined,sites)
+ const [first]=frame.userData.parts.find(([,k])=>k==='open_frame')
+ for(let j=first*3;j<(first+344)*3;j++){
+  const i=frame.index.getX(j)
+  assert.equal(frame.attributes.section.getX(i),yard.id)
+  assert.equal(frame.attributes.section.getY(i),1)
+ }
+})
 test('Reserve dome parts clip by measured storey and R004 stays within one hangar',()=>{
  const {m,sites,s}=compiledSections('reserve')
  const range=m.props.ranges[m.props.colors.findIndex(a=>a.includes('radome'))]
@@ -462,6 +496,14 @@ test('annotated prop parts split shared vertices without a second draw and respe
  const mesh=propMesh(spec,bytes,{},sites)
  assert.deepEqual([...mesh.geometry.attributes.section.array],[1,2.5,1,2.5,1,2.5,1,1,1,1,1,1])
  assert.equal(mesh.geometry.userData.parts.length,1)
+ owner.section_role='overhead'
+ assert.equal(propMesh(spec,bytes,{},sites).geometry.attributes.section.getY(3),1)
+ owner.parts[0]={index_first:3,triangle_count:1,ordinal:1,section_role:'support'}
+ assert.equal(propMesh(spec,bytes,{},sites).geometry.attributes.section.getY(3),1)
+ owner.section_role='perimeter'
+ owner.is_cap=false
+ owner.parts[0].section_role='overhead'
+ assert.equal(propMesh(spec,bytes,{},sites).geometry.attributes.section.getY(3),1.5)
  owner.parts[0].index_first=6
  assert.throws(()=>propMesh(spec,bytes,{},sites),/span/)
 })

@@ -9,6 +9,9 @@ export interface Layers{
  street?:Record<'1F'|'ramp'|'B1',[XYZ,XYZ,XYZ][][]>
  structures?:[string,number,number,Rings[],string][]
  fences?:[string,[number,number,number,number][],string,('rail'|'plinth')?][]
+ // Draw-only subdivision by original slope index, [safe faces, mine faces].
+ bridge_paint?:Record<number,[[XYZ,XYZ,XYZ][],[XYZ,XYZ,XYZ][]]>
+ surface_owners?:Record<number,[string,number]>
  surface_spans?:[number,number,string][]
  plates:[number,Rings[]][]
  slopes:[XYZ,XYZ,XYZ][]
@@ -97,7 +100,7 @@ export function obstacles(m:Layers,sample:(x:number,z:number)=>number|undefined,
  }
  // Plinths belong to the ground floor even where their vertices descend
  // below B1 on a slope. Never share their vertices across owners.
- const spans:number[][]=[]
+ const spans:number[][]=[],warnings:[number,number][]=[]
  const owners=new Map(sites.map(site=>[site.key,site.id]))
  let lastOwner:string|undefined
  for(const [id,h,low,edges] of m.skirts){
@@ -163,9 +166,26 @@ export function obstacles(m:Layers,sample:(x:number,z:number)=>number|undefined,
  // Surveyed decks and open frames use the existing double-sided obstacle batch.
  for(const [first,count,kind] of m.surface_spans??[]){
   if(!m.street&&apron(kind))continue
+  const start=pos.length/3
   vertices.clear();parts.push([ids.length/3,kind,String(first)])
   color.set(kind==='bridge'||kind==='raised_deck'?'#777569':'#a09c90')
-  for(let i=first;i<first+count;i++)for(const [x,y,z] of m.slopes[i])put([x,z],y)
+  const mines:[XYZ,XYZ,XYZ][]=[]
+  for(let i=first;i<first+count;i++){
+   const split=kind==='bridge'&&m.bridge_paint?.[i]
+   if(split){
+    for(const tri of split[0])for(const [x,y,z] of tri)put([x,z],y)
+    mines.push(...split[1])
+   }else for(const [x,y,z] of m.slopes[i])put([x,z],y)
+  }
+  // Do not stack a decal over the original deck or interpolate across its seam.
+  if(mines.length){
+   vertices.clear()
+   const from=pos.length/3
+   for(const tri of mines)for(const [x,y,z] of tri)put([x,z],y)
+   warnings.push([from,pos.length/3])
+  }
+  const owner=m.surface_owners?.[first],bid=owner&&owners.get(owner[0])
+  if(owner&&bid)spans.push([start,pos.length/3,bid,owner[1]])
  }
  for(const [kind,profile,id,feature] of m.fences??[]){
   vertices.clear();parts.push([ids.length/3,feature??'wall_'+kind,id])
@@ -204,6 +224,11 @@ export function obstacles(m:Layers,sample:(x:number,z:number)=>number|undefined,
  const section=new Float32Array(pos.length/3*2)
  for(const [a,b,id,l] of spans)for(let i=a;i<b;i++){section[i*2]=id;section[i*2+1]=l}
  g.setAttribute('section',new T.BufferAttribute(section,2))
+ if(warnings.length){
+  const hazard=new Uint8Array(pos.length/3)
+  for(const [from,to] of warnings)hazard.fill(1,from,to)
+  g.setAttribute('deckMine',new T.BufferAttribute(hazard,1))
+ }
  g.setIndex(ids)
  g.userData.parts=parts
  return g

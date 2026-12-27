@@ -10,7 +10,7 @@ import type {XZ} from './support.ts'
 type Point=[number,number,number]
 type Paths=XZ[][][]
 const palette={canopy:'#99714f',civilian:'#a6907c',fuel:'#697176',rail:'#886e54',military:'#80895c',radome:'#d3dbd7'}
-type Attachment={building_id?:string;ordinal?:number;bottom_y?:number;top_y?:number;is_cap?:boolean}
+type Attachment={building_id?:string;ordinal?:number;bottom_y?:number;top_y?:number;is_cap?:boolean;section_role?:string}
 type Instance=Attachment&{id:string;parts?:(Attachment&{part?:string;index_first:number;triangle_count:number})[]}
 export type Props=Rocks & {instances?:Instance[];colors:[string,keyof typeof palette][]}
 export interface Underground{
@@ -30,8 +30,13 @@ export function propSection(range:Props['ranges'][number],sites:Site[],owner?:At
  if(owner?.building_id){
   const site=sites.find(s=>s.key===owner.building_id)
   if(!site)return
-  const ordinal=owner.ordinal??site.levels.filter(l=>l.floor_y<=(owner.bottom_y??y)+.4).at(-1)?.ordinal
-  if(ordinal!=null)return [site.id,ordinal+(owner.is_cap===false?0:.5)]
+  const base=owner.bottom_y??(owner.top_y!=null?owner.top_y-h:y)
+  const ordinal=owner.ordinal??site.levels.filter(l=>l.floor_y<=base+.4).at(-1)?.ordinal
+  if(ordinal!=null){
+   const fixed=owner.section_role==='support'||owner.section_role==='perimeter'
+   const cap=owner.section_role==='overhead'||(!fixed&&owner.is_cap!==false)
+   return [site.id,ordinal+(cap ? .5 : 0)]
+  }
   return
  }
  if(Math.min(w,d)<4||h<3)return
@@ -81,7 +86,9 @@ export function propMesh(spec:Props,bytes:DataView,shared:Record<string,T.IUnifo
   for(const [i,range] of spec.ranges.entries()){
    const owner=owners.get(range[0])
    for(const part of owner?.parts??[]){
-    const section=propSection(range,sites,{...owner,...part})
+    // A part can override the instance with either a role or a cap flag alone.
+    const section=propSection(range,sites,{...owner,...part,
+     section_role:part.section_role??(part.is_cap==null?owner?.section_role:undefined)})
     if(!section)continue
     const end=part.index_first+3*part.triangle_count
     if(part.index_first<3*g.userData.parts[i][0]||end>3*(g.userData.parts[i][0]+range[2]))throw Error('Invalid prop part span')

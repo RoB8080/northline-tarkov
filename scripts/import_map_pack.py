@@ -154,7 +154,11 @@ def validate_pack(m,files):
         for s in sections.get('surfaces',[]):
             check(s['building_id'] and s['top_y']>=s['bottom_y'] and isinstance(s['is_cap'],bool),'section surface')
     floors=[a for a in m['files'] if a['role']=='floor_svg']
-    check(len(floors)==counts[key],'floor count')
+    if v2 and key=='lighthouse':
+        sheets={l['sheet'] for b in sections['buildings'] for l in b['levels']}
+        check(len(floors)>=counts[key] and sheets=={a['path'] for a in floors},'Lighthouse section coverage')
+    else:
+        check(len(floors)==counts[key],'floor count')
     if v2 and key=='reserve':
         sheets={l['sheet'] for b in sections['buildings'] for l in b['levels']}
         check(len(sections['buildings'])==40 and sheets=={a['path'] for a in floors},'Reserve section coverage')

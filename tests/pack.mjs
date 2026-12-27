@@ -9,6 +9,29 @@ import {propMesh,bunkerMesh} from '../ui/reserve-detail.ts'
 import {obstacles} from '../ui/support.ts'
 import {decodeRelief} from '../ui/relief.ts'
 
+test('bridge warnings partition only intersected faces and preserve deck elevations',()=>{
+ const {m}=decodeRelief(Uint8Array.from(gunzipSync(readFileSync('maps/lighthouse.relief.bin'))).buffer)
+ const area=([[x,,z],[u,,w],[a,,c]])=>Math.abs((x-a)*(w-c)-(u-a)*(z-c))/2
+ const splits=Object.entries(m.bridge_paint)
+ assert.equal(splits.length,91)
+ for(const [index,[safe,danger]] of splits){
+  assert.ok(m.surface_spans.some(([first,n,k])=>k==='bridge'&&+index>=first&&+index<first+n))
+  const original=m.slopes[index],[[x,y,z],[u,v,w],[a,b,c]]=original
+  const det=(u-x)*(c-z)-(a-x)*(w-z)
+  const dx=((v-y)*(c-z)-(b-y)*(w-z))/det,dz=((b-y)*(u-x)-(v-y)*(a-x))/det
+  const faces=safe.concat(danger)
+  assert.ok(Math.abs(faces.reduce((s,t)=>s+area(t),0)-area(original))<.0003)
+  for(const [i,j,k] of faces.flat())assert.ok(Math.abs(y+dx*(i-x)+dz*(k-z)-j)<.00002)
+ }
+ const g=obstacles(m,()=>undefined),risk=g.attributes.deckMine
+ let marked=0
+ for(let i=0;i<g.index.count;i+=3){
+  const flags=[0,1,2].map(k=>risk.getX(g.index.getX(i+k)))
+  assert.ok(flags.every(v=>v===flags[0]))
+  marked+=flags[0]
+ }
+ assert.equal(marked,splits.reduce((n,[,[,warning]])=>n+warning.length,0))
+})
 test('ZIP and directory imports are validated before activation',t=>{
  const cwd=mkdtempSync(resolve('.local','pack-check-'))
  t.after(()=>rmSync(cwd,{recursive:true,force:true}))

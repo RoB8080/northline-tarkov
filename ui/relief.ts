@@ -320,9 +320,14 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
  }`})
  const mesh=new T.Mesh(g,mat);mesh.renderOrder=-2
  mat.addEventListener('dispose',()=>paint.dispose())
- const objects=new T.Mesh(obstacles(r.m,r.city?()=>undefined:r.sample,sites),new T.ShaderMaterial({
+ const solid=obstacles(r.m,r.city?()=>undefined:r.sample,sites)
+ const objects=new T.Mesh(solid,new T.ShaderMaterial({
+  defines:solid.hasAttribute('deckMine')?{DECK_MINES:1}:{},
   transparent:true,side:T.DoubleSide,forceSinglePass:true,depthWrite:true,vertexColors:true,uniforms:shared,
   vertexShader:`varying vec3 tint;varying vec3 world;
+  #ifdef DECK_MINES
+   attribute float deckMine; varying float warning;
+  #endif
   uniform bool winter;attribute vec2 section;uniform highp sampler2D ceilings;uniform vec4 cut;
   void main(){
    if(section.x>0.){
@@ -330,6 +335,9 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
     if(limit<section.y){gl_Position=vec4(2.,2.,2.,1.);return;}
    }
    world=position;tint=color;
+   #ifdef DECK_MINES
+    warning=deckMine;
+   #endif
    if(winter){
     if(distance(color,${linear('#777569')})<.001)tint=${frost.road};
     else if(distance(color,${linear('#ebe4cd')})<.001)tint=${frost.roof};
@@ -339,11 +347,21 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`${cutGLSL}
   uniform vec4 cut;uniform vec2 actor; varying vec3 tint;varying vec3 world;
+  #ifdef DECK_MINES
+   varying float warning;
+  #endif
   void main(){
    if(cut.x==1.&&cut.y<0.&&distance(world.xz,actor)<cut.w)discard;
    ${terrainClip("world")}
    vec3 n=normalize(cross(dFdx(world),dFdy(world)));
-   gl_FragColor=vec4(tint*(.8+.38*dot(n,normalize(vec3(-.48,.78,-.4)))),1.);
+   vec3 albedo=tint;
+   #ifdef DECK_MINES
+   // Warm counter-hatching separates raised deck warnings from the darker ground stripes.
+   float stripe=(world.x+world.z)/4.;
+   float aa=clamp(fwidth(stripe),.005,.48);
+   if(warning>.5)albedo=${linear('#e95c32')}*mix(.25,1.,smoothstep(.25-aa,.25+aa,abs(fract(stripe)-.5)));
+   #endif
+   gl_FragColor=vec4(albedo*(.8+.38*dot(n,normalize(vec3(-.48,.78,-.4)))),1.);
    #include <colorspace_fragment>
   }`
  }))
