@@ -1,0 +1,102 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync as read} from 'node:fs'
+import {createHash} from 'node:crypto'
+import * as T from 'three'
+import {decodeDetail,unpackNavMesh,navEntry} from '../ui/v3/nav-codec.mjs'
+import {navigation,navBand} from '../ui/v3/navigation.mjs'
+import {loadMapPrefs,saveLayers} from '../ui/map-preferences.ts'
+
+const manifest=JSON.parse(read('maps/navmesh_manifest.json'))
+const scenes=read('maps/v3-manifest.json')
+const revision=createHash('sha256').update(scenes).digest('hex')
+
+test('navigation delivery matches the current scenes and only ships detail meshes',async()=>{
+ const ids=Object.keys(JSON.parse(scenes).maps)
+ assert.deepEqual(Object.keys(manifest.maps),ids)
+ for(const id of ids){
+  const entry=navEntry(manifest,id,revision)
+  const bytes=read('maps/'+entry.file)
+  const {xyz,index}=await unpackNavMesh(bytes,entry)
+  assert.equal(xyz.length,3*entry.vertices)
+  assert.equal(index.length,3*entry.triangles)
+  let min=Infinity,max=-Infinity
+  for(let i=1;i<xyz.length;i+=3){min=Math.min(min,xyz[i]);max=Math.max(max,xyz[i])}
+  assert.equal(min,entry.min_y)
+  assert.equal(max,entry.max_y)
+ }
+})
+
+test('navigation rejects stale, corrupt, redirected and non-detail assets',async()=>{
+ const e=manifest.maps.reserve
+ const check=patch=>navEntry({...manifest,maps:{reserve:{...e,...patch}}},'reserve',revision)
+ assert.throws(()=>navEntry(manifest,'reserve','old'))
+ assert.throws(()=>check({file:'../reserve_v3_navmesh.bin.gz'}))
+ assert.throws(()=>check({detail:false}))
+ const bytes=read('maps/'+e.file)
+ await assert.rejects(unpackNavMesh(bytes,{...e,sha256:'bad'}))
+ bytes[88]^=1
+ await assert.rejects(unpackNavMesh(bytes,e))
+ assert.throws(()=>decodeDetail(new Uint8Array(32),e))
+})
+
+test('navigation opt-in survives reload independently of other layers',()=>{
+ const store={setItem(k,v){this[k]=v},getItem(k){return this[k]}}
+ const prefs=loadMapPrefs(store)
+ assert.ok(!prefs.pois.includes('ai-nav'))
+ saveLayers({...prefs,pois:['ai-nav','hide-mine']},store)
+ assert.deepEqual(loadMapPrefs(store).pois,['hide-mine','ai-nav'])
+ saveLayers({...prefs,pois:['hide-mine']},store)
+ assert.deepEqual(loadMapPrefs(store).pois,['hide-mine'])
+})
+
+test('navigation ignores the lowered wall rim and tests the unmoved survey height',()=>{
+ assert.deepEqual(navBand({y:-4.1,low:-3.42,cut:-.5}),[-4.1-.35,-.5])
+ assert.deepEqual(navBand({y:-15.2658,low:-13.8495,cut:-11.6658,detail:-14.3671}),[-15.2658-.35,-14.3671])
+ assert.deepEqual(navBand({y:3,low:3.68,cut:5.65}),[2.65,5.65])
+})
+
+test('one reflected indexed overlay, lazy worker, cancellation, recovery and disposal',t=>{
+ const workers=[],overlay=new T.Scene()
+ const u={region:{value:new T.Vector4(1,2,3,4)}}
+ const create=()=>{
+  const w={postMessage(data){this.data=data},terminate(){this.closed=true}}
+  workers.push(w)
+  return w
+ }
+ const original=globalThis.document
+ globalThis.document={baseURI:'http://localhost/'}
+ t.after(()=>{if(original)globalThis.document=original;else delete globalThis.document})
+ const nav=navigation('reserve',revision,overlay,u,()=>{},create)
+ const result={data:{xyz:new Float32Array(9),index:new Uint16Array(3)}}
+ nav.sync(false,'',[])
+ assert.equal(workers.length,0)
+ nav.sync(true,'',[])
+ nav.sync(true,'',[])
+ assert.equal(workers.length,1)
+ nav.sync(false,'',[])
+ workers[0].onmessage(result)
+ assert.equal(overlay.children.length,0)
+ nav.sync(true,'',[])
+ workers[1].onmessage({data:{error:true}})
+ assert.equal(nav.status,'error')
+ nav.sync(false,'',[])
+ nav.sync(true,'',[])
+ nav.sync(true,'B1',[{l:{y:-4,cut:-1}}])
+ workers[2].onmessage(result)
+ assert.ok(workers.every(w=>w.closed))
+ assert.equal(overlay.children.length,1)
+ const [mesh]=overlay.children
+ assert.equal(mesh.scale.x,-1)
+ assert.equal(mesh.geometry.index.count,3)
+ assert.equal(mesh.material.forceSinglePass,true)
+ assert.deepEqual(mesh.material.uniforms.band.value.toArray(),[-4.35,-1])
+ nav.sync(false,'',[])
+ assert.equal(mesh.visible,false)
+ nav.sync(true,'',[])
+ assert.equal(mesh.visible,true)
+ assert.equal(mesh.material.uniforms.scope.value,0)
+ assert.equal(workers.length,3)
+ nav.dispose();nav.dispose()
+ assert.equal(overlay.children.length,0)
+})

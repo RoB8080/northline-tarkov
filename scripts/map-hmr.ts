@@ -38,8 +38,9 @@ export function mapHmr(server:ViteDevServer){
  let last=versions(),timer:NodeJS.Timeout|undefined
  function flush(){
   try{
+   const changed=new Set(dirty)
    const next=versions()
-   const keys=[...next.keys()].filter(k=>next.get(k)!==last.get(k))
+   const keys=[...next.keys()].filter(k=>next.get(k)!==last.get(k)||changed.has('navmesh_manifest.json')||changed.has(sceneKey(primaryMap(k))+'_v3_navmesh.bin.gz'))
    last=next
    if(keys.length)server.ws.send({type:'custom',event:'northline:maps-updated',data:{keys}})
   }catch{server.config.logger.warn('Map write incomplete, retaining current scene')}

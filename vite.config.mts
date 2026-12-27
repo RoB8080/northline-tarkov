@@ -1,7 +1,22 @@
 import {mapHmr} from './scripts/map-hmr.ts'
 import {stashDev} from './scripts/stash-dev.ts'
 import {qaServer} from './scripts/qa-server.ts'
-import {defineConfig} from 'vite'
+import {defineConfig,type Connect} from 'vite'
+import {readFile} from 'node:fs/promises'
+import {join} from 'node:path'
+
+// NNV1 signs the gzip bytes too. Don't let the static server add Content-Encoding.
+function rawNavigation(root:string):Connect.NextHandleFunction{
+ return async(req,res,next)=>{
+  const file=req.url?.match(/^\/maps\/([a-z0-9_]+_v3_navmesh\.bin\.gz)$/)?.[1]
+  if(!file||req.method!=='GET')return next()
+  try{
+   const bytes=await readFile(join(root,'maps',file))
+   res.writeHead(200,{'Content-Type':'application/octet-stream','Cache-Control':'no-store'})
+   res.end(bytes)
+  }catch{res.statusCode=404;res.end()}
+ }
+}
 import tailwind from '@tailwindcss/vite'
 import {cpSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {progress} from './scripts/sync.ts'
@@ -12,7 +27,11 @@ export default defineConfig({define:{__PRODUCT_NAME__:JSON.stringify(app.product
  plugins:[tailwind(),{
   name:'local-atlas',
   transformIndexHtml(html){return html.replace(/<title>.*?<\/title>/,()=>'<title>'+app.productName+'</title>')},
+  configurePreviewServer(server){
+   server.middlewares.use(rawNavigation(join(server.config.root,server.config.build.outDir)))
+  },
   configureServer(server){
+   server.middlewares.use(rawNavigation(server.config.root))
    mapHmr(server)
    const docs=new Set<string>(JSON.parse(readFileSync('overrides/document-ids.json','utf8')))
    const portraits=new Set('reshala glukhar killa tagilla shturman sanitar knight zryachiy kaban kollontay partisan'.split(' '))

@@ -29,7 +29,7 @@ import {visibleTrail} from './trail'
 import type {Actor,Goal,Fix,Bundle,Result} from './types'
 
 export type View={door?:Door;cutRadius?:number;exterior?:number;replayCuts?:[number,number][];x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode:string;floor:number;trail:boolean;pois:string[]}
-type Props={locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
+type Props={onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
 const translations:Record<string,string>={Silos:'筒仓区','Blue Containers':'蓝色集装箱',Rafters:'高架走道',Maze:'迷宫','Big Red':'大红仓库',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'骷髅楼','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'要塞',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
 
 function buildingTitle(site:{name:string;en:string},en:boolean){
@@ -100,7 +100,7 @@ export function MapCanvas(props:Props){
   const c=canvas.current!,engine=board(c,bundle.data,bundle.marks,binary,invalidate,props.mini,prior?.renderer)
   const slicer=prior?restoreSlice(prior.slicer,engine.sites):new Slicer(engine.sites)
   state.current=slicer
-  let lastRoom='',focusTimer=0,signature='',oldMode='',lastExterior=frame.current.view.exterior
+  let navStatus='',lastRoom='',focusTimer=0,signature='',oldMode='',lastExterior=frame.current.view.exterior
   let lastDoor:Door|undefined,doorCut:string|undefined
   let pause:typeof frame.current.view|undefined,restored:View['replayCuts']
   clickSite.current=(u,v,label)=>{
@@ -291,6 +291,8 @@ export function MapCanvas(props:Props){
    const labels=singleFloor?anchors.current.filter(a=>!('floor' in a)||a.floor===floor):dynamic&&bid?anchors.current.filter(allowed):anchors.current
    engine.setWinter(ice.current)
    engine.draw({doorY:aimedDoor?.y,exterior:!!pause,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail)},t/1000,loot,p.btr,view.pois)
+   const nav=engine.native?.navStatus??'off'
+   if(nav!==navStatus){navStatus=nav;p.onNavStatus(nav)}
    if(dynamic&&[...slicer.cuts.values()].some(level=>level<0)){
     if(groundFilter?.input!==loot||groundFilter.signature!==sig){
      groundFilter={input:loot,signature:sig,visible:loot.filter(m=>m.floor<1||!engine.groundCut(m.x,m.z))}
@@ -298,7 +300,7 @@ export function MapCanvas(props:Props){
    }else groundFilter=undefined
    layout=paint(ctx,engine,labels,groundFilter?.visible??loot,player,mode,floor,radius,blocks,motion,t,reduced.matches,levels,v.range,p.btr,p.mini,ice.current)
    if(import.meta.env.DEV&&window.northlineProbe){
-    Object.assign(window.northlineProbe,{sceneId:engine.qa.camera.uuid,clip:[engine.qa.camera.near,engine.qa.camera.far],matrix:engine.qa.camera.matrixWorld.toArray(),aim:engine.qa.target.toArray(),cuts:[...slicer.cuts],locked:slicer.locked,resources:{...engine.renderer.info.memory},model:binary.byteLength})
+    Object.assign(window.northlineProbe,{nav:navStatus,sceneId:engine.qa.camera.uuid,clip:[engine.qa.camera.near,engine.qa.camera.far],matrix:engine.qa.camera.matrixWorld.toArray(),aim:engine.qa.target.toArray(),cuts:[...slicer.cuts],locked:slicer.locked,resources:{...engine.renderer.info.memory},model:binary.byteLength})
    }
    const result=layout.redraw(t)
    hits.current=result.hits

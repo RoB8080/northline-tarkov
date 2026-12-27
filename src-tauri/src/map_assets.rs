@@ -52,7 +52,26 @@ mod tests{
  #[test]
  fn flat_paths_only(){
   for path in ["/maps/../private.json","/maps/%2e%2e/a.bin","/maps/a\\b.json","/maps//a.bin","/maps/C:a.bin","/maps/a.js","/maps/x.html.json","/maps/x.bin:ads","/maps/nul.json","/maps/aux.bin","/maps/a.b.exe.gz","/maps/index.html","/other/manifest.json"]{assert_eq!(asset(path),None)}
-  for name in ["manifest.json","ground-zero-21.loot.json","customs.relief.bin","woods.bin.gz"]{assert_eq!(asset(&format!("/maps/{name}")),Some(name))}
+  for name in ["manifest.json","ground-zero-21.loot.json","customs.relief.bin","woods.bin.gz","navmesh_manifest.json","end_of_line_v3_navmesh.bin.gz"]{assert_eq!(asset(&format!("/maps/{name}")),Some(name))}
+ }
+ #[test]
+ fn navigation_overrides_keep_raw_gzip_bytes(){
+  let dir=std::env::temp_dir().join(format!("northline-nav-{}",std::process::id()));
+  fs::create_dir_all(&dir).unwrap();
+  let name="reserve_v3_navmesh.bin.gz";
+  let path=dir.join(name);
+  for version in [1,2]{
+   let bytes=[0x1f,0x8b,8,version];
+   fs::write(&path,bytes).unwrap();
+   let mut res=Response::new(Cow::Borrowed(&b"embedded"[..]));
+   res.headers_mut().insert(header::CONTENT_ENCODING,"gzip".parse().unwrap());
+   apply(&format!("/maps/{name}"),&mut res,std::iter::once(dir.clone()));
+   assert_eq!(res.headers()[header::CACHE_CONTROL],"no-store");
+   assert!(!res.headers().contains_key(header::CONTENT_ENCODING));
+   assert_eq!(res.body().as_ref(),bytes);
+  }
+  fs::remove_file(path).unwrap();
+  fs::remove_dir(dir).unwrap();
  }
  #[test]
  fn reads_fresh_in_order_then_falls_back(){

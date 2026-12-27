@@ -6,6 +6,7 @@ export function sceneKey(key:string):string|null
 export function loadScene(key:string):Promise<ArrayBuffer|null>
 export function prepared(binary:ArrayBuffer):{sites:Site[];plants:unknown[];play:{spawns:Spawn[];mines:[number,number,number][];hazards:{group:string}[]}}|undefined
 export function nativeScene(binary:ArrayBuffer,renderer:T.WebGLRenderer,overlay:T.Scene,invalidate:()=>void):{
+ readonly navStatus:string
  sites:Site[]
  roomTarget:(id:number,ordinal:number,x:number,z:number,range:number)=>number[]|undefined
  visible:(point:{x:number;z:number;y?:number|null;floor?:number;type?:string},cuts?:ReadonlyMap<number,number>)=>boolean

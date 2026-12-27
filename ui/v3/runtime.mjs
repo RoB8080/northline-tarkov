@@ -1,3 +1,4 @@
+import {navigation} from './navigation.mjs'
 import * as T from 'three'
 import {LineSegments2} from 'three/addons/lines/LineSegments2.js'
 import {LineSegmentsGeometry} from 'three/addons/lines/LineSegmentsGeometry.js'
@@ -63,6 +64,8 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  const scene=new T.Scene()
  scene.scale.x=-1
  const fx=shaders(),{u}=fx
+ const nav=navigation(base.map,pack.revision,overlay,u,invalidate)
+ let navLevels=[]
  const world=assemble(base,bin,fx,buildings)
  if(world.faces!==base.stats.after)throw Error('Invalid scene triangle count')
  const {minX,minZ,maxX,maxZ,draw_terrain}=land.bounds
@@ -150,6 +153,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   const key=[active?.b.id,global,...levels.map(a=>a.b.id+'/'+a.i)].join(',')
   if(key===signature)return
   signature=key;dirty=true
+  navLevels=below.length?below:levels
   selected.fill(0)
   for(const a of levels)selected.set([a.l.cut,a.i,a.l.y,1],4*a.b.id)
   table.needsUpdate=true
@@ -194,6 +198,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   }
   trees?.show(plantsOn)
   select(frame)
+  nav.sync(flags.includes('ai-nav'),signature,navLevels)
   const focus=u.house.value
   const moving=world.reveal(focus,dt,camera)
   if(moving)invalidate()
@@ -218,6 +223,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  function dispose(){
   if(released)return
   released=true
+  nav.dispose()
   const geometries=new Set(),materials=new Set()
   function collect(o){
    if(o.isInstancedMesh)o.dispose()
@@ -235,7 +241,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   renderer.renderLists.dispose()
   renderer.info.autoReset=true
  }
- return {sites,roomTarget,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
+ return {get navStatus(){return nav.status},sites,roomTarget,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
   groundCut:(x,z)=>!!u.globalBelow.value||!!u.below.value&&buildings.some(b=>selected[b.id*4+3]&&has(b,x,z)),
   includes:(id,x,z)=>{const b=byId.get(id);return b&&has(b,x,z)}}
 }

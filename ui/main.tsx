@@ -322,6 +322,7 @@ function MapPage({items,side,sample,pve,hud,clock,target,session,pack,entries,ta
   const prefs=loadMapPrefs()
   return {...home,...prefs,...(!underground&&prefs.floor<0?{mode:'D',floor:0}:{})}
  })
+ const [navStatus,setNavStatus]=useState('off')
  const globalCut=(floor:number)=>{
   saveCut(floor)
   update({mode:floor?'A':'D',floor,follow:false,exterior:floor?undefined:performance.now()})
@@ -434,7 +435,7 @@ function MapPage({items,side,sample,pve,hud,clock,target,session,pack,entries,ta
  return <>
  <div className="viewport">
  {routing&&next&&leg&&<div className="miniGoal"><strong>{uiText(next.name)}</strong><b>{Math.round(leg.meters)} m</b></div>}
- <MapCanvas locks={locks} mini={mini} btr={btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={loot.matches} required={loot.required} {...{routing,bundle,binary,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history,hidden}}/>
+ <MapCanvas onNavStatus={setNavStatus} locks={locks} mini={mini} btr={btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={loot.matches} required={loot.required} {...{routing,bundle,binary,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history,hidden}}/>
  <div className="mapRegion"><Region current={key} entries={entries} en={english} open={open}/>
  {hud.state.enabled&&<button className="radarBadge" aria-label={english?'Minimap on':'小地图已开启'} title={english?'Minimap on':'小地图已开启'} onClick={()=>togglePanel('radar')}><RadarIcon/></button>}
  {!goalCount&&<Button id="map-tasks" title={uiText("任务标记")} aria-expanded={panel==='tasks'} onClick={()=>togglePanel('tasks')}><Flag/></Button>}</div>
@@ -511,6 +512,12 @@ function MapPage({items,side,sample,pve,hud,clock,target,session,pack,entries,ta
  <div className="layerGroup v3Controls"><h3>{english?'Display':'视图显示'}</h3><div className="row poi">
  {!!native.plants.length&&<Button id="vegetation" aria-pressed={view.pois.includes('vegetation')} onClick={()=>showPoi('vegetation')}>{english?'Vegetation':'植被'} <kbd>V</kbd></Button>}
  <Button id="wall-reveal" aria-pressed={!view.pois.includes('no-peel')} onClick={()=>showPoi('no-peel')}>{english?'Lower front walls':'前景墙让位'}</Button>
+ <Button id="ai-nav" aria-pressed={view.pois.includes('ai-nav')} onClick={()=>showPoi('ai-nav')}
+  title={english?'Static AI navigation coverage. Unmarked areas are not guaranteed safe.':'静态 AI 导航覆盖，未标注区域不代表安全。'}>
+  {english?'AI NavMesh':'AI 导航'}
+  {navStatus==='loading'&&<small>{english?'Loading':'加载中'}</small>}
+  {navStatus==='error'&&<small role="alert">{english?'Unavailable':'暂不可用'}</small>}
+ </Button>
  </div></div></>}
  {!!bundle.seasonal?.length&&<DocumentFilters points={bundle.seasonal} pois={view.pois} toggle={showPoi}/>}
  <LootFilters control={loot} counts={bundle.lootCounts}/>

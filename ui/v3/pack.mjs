@@ -23,7 +23,7 @@ export async function unpack(buffer,key){
   start+=length
  }
  if(start!==bytes.length)throw Error('Unexpected scene bytes')
- return files
+ return Object.assign(files,{revision})
 }
 const packs=new WeakMap()
 export const prepared=buffer=>packs.get(buffer)
@@ -48,6 +48,6 @@ export async function loadScene(key){
  for(const b of buildings)b.entry=entry(b,base.instances)
  const play=await asset('v3_play.json')
  if(play.map!==key||play.version!==1)throw Error('Invalid play data')
- packs.set(bin,{sites:sectionSites(buildings),land,buildings,byId,plants:await asset('v3_vegetation.json'),play:playLayers(play),base:bindOverhead(base,buildings)})
+ packs.set(bin,{revision:files.revision,sites:sectionSites(buildings),land,buildings,byId,plants:await asset('v3_vegetation.json'),play:playLayers(play),base:bindOverhead(base,buildings)})
  return bin
 }
