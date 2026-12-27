@@ -53,6 +53,12 @@ class Contract(unittest.TestCase):
         self.assertEqual(result['area'],base['area'])
         self.assertEqual(result['area'],15)
         self.assertIn([1.8,.79,1.5],result['vertices'])
+        entry['leaves']=['a','b']
+        m['building_sections']['portals']=[dict(source=k,top_y=4.) for k in entry['leaves']]
+        raised=struct.pack('<9H2B',*([22]*9),16,0)
+        self.assertIn([1.8,.79,1.5],opening_patch(m,raised,openings)['vertices'])
+        crown=struct.pack('<9H2B',*([34]*9),16,0)
+        self.assertIn([1.8,3.4,1.5],opening_patch(m,crown,openings)['vertices'])
         entry['state']='sealed'
         self.assertEqual(opening_patch(m,raw,openings),base)
 

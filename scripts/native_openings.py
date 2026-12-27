@@ -49,6 +49,8 @@ def opening_patch(m, raw, openings, boundary=None):
     # Split existing terrain at its surveyed apron. Adjust the common rim
     # only, leaving the outside patch perimeter and native XZ mask intact.
     thresholds = []
+    panels = {p['source']:p for p in m.get('building_sections',{}).get('portals',[])
+              if p.get('source') and 'top_y' in p}
     layers = {row[0]:row[1] for row in m.get('subsurface',{}).get('layers',[])}
     for entry in m.get('building_sections',{}).get('entrance_boundaries',[]):
         y = entry['floor_y']
@@ -56,10 +58,16 @@ def opening_patch(m, raw, openings, boundary=None):
         if abs(layers[entry['layer']]-y)>.05 or entry.get('state')=='sealed':continue
         area_xz=sh.union_all([sh.Polygon(p[0],p[1:]).buffer(0) for p in entry['polygon']])
         if not area_xz.is_empty and area_xz.intersects(edge):
-            thresholds.append((area_xz,y))
+            # A coarse slope can intrude farther above the floor than the
+            # ordinary snap tolerance. Never lower the crown or back wall.
+            leaves=[panels.get(uid) for uid in entry.get('leaves',[])]
+            relief=.6
+            if len(leaves)==2 and all(leaves):
+                relief=max(relief,min(2.,(min(p['top_y'] for p in leaves)-y)*.5))
+            thresholds.append((area_xz,y,relief))
     def partitions(patch):
         chunks=[patch]
-        for apron,_ in thresholds:
+        for apron,_,_ in thresholds:
             if not apron.intersects(patch):continue
             chunks=[piece for part in chunks for piece in (part.difference(apron),part.intersection(apron))
                     if piece.area>1e-9]
@@ -91,9 +99,10 @@ def opening_patch(m, raw, openings, boundary=None):
                     if thresholds:
                         q=sh.Point(key)
                         if q.distance(edge)<.00001:
-                            grade=min((v for apron,v in thresholds if apron.distance(q)<.00001),
+                            grade=min((v for apron,v,limit in thresholds
+                                       if -.6<y-v<limit and apron.distance(q)<.00001),
                                       key=lambda v:abs(v-y),default=None)
-                            if grade is not None and abs(grade-y)<.6:y=grade-.01
+                            if grade is not None:y=grade-.01
                     lookup[key] = len(vertices)
                     vertices.append([key[0],round(y,5),key[1]])
                 return lookup[key]

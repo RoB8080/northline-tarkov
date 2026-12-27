@@ -286,7 +286,7 @@ test('Reserve DEM preserves the mask, section datums and D2 depth',()=>{
  const r=decodeRelief(Uint8Array.from(gunzipSync(readFileSync('maps/reserve.relief.bin'))).buffer)
  assert.deepEqual([r.outside,r.holes,r.positions.length/3,r.cells.length/3],[38559,1112,46913,92421])
  assert.equal(r.rimIndices.length/3,2*r.m.openings.rims.length)
- assert.equal(r.m.openings.rims.length,1540)
+ assert.equal(r.m.openings.rims.length,1556)
  for(let i=0;i<r.rim.length;i+=6){
   assert.equal(r.rim[i],r.rim[i+3])
   assert.equal(r.rim[i+2],r.rim[i+5])
@@ -444,7 +444,18 @@ for(const [map,nativeCount,margin] of [['reserve',5920,0],['lighthouse',14561,0]
      assert.ok(u>=0&&u<=1&&v>=0&&v<=1)
      const h=u+v<=1?Y(cell)*(1-u-v)+Y(cell+1)*u+Y(cell+m.cols)*v:
       Y(cell+1)*(1-v)+Y(cell+m.cols)*(1-u)+Y(cell+m.cols+1)*(u+v-1)
-     assert.ok(Math.abs(y-h)<.001,'off-plane or cross-cell vertex')
+     if(Math.abs(y-h)>=.001){
+      // Only the surveyed edge inside a measured door frame can meet a
+      // slab instead of the original DEM. No holes may change area.
+      const frames=m.building_sections?.entrance_boundaries??[]
+      assert.ok(frames.some(({axis_xz:[[a,b],[c,d]],floor_y,leaves})=>{
+       const doors=m.building_sections.portals.filter(p=>leaves.includes(p.source))
+       if(doors.length!==2||h<floor_y-.6||h>=Math.min(...doors.map(p=>.5*(p.top_y+floor_y))))return false
+       const len=Math.hypot(c-a,d-b),along=((x-a)*(c-a)+(z-b)*(d-b))/len
+       const across=Math.abs((x-a)*(d-b)-(z-b)*(c-a))/len
+       return along>=-.001&&along<=len+.001&&across<=.551&&Math.abs(y-floor_y+.01)<.001
+      }),'off-plane vertex outside measured entrance')
+     }
      return [x,y,z]
     })
     const [[x,,z],[u,,v],[a,,b]]=tri

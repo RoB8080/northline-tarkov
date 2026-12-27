@@ -90,7 +90,7 @@ test('Section-only B2 buildings and solid caps are associated by building_id',()
 })
 import {gunzipSync} from 'node:zlib'
 import {decodeRelief} from '../ui/relief.ts'
-for(const [k,n,total,count,limit] of [['woods',119,124,192,48],['lighthouse',104,139,390,57],['customs',77,108,463,70],['ground-zero',38,56,611,220],['reserve',40,64,206,82],['interchange',80,83,1215,251],['shoreline',125,157,381,63],['streets-of-tarkov',123,201,1169,107]]){
+for(const [k,n,total,count,limit] of [['woods',119,124,192,48],['lighthouse',104,139,390,57],['customs',77,108,463,70],['ground-zero',37,55,911,220],['reserve',40,64,693,82],['interchange',80,83,1215,251],['shoreline',125,157,381,63],['streets-of-tarkov',123,201,1169,107]]){
  test(k+' section v2 ownership, wall profiles, floor numbering and cover edge bounds',()=>{
   const r=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/'+k+'.relief.bin'))).buffer)
   const {buildings}=r.m.building_sections
@@ -134,16 +134,19 @@ for(const [k,n,total,count,limit] of [['woods',119,124,192,48],['lighthouse',104
   if(k==='reserve'){
    const sites=sitesOf({features},r.m.building_sections,r.m.subsurface)
    const hangar=sites.find(s=>s.key==='auto_e20c25208e93')
-   const lids=covers.filter(c=>c.bid===hangar.id)
+   const lids=covers.filter(c=>c.bid===hangar.id&&c.feature!=='portal_leaf')
+   const doors=covers.filter(c=>c.bid===hangar.id&&c.feature==='portal_leaf')
+   assert.equal(doors.length,24)
+   assert.ok(doors.every(d=>d.level===-1&&d.state==='unknown'))
    assert.deepEqual(['vault','portal_frame','gate'].map(kind=>lids.filter(c=>c.group==='Cover/'+kind).length),[4,1,8])
    assert.ok(hangar.terrainCut.length)
-   assert.deepEqual(hangar.levels.map(l=>l.label),['south-006','B1'])
-   assert.equal(hangar.levels[0].floor_y,-12.2506)
+   assert.deepEqual(hangar.levels.map(l=>l.label),['south-001','south-003','south-004','south-006','B1'])
+   assert.equal(hangar.levels.find(l=>l.sheet==='south-006').floor_y,-12.2506)
    const slicer=new Slicer(sites)
    slicer.lock(hangar)
    assert.equal(slicer.cuts.size,0)
    slicer.step(-1)
-   assert.deepEqual(undergroundCuts(hangar,slicer.cuts.get(hangar.id)).map(l=>l.sheet),['south-006'])
+   assert.deepEqual(undergroundCuts(hangar,slicer.cuts.get(hangar.id)).map(l=>l.sheet),['south-001','south-003','south-004','south-006'])
    for(const l of hangar.levels){
     slicer.choose(l.ordinal)
     assert.ok(lids.every(f=>f.level>slicer.cuts.get(hangar.id)&&f.level<=1))
@@ -167,7 +170,14 @@ for(const [k,n,total,count,limit] of [['woods',119,124,192,48],['lighthouse',104
   for(const b of buildings)for(const i of b.cover_indices)assert.equal(index.get(i).tower,b.building_id)
   for(const f of covers)for(const tri of f.triangles){
    assert.equal(tri.length,3)
-   tri.forEach((p,i)=>assert.ok(Math.hypot(...p.map((x,j)=>x-tri[(i+1)%3][j]))<limit))
+   tri.forEach((p,i)=>{
+    const delta=p.map((x,j)=>x-tri[(i+1)%3][j])
+    if(f.feature==='facade'){
+     assert.ok(p[1]>=f.playable_top_y-.05&&p[1]<=f.topY+.05&&Math.abs(delta[1])<400)
+     delta[1]=0 // measured vertical LOD panels may span the full tower
+    }
+    assert.ok(Math.hypot(...delta)<limit)
+   })
   }
   const profiles=features.flatMap(f=>f.profile??[])
   assert.ok(profiles.length>1000&&profiles.every(a=>a.every(Number.isFinite)&&a[5]>a[4]))
@@ -378,14 +388,14 @@ test('Shoreline garden shelter roofs retain their supports and measured height b
  }
 })
 
-import {propSection,propMesh,bunkerMesh} from '../ui/reserve-detail.ts'
+import {propSection,propMesh,bunkerMesh,entranceMesh} from '../ui/reserve-detail.ts'
 import {fadeBand,towerBases,softenSills} from '../ui/elevation-style.ts'
 function compiledSections(key){
  const {m}=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/'+key.replace('-21','')+'.relief.bin'))).buffer)
  const sites=sitesOf(read(key).data,m.building_sections,m.subsurface)
  return {m,sites,s:new Slicer(sites)}
 }
-test('Reserve dome follows its owner and the measured stair maps network B1 to hangar B2 in both directions',()=>{
+test('Reserve dome parts clip by measured storey and R004 stays within one hangar',()=>{
  const {m,sites,s}=compiledSections('reserve')
  const range=m.props.ranges[m.props.colors.findIndex(a=>a.includes('radome'))]
  const dome=sites.find(a=>a.key==='dome')
@@ -393,21 +403,39 @@ test('Reserve dome follows its owner and the measured stair maps network B1 to h
  assert.equal(propSection(range,[dome,{...dome,id:999}]),undefined)
  s.lock(dome)
  assert.ok(s.cuts.get(dome.id)<4.5)
- const group=sites.find(a=>a.key==='subsurface:south')
- const hangar=sites.find(a=>a.levels.some(l=>l.sheet==='south-006'))
- s.lock(group);s.choose(-1)
- assert.equal(s.cuts.get(hangar.id),-2)
+ const obj=m.props.instances.find(a=>a.id===range[0])
+ assert.deepEqual(obj.parts.map(p=>[p.part,...propSection(range,sites,p)]),
+  [['shell',dome.id,5.5],['base',dome.id,4.5],['platform',dome.id,4.5]])
+ const entrance=entranceMesh(m.subsurface,m.building_sections)
+ assert.equal(entrance.geometry.userData.leaves.size,4)
+ for(const frame of m.building_sections.entrance_boundaries)for(const id of frame.leaves){
+  assert.equal(entrance.geometry.userData.leaves.get(frame.layer+'/'+id).state,'unknown')
+ }
+ const ends=m.subsurface.flights.find(([id])=>id==='R004')[1]
+ assert.deepEqual(ends,['south-004','south-006'])
+ const hangar=sites.find(a=>a.levels.some(l=>l.sheet===ends[1]))
+ s.lock(hangar);s.choose(hangar.levels.find(l=>l.sheet===ends[1]).ordinal)
+ const opened=undergroundCuts(hangar,s.cuts.get(hangar.id))
+ assert.ok(ends.every(id=>opened.some(l=>l.sheet===id)))
+ assert.equal(s.cuts.size,1)
+ const network=sites.find(a=>a.key==='subsurface:south')
+ s.lock(network);s.choose(-1)
+ const lower=hangar.levels.find(l=>l.sheet===ends[0])
+ assert.equal(s.cuts.get(hangar.id),lower.ordinal)
  s.surface();assert.equal(s.cuts.size,0)
- s.lock(hangar);s.choose(-2);assert.equal(s.cuts.get(group.id),-1)
- s.choose(-1);assert.equal(s.cuts.has(group.id),false)
+ s.lock(hangar);s.choose(lower.ordinal);assert.equal(s.cuts.get(network.id),-1)
+ s.choose(-1);assert.ok(!s.cuts.has(network.id))
 })
 test('Ground Zero shared upper slab connects split entry and leaves the lobby behind upstairs',()=>{
  const {sites,s}=compiledSections('ground-zero-21')
  const root=sites.find(a=>a.key==='terra')
  s.lock(root)
- assert.deepEqual([...s.cuts.keys()].sort((a,b)=>a-b),[6,32,36])
+ const byKey=()=>[...s.cuts].map(([id,n])=>[sites.find(a=>a.id===id).key,n]).sort()
+ assert.deepEqual(byKey(),[['island_3b383806c337',1],['island_a9aa68ab3490',1],['terra',1]])
  s.choose(2)
- assert.deepEqual([...s.cuts],[[6,2],[36,2]])
+ assert.deepEqual(byKey(),[['island_3b383806c337',2],['terra',2]])
+ assert.ok(!sites.some(b=>b.key==='element'))
+ assert.equal(s.pick({x:70.90,z:-94.92},'element'),undefined)
  assert.ok(towerBases(sites).size>0)
  assert.ok(fadeBand(70,45,42)[1]<fadeBand(300,45,42)[1])
  assert.ok(fadeBand(70,45,42,true)[0]>10000)
@@ -443,4 +471,25 @@ test('subsurface door leaves have separate picking spans, measured sills do not 
  const tint=new Float32Array(18).fill(1)
  softenSills([{kind:'low_wall',profile:[[0,0,1,0,0,1]]}],[[0,6]],new Float32Array([0,0,0,-1,0,0,0,1,0,0,0,0,-1,0,0,0,3,0]),tint)
  assert.ok(tint[0]<.6&&tint[9]===1)
+})
+
+import {model} from '../ui/model.ts'
+import {reliefFor} from '../ui/relief.ts'
+test('city variants bind stable building keys even if section records are reordered',()=>{
+ for(const key of ['ground-zero','ground-zero-21']){
+  const {data}=read(key)
+  data.relief=Uint8Array.from(gunzipSync(fs.readFileSync('maps/ground-zero.relief.bin'))).buffer
+  const meta=reliefFor(data.relief).m.building_sections
+  meta.buildings.reverse()
+  const geo=model(data)
+  const owner=geo.sectionAt(-10.33,64.35,2)
+  const hosts=data.features.filter(f=>f.group.startsWith('Buildings/'))
+  assert.equal(hosts[owner.id-1].tower,'island_3b383806c337')
+  assert.equal(geo.sectionAt(70.9,-94.92,1),undefined)
+  assert.equal(meta.background.find(b=>b.building_id==='element').selectable,false)
+  const covers=data.features.filter(f=>f.kind==='cover')
+  assert.equal(covers.filter(f=>f.feature==='facade').length,44)
+  assert.ok(covers.some(f=>f.triangles.length===1812))
+  assert.ok(covers.every(f=>!f.bid||hosts[f.bid-1].tower===f.tower))
+ }
 })

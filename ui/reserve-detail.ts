@@ -3,7 +3,7 @@ import {cutGLSL} from './cutaway.ts'
 import * as T from 'three'
 import {rockGeometry,type Rocks} from './rocks_lowpoly.ts'
 import {contains} from './model.ts'
-import type {Site} from './sections.ts'
+import type {Site,Sections} from './sections.ts'
 import type {XZ} from './support.ts'
 
 type Point=[number,number,number]
@@ -110,6 +110,25 @@ export function propMesh(spec:Props,bytes:DataView,shared:Record<string,T.IUnifo
  }
  const mesh=new T.Mesh(batch,mat)
  mesh.name='props_lowpoly'
+ return mesh
+}
+
+// Underground portals at a measured exterior opening must also be visible
+// from above. Use the exact surveyed frame footprint, never the entire B1 slab.
+export function entranceMesh(data:Underground,sections?:Sections){
+ const entrances=sections?.entrance_boundaries?.filter(e=>e.clearance==='frame_only'&&e.leaves?.length)
+ if(!entrances?.length)return
+ const surfaces:Underground['layers']=[]
+ const leaves:NonNullable<Underground['leaves']>=[]
+ for(const frame of entrances){
+  const pair=data.leaves?.filter(([layer,,id])=>layer===frame.layer&&frame.leaves!.includes(id))
+  if(!pair||pair.length!==frame.leaves!.length)continue
+  surfaces.push([frame.layer,frame.floor_y,frame.polygon,[],[]])
+  leaves.push(...pair)
+ }
+ if(!leaves.length)return
+ const mesh=bunkerMesh({layers:surfaces,leaves,slopes:[],flights:[],markers:[],doors:[]})
+ mesh.name='entrance'
  return mesh
 }
 

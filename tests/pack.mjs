@@ -56,13 +56,13 @@ test('Reserve perimeter, prop and bunker geometry guards',()=>{
  const r=decodeRelief(Uint8Array.from(gunzipSync(readFileSync('maps/reserve.relief.bin'))).buffer)
  const {m,propData}=r
  const spec=m.props
- assert.equal(spec.ranges.length,99)
+ assert.equal(spec.ranges.length,120)
  assert.equal(new Set(spec.colors.map(a=>a[1])).size,5)
  assert.equal(spec.ranges[spec.colors.findIndex(a=>a[0]==='helicopter')][2],395)
  assert.ok(spec.ranges.every(([id])=>!m.structures.some(s=>s[4]===id)))
  const props=propMesh(spec,propData,{})
  const p=props.geometry.attributes.position,idx=props.geometry.index.array
- assert.equal(idx.length,11201*3)
+ assert.equal(idx.length,11453*3)
  assert.ok(props.material.flatShading)
  let first=0
  for(const [id,,count,,scale] of spec.ranges){
@@ -119,7 +119,7 @@ test('Standalone Reserve layers and underground references',()=>{
  assert.equal(data.author,'Northline')
  assert.equal(data.labels.filter(a=>a.zh&&a.text).length,26)
  assert.equal(new Set(data.features.filter(f=>f.group.startsWith('Surface/')).map(f=>f.group)).size,8)
- assert.equal(m.structures.length,309)
+ assert.equal(m.structures.length,263)
  assert.equal(m.subsurface.layers.length,85)
  assert.equal(m.subsurface.flights.length,139)
  assert.equal(m.subsurface.slopes.length,61)
@@ -136,7 +136,7 @@ test('Standalone Reserve layers and underground references',()=>{
 })
 for(const [key,tiers,props,labels,red] of [
  ['customs',[821,224,1431],533,23,5],['woods',[191,181,433],176,23,64],
- ['lighthouse',[231,390,500],460,22,290],['reserve',[76,27,877],99,26,4],['shoreline',[430,396,843],125,17,27],['streets-of-tarkov',[705,908,465],469,18,137],
+ ['lighthouse',[231,390,500],460,22,290],['reserve',[76,27,877],120,26,4],['shoreline',[430,396,843],125,17,27],['streets-of-tarkov',[705,908,465],469,18,137],
  ['interchange',[893,225,547],567,9,25],['ground-zero',[381,223,161],208,14,14]
 ])test(key+' standalone tiers, boundary, bilingual sites and isolated QEM props',()=>{
  const {data}=JSON.parse(readFileSync('maps/'+key+'.json'))

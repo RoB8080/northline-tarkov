@@ -9,7 +9,7 @@ type Section={selectable?:boolean;accessible?:boolean;exterior_only?:boolean;cut
 export type Cap={building_id:string;bottom_y:number;top_y:number;is_cap:boolean;id?:string;surface_id?:string;footprint?:unknown;polygon?:unknown}
 export type Door={polygon:Vec[][][];bottom_y:number;top_y:number;state:string;source:string;building_id:string|null;ordinal:number|null;layer?:string}
 export type Sealed={polygon:Vec[][][];floor_y:number;building_id:string}
-export type Sections={entrance_boundaries?:{layer:string;floor_y:number;polygon:Vec[][][];clearance:string;state:string}[];links?:{a:Portal['from'];b:Portal['to']}[];portals?:(Portal|Door)[];sealed_regions?:Sealed[];schema_version?:number;background?:Section[];buildings:Section[];surfaces?:Cap[];shells_and_caps?:Cap[];underground_facilities?:Section[]}
+export type Sections={entrance_boundaries?:{leaves?:string[];layer:string;floor_y:number;polygon:[number,number][][][];clearance:string;state:string}[];links?:{a:Portal['from'];b:Portal['to']}[];portals?:(Portal|Door)[];sealed_regions?:Sealed[];schema_version?:number;background?:Section[];buildings:Section[];surfaces?:Cap[];shells_and_caps?:Cap[];underground_facilities?:Section[]}
 export type Site={playable_top_y?:number;sealed?:Sealed[];covers?:Vec[][][];cut?:{terrain:boolean;rocks:boolean;below:number;footprint:Vec[][][]};terrainCut?:Vec[][][];id:number;key:string;name:string;en:string;rings:Vec[][];bounds:Vec;levels:Level[]}
 type XZ={x:number;z:number}
 // Eye-to-target distance in metres, independent of the CSS viewport size.

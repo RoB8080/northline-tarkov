@@ -4,7 +4,7 @@ import {pixelRatio} from './performance.ts'
 import {cutRegion,clipGroundStoreys} from './sections.ts'
 import {cutaway,cutGLSL} from './cutaway.ts'
 import {fadeBand,towerBases,softenSills} from './elevation-style.ts'
-import {bunkerMesh} from './reserve-detail.ts'
+import {bunkerMesh,entranceMesh} from './reserve-detail.ts'
 import {terrainMesh,reliefFor,drapeShells} from './relief.ts'
 import {capBasementWalls,terrainPasses,storeyBatches,clusterIndex} from './terrain-passes.ts'
 import {LineSegments2} from 'three/addons/lines/LineSegments2.js'
@@ -64,6 +64,8 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     context.add(ghost)
   }
   const bunker=relief?.m.subsurface&&bunkerMesh(relief.m.subsurface)
+  const entrance=relief?.m.subsurface&&entranceMesh(relief.m.subsurface,relief.m.building_sections)
+  if(entrance)scene.add(entrance)
   const threshold=landscape?.getObjectByName('threshold')
   const lowerStreet=landscape?.getObjectByName('street-B1')
   if(lowerStreet)scene.add(lowerStreet)
@@ -382,7 +384,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     clippedAt(p:T.Vector3,rock:boolean,depth=0){
       return uniforms.cut.value.z>0&&uniforms.cut.value.y<0&&openings.removed(-p.x,p.z,p.y,camera.position,rock,depth)
     },
-    target:new T.Vector3(),camera,geo,data,landscape,bunker,lowerStreet,footprints,groups,frame:null as Frame|null,
+    target:new T.Vector3(),camera,geo,data,landscape,bunker,entrance,lowerStreet,footprints,groups,frame:null as Frame|null,
     capture:()=>renderer.render(scene,camera),onFrame:()=>{},restore:()=>{}
   }
   let pivotY:number|undefined,lastTime=0
@@ -411,6 +413,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     const {player:pose,view:v,mode,floor,bid,radius}=s
     const underground=mode==='D'?[...s.cuts?.values()??[]].some(v=>v<0):floor<0
     if(bunker)bunker.visible=underground
+    if(entrance)entrance.visible=!underground
     if(threshold)threshold.visible=!underground
     if(lowerStreet)lowerStreet.visible=underground
     const overview=mode==='A'&&floor<1

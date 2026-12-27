@@ -115,7 +115,13 @@ export function model(data:World) {
   }
   const terrain=reliefFor(data.relief)
   const specs=terrain?.m.building_sections?.buildings
-  const sections=specs?.flatMap((b,i)=>b.levels.map(l=>({id:i+1,l,areas:((l.focus_footprint??l.footprint) as Vec[][][]).map(poly=>({poly,bounds:box(poly[0])}))})))
+  // Section records can move to background or change order on a map refresh.
+  // Only the current extent table assigns render IDs.
+  const sections=specs?.flatMap(b=>{
+    const owner=hosts.get(b.building_id)
+    if(!owner||b.selectable===false||b.accessible===false||b.exterior_only)return []
+    return b.levels.map(l=>({id:owner.id,l,areas:((l.focus_footprint??l.footprint) as Vec[][][]).map(poly=>({poly,bounds:box(poly[0])}))}))
+  })
   function sectionAt(x:number,z:number,floor?:number,near?:number){
     const pt=[x,z]
     let result:{id:number;floor:number;y:number}|undefined,best=Infinity
@@ -138,7 +144,7 @@ export function model(data:World) {
       if(sections){
        const local=sectionAt(x,z,floor,sourceY)
        const street=terrain.m.street?terrain.support(x,z,sourceY,floor):undefined
-       if(street!=null&&(floor===1||floor<0)&&(!local||Math.abs(local.y-street)<.55||specs?.[local.id-1].building_id==='gz_underground'))return street
+       if(street!=null&&(floor===1||floor<0)&&(!local||Math.abs(local.y-street)<.55||local.id===hosts.get('gz_underground')?.id))return street
        if(local)return local.y
        if(terrain.m.draw_terrain===false)return street??sourceY??(floor<0?14:22.8)
       }

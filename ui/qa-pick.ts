@@ -8,7 +8,7 @@ const point=(p:T.Vector3)=>({x:p.x,y:p.y,z:p.z})
 type Span={index:number;start:number;count:number}
 const spans=new WeakMap<object,Span[]>()
 export function pick(engine:Board,u:number,v:number){
- const {camera,data,geo,landscape,bunker,lowerStreet,frame,footprints}=engine.qa!
+ const {camera,data,geo,landscape,bunker,entrance,lowerStreet,frame,footprints}=engine.qa!
  if(!frame)return
  const {floor,mode,override,bid,radius,player,view}=frame
  const raycaster=new T.Raycaster()
@@ -48,6 +48,9 @@ export function pick(engine:Board,u:number,v:number){
  }
  if(lowerStreet?.visible)for(const h of raycaster.intersectObject(lowerStreet)){
   p.copy(h.point);accept(-1,0,-4,originalFace(h))
+ }
+ if(entrance?.visible)for(const h of raycaster.intersectObject(entrance)){
+  p.copy(h.point);accept(1,0,-8,originalFace(h))
  }
  if(bunker?.visible)for(const h of raycaster.intersectObject(bunker)){
   p.copy(h.point);accept(-1,0,-7,originalFace(h))
@@ -106,7 +109,7 @@ export function pick(engine:Board,u:number,v:number){
  }
  const featureIndex=list?.find(r=>lookup>=r.start&&lookup<r.start+r.count)?.index
  const item=featureIndex==null?undefined:data.features[featureIndex]
- const parts=(index===-7?bunker:index===-6?landscape?.getObjectByName('props_lowpoly'):index===-5?landscape?.getObjectByName("rocks_lowpoly"):landscape?.children[0]) as T.Mesh|undefined
+ const parts=(index===-8?entrance:index===-7?bunker:index===-6?landscape?.getObjectByName('props_lowpoly'):index===-5?landscape?.getObjectByName("rocks_lowpoly"):landscape?.children[0]) as T.Mesh|undefined
  const part=index===-3||index<=-5?(parts?.geometry.userData.parts as [number,string,string][]).filter(r=>r[0]<=triangle).at(-1):undefined
  const kind=item?.kind??part?.[1]??(index===-4?'support':index===-2?'terrain':'floor-plane')
  const floorRef=item?.altitude!=null?item:data.features.find(f=>f.level===(item?.level||floor)&&
@@ -117,7 +120,7 @@ export function pick(engine:Board,u:number,v:number){
   world:{x:-hit.x,y:hit.y+(datum??0),z:hit.z},
   heightReference:datum!=null||landscape?'world':'relative',
   ...(item?.feature==='portal_leaf'?{state:item.state??'unknown',source:item.source}:
-      part?.[1]==='portal_leaf'?bunker?.geometry.userData.leaves?.get(part[2]):{}),
+      part?.[1]==='portal_leaf'?parts?.geometry.userData.leaves?.get(part[2]):{}),
   layer:item?.group??kind,kind:item?.feature??kind,featureId:item?.source??item?.stairId??item?.tower??part?.[2]??featureIndex??kind,featureIndex,
   building:item?.tower??item?.bid??(attachment||undefined),hitFloor:index===-7?-1:item?.level||attachedLevel||floor,paintTriangle:paintIndex==null?undefined:paintIndex/3,triangle,
   camera:{position:point(camera.position),target:point(target),zoom:camera.zoom,fov:camera.fov,near:camera.near,far:camera.far,
