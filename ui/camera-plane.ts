@@ -1,4 +1,11 @@
 type V={x:number;y:number;z:number}
+// The optical axis in map coordinates. Only the renderer mirrors X.
+export function cameraAim(v:{x:number;z:number;pitch:number;yaw:number;range:number},y:number,fov:number){
+ const tilt=v.pitch*Math.PI/180,range=v.range/(2*Math.tan(fov*Math.PI/360))
+ const offset=range*Math.cos(tilt)
+ const eye={x:v.x-Math.sin(v.yaw)*offset,y:y+range*Math.sin(tilt),z:v.z-Math.cos(v.yaw)*offset}
+ return {x:v.x,y,z:v.z,range,eye}
+}
 // Direction need not be normalized. A plane behind the eye is not a valid pivot.
 export function planeTarget(eye:V,ray:V,y:number){
  if(Math.abs(ray.y)<1e-9)return

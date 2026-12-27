@@ -1,5 +1,5 @@
 import {uniqueEdges} from './btr'
-import {planeTarget,settleY} from './camera-plane.ts'
+import {cameraAim,planeTarget,settleY} from './camera-plane.ts'
 import {pixelRatio} from './performance.ts'
 import {cutRegion,clipGroundStoreys} from './sections.ts'
 import {bunkerMesh} from './reserve-detail.ts'
@@ -369,6 +369,11 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   let pivotY:number|undefined,lastTime=0
   let held:{x:number;z:number;pivotY?:number;aim:number;floor:number;bid:number;mode:string}|undefined
   function retain(snapshot:typeof held){held=snapshot;pivotY=snapshot?.pivotY}
+  function freeAim(v:Frame['view'],t:number){
+    const fixed=held&&held.x===v.x&&held.z===v.z?held.pivotY:undefined
+    const wanted=fixed??relief?.navigation(v.x,v.z)??(relief&&!relief.city&&pivotY!=null?pivotY:surfaceY(1,v.x,v.z))
+    return {...cameraAim(v,settleY(pivotY,wanted,t-lastTime),camera.fov),wanted}
+  }
   const direction=new T.Vector3()
   function draw(s:Frame,t:number,loot:Match[],btr?:Layer){
     patrol.visible=!!btr?.roads.length&&!(s.mode==='A'&&s.floor<1)
@@ -392,22 +397,19 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     if(landscape)landscape.visible=!overview
     group.visible=!!pose
     const p=pose||{x:10000,z:10000,yaw:0,h:0}
-    const aspect=size.x/size.y,H=v.range/2, tilt=v.pitch*Math.PI/180
-    const range=H/Math.tan(camera.fov*Math.PI/360),offset=range*Math.cos(tilt)
+    const aspect=size.x/size.y
     const chosen=mode==='D'?sites.find(b=>b.id===bid)?.levels.find(l=>l.ordinal===floor&&l.sheet):undefined
     // Store the free camera in a stable ground frame, independent of the cut.
     // Reproject the optical centre, never translate the eye by the floor delta.
     const track=s.following&&pose
-    const groundY=relief?.navigation(v.x,v.z)??(relief&&!relief.city&&pivotY!=null?pivotY:surfaceY(1,v.x,v.z))
     if(held&&(track||held.x!==v.x||held.z!==v.z||held.bid!==bid||held.mode!==mode||held.floor!==floor))held=undefined
-    const wanted=track?track.h:held?.pivotY??groundY
-    const targetY=track?wanted:settleY(pivotY,wanted,t-lastTime)
+    const {range,eye,y:targetY,wanted}=track?{...cameraAim(v,track.h,camera.fov),wanted:track.h}:freeAim(v,t)
     lastTime=t
     pivotY=targetY
     if(targetY!==wanted)invalidate()
     camera.near=Math.max(2,range*.1)
     camera.far=range+3200
-    camera.position.set(-v.x+Math.sin(v.yaw)*offset,targetY+range*Math.sin(tilt),v.z-Math.cos(v.yaw)*offset)
+    camera.position.set(-eye.x,eye.y,eye.z)
     const aimY=held?.aim??(chosen?localLevel(chosen,v).floor_y:floor===1?targetY:surfaceY(floor,v.x,v.z))
     direction.set(-v.x,targetY,v.z).sub(camera.position)
     const hit=planeTarget(camera.position,direction,aimY)
@@ -544,5 +546,5 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     })
     cutY.dispose();ceilings.dispose();maskTexture.dispose();renderer.renderLists.dispose();if(!keep)renderer.dispose()
   }
-  return {renderer,retain,pivot:()=>pivotY,sites,qa,project,surfaceY,groundCut,measured:!!relief,size,draw,dispose,stats:()=>renderer.info.render}
+  return {renderer,retain,freeAim,pivot:()=>pivotY,sites,qa,project,surfaceY,groundCut,measured:!!relief,size,draw,dispose,stats:()=>renderer.info.render}
 }

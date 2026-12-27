@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {Slicer,sitesOf,matchLevel,undergroundCuts,cutRegion,hasUnderground,clipGroundStoreys} from '../ui/sections.ts'
 import {obstacles} from '../ui/support.ts'
+import {cameraAim} from '../ui/camera-plane.ts'
 const read=k=>JSON.parse(fs.readFileSync('maps/'+k+'.json'))
 const footprint=[[0,0],[10,0],[10,10],[0,10],[0,0]]
 const levels=[-2,-1,1,2].map((ordinal,i)=>({ordinal,label:String(ordinal),floor_y:(i-2)*3,ceiling_y:(i-1)*3,footprint}))
@@ -233,6 +234,49 @@ test('tactical eye distances enter with dwell and release with zoom hysteresis',
  s.free(point(5,240),210);assert.equal(s.active,undefined)
  for(const t of [250,500])s.free(point(5,225),t)
  assert.equal(s.cuts.size,0)
+})
+
+test('Reserve oblique rooftop sightline opens Black Pawn with the ground target outside all sites',()=>{
+ const data=read('reserve').data
+ const {m}=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/reserve.relief.bin'))).buffer)
+ const s=new Slicer(sitesOf(data,m.building_sections,m.subsurface))
+ const aim=cameraAim({x:-164,z:21,pitch:39,yaw:Math.PI,range:68},-7.078,42)
+ assert.equal(s.near(aim,4).length,0)
+ s.free(aim,0);s.free(aim,179);assert.equal(s.active,undefined)
+ s.free(aim,180);assert.equal(s.active.key,'bp')
+ assert.equal(s.cuts.get(s.active.id),1)
+ s.choose(4);s.free(aim,500);assert.equal(s.cuts.get(s.active.id),4)
+})
+
+test('nearest visible volume beats a building at the pivot, respecting dwell, zoom and basement controls',()=>{
+ const tower={building_id:'tower',levels:[{...levels[2],ceiling_y:20}]}
+ const low={building_id:'low',levels:[{...levels[2],footprint:footprint.map(([x,z])=>[x+20,z])}]}
+ const s=new Slicer(sitesOf({features:[]},{buildings:[low,tower]}))
+ const aim=range=>cameraAim({x:25,z:5,yaw:Math.PI/2,pitch:40,range:2*range*Math.tan(Math.PI/4)},0,90)
+ const miss={...aim(100),eye:{x:25,y:100,z:5}}
+ s.free(aim(210),0);assert.equal(s.pending,0)
+ s.free(aim(100),1);s.free(miss,175);s.free(aim(100),190)
+ s.free(aim(100),369);assert.equal(s.active,undefined)
+ s.free(aim(100),370);assert.equal(s.active.key,'tower')
+ s.free(aim(239),400);assert.equal(s.active.key,'tower')
+ s.free(aim(240),401);assert.equal(s.active,undefined)
+ for(const t of [500,680])s.free(aim(100),t,true)
+ assert.equal(s.active,undefined)
+ s.lock(s.sites[0]);s.free(aim(100),700);s.free(aim(100),900)
+ assert.equal(s.active.key,'low')
+})
+
+test('facades and roof meshes are pickable without filling empty corners or looking behind the pivot',()=>{
+ const aim={x:25,y:0,z:5,range:50,eye:{x:-15,y:40,z:5}}
+ const pick=(ceiling_y,outline=footprint,features=[])=>{
+  const s=new Slicer(sitesOf({features},{buildings:[{building_id:'tower',levels:[{...levels[2],ceiling_y,footprint:outline}]}]}))
+  s.free(aim,0);s.free(aim,180);return s.active?.key
+ }
+ assert.equal(pick(30),'tower') // enters through the side
+ assert.equal(pick(10),undefined) // passes above a short building
+ assert.equal(pick(18,[[0,0],[10,0],[0,10]]),undefined) // only clips the bounding box
+ assert.equal(pick(10,footprint,[{kind:'cover',group:'Cover/roof',tower:'tower',triangles:[[[0,20,0],[10,20,0],[5,20,10]]]}]),'tower')
+ assert.equal(pick(30,footprint.map(([x,z])=>[x+35,z])),undefined)
 })
 
 test('Reserve focus resolves both King and the independent network under Helicopter',()=>{

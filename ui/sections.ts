@@ -1,5 +1,6 @@
 import type {World,Vec} from './types.ts'
 import {box,contains} from './model.ts'
+import {focusRay} from './focus-ray.ts'
 
 import {connect,type Portal} from './links.ts'
 type Patch={polygon:Vec[][][];y:number}
@@ -7,7 +8,7 @@ export type Level={connector?:boolean;links?:Map<number,number>;subsurface?:bool
 type Section={cut_rocks_on_select?:boolean;cut_below_ordinal?:number;cut_terrain_on_select?:boolean;subsurface_ids?:string[];kind?:string;cover_indices?:number[];footprint?:Vec[][][];building_id:string;levels:Level[];name?:string;name_en?:string}
 export type Cap={building_id:string;bottom_y:number;top_y:number;is_cap:boolean;id?:string;surface_id?:string;footprint?:unknown;polygon?:unknown}
 export type Sections={portals?:Portal[];schema_version?:number;background?:Section[];buildings:Section[];surfaces?:Cap[];shells_and_caps?:Cap[];underground_facilities?:Section[]}
-export type Site={cut?:{terrain:boolean;rocks:boolean;below:number;footprint:Vec[][][]};terrainCut?:Vec[][][];id:number;key:string;name:string;en:string;rings:Vec[][];bounds:Vec;levels:Level[]}
+export type Site={covers?:Vec[][][];cut?:{terrain:boolean;rocks:boolean;below:number;footprint:Vec[][][]};terrainCut?:Vec[][][];id:number;key:string;name:string;en:string;rings:Vec[][];bounds:Vec;levels:Level[]}
 type XZ={x:number;z:number}
 // Eye-to-target distance in metres, independent of the CSS viewport size.
 export const focusDistance={enter:210,exit:240}
@@ -89,6 +90,12 @@ export function sitesOf(data:World,meta:Sections|undefined=data.sections,undergr
    levels:[{ordinal:-1,label:'B1',subsurface:true,sheet:key,footprint,floor_y,ceiling_y:floor_y+3,
     floor_patches:patches,ceiling_patches:patches.map(({polygon,y})=>({polygon,y:y+3}))}]})
  }
+ const owners=new Map(sites.map(s=>[s.key,s]))
+ for(const f of data.features){
+  if(f.kind!=='cover'||!f.tower||!f.triangles?.length)continue
+  const owner=owners.get(f.tower)
+  if(owner)(owner.covers??=[]).push(f.triangles)
+ }
  connect(sites,data.features,ringsOf,meta?.portals)
  return sites
 }
@@ -166,7 +173,8 @@ export class Slicer{
  preferred=0
  pending=0
  since=0
- constructor(sites:Site[]){this.sites=sites}
+ private readonly cast:ReturnType<typeof focusRay>
+ constructor(sites:Site[]){this.sites=sites;this.cast=focusRay(sites)}
  near(p:XZ,r:number){
   return this.sites.flatMap(b=>{
    const [l,t,h,u]=b.bounds
@@ -196,18 +204,22 @@ export class Slicer{
   this.pending=0;this.locked=true;this.active=site
   this.sync(site,this.cuts.get(site.id)??initial(site))
  }
- free(p:XZ&{range:number},now:number,onlyBelow=false){
+ free(p:XZ&{range:number;y?:number;eye?:XZ&{y:number}},now:number,onlyBelow=false){
   if(this.player)this.reset()
   if(this.locked)return
+  const entering=p.range<focusDistance.enter
+  const holding=this.active&&p.range<focusDistance.exit
+  const hit=!onlyBelow&&p.eye&&p.y!=null&&(entering||holding)
+   ?this.cast(p.eye,{x:p.x,y:p.y,z:p.z},entering?undefined:this.active):undefined
   // Prefer an annex inside a larger upper-level footprint after the usual dwell.
   const area=({bounds:[x,z,u,v]}:Site)=>(u-x)*(v-z)
-  const nearby=p.range<focusDistance.enter?this.near(p,4).filter(({b})=>!onlyBelow||undergroundOnly(b)):[]
+  const nearby=entering&&!hit?this.near(p,4).filter(({b})=>!onlyBelow||undergroundOnly(b)):[]
   const rank=(s:Site)=>Number(s.levels.every(l=>l.subsurface))
   const compare=(a:Site,b:Site)=>rank(a)-rank(b)||area(a)-area(b)
-  const b=nearby.filter(a=>a.d===0).sort((a,b)=>compare(a.b,b.b))[0]?.b??nearby[0]?.b
-  if(this.active&&p.range<focusDistance.exit&&distance(this.active,p)<=8){
+  const b=hit??nearby.filter(a=>a.d===0).sort((a,b)=>compare(a.b,b.b))[0]?.b??nearby[0]?.b
+  if(this.active&&holding&&(hit===this.active||distance(this.active,p)<=8)){
    const holdBelow=(this.cuts.get(this.active.id)??0)<0
-   if(!b||holdBelow||distance(b,p)>0||distance(this.active,p)===0&&compare(b,this.active)>=0){this.pending=0;return}
+   if(!b||b===this.active||holdBelow||!hit&&(distance(b,p)>0||distance(this.active,p)===0&&compare(b,this.active)>=0)){this.pending=0;return}
   }else{this.active=undefined;this.cuts.clear()}
   if(!b){this.pending=0;return}
   if(this.pending!==b.id){this.pending=b.id;this.since=now}

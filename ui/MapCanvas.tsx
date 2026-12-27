@@ -226,7 +226,7 @@ export function MapCanvas(props:Props){
      slicer.cuts=new Map(view.replayCuts)
     }
     if(track&&player)slicer.follow(player,radius)
-    else if(!pause)slicer.free({...v,range:v.range/(2*Math.tan(engine.qa.camera.fov*Math.PI/360))},t,groundView)
+    else if(!pause)slicer.free(engine.freeAim(v,t/1000),t,groundView)
     if(slicer.pending)focusTimer=window.setTimeout(invalidate,Math.max(1,181-t+slicer.since))
    }
    if(groundView&&slicer.cuts.size)dynamic=true
