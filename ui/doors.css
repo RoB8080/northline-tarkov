@@ -13,7 +13,7 @@
 .keyRows button{height:31px;justify-content:center;border:1px solid #ffffff1f;background:#ffffff05;color:#b9bab6;min-width:31px}
 .keyRows button:first-child{flex:1;min-width:0;padding:0 7px;gap:7px}
 .keyRows span{flex:1;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.keyRows i{display:grid;place-items:center;flex:none;width:14px;height:14px;border:1px solid #ffffff40;border-radius:3px}
+.keyRows i{transform:none;background:transparent;display:grid;place-items:center;flex:none;width:14px;height:14px;border:1px solid #ffffff40;border-radius:3px}
 .keyRows b{font:11px var(--mono)}
 .keyRows [aria-pressed=true],.keyPanel button:hover{color:#ebcb8c;background:#d4af6a18;border-color:#d4af6a77}
 .keyRows [aria-pressed=true] i{background:#d4af6a;color:#16181a}
