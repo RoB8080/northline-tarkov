@@ -51,3 +51,22 @@ export function exteriorRing({clip,borders}){
  }
  return half(points).concat(half(points.reverse()))
 }
+
+// R stores the original additive terrain coverage. G holds the same outer
+// rim as the gold line, padded in metres even on non-square terrain tiles.
+export function paintNavBounds(ctx,{minX,minZ,maxX,maxZ},ring){
+ if(ring.length<3)return
+ ctx.save()
+ ctx.globalCompositeOperation='lighter'
+ ctx.fillStyle=ctx.strokeStyle='#00ff00'
+ const sx=ctx.canvas.width/(maxX-minX),sz=ctx.canvas.height/(maxZ-minZ)
+ ctx.setTransform(sx,0,0,sz,-minX*sx,-minZ*sz)
+ ctx.lineWidth=2*1.5
+ ctx.lineJoin='round'
+ ctx.beginPath()
+ ring.forEach(([x,z],i)=>ctx[i?'lineTo':'moveTo'](x,z))
+ ctx.closePath()
+ ctx.fill('evenodd')
+ ctx.stroke()
+ ctx.restore()
+}

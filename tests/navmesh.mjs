@@ -4,6 +4,7 @@ import {readFileSync as read} from 'node:fs'
 import {createHash} from 'node:crypto'
 import * as T from 'three'
 import {decodeDetail,unpackNavMesh,navEntry} from '../ui/v3/nav-codec.mjs'
+import {paintNavBounds,exteriorRing} from '../ui/v3/play.mjs'
 import {navigation,navBand} from '../ui/v3/navigation.mjs'
 import {loadMapPrefs,saveLayers} from '../ui/map-preferences.ts'
 
@@ -99,4 +100,24 @@ test('one reflected indexed overlay, lazy worker, cancellation, recovery and dis
  assert.equal(workers.length,3)
  nav.dispose();nav.dispose()
  assert.equal(overlay.children.length,0)
+})
+
+test('navigation pads the concave gold rim by 1.5 world metres on both axes, preserving terrain red',()=>{
+ const rim=[[-10,-10],[60,-10],[60,0],[0,0],[0,10],[-10,10]]
+ const points=[]
+ const ctx={
+  canvas:{width:1200,height:1000},save(){},restore(){},beginPath(){},closePath(){},
+  setTransform(...matrix){this.matrix=matrix},
+  moveTo(x,z){points.push([x,z])},lineTo(x,z){points.push([x,z])},
+  fill(rule){assert.equal(rule,'evenodd')},
+  stroke(){assert.equal(this.lineJoin,'round')}
+ }
+ const extent={clip:[[rim]],borders:[[[0,0],[1,0],[0,1]]]}
+ paintNavBounds(ctx,{minX:-20,minZ:-25,maxX:100,maxZ:25},exteriorRing(extent))
+ assert.deepEqual(points,rim)
+ assert.deepEqual(ctx.matrix,[10,0,0,20,200,500])
+ assert.equal(ctx.lineWidth/2,1.5)
+ assert.equal(ctx.globalCompositeOperation,'lighter')
+ assert.equal(ctx.fillStyle,'#00ff00')
+ assert.equal(ctx.strokeStyle,'#00ff00')
 })

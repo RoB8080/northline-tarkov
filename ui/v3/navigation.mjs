@@ -45,7 +45,8 @@ export function navLayer(data,u){
  const geometry=new T.BufferGeometry()
  geometry.setAttribute('position',new T.BufferAttribute(data.xyz,3))
  geometry.setIndex(new T.BufferAttribute(data.index,1))
- const uniforms={winter:u.winter,foot:u.foot,storeys:{value:null},region:{value:new T.Vector4()},
+ const uniforms={terrainBox:u.terrainBox,extentMask:u.extentMask,
+  winter:u.winter,foot:u.foot,storeys:{value:null},region:{value:new T.Vector4()},
   owners:{value:null},band:{value:new T.Vector2()},scope:{value:0}}
  const material=new T.ShaderMaterial({
   uniforms,transparent:true,forceSinglePass:true,side:T.DoubleSide,
@@ -58,12 +59,17 @@ export function navLayer(data,u){
    }`,
   fragmentShader:`
    varying vec3 survey;
-   uniform vec4 region;
+   uniform vec4 region,terrainBox;
    uniform vec2 band;
    uniform float winter;
    uniform int scope;
-   uniform sampler2D foot,owners,storeys;
+   uniform sampler2D foot,owners,storeys,extentMask;
    void main(){
+    // survey is still in source XYZ. Test each fragment so long triangles
+    // crossing a concave edge keep the part inside the playable area.
+    vec2 mapUV=(survey.xz-terrainBox.xy)/terrainBox.zw;
+    if(any(lessThan(mapUV,vec2(0.)))||any(greaterThan(mapUV,vec2(1.))))discard;
+    if(textureLod(extentMask,mapUV,0.).g<.5)discard;
     if(scope!=0){
      vec2 uv=(survey.xz-region.xy)/region.zw;
      if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))discard;
@@ -79,7 +85,11 @@ export function navLayer(data,u){
      if(survey.y<limits.x||survey.y>limits.y)discard;
     }
     vec3 mint=mix(vec3(.30,.94,.76),vec3(.08,.88,.73),winter);
-    gl_FragColor=vec4(mint,scope==0?.32:.42);
+    if(scope==0 && winter>.5){
+     gl_FragColor=vec4(vec3(30.,126.,116.)/255.,.24);
+    }else{
+     gl_FragColor=vec4(mint,scope==0?.32:.42);
+    }
    }`
  })
  // The overlay scene is unreflected and excluded from shadow and ID passes.

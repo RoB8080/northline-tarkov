@@ -9,7 +9,7 @@ import {shaders} from './shader.mjs'
 import {vegetation} from './vegetation.mjs'
 import {drape,hazardTexture} from './support.mjs'
 import {prepared} from './pack.mjs'
-import {exteriorRing} from './play.mjs'
+import {exteriorRing,paintNavBounds} from './play.mjs'
 import {has,levelTarget} from './focus.mjs'
 export {prepared,loadScene} from './pack.mjs'
 export {sceneKey} from './play.mjs'
@@ -22,7 +22,7 @@ function extentLayer(extent,bounds,height){
  const ctx=canvas.getContext('2d')
  ctx.fillStyle='black';ctx.fillRect(0,0,size,size)
  ctx.globalCompositeOperation='lighter'
- ctx.fillStyle='rgba(255,255,255,'+1/(1+extent.borders.length)+')'
+ ctx.fillStyle='rgba(255,0,0,'+1/(1+extent.borders.length)+')'
  for(const rings of [...extent.clip,...extent.borders.map(r=>[r])]){
   ctx.beginPath()
   for(const ring of rings){
@@ -31,9 +31,10 @@ function extentLayer(extent,bounds,height){
   }
   ctx.fill('evenodd')
  }
+ const ring=exteriorRing(extent)
+ paintNavBounds(ctx,bounds,ring)
  const tex=new T.CanvasTexture(canvas);tex.flipY=false
  const points=[]
- const ring=exteriorRing(extent)
  if(ring.length){
   let a=ring.at(-1)
   for(const b of ring){
