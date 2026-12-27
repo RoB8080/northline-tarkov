@@ -3,6 +3,18 @@ import type {Game} from './profile.ts'
 
 export type Pair=[string,string]
 export type Entry={id:string;name:Pair;short:Pair;w:number;h:number;group:Pair;category:Pair;icon?:string}
+const han=/\p{Script=Han}/u
+type Names=Pick<Entry,'name'|'short'>
+export function itemSubtitle(i:Names,lang:0|1){
+ if(lang===0)return i.name[1]
+ const short=i.short[1]?.trim()
+ return short&&short!==i.name[1].trim()&&!han.test(short)?short:null
+}
+export function materialLabel(i:Names,lang:0|1){
+ const short=i.short[lang]?.trim()
+ if(!lang&&han.test(i.name[0])&&!han.test(short))return i.name[0]
+ return short||i.name[lang]
+}
 type Objective={id:string;optional:boolean}
 export type QuestRow={taskId:string;itemIds:string[];consumeCount:number;count:number;foundInRaid:boolean;find?:Objective;give?:Objective}
 type Station={normalizedName:string;names:Pair;levels:number[]}

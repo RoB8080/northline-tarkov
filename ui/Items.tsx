@@ -5,7 +5,7 @@ import {useLocale} from './Language'
 import {uiText} from './i18n'
 import type {Log,Status,Task} from './types'
 import type {Game} from './profile'
-import {balance,containerRefs,levelKey,listSlice,normalize,perSlot,photo,readLevels,reference,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
+import {balance,containerRefs,itemSubtitle,materialLabel,levelKey,listSlice,normalize,perSlot,photo,readLevels,reference,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
 import './items.css'
 
 type Props={game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string)=>void}
@@ -125,7 +125,7 @@ export function Items({data,game,hidden,tasks,log,get,names,showTask,showMap}:Pr
   search('');choose(0);jump(key);tab(true)
  }
  function homeButton(i:Entry,count:number,fir:boolean){
-  return <button key={i.id} onClick={()=>inspect(i.id)} title={i.name[lang]}><span>{i.short[lang]}</span><b>×{num(count)}</b>{fir&&<em>FIR</em>}</button>
+  return <button key={i.id} onClick={()=>inspect(i.id)} title={i.name[lang]}><span>{materialLabel(i,lang)}</span><b>×{num(count)}</b>{fir&&<em>FIR</em>}</button>
  }
  return <main hidden={hidden} className="itemsPage">
   <div className="itemBar">
@@ -198,6 +198,7 @@ function Decision({data,item:i,b,lang,t,showTask,showMap,names,adjust}:Details){
  const sources=data.spots[i.id]??[]
  const [avg,sell]=data.prices[i.id]??[]
  const refs=containerRefs(i)
+ const subtitle=itemSubtitle(i,lang)
  const need=b?.total??0
  const satisfied=b&&b.tasks.length+b.home.length===b.built
  function row(r:Demand){
@@ -212,7 +213,7 @@ function Decision({data,item:i,b,lang,t,showTask,showMap,names,adjust}:Details){
  return <div className="decision" key={i.id}>
   <article className="summaryCard">
    <div className="briefItem"><Art item={i}/>
-    <div><h1>{i.name[lang]}</h1><p>{i.name[lang?0:1]}</p><div className="itemMeta">{i.category[lang]}<span>{i.w} × {i.h}</span><span>{t('单格','Per slot')} {cash(perSlot(data,i))}</span></div></div>
+    <div><h1>{i.name[lang]}</h1>{subtitle&&<p>{subtitle}</p>}<div className="itemMeta">{i.category[lang]}<span>{i.w} × {i.h}</span><span>{t('单格','Per slot')} {cash(perSlot(data,i))}</span></div></div>
     <div className={'keepMark'+(need?' needed':'')}><Package/>{need?t('需留 '+num(need)+' 个','Keep '+num(need)):satisfied?t('进度已满','Complete'):t('可出售','Can sell')}{!!b?.fir&&<em>FIR {num(b.fir)}</em>}</div>
    </div>
    <div className="market"><Coins/>{t('跳蚤均价','Flea average')} <small>24H</small><b>{cash(avg)}</b><span/>{t('商人最高收购','Best trader offer')}<b>{cash(sell)}</b></div>

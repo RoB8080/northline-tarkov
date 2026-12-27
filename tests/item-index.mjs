@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {ordinaryLoot} from '../ui/seasonal.ts'
 import {looseCatalog,filterLoot,off} from '../ui/loot.ts'
-import {balance,shopping,levelKey,readLevels,listSlice,perSlot,photo,normalize,terms} from '../ui/item-index.ts'
+import {balance,itemSubtitle,materialLabel,shopping,levelKey,readLevels,listSlice,perSlot,photo,normalize,terms} from '../ui/item-index.ts'
 
 const load=k=>JSON.parse(gunzipSync(readFileSync('public/catalog/'+k+'.pack')))
 const base=load('shared'),data={...base,...load('pve')}
@@ -31,6 +31,30 @@ test('bilingual item packs cover the catalog and journal without embedded images
  for(const s of ['检眼镜','ophth','ＯsCope'])assert.ok(terms(scope).includes(normalize(s)))
  assert.equal(perSlot({prices:{x:[null,120]}},{id:'x',w:3,h:2}),20)
  assert.equal(perSlot({prices:{x:[null,null]}},{id:'x',w:3,h:2}),null)
+})
+test('English headers omit identical, missing or Chinese subtitles',()=>{
+ const i={name:['检眼镜','Ophthalmoscope'],short:['检眼镜','OScope']}
+ assert.equal(itemSubtitle(i,0),'Ophthalmoscope')
+ assert.equal(itemSubtitle(i,1),'OScope')
+ for(const short of ['Ophthalmoscope','  ',undefined,'检眼镜'])assert.equal(itemSubtitle({...i,short:['',short]},1),null)
+ for(const row of data.items){
+  const sub=itemSubtitle(row,1)
+  assert.equal(sub,row.short[1].trim()===row.name[1].trim()?null:row.short[1].trim())
+  assert.doesNotMatch(sub??'',/\p{Script=Han}/u)
+ }
+})
+test('hideout chips prefer a Chinese label for every localized material',()=>{
+ const ids=new Set(data.rows.map(r=>r[3]))
+ const materials=data.items.filter(i=>ids.has(i.id))
+ assert.equal(materials.length,122)
+ for(const i of materials){
+  assert.equal(materialLabel(i,1),i.short[1])
+  assert.equal(materialLabel(i,0),/\p{Script=Han}/u.test(i.short[0])?i.short[0]:i.name[0])
+ }
+ for(const k of ['PSU','Krasavch.','Shus','Esmarch']){
+  const i=materials.find(i=>i.short[0]===k)
+  assert.equal(materialLabel(i,0),i.name[0])
+ }
 })
 test('shared candidate sets, paired objectives, optional and find-only jobs do not inflate retention',()=>{
  const q={taskId:'a',count:3,consumeCount:3,foundInRaid:true,find:{id:'find'},give:{id:'give'},itemIds:['i']}
