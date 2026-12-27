@@ -20,8 +20,18 @@
 .mapCapsule{position:relative;height:40px;display:flex;align-items:center;padding:0 12px;gap:10px;min-width:160px;max-width:240px}
 .mapCapsule strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin-right:auto}
 .mapCapsule svg{color:#c7b289;flex:none}
-.mapCapsule select{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+
 .viewport .mapRegion button{width:30px;height:30px;display:grid;place-items:center;border:1px solid #ffffff20;background:#141618df;border-radius:8px}
+.mapRegion{z-index:6}
+.viewport .mapRegion .mapCapsule{width:auto;height:40px;display:flex;background:#141618e6}
+.regionList,.regionMode{border:1px solid #ffffff20;background:#141618ed;backdrop-filter:blur(10px);border-radius:8px;box-shadow:0 5px 16px #0003;padding:4px}
+.regionList{position:absolute;top:48px;width:196px;max-height:calc(100vh - 148px);overflow:auto}
+.viewport .regionList button,.viewport .regionMode button{display:flex;width:auto;align-items:center;background:none;color:#ccc9c2;border:1px solid transparent;border-radius:4px;padding:0 10px}
+.viewport .regionList button{width:100%;justify-content:space-between;height:32px;text-align:left}
+.regionList svg{width:15px}
+.regionMode{display:flex;gap:2px}
+.viewport .regionMode button{min-width:34px;justify-content:center}
+.viewport .regionList button[aria-current=true],.viewport .regionMode button[aria-pressed=true],.viewport .mapRegion button:hover{color:#eed19a;background:#d4af6a21;border-color:var(--lit)}
 .viewport .mapRegion .radarBadge{color:#dfc595;border-color:var(--lit)}
 .mapCapsule:focus-within,#north:focus-visible,.viewport .tool button:focus-visible{outline:2px solid #c7b289;outline-offset:2px}
 .viewport .tool{right:16px;top:16px;height:40px;padding:3px;gap:2px;align-items:center}

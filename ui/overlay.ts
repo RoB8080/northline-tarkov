@@ -12,7 +12,7 @@ import {groups,type Match,type Cluster,type Needs} from './loot'
 import type {Actor} from './types'
 import type {board} from './scene'
 
-type Anchor={icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
+type Anchor={floor_label?:string;icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
 export type Hit={sx:number;sy:number;w:number;h:number;anchor?:Anchor;group?:Cluster;alpha?:number}
 export type Exclusion={left:number;right:number;top:number;bottom:number}
 type Engine=ReturnType<typeof board>
@@ -86,7 +86,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   const level=a.floor??1
   const [x,y]=project(a.x,(a.type==='transit'||a.type==='seasonal')&&a.y!=null?a.y:task?beacon(level,range,engine.surfaceY(level,a.x,a.z,a.y??undefined)+.04).tip:engine.surfaceY(level,a.x,a.z,a.y??undefined)+.4,a.z)
   if(x<0||x>width||y<0||y>height)return
-  if(task)a={...a,label:a.label+'   '+floorName(level)}
+  if(task)a={...a,label:a.label+'   '+(a.floor_label??floorName(level))}
   const badge=a.type==='seasonal'&&documentBadge(a.matched)
   const w=a.type==='seasonal'?(badge?badge.x+badge.w:iconSize/2+2):a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(ctx.measureText(a.label).width/2)+padX:12
   const h=a.type==='seasonal'?12:a.type==='site'?10:a.badge||a.type==='transit'?15:12

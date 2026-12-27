@@ -1,11 +1,47 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {primaryMap,primaryEntries,mapModes} from '../ui/map-modes.ts'
+import {existsSync,readFileSync} from 'node:fs'
+import {goalLocation} from '../ui/model.ts'
 import {sitesOf} from '../ui/sections.ts'
 import {docKey,documentGroups,documentKinds,selectedPools,historicalPoints,ordinaryCount,ordinaryLoot,seasonalPoints,seasonalTitle} from '../ui/seasonal.ts'
 import {loadMapPrefs,saveLayers} from '../ui/map-preferences.ts'
 
 const json=file=>JSON.parse(readFileSync(file))
+test('12 primary maps share geometry while all 14 gameplay sets remain addressable',()=>{
+ const all=json('maps/manifest.json').maps
+ assert.equal(primaryEntries(all).length,12)
+ assert.deepEqual(primaryEntries(all).flatMap(m=>mapModes(m.key)).sort(),all.map(m=>m.key).sort())
+ for(const k of ['ground-zero-21','night-factory']){
+  const base=primaryMap(k)
+  assert.ok(!existsSync('maps/'+k+'.bin')&&!existsSync('maps/'+k+'.relief.bin'))
+  assert.ok(existsSync('maps/'+base+'.bin'))
+  const a=json('maps/'+base+'.json'),b=json('maps/'+k+'.json')
+  assert.deepEqual(a.data.features,b.data.features)
+  assert.deepEqual(a.data.terrain,b.data.terrain)
+  assert.notDeepEqual(a.marks,b.marks)
+  assert.notDeepEqual(a.pois,b.pois)
+  assert.notEqual(a.lootCounts.loose,b.lootCounts.loose)
+ }
+})
+
+test('EOL public delta preserves local surveys and enables the original quest objective',()=>{
+ const e=json('maps/end-of-the-line.json'),transit=json('maps/transit.json')
+ assert.equal(e.spawns.length,97)
+ assert.equal(e.seasonal.length,47)
+ assert.deepEqual(e.pois.map(p=>p.type),['extract','extract','lock'])
+ const [g]=e.marks,t=json('maps/tasks.json').find(t=>t.id===g.task)
+ assert.deepEqual([g.zoneId,g.x,g.y,g.z,g.place],['exit777',7.13,26.49,18.31,'4F'])
+ assert.equal(goalLocation(g),'4F')
+ assert.equal(g.floor_label,'4F')
+ assert.ok(t.maps.includes(e.data.key)&&t.goals.find(o=>o.id===g.objective).maps.includes(e.data.key))
+ for(const [source,n,target] of [['woods',101,e.data.key],['woods',102,e.data.key],[e.data.key,55,'woods']]){
+  const id='transit:'+source+':'+n
+  assert.equal(transit.by_map[source].filter(x=>x===id).length,1)
+  assert.equal(transit.points.find(t=>t.id===id).target_map_id,target)
+ }
+})
+
 const src=json('overrides/end-of-the-line.docs.json')
 const map=json('maps/end-of-the-line.json')
 const sites=sitesOf(map.data)

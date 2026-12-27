@@ -1,3 +1,4 @@
+import {primaryMap} from '../ui/map-modes.ts'
 import {gunzipSync} from 'node:zlib'
 import {capBasementWalls,terrainPasses,storeyBatches,clusterIndex} from '../ui/terrain-passes.ts'
 import {readFileSync} from 'node:fs'
@@ -107,6 +108,13 @@ test('No-data at any corner suppresses only the affected shell triangle',()=>{
  }
 })
 
+test('fade pass isolates upper tower skins without any unrelated floor or stair indices',()=>{
+ const info=new Float32Array([1.5,2,1.5,2,1.5,2, 1.5,1,1.5,1,1.5,1, 1,2,1,2,1,2, 1.5,2,1.5,2,1.5,2])
+ const bins=storeyBatches(info,0,[],[[9,12]],new Map([[2,20]]))
+ assert.deepEqual([...bins.find(b=>b.tower).indices],[0,1,2])
+ assert.deepEqual(bins.flatMap(b=>[...b.indices]).sort((a,b)=>a-b),Array.from({length:12},(_,i)=>i))
+})
+
 const read=p=>JSON.parse(readFileSync(p))
 for(const {key,vertexCount} of read('maps/manifest.json').maps){
  test(key+' emits triangles for every drawable SVG feature and keeps painter order',()=>{
@@ -121,7 +129,7 @@ for(const {key,vertexCount} of read('maps/manifest.json').maps){
   assert.deepEqual(emitted.map(e=>e.index).sort((a,b)=>a-b),drawable)
   const pos=g.getAttribute('position')
   assert.equal(pos.count,vertexCount)
-  const file=readFileSync('maps/'+key+'.bin')
+  const file=readFileSync('maps/'+primaryMap(key)+'.bin')
   const packed=['lighthouse','customs','woods','shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(key)?gunzipSync(file):file
   let offset=0
   for(const k of ['position','tint','info']){
@@ -354,7 +362,7 @@ for(const [key,valid,holes,missing,rocks,hard,sites] of [
    assert.equal(v.getUint8(start+n*2+(j>>3))&(1<<(j&7)),0)
   }
   const {data,pois}=read('maps/'+key+'.json')
-  const file=readFileSync('maps/'+key+'.bin')
+  const file=readFileSync('maps/'+primaryMap(key)+'.bin')
   const packed=Uint8Array.from(file[0]===31?gunzipSync(file):file).buffer
   const count=packed.byteLength/32
   const pos=new BufferAttribute(new Float32Array(packed,0,count*3),3)

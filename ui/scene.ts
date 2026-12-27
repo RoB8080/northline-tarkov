@@ -181,6 +181,14 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
         if(alpha<=0.)discard;
       }
       if(level>1.&&fract(level)==0.)alpha*=.87;
+      // A triangle may straddle the fade band. Only fully solid fragments own depth.
+      #ifdef TOWER_SOLID
+        // Varying opacity at a solid vertex can interpolate just below 1.0.
+        if(alpha<.9999)discard;
+      #endif
+      #ifdef TOWER_FADE
+        if(alpha>=.9999||alpha<.02)discard;
+      #endif
       vec3 c=col;
       if(cut.x<3. && cut.z>0. && abs(p.w-cut.z)<.1 && !upper)c+=vec3(.024,.075,.081);
       #ifdef SOLID_STAIR
@@ -206,7 +214,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   })
   const info=geo.getAttribute('info').array as Float32Array
   const wallRanges=data.terrain?.wallRanges
-  const groups:{level:number;body:T.Mesh;cluster?:ReturnType<typeof clusterIndex>}[]=[]
+  const groups:{level:number;body:T.Mesh;fade?:T.Mesh;cluster?:ReturnType<typeof clusterIndex>}[]=[]
   const frustum=new T.Frustum(),clipMatrix=new T.Matrix4()
   function partGeometry(){
     const part=new T.BufferGeometry()
@@ -230,7 +238,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   if(wallRanges){
     const details=new Int32Array(n)
     for(const [start,end] of data.terrain?.landmarkRanges??[])details.fill(start+1,start,end)
-    for(const {indices,order,level,wall,solid} of storeyBatches(info,ground,wallRanges,data.terrain?.solidStairs)){
+    for(const {indices,order,level,wall,solid,tower} of storeyBatches(info,ground,wallRanges,data.terrain?.solidStairs,towers)){
       const part=partGeometry()
       const cluster=indices.length>=384?clusterIndex(indices,positions.array as Float32Array,{trim,details}):undefined
       part.setIndex(new T.BufferAttribute(cluster?.indices??indices,1).setUsage(T.DynamicDrawUsage))
@@ -243,7 +251,16 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
         paint.stencilRef=0
         paint.stencilWriteMask=0
       }
-      groups.push({level,body:addTerrain(part,paint,order),cluster})
+      let fade:T.Mesh|undefined
+      if(tower){
+        paint.defines.TOWER_SOLID=1
+        const veil=surface(true)
+        veil.defines.TOWER_FADE=1
+        veil.depthWrite=false
+        // Reuse the same culled index buffer. Blend after all decks and roofs.
+        fade=addTerrain(part,veil,1.5)
+      }
+      groups.push({level,body:addTerrain(part,paint,order),fade,cluster})
     }
   }
   const outdoors:{geometry:T.BufferGeometry;cluster:ReturnType<typeof clusterIndex>}[]=[]
@@ -362,17 +379,25 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     lines.frustumCulled=false;lines.renderOrder=order+.001;scene.add(rings,lines)
     return {goals,rings,lines,stems,ends}
   }
-  const byOrder=new Map<number,Goal[]>()
-  for(const m of marks){
-    let order=4
-    if(wallRanges){
-      order=m.floor<0?-3.95:-1.98
-      for(const group of groups)if(group.level<=m.floor)order=group.body.renderOrder+.01
-    }
-    if(!byOrder.has(order))byOrder.set(order,[])
-    byOrder.get(order)!.push(m)
+  let beacons:ReturnType<typeof beaconBatch>[]=[]
+  function updateMarks(next:Goal[]){
+   for(const {rings,lines} of beacons){
+    scene.remove(rings,lines);rings.dispose()
+    rings.geometry.dispose();rings.material.dispose();lines.geometry.dispose();lines.material.dispose()
+   }
+   const byOrder=new Map<number,Goal[]>()
+   for(const m of next){
+     let order=4
+     if(wallRanges){
+       order=m.floor<0?-3.95:-1.98
+       for(const group of groups)if(group.level<=m.floor)order=group.body.renderOrder+.01
+     }
+     if(!byOrder.has(order))byOrder.set(order,[])
+     byOrder.get(order)!.push(m)
+   }
+   beacons=Array.from(byOrder,([order,goals])=>beaconBatch(goals,order))
   }
-  const beacons=Array.from(byOrder,([order,goals])=>beaconBatch(goals,order))
+  updateMarks(marks)
   const goods=batch(new T.BoxGeometry(.32,.2,.32),'white',.86,1,1024)
   const mint=new T.Color('#68ffce'),gold=new T.Color('#ffcd67'),silver=new T.Color('#d2dccd')
   const size=new T.Vector2()
@@ -502,7 +527,10 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       for(const {geometry,cluster} of outdoors)cull(geometry,cluster)
       for(const {body,cluster} of groups)if(cluster)cull(body.geometry,cluster)
     }
-    for(const {level,body} of groups)body.visible=(mode!=='A'||level<=floor)&&body.geometry.drawRange.count!==0
+    for(const {level,body,fade} of groups){
+      body.visible=(mode!=='A'||level<=floor)&&body.geometry.drawRange.count!==0
+      if(fade)fade.visible=body.visible&&(!s.exterior||mode==='B')
+    }
     uniforms.cut.value.set('ABCD'.indexOf(mode),below.length?-1:floor,mode==='D'?Number(below.length>0):bid,radius)
     const nextKey=mode+Array.from(s.cuts??[]).join('|')
     if(nextKey!==limitKey){
@@ -579,5 +607,5 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     })
     openings.dispose();ceilings.dispose();maskTexture.dispose();renderer.renderLists.dispose();if(!keep)renderer.dispose()
   }
-  return {renderer,setWinter,retain,freeAim,pivot:()=>pivotY,sites,qa,project,surfaceY,groundCut,measured:!!relief,size,draw,dispose,stats:()=>renderer.info.render}
+  return {renderer,updateMarks,setWinter,retain,freeAim,pivot:()=>pivotY,sites,qa,project,surfaceY,groundCut,measured:!!relief,size,draw,dispose,stats:()=>renderer.info.render}
 }

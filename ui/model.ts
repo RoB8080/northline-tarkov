@@ -4,6 +4,11 @@ import type {World,Vec,Position} from './types.ts'
 // Gameplay coordinates stay in metres. Flip X only at the Three scene boundary.
 export const deck = (f:number) => f < 0 ? -3.55 : (f-1)*3.55
 export const floorName = (f:number) => f < 0 ? 'B1' : f===1.5?'夹层':f+'F'
+// Local storey labels may differ from the ordinal used by clipping and navigation.
+export function goalLocation(g:{place:string;floor:number;floor_label?:string;approachFloor?:number}){
+ const level=g.approachFloor==null?g.floor_label??floorName(g.floor):floorName(g.approachFloor)
+ return level===g.place?level:g.place+'　'+level
+}
 export const clamp = (x:number,a:number,b:number) => Math.max(a,Math.min(b,x))
 export function contains([x,z]:Vec,ring:Vec[]) {
   let inside=false

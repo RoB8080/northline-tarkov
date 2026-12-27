@@ -2,12 +2,13 @@
 
 ## Northline 独立底图
 
-13 个入口全部使用 Northline 制图成果。灯塔、街区、海关、森林、海岸线、储备站、立交桥与中心区从独立包编译。中心区与 21+ 共用几何，日夜工厂共用四层结构。实验室和迷宫使用独立矢量图。底图不需要第三方 SVG。
+12 张主图全部使用 Northline 制图成果。灯塔、街区、海关、森林、海岸线、储备站、立交桥与中心区从独立包编译。中心区与 21+ 共用几何，日夜工厂共用四层结构。实验室和迷宫使用独立矢量图。底图不需要第三方 SVG。
 
 - Northline 的许可仅涉及独立制图贡献，不主张对游戏场景、布局事实、名称或他人素材享有独占权。
 
 ## 数据与图标
 
+- 终点站与森林的增量数据来自 [tarkov.dev 静态数据](https://json.tarkov.dev/) 的 PvE 快照。用 `node scripts/import-eol.mjs <快照目录> <manifest.json的SHA256>` 校验并提取出生点、撤离、锁门、转移、任务区域与时长，随后运行 `node scripts/sync.ts --pack-only end-of-the-line` 编译终点站。本地赛季文件候选池单独保留。
 - 赛季文件物品图按需读取自 [tarkov.dev](https://tarkov.dev/) 的 assets.tarkov.dev，版权归原权利人。客户端仅在内存中为透明轮廓添加描边，不随软件分发物品原图。
 
 - [tarkov.dev](https://tarkov.dev/) 的 GraphQL API 与静态数据提供 PvE 地图元数据、任务、物资、撤离、坐标和商人头像链接。数据与图像的权利归各自权利人，项目不将其重新许可为自有资产。头像来源见 [资源清单](public/traders/manifest.json)。

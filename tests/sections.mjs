@@ -367,7 +367,8 @@ test('indoor collision pack uses two independent stacks, no terrain or duplicate
  assert.equal(data.terrain.groundVertices,0)
  assert.equal(data.features.filter(f=>f.kind==='floor'&&!f.navOnly).length,0)
  for(const [kind,n] of Object.entries({cover:20,incline:317,pool:4,deck:20}))assert.equal(data.features.filter(f=>f.kind===kind).length,n)
- assert.equal(triggers.length,31);assert.equal(pois.length,2)
+ assert.equal(triggers.length,31);assert.equal(pois.filter(p=>p.type==='extract').length,2)
+ assert.equal(pois.filter(p=>p.type==='lock').length,1)
  const s=new Slicer(sites)
  for(const site of sites){
   s.lock(site)

@@ -6,7 +6,7 @@ export interface World{sections?:import('./sections.ts').Sections;relief?:ArrayB
 export interface Position{x:number;z:number;y:number;floor?:number;bid?:number;yaw?:number}
 export interface Actor extends Position{floor:number;bid:number;h:number}
 export interface Fix extends Actor{approachFloor?:number;k:number;snap:number}
-export interface Goal extends Position{uid:string;task:string;objectives:string[];name:string;place:string;floor:number;bid:number;keys:string[];nearby:string[];candidate:boolean}
+export interface Goal extends Position{floor_label?:string;uid:string;task:string;objectives:string[];name:string;place:string;floor:number;bid:number;keys:string[];nearby:string[];candidate:boolean}
 export interface NavConfig{
  frame:Vec;scale:number;generic:boolean;raster?:number[];bankDivider?:number
  links:{a:Vec;b:Vec}[];fords:{a:Vec;b:Vec}[];portals:Vec[]

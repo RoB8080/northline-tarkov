@@ -12,13 +12,14 @@ import type {Task,Status,Log} from './types'
 
 export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status,revision=0){
  const mirrored=useMirror()
- const [local,set]=useState<Filter>(()=>loadLootPrefs()),[pack,save]=useState<LootPack>(),[error,fail]=useState(false)
+ const [local,set]=useState<Filter>(()=>loadLootPrefs()),[loaded,save]=useState<LootPack>(),[error,fail]=useState(false)
+ const pack=loaded?.key===key?loaded:undefined
  const [searching,search]=useState(false)
  const filter=mirrored?.filter??local
  useEffect(()=>{
   if(!floating)saveLootPrefs({enabled:local.enabled,highlight:local.highlight})
  },[local.enabled,local.highlight])
- useEffect(()=>{save(undefined)},[revision])
+ useEffect(()=>{save(undefined);fail(false)},[revision,key])
  const active=tasks.filter(t=>get(t.id)==='active').map(t=>t.id).join(',')
  const required=useMemo(()=>needs(tasks,get,log.objectives),[tasks,active,log.objectives])
  const quest=useMemo(()=>questItems(key,tasks,get,log.objectives),[key,tasks,active,log.objectives])

@@ -7,9 +7,7 @@ import {cpSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {progress} from './scripts/sync.ts'
 import {raidReader} from './scripts/raid-log.ts'
 const app=JSON.parse(readFileSync('src-tauri/tauri.conf.json','utf8'))
-const minutes=existsSync('sources/atlas-pve.json')?
- Object.fromEntries(Object.values(JSON.parse(readFileSync('sources/atlas-pve.json','utf8')).data.maps as Record<string,{normalizedName:string;raidDuration:number}>).map(m=>[m.normalizedName,m.raidDuration])):
- JSON.parse(readFileSync('maps/raid-minutes.json','utf8'))
+const minutes=JSON.parse(readFileSync('maps/raid-minutes.json','utf8'))
 export default defineConfig({define:{__PRODUCT_NAME__:JSON.stringify(app.productName),__APP_VERSION__:JSON.stringify(app.version),__RAID_MINUTES__:JSON.stringify(minutes)},base:'./',server:{host:'127.0.0.1',watch:{ignored:['**/maps/**','**/.qa-annotations/**','**/.local/**','**/preview/**','**/sources/**','**/src-tauri/**']},fs:{deny:['**/.qa-annotations/**','**/.env*','**/.git/**','**/.local/**','**/sources/**','**/preview/**','**/src-tauri/**','**/tests/**','**/scripts/**','**/*.{pem,crt,key,log}']}},
  plugins:[tailwind(),{
   name:'local-atlas',

@@ -1,3 +1,4 @@
+import {primaryMap} from '../ui/map-modes.ts'
 import {readFileSync, writeFileSync, existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
@@ -26,7 +27,7 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
  for(const {key} of JSON.parse(readFileSync('maps/manifest.json','utf8')).maps){
   const data=JSON.parse(readFileSync('maps/'+key+'.json','utf8')).data
   for(const suffix of ['.bin','.loot.json',...(data.raster?.floors||[]).map(f=>'.'+f+'.webp')]){
-   if(!existsSync('maps/'+key+suffix))throw Error('Missing atlas asset '+key+suffix)
+   if(!existsSync('maps/'+(suffix==='.bin'?primaryMap(key):key)+suffix))throw Error('Missing atlas asset '+key+suffix)
   }
  }
 

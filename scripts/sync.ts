@@ -1,3 +1,5 @@
+import {primaryMap} from '../ui/map-modes.ts'
+import eol from '../overrides/end-of-the-line.public.json' with {type:'json'}
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {compileBtr,type Station} from './btr.ts'
 import {compileExits} from './extracts.ts'
@@ -50,6 +52,13 @@ export function progress():Log{
  if(p.game_mode!=='pve'||!p.enabled)throw Error('Invalid PvE log snapshot')
  return {active:p.active_task_ids,done:p.direct_completed_task_ids||[],objectives:p.completed_objective_ids||[],at:p.generated_at}
 }
+function applyIndoorLinks(tasks:Task[]){
+ for(const l of eol.links){
+  const task=tasks.find(t=>t.id===l.task)
+  const goal=task?.goals.find(g=>g.id===l.objective)
+  if(task&&goal)for(const maps of [task.maps,goal.maps])if(!maps.includes('end-of-the-line'))maps.push('end-of-the-line')
+ }
+}
 export function tasksFrom(cat:Catalog,worlds:Region[]){
  const maps=new Map(worlds.map(w=>[w.id,w.normalizedName]))
  const tasks:Task[]=[],byMap:Record<string,Anchor[]>={}
@@ -76,6 +85,7 @@ export function tasksFrom(cat:Catalog,worlds:Region[]){
    gates:(t.traderRequirements||[]).map(r=>({trader:traders[r.trader.slice(0,8)]||r.trader,type:r.requirementType,op:r.compareMethod,value:r.value})),ll:Math.max(0,...(t.traderRequirements||[]).filter(r=>r.requirementType==='level').map(r=>r.value)),xp:t.experience,
    keys:(t.neededKeys||[]).map(k=>({map:maps.get(k.map)||k.map,items:k.keys.flat().map(item)})),parents:t.taskRequirements.map(r=>({id:r.task,status:r.status})),goals,maps:[...ids].map(i=>maps.get(i)).filter(k=>k!==undefined),wikiLink:t.wikiLink})
  }
+ applyIndoorLinks(tasks)
  return {tasks,byMap}
 }
 export function raster(cost:Uint8Array){
@@ -139,7 +149,7 @@ export function inheritGroundFactions(records:ExitRecord[],base:ExitRecord[]){
   return matches.length===1?{...e,faction:matches[0].faction}:e
  })
 }
-import {sitesOf} from '../ui/sections.ts'
+import {sitesOf,distance,localLevel} from '../ui/sections.ts'
 import {seasonalPoints} from '../ui/seasonal.ts'
 function indoor(key:string){
  const src=read<Input & {sections:NonNullable<World['sections']>;triggers:{kind:string;name:string;ordinal:number;center_xyz:Vec;enabled:boolean;trigger:boolean;scope?:string}[]}>('.local/'+key+'.geo.json')
@@ -151,18 +161,40 @@ function indoor(key:string){
  g.dispose()
  const [x,z,u,v]=box(data.bounds)
  const cfg:NavConfig={frame:[Math.floor(x),Math.floor(z),Math.ceil(u),Math.ceil(v)],scale:1,generic:true,links:[],fords:[],portals:[],stairs:[],landings:[]}
- const pois=triggers.filter(t=>t.kind==='exit'&&t.enabled&&t.trigger&&t.scope!=='non_trigger').map(t=>{
-  const [x,y,z]=t.center_xyz,position={x,y,z,floor:t.ordinal}
-  return {...position,type:'extract',name:t.name,exits:[{position,id:t.name,name:t.name,label:t.name==='eol_water_exit'?'Water exit':'Secret exit',switch:false,switches:[],outline:[],coop:false}]}
+ const sites=sitesOf(data)
+ // Independent vertical stacks share ordinals. Score physical XYZ before assigning a local floor.
+ function locate(p:Position){
+  const hit=sites.flatMap(b=>b.levels.map(level=>{
+   const l=localLevel(level,p)
+   return {bid:b.id,floor:l.ordinal,label:l.label,score:distance(b,p)+Math.max(0,l.floor_y-p.y,p.y-l.ceiling_y)+.01*Math.abs(p.y-l.floor_y)}
+  })).sort((a,b)=>a.score-b.score)[0]
+  return {...p,bid:hit.bid,floor:hit.floor}
+ }
+ const exits=eol.extracts.map(e=>{
+  const t=triggers.find(t=>t.kind==='exit'&&t.enabled&&t.trigger&&t.scope!=='non_trigger'&&
+   Math.hypot(t.center_xyz[0]-e.position.x,t.center_xyz[1]-e.position.y,t.center_xyz[2]-e.position.z)<.25)
+  const position=t?{...locate(e.position),x:t.center_xyz[0],y:t.center_xyz[1],z:t.center_xyz[2],floor:t.ordinal}:locate(e.position)
+  return {...position,type:'extract',name:e.name,exits:[{...e,position,coop:false}]}
  })
+ const pois=[...exits,...eol.locks.map(l=>({...l,...locate(l.position),type:'lock'}))]
+ const marks=eol.links.map(({zone,task,name,objective})=>{
+  const p=locate(zone.position)
+  const place=sites.find(b=>b.id===p.bid)?.levels.find(l=>l.ordinal===p.floor)?.label??key
+  return {...p,floor_label:place,zoneId:zone.id,outline:zone.outline,bottom:zone.bottom,top:zone.top,task,name,objective,objectives:[objective],place,
+   uid:[task,p.x,p.y,p.z].join('/'),keys:[],nearby:[],candidate:false}
+ })
+ const tasks=read<Task[]>('maps/tasks.json')
+ applyIndoorLinks(tasks)
+ if(marks.some(m=>!tasks.some(t=>t.id===m.task&&t.goals.some(g=>g.id===m.objective))))throw Error('Missing indoor objective')
  const lootCounts=Object.fromEntries(['safe','jacket','computer','weapon','medical','tools','cache','drawer','bags','other','loose'].map(k=>[k,0]))
  const seasonal=seasonalPoints(read('overrides/end-of-the-line.docs.json'),sitesOf(data))
  lootCounts.loose=seasonal.length
- const packet={data,cfg,pois,marks:[],triggers,seasonal,lootCounts,spawn:{x:(x+u)/2,z:(z+v)/2,y:5.32,floor:1,yaw:Math.PI}}
+ const packet={data,cfg,pois,marks,spawns:eol.spawns,raidDuration:eol.raidDuration,triggers,seasonal,lootCounts,spawn:{x:(x+u)/2,z:(z+v)/2,y:5.32,floor:1,yaw:Math.PI}}
  const manifest=read<{maps:MapEntry[]}>('maps/manifest.json')
- const entry={key,name:'终点站',scene:'end_of_line_preset.bundle',features:features.length,stairs:features.filter(f=>f.kind==='incline').length,points:0,nodes:0,vertexCount:mesh.length/32}
+ const entry={key,name:'终点站',scene:'end_of_line_preset.bundle',features:features.length,stairs:features.filter(f=>f.kind==='incline').length,points:marks.length,nodes:0,vertexCount:mesh.length/32}
  manifest.maps=manifest.maps.filter(m=>m.key!==key).concat(entry)
  save('maps/'+key+'.bin',mesh)
+ save('maps/tasks.json',tasks)
  save('maps/'+key+'.json',packet)
  save('maps/'+key+'.loot.json',{key,points:seasonal,counts:lootCounts})
  save('maps/manifest.json',manifest)
@@ -225,7 +257,10 @@ function packOnly(name='reserve'){
  g.dispose()
  const entry=manifest.maps.find(m=>m.key===key)!
  Object.assign(entry,{features:data.features.length,stairs:graph.stairLinks.length,nodes:graph.total,vertexCount:mesh.length/32})
- output.set(`maps/${key}.bin`,key==='reserve'?mesh:gzipSync(mesh,{level:9}))
+ const path='maps/'+primaryMap(key)+'.bin'
+ const payload=key==='reserve'?mesh:gzipSync(mesh,{level:9})
+ if(key!==primaryMap(key)&&!output.get(path)?.equals(payload))throw Error('Variant geometry diverged: '+key)
+ output.set(path,payload)
  output.set(`maps/${key}.json`,Buffer.from(JSON.stringify(packet)))
  output.set(`maps/${key}.loot.json`,Buffer.from(JSON.stringify(loot)))
  console.log(entry)
@@ -261,7 +296,11 @@ export function main(args:string[]){
     {...w,lootContainers:w.lootContainers.filter(within),lootLoose:w.lootLoose.filter(within)}:w
   const loot=compileLoot(bundle.data,lootSource,pve.lootContainers,cat.itemNames)
   save('maps/'+key+'.loot.json',loot)
-  save('maps/'+key+'.bin',['lighthouse','customs','woods','shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(key)?gzipSync(mesh,{level:9}):mesh);save('maps/'+key+'.json',{...bundle,lootCounts:loot.counts})
+  const path='maps/'+primaryMap(key)+'.bin'
+  const payload=['lighthouse','customs','woods','shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(key)?gzipSync(mesh,{level:9}):mesh
+  if(base&&!readFileSync(path).equals(payload))throw Error('Variant geometry diverged: '+key)
+  if(!base)save(path,payload)
+  save('maps/'+key+'.json',{...bundle,lootCounts:loot.counts})
   console.log(key,'loot',loot.points.length,loot.counts)
   manifest.maps=manifest.maps.filter(m=>m.key!==key).concat(entry)
   console.log(entry, 'selected',bundle.marks.filter(m=>log.active.includes(m.task)).length)

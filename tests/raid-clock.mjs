@@ -88,6 +88,15 @@ test('incremental reader handles partial writes, out-of-order channels, rotation
  assert.equal(await poll(),null)
 })
 
+test('variant scene aliases preserve separate raid durations and keys',()=>{
+ for(const [raw,key,min] of [['factory4_day','factory',20],['factory4_night','night-factory',25],['Sandbox','ground-zero',30],['Sandbox_high','ground-zero-21',30]]){
+  const scene=clockRow(local(epoch-2000)+'|1|Info|application|scene preset path:maps/'+raw,'application')
+  const raid=pairRaid([entry[0],scene,entry[2]],{[key]:min},epoch)
+  assert.equal(raid.raidMapId,key)
+  assert.equal(raid.duration,min*60000)
+ }
+})
+
 test('Sandbox and Sandbox_high resolve to separate maps without relying on the viewed map',()=>{
  for(const [scene,id] of [['sandbox','ground-zero'],['sandbox_high','ground-zero-21']]){
   const sample=pairRaid([entry[0],row(-5000,'scene',scene+'_preset.bundle'),entry[2]],{[id]:30},epoch+1000)

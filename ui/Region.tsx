@@ -1,0 +1,41 @@
+import {useRef,useState} from 'react'
+import {ChevronDown,Map as MapIcon,Check} from 'lucide-react'
+import {primaryMap,mapModes,primaryEntries,modeLabel} from './map-modes'
+import type {MapEntry} from './types'
+import {uiText} from './i18n'
+
+export function Region({current,entries,en,open}:{current:string;entries:MapEntry[];en:boolean;open:(k:string)=>void}){
+ const [show,toggle]=useState(false)
+ const trigger=useRef<HTMLButtonElement>(null)
+ const base=primaryMap(current),modes=mapModes(base),maps=primaryEntries(entries)
+ function title(id:string){
+  if(id==='factory')return en?'Factory':'工厂'
+  if(id==='end-of-the-line'&&en)return 'End of the Line'
+  return uiText(maps.find(m=>m.key===id)?.name??id)
+ }
+ function close(){toggle(false);trigger.current?.focus()}
+ return <>
+ <div className="regionPicker" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))toggle(false)}}
+  onKeyDown={e=>{
+   if(e.key==='Escape'&&show){e.preventDefault();e.stopPropagation();close()}
+   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();const target=e.currentTarget
+    const items=[...target.querySelectorAll<HTMLButtonElement>('.regionList button')]
+    const i=items.indexOf(e.target as HTMLButtonElement)
+    toggle(true);requestAnimationFrame(()=>items[i===-1?maps.findIndex(m=>m.key===base):(i+(e.key==='ArrowUp'?-1:1)+items.length)%items.length]?.focus())
+   }
+  }}>
+  <button ref={trigger} type="button" className="mapCapsule" id="region" aria-expanded={show} aria-controls="region-list" onClick={()=>toggle(!show)}>
+   <MapIcon/><strong>{title(base)}</strong><ChevronDown/>
+  </button>
+  <div id="region-list" className="regionList scroll" hidden={!show}>
+   {maps.map(m=><button key={m.key} data-map={m.key} aria-current={base===m.key} onClick={()=>{close();if(base!==m.key)open(m.key)}}>
+    {title(m.key)}{base===m.key&&<Check/>}
+   </button>)}
+  </div>
+ </div>
+ {modes.length>1&&<div className="regionMode" role="group" aria-label={en?'Map mode':'地图模式'}>
+  {modes.map(id=><button key={id} data-mode={id} aria-pressed={id===current} onClick={()=>{if(id!==current)open(id)}}>{modeLabel(id,en)}</button>)}
+ </div>}
+ </>
+}

@@ -375,7 +375,32 @@
       "floor": null,
       "name_en": "Transit to End of the Line 01",
       "name_zh": "转移至终点站（EOL） 01",
-      "target_map_id": "end-of-the-line"
+      "target_map_id": "end-of-the-line",
+      "outline": [
+        {
+          "x": -270.66,
+          "y": 5.42,
+          "z": -413.76
+        },
+        {
+          "x": -270.62,
+          "y": 5.42,
+          "z": -409.09
+        },
+        {
+          "x": -265.8,
+          "y": 5.42,
+          "z": -409.13
+        },
+        {
+          "x": -265.83,
+          "y": 5.42,
+          "z": -413.8
+        }
+      ],
+      "bottom": 5.42,
+      "top": 10.55,
+      "description": "tr_woods_eol_01_DESC"
     },
     {
       "id": "transit:woods:102",
@@ -385,7 +410,32 @@
       "floor": null,
       "name_en": "Transit to End of the Line 02",
       "name_zh": "转移至终点站（EOL） 02",
-      "target_map_id": "end-of-the-line"
+      "target_map_id": "end-of-the-line",
+      "outline": [
+        {
+          "x": -163.88,
+          "y": 50,
+          "z": -266.23
+        },
+        {
+          "x": -153.77,
+          "y": 50,
+          "z": -263.4
+        },
+        {
+          "x": -149.94,
+          "y": 50,
+          "z": -277.08
+        },
+        {
+          "x": -160.06,
+          "y": 50,
+          "z": -279.9
+        }
+      ],
+      "bottom": 50,
+      "top": 55.62,
+      "description": "tr_woods_eol_02_DESC"
     },
     {
       "id": "transit:end-of-the-line:55",
@@ -393,9 +443,34 @@
       "y": 26.439422,
       "z": 38.27236,
       "floor": 11,
-      "name_en": "Transit",
-      "name_zh": "转移点",
-      "target_map_id": null
+      "name_en": "Transit to Woods",
+      "name_zh": "转移至森林",
+      "target_map_id": "woods",
+      "outline": [
+        {
+          "x": 5.82,
+          "y": 25.44,
+          "z": 35.62
+        },
+        {
+          "x": 6.4,
+          "y": 25.44,
+          "z": 41.66
+        },
+        {
+          "x": 14.03,
+          "y": 25.44,
+          "z": 40.93
+        },
+        {
+          "x": 13.44,
+          "y": 25.44,
+          "z": 34.88
+        }
+      ],
+      "bottom": 25.44,
+      "top": 27.44,
+      "description": "tr_eol_woods_DESC"
     }
   ],
   "variant_points": [],

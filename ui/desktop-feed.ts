@@ -1,11 +1,10 @@
+import {primaryMap} from './map-modes.ts'
 import type {ClockRow} from './raid-clock.ts'
 
 export const screenshotInterval=500
 export const locationDefault=(desktop:boolean)=>desktop
 export function sameCoordinates(raid:string|undefined,view:string){
- const shared=(id?:string)=>id==='ground-zero'||id==='ground-zero-21'
- const factory=(id?:string)=>id==='factory'||id==='night-factory'
- return raid===view||shared(raid)&&shared(view)||factory(raid)&&factory(view)
+ return !!raid&&primaryMap(raid)===primaryMap(view)
 }
 
 type Core={

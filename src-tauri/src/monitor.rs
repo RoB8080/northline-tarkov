@@ -42,7 +42,11 @@ fn game_started(stamp: &str) -> Option<SystemTime> {
 }
 
 pub fn region(scene:&str)->Option<&'static str>{
-    match scene {
+    match scene.to_ascii_lowercase().as_str() {
+        "factory4_day" | "factory4_day.bundle" | "factory4_day_preset.bundle" => Some("factory"),
+        "factory4_night" | "factory4_night.bundle" | "factory4_night_preset.bundle" => Some("night-factory"),
+        "sandbox" | "sandbox.bundle" => Some("ground-zero"),
+        "sandbox_high" | "sandbox_high.bundle" => Some("ground-zero-21"),
         "factory_day_preset.bundle" => Some("factory"),
         "factory_night_preset.bundle" => Some("night-factory"),
         "shopping_mall.bundle" => Some("interchange"),
@@ -67,6 +71,9 @@ fn bundled_maps_resolve(){
     assert_eq!(region(entry["scene"].as_str().unwrap()), entry["key"].as_str());
  }
  assert_eq!(region("unknown.bundle"),None);
+ for (raw,key) in [("factory4_day","factory"),("factory4_night","night-factory"),("Sandbox","ground-zero"),("Sandbox_high","ground-zero-21")] {
+    assert_eq!(region(raw),Some(key));
+ }
 }
 
 impl Session {
@@ -96,7 +103,7 @@ impl Session {
             if let Some(raw) = msg.strip_prefix("scene preset path:maps/") {
                 self.end();
                 let name = raw.split_whitespace().next().unwrap_or("");
-                if name.ends_with(".bundle")
+                if (name.ends_with(".bundle") || region(name).is_some())
                     && name
                         .bytes()
                         .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
@@ -179,7 +186,7 @@ fn clock_row(line: &str) -> Option<ClockRow> {
                 ("mode", mode.trim())
             } else if let Some(scene) = msg.strip_prefix("scene preset path:maps/") {
                 let name = scene.split_whitespace().next()?;
-                if !name.ends_with(".bundle") { return None; }
+                if !name.ends_with(".bundle") && region(name).is_none() { return None; }
                 ("scene", name)
             } else if msg.starts_with("GameStarted:") {
                 ("start", "")

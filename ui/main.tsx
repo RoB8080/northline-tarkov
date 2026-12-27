@@ -23,15 +23,17 @@ import {LegendIcon} from './LegendIcon'
 import {LootFilters,useLoot} from './LootFilters'
 import {useState,useEffect,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Map as MapIcon,Settings,UserRound,NotebookTabs,ChevronDown,RadarIcon,Truck,Layers3,Search,ScanLine,RefreshCw,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
+import {Map as MapIcon,Settings,UserRound,NotebookTabs,RadarIcon,Truck,Layers3,Search,ScanLine,RefreshCw,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {Switch} from '@base-ui/react/switch'
 import {Tasks} from './Tasks'
+import {Region} from './Region'
+import {primaryMap,mapModes} from './map-modes'
 import {Coating} from './Coating'
 import {MapCanvas,type View} from './MapCanvas'
 import {selected,refresh} from './atlas'
 import {appendTrail,observation} from './trail'
-import {floorName,model} from './model'
+import {goalLocation,model} from './model'
 import type {Actor,Bundle,MapEntry,Position,Reply,Result,State,Log,Status,Task,Goal,Fix,Message} from './types'
 import './style.css'
 import {ProfilePage} from './ProfilePage'
@@ -85,7 +87,13 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const [target,focus]=useState<{map:string;uid:string}>()
  const clock=useRaidClock()
  const session=clock?.id
- const key=floating&&clock&&!sameCoordinates(clock.raidMapId,selectedMap)&&entries.some(e=>e.key===clock.raidMapId)?clock.raidMapId:mirror?.map??selectedMap
+ // Follow the new raid once. Manual browsing afterwards must stay possible.
+ useEffect(()=>{
+  if(!floating&&clock&&mapModes(clock.raidMapId).length>1&&entries.some(e=>e.key===clock.raidMapId)){
+   focus(undefined);choose(clock.raidMapId)
+  }
+ },[session,clock?.raidMapId,entries])
+ const key=floating&&clock&&entries.some(e=>e.key===clock.raidMapId)?clock.raidMapId:mirror?.map??selectedMap
  const fix=live&&sameCoordinates(clock?.raidMapId,key)&&sample?.raid===session?sample?.point:undefined
  const [flash,notify]=useState('')
  const [message,note]=useState('')
@@ -122,7 +130,9 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  },[live,session])
  useEffect(()=>{
   let revision=0,timer=0,loaded=false
-  fail('');setPack(undefined);notify('')
+  const geometry=primaryMap(key)
+  const existing=pack&&primaryMap(pack.bundle.data.key)===geometry?pack:undefined
+  fail('');if(!existing)setPack(undefined);notify('')
   const show=(text:string)=>{
    clearTimeout(timer);notify(text);timer=window.setTimeout(()=>notify(''),1500)
   }
@@ -133,23 +143,29 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
     const entry=manifest?.maps.find(m=>m.key===key)
     if(manifest&&!entry)throw Error('Missing map')
     if(id!==revision)return
-    const [bundle,binary,relief,transit]=await Promise.all([file<Bundle>(key),fetch('./maps/'+key+'.bin',{cache:'no-store'}).then(async r=>{
+    const reuse=!refresh&&existing
+    const [bundle,binary,relief,transit]=await Promise.all([file<Bundle>(key),reuse?reuse.binary:fetch('./maps/'+geometry+'.bin',{cache:'no-store'}).then(async r=>{
      if(!r.ok)throw Error('白模未生成')
      const bytes=await r.arrayBuffer(),magic=new Uint8Array(bytes,0,2)
      if(magic[0]!==31||magic[1]!==139)return bytes
      return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-    }),reliefKey(key)?loadRelief(key):undefined,file<TransitPack>('transit')])
+    }),reuse?reuse.bundle.data.relief:reliefKey(key)?loadRelief(key):undefined,file<TransitPack>('transit')])
     bundle.transits=transitsFor(transit,key)
     bundle.seasonal??=historicalPoints(key)
     bundle.lootCounts.loose=ordinaryCount(bundle.lootCounts.loose,bundle.seasonal)
     if(id!==revision)return
     if(bundle.data.key!==key||!binary.byteLength||binary.byteLength%32||entry&&entry.vertexCount*32!==binary.byteLength||!Array.isArray(bundle.data.features))throw Error('Map version mismatch')
+    if(reuse){
+     const {features,terrain}=reuse.bundle.data
+     bundle.data={...bundle.data,features,terrain}
+    }
     if(relief){reliefFor(relief);bundle.data.relief=relief}
     loaded=true;fail('');setPack({bundle,binary,revision:id})
     if(refresh)show(locale()==='en'?'Map updated':'地图已更新')
    }catch(e){
     if(id!==revision)return
-    if(!loaded)fail(String(e))
+    if(!loaded&&existing){choose(existing.bundle.data.key);note(uiText('地图版本不一致'))}
+    else if(!loaded)fail(String(e))
     else show(locale()==='en'?'Map update failed':'地图更新失败')
    }
   }
@@ -196,7 +212,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {!floating&&<Tasks key={side} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
  <main hidden={!mapVisible} className="atlas">
  {flash&&<div role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'#c7b289',borderRadius:5,fontSize:13}}>{flash}</div>}
- {pack&&pack.bundle.data.key===key?<MapPage key={key} hud={hud} side={side} sample={sample} pve={game==='PvE'} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
+ {pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage key={primaryMap(key)} hud={hud} side={side} sample={sample} pve={game==='PvE'} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
   toggle={()=>{listen(!live);setFix(undefined);note(live?'':'等待坐标')}}
   apply={async()=>{
    if(game!=='PvE')return
@@ -237,7 +253,6 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  const {bundle,binary}=pack,{data,marks}=bundle,key=data.key
  const network=key==='woods'||key==='streets-of-tarkov'?bundle.btr:undefined
  const btr=useBtr(network,clock?.raidMapId===key?clock:null)
- const title=key==='end-of-the-line'&&locale()==='en'?'End of the Line':uiText(names[key]||key)
  const loot=useLoot(key,tasks,log,get,pack.revision)
  const [[a,b],[c,d]]=data.bounds
  const home=key==='the-labyrinth'?{x:0,z:26,range:116,pitch:62,yaw:Math.PI,follow:false}:key==='the-lab'?{x:-180,z:-312,range:276,pitch:58,yaw:Math.PI,follow:false}:{x:(a+c)/2,z:(b+d)/2+Math.abs(b-d)*.135,range:Math.max(Math.abs(c-a)*.9,Math.abs(d-b)*1.1),pitch:45,yaw:Math.PI,follow:false}
@@ -263,6 +278,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  const [localRouting,plan]=useState(false)
  const routing=!data.raster&&(mirror?.routing??localRouting)
  const [localPin,focusPin]=useState<Goal>()
+ useEffect(()=>{focusPin(undefined)},[key])
  const pin=mirror?mirror.map===key?mirror.pin:undefined:localPin
  const [search,query]=useState(''),[all,browse]=useState(false),[expand,reveal]=useState('')
  const pos=fix
@@ -321,7 +337,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  <div className="viewport">
  {routing&&next&&leg&&<div className="miniGoal"><strong>{uiText(next.name)}</strong><b>{Math.round(leg.meters)} m</b></div>}
  <MapCanvas mini={mini} btr={btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={loot.matches} required={loot.required} {...{routing,bundle,binary,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history,hidden}}/>
- <div className="mapRegion"><label className="mapCapsule"><MapIcon/><strong>{title}</strong><ChevronDown/><select id="region" aria-label={uiText("地图")} value={key} onChange={e=>open(e.target.value)}>{entries.map(m=><option key={m.key} value={m.key}>{m.key==='end-of-the-line'&&english?'End of the Line':uiText(m.name)}</option>)}</select></label>
+ <div className="mapRegion"><Region current={key} entries={entries} en={english} open={open}/>
  {hud.state.enabled&&<button className="radarBadge" aria-label={english?'Minimap on':'小地图已开启'} title={english?'Minimap on':'小地图已开启'} onClick={()=>togglePanel('radar')}><RadarIcon/></button>}
  {!goalCount&&<Button id="map-tasks" title={uiText("任务标记")} aria-expanded={panel==='tasks'} onClick={()=>togglePanel('tasks')}><Flag/></Button>}</div>
  <div className="tool" role="group" aria-label={english?'Map tools':'地图工具'}>
@@ -339,13 +355,13 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  </div>
  {panel==='help'&&<MapHelp hasBtr={!!network} close={()=>togglePanel('help')}
   screenshot={hud.state.screenshot} altReserved={!!shell&&hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>}
- {pin&&<div className="inspect"><Button onClick={()=>focusPin(undefined)} aria-label={uiText("关闭目标详情")}>×</Button><small>{uiText(pin.place)}　{uiText(floorName(pin.floor))}{uiText(pin.candidate?'　候选':'')}</small><h2>{uiText(pin.name)}</h2>
+ {pin&&<div className="inspect"><Button onClick={()=>focusPin(undefined)} aria-label={uiText("关闭目标详情")}>×</Button><small>{uiText(goalLocation(pin))}{uiText(pin.candidate?'　候选':'')}</small><h2>{uiText(pin.name)}</h2>
  {pin.keys.length||pin.nearby.length?<p>{uiText(pin.keys.length?'需要 '+pin.keys.join('、'):'附近锁房 '+pin.nearby.join('、'))}</p>:null}
  <small>X {pin.x.toFixed(1)}　Y {pin.y.toFixed(1)}　Z {pin.z.toFixed(1)}</small>{!mini&&<WikiGuide key={pin.task} link={tasks.find(t=>t.id===pin.task)?.wikiLink}/>}</div>}
  {routing?<div className="navbox">
  <div className="flex items-center gap-2"><Route/> <small>{uiText("下一目标　 /")}　 {goals.length} {uiText("个位置")}</small><strong id="distance">{busy?'…':leg?Math.round(leg.meters)+' m':'—'}</strong></div>
  <h2>{uiText(warning||(!pos?'等待位置':next?.name||(busy?'计算中':goals.length?'暂无可达目标':'未选择任务')))}</h2>
- <p>{uiText(next&&next.place+'　'+floorName(next.approachFloor??next.floor))}{next?.approachFloor?(english?' / Perimeter only':' / 仅引导至楼外'):''}　{uiText(turn?.kind==='bridge'?'经海关大桥':turn?'经楼梯换层':'')}</p>
+ <p>{uiText(next&&goalLocation(next))}{next?.approachFloor?(english?' / Perimeter only':' / 仅引导至楼外'):''}　{uiText(turn?.kind==='bridge'?'经海关大桥':turn?'经楼梯换层':'')}</p>
  {pos&&<div className="metrics">{uiText("全程")} {Math.round(route?.direct.meters||0)} m <small>{uiText(route&&!route.exact?'近似排序 ':'')}{uiText(busy?'更新中':route?.blocked.length?'部分未连通':'')}</small></div>}
  </div>:null}
  {goalCount>0&&<Button id="map-tasks" className="questSummary" title={uiText("任务标记")} aria-expanded={panel==='tasks'} onClick={()=>togglePanel('tasks')}>
@@ -394,7 +410,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
   return <div key={t.id}>
    <div className="mission"><Button className="tick" data-id={t.id} disabled={locked} title={uiText(locked?'日志已完成':'切换进行中')} aria-pressed={on} onClick={()=>change(t.id,on?'pending':'active')}>{on||locked?<Check/>:null}</Button>
    <Button className="taskname" onClick={()=>reveal(t.id===expand?'':t.id)}><span className="questTitle" title={t.name}>{t.name}</span><small>{uiText(locked?'已完成':points.length?points.length+' 点':'无坐标')}</small><ChevronRight/></Button></div>
-   {expand===t.id&&<div className="sub">{points.length?points.map((p,i)=><div className="row" key={p.uid}><Button title={uiText(p.keys.join("、")||p.nearby.join("、"))} onClick={()=>point(p)}>{i+1}　{uiText(p.place)} {uiText(floorName(p.floor))} {uiText(p.candidate?'候选':'')}</Button>
+   {expand===t.id&&<div className="sub">{points.length?points.map((p,i)=><div className="row" key={p.uid}><Button title={uiText(p.keys.join("、")||p.nearby.join("、"))} onClick={()=>point(p)}>{i+1}　{uiText(goalLocation(p))} {uiText(p.candidate?'候选':'')}</Button>
    <Button disabled={locked||p.objectives.every(id=>log.objectives.includes(id))} onClick={()=>skip(p.uid)}>{uiText(state.skip.includes(p.uid)?'恢复':'跳过')}</Button></div>):uiText('无坐标')}</div>}
    </div>})}
  {!filtered.length&&<p>{uiText("无匹配任务")}</p>}</div>

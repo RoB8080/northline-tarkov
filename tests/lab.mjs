@@ -174,7 +174,7 @@ for(const [key,sills,objects,flights,sites,sheets] of [
 })
 
 test('Factory shares day/night geometry and routes through all three storey changes',()=>{
- assert.ok(readFileSync('maps/factory.bin').equals(readFileSync('maps/night-factory.bin')))
+ assert.deepEqual(read('factory.json').data.features,read('night-factory.json').data.features)
  const bundle=read('factory.json'),{data,cfg}=bundle
  const g=model(data),nav=network(data,g,cfg)
  assert.equal(nav.stairLinks.length,26)

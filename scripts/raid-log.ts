@@ -8,7 +8,7 @@ export function clockRow(line:string,file:string):ClockRow|undefined{
  const [,stamp,channel,msg]=m
  if(channel==='application'){
   if(msg.startsWith('Session mode: '))return [stamp,'mode',msg.slice(14).trim()]
-  const scene=/^scene preset path:maps\/([\w.-]+\.bundle)\b/i.exec(msg)
+  const scene=/^scene preset path:maps\/([\w.-]+\.bundle|factory4_(?:day|night)|sandbox(?:_high)?)(?=\s|$)/i.exec(msg)
   if(scene)return [stamp,'scene',scene[1]]
   if(msg.startsWith('GameStarted:'))return [stamp,'start','']
   if(msg.startsWith('PrepareSelectedProfileLocally'))return [stamp,'profile','']

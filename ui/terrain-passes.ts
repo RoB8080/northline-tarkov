@@ -24,7 +24,7 @@ export type WallBatch={
 
 // Each vertex belongs to one triangle in the flat mesh. Regroup by level once
 // at load time. Keep the ground painter pass between B1 and 1F.
-export function storeyBatches(info:Float32Array,ground:number,ranges:[number,number][],stairs:[number,number][]=[]){
+export function storeyBatches(info:Float32Array,ground:number,ranges:[number,number][],stairs:[number,number][]=[],towers?:ReadonlyMap<number,number>){
  const count=info.length/2
  const wall=new Uint8Array(count)
  for(const [a,b] of ranges){
@@ -35,12 +35,16 @@ export function storeyBatches(info:Float32Array,ground:number,ranges:[number,num
   if(a<ground||a>=b||b>count||a%3||b%3||wall.subarray(a,b).some(Boolean))throw Error('Invalid solid stair span')
   wall.fill(2,a,b)
  }
- const bins=new Map<number,{level:number;wall:boolean;solid:boolean;size:number;indices:Uint32Array}>()
+ // Keep the tall cover subset separate from slabs, stairs and wall caps.
+ if(towers?.size)for(let i=ground;i<count;i+=3){
+  if(!wall[i]&&info[i*2]%1===.5&&towers.has(info[i*2+1]))wall[i]=3
+ }
+ const bins=new Map<number,{level:number;wall:boolean;solid:boolean;tower:boolean;size:number;indices:Uint32Array}>()
  for(let i=ground;i<count;i+=3){
   const level=info[2*i],key=level*8+wall[i]
   let bin=bins.get(key)
   if(!bin){
-   bin={level,wall:wall[i]===1,solid:wall[i]===2,size:0,indices:new Uint32Array(0)}
+   bin={level,wall:wall[i]===1,solid:wall[i]===2,tower:wall[i]===3,size:0,indices:new Uint32Array(0)}
    bins.set(key,bin)
   }
   bin.size+=3

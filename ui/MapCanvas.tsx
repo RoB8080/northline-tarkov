@@ -31,6 +31,7 @@ const translations:Record<string,string>={'Big Red':'大红仓库',Dorms:'宿舍
 
 export function MapCanvas(props:Props){
  if(window.northlineProbe)window.northlineProbe.map++
+ const currentBoard=useRef<ReturnType<typeof board>|null>(null)
  const canvas=useRef<HTMLCanvasElement>(null),layer=useRef<HTMLCanvasElement>(null),tip=useRef<HTMLDivElement>(null)
  const hits=useRef<Hit[]>([]),wake=useRef(()=>{}),hover=useRef<Hit|null>(null)
  const scale=useRef<HTMLElement>(null)
@@ -101,12 +102,7 @@ export function MapCanvas(props:Props){
    invalidate()
    return !!b
   }
-  let cancelled=false,unmount:(()=>void)|undefined
-  if(!frame.current.mini)void import('./qa-panel').then(({mount})=>{
-   if(!cancelled)unmount=mount(c,engine,q=>{
-    clearTimeout(timer.current);gesture.current={};frame.current.update(q)
-   })
-  })
+  currentBoard.current=engine
   const top=layer.current!,ctx=top.getContext('2d')!
   const v={...frame.current.view}
   if(prior){
@@ -309,13 +305,28 @@ export function MapCanvas(props:Props){
    const keep=frame.current.binary!==binary&&frame.current.bundle.data.key===bundle.data.key&&props.mini===frame.current.mini
    if(keep)swap.current={pose:cameraFrame(v,engine.pivot()),slicer,paused:!!pause,aim:engine.qa.target.y,renderer:engine.renderer}
    clearTimeout(focusTimer);state.current=null
-   cancelled=true;unmount?.()
+   currentBoard.current=null
    motion.clear();reduced.removeEventListener('change',invalidate)
    window.removeEventListener('keydown',press);window.removeEventListener('keyup',release)
    window.removeEventListener('blur',stop);window.removeEventListener('pointerdown',stop,true)
    document.removeEventListener('focusin',stop);document.removeEventListener('visibilitychange',stop)
    clearTimeout(btrTimer);clearTimeout(timer.current);changes.disconnect();observer.disconnect();frames.dispose();engine.dispose(keep)
   }
+ },[binary,props.mini])
+ useEffect(()=>{
+  const engine=currentBoard.current!
+  if(engine.qa.data!==bundle.data){
+   engine.qa.data=bundle.data
+   engine.updateMarks(bundle.marks)
+   hits.current=[];hover.current=null
+  }
+  let cancelled=false,unmount:(()=>void)|undefined
+  if(!props.mini)void import('./qa-panel').then(({mount})=>{
+   if(!cancelled)unmount=mount(canvas.current!,engine,q=>{
+    clearTimeout(timer.current);gesture.current={};frame.current.update(q)
+   })
+  })
+  return ()=>{cancelled=true;unmount?.()}
  },[binary,bundle,props.mini])
  useEffect(()=>wake.current(),[winter,view,labels,path,props.actor,props.history,props.hidden,props.loot,props.btr])
  function commit(){
