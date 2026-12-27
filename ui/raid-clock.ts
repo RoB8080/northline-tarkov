@@ -1,3 +1,4 @@
+import type {Game} from './profile.ts'
 // The first column is the host's local clock. GameTimer fields are UTC.
 export type ClockRow=[stamp:string,kind:'mode'|'scene'|'start'|'timer'|'end'|'list'|'profile',value:string]
 export type Durations=Record<string,number>
@@ -36,13 +37,17 @@ const alias:Record<string,string>={city:'streets-of-tarkov',rezerv_base:'reserve
  factory4_day:'factory',factory4_night:'night-factory',factory_day:'factory',factory_event:'factory',factory_night:'night-factory',bigmap:'customs',
  laboratory:'the-lab',laboratory_event:'the-lab',laboratory_dark:'the-lab-dark',sandbox:'ground-zero',
  sandbox_high:'ground-zero-21',sandbox_start:'ground-zero-tutorial',labyrinth:'the-labyrinth',end_of_line:'end-of-the-line'}
-export function pairRaid(rows:ClockRow[],minutes:Durations,now:number,game:"PvE"|"PvP"="PvE"):Sample|null{
+export function pairRaid(rows:ClockRow[],minutes:Durations,now:number,game:Game|"PvE"|"PvP"="PvE"):Sample|null{
+ const expectedMode=game==='regular'?'pvp':game.replace('-','').toLowerCase()
  let matchesMode=false,scene='',sceneAt=0,start=0,previous=0,profile=0,list=0
  const timers:{at:number;value:string}[]=[]
  for(const [stamp,kind,value] of [...rows].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)){
   const at=local(stamp)
   if(!Number.isFinite(at)||at>now+1000)continue
-  if(kind==='mode'){matchesMode=game==='PvE'?/^pve$/i.test(value):/^pvp(?:season)?$/i.test(value);scene='';start=0;continue}
+  if(kind==='mode'){
+   matchesMode=game==='PvP'?/^pvp(?:season)?$/i.test(value):value.toLowerCase()===expectedMode
+   scene='';start=0;continue
+  }
   if(!matchesMode)continue
   if(kind==='scene'){
    scene=value.toLowerCase().replace(/(?:_preset)?\.bundle$/,'')

@@ -116,3 +116,13 @@ header nav button{min-width:105px;padding-inline:15px}
 .resetStation button:last-child{color:#f1caa2}
 @media(max-width:1240px){.sourceGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.homeSplit:has(.buyList) .stationGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.decision{width:calc(100% - 28px)}.stationBar button{padding:0 9px}.briefItem{flex-wrap:wrap}.keepMark{padding:7px}}
 @media(max-width:990px){.uses{grid-template-columns:1fr}.stationGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.stationBar,.market{flex-wrap:wrap}.stationBar .itemSearch{width:100%}.buyList{position:absolute;right:0;top:104px;bottom:0;max-width:90vw}.stock{width:310px}.quickTags button{font-size:11px}.stationBar{padding:12px}.sourceGrid button{padding:4px}.itemBar{gap:6px;padding:0 7px}}
+.itemBar>strong{color:var(--gold);font-size:14px;font-weight:600}
+.resetStation{max-width:min(450px,90vw)}
+.resetStation h2{padding:0 20px}
+.resetStation button{min-height:34px}
+@media(min-width:1241px){
+ .itemsPage #shopping,.itemsPage .buyList h2 button{display:none}
+}
+@media(max-width:1240px){
+ .buyList[data-open=false]{display:none}
+}

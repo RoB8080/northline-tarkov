@@ -1,14 +1,14 @@
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {Flame,Power,Fan,ShieldCheck,ShowerHead,Droplets,HeartPulse,Armchair,Radio,BookOpen,Lightbulb,Trophy,Wind,Sun,Beer,Bitcoin,TreePine,Dumbbell,BrickWall,Shirt,CircleDot} from 'lucide-react'
-import {ArrowUpRight,ArrowRight,Box,Boxes,Check,ChevronRight,ClipboardList,Coins,Component,Crosshair,FileText,House,KeyRound,Layers3,MapPinned,Package,PackageOpen,Pill,RotateCcw,Search,ShoppingBasket,Utensils,Wrench,X} from 'lucide-react'
+import {ArrowUpRight,ArrowRight,Box,Boxes,Check,ChevronRight,ClipboardList,Coins,Component,Crosshair,FileText,KeyRound,Layers3,MapPinned,Package,PackageOpen,Pill,RotateCcw,Search,ShoppingBasket,Utensils,Wrench,X} from 'lucide-react'
 import {useLocale} from './Language'
 import {uiText} from './i18n'
 import type {Log,Status,Task} from './types'
-import type {Game} from './profile'
-import {balance,containerRefs,itemSubtitle,materialLabel,levelKey,listSlice,normalize,perSlot,photo,readLevels,reference,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
+import {modeName,type Game} from './profile'
+import {balance,containerRefs,itemSubtitle,materialLabel,listSlice,normalize,perSlot,photo,reference,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
 import './items.css'
 
-type Props={game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string)=>void}
+type Props={home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(levels:Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string)=>void}
 type Tr=(zh:string,en:string)=>string
 const num=(n:number)=>n.toLocaleString('en-US')
 const cash=(n?:number|null)=>n!=null&&n>0?'₽ '+num(n):'—'
@@ -54,11 +54,10 @@ function useSearch(hidden:boolean){
 function filterBox(ref:ReturnType<typeof useSearch>,q:string,set:(value:string)=>void,placeholder:string){
  return <label className="itemSearch"><Search/><input type="search" ref={ref} placeholder={placeholder} aria-label={placeholder} value={q} onChange={e=>set(e.target.value)}/><kbd>/</kbd></label>
 }
-export function Items({data,game,hidden,tasks,log,get,names,showTask,showMap}:Props){
+export function Items({data,game,home,tab,levels,save,hidden,tasks,log,get,names,showTask,showMap}:Props){
  const lang=useLocale()==='en'?1:0
  const t:Tr=(zh,en)=>lang?en:zh
- const [home,tab]=useState(false),[drawer,expand]=useState(false)
- const [levels,save]=useState(()=>readLevels(localStorage.getItem(levelKey(game)),data.stations))
+ const [drawer,expand]=useState(false)
  const [reset,confirm]=useState(false)
  const [q,query]=useState(''),[sort,order]=useState('rank'),[cat,category]=useState(''),[flags,filter]=useState(clean)
  const [hq,search]=useState(''),[state,choose]=useState(0),[station,jump]=useState('')
@@ -86,7 +85,7 @@ export function Items({data,game,hidden,tasks,log,get,names,showTask,showMap}:Pr
   }
   const matches=items.filter(i=>{
    const b=totals.get(i.id)
-   return (!cat||i.group[1]===cat)&&(!key||termsById.get(i.id)!.includes(key))&&(!flags.need||!!b)&&(!flags.spots||!!spots[i.id])&&
+   return (!cat||i.group[1]===cat)&&(!key||termsById.get(i.id)!.includes(key))&&(!flags.need||!!b?.total)&&(!flags.spots||!!spots[i.id])&&
     (!flags.fir||!!b&&[...b.tasks,...b.home].some(d=>d.fir&&!d.done))
   })
   const collator=new Intl.Collator(lang?'en':'zh',{numeric:true})
@@ -95,10 +94,9 @@ export function Items({data,game,hidden,tasks,log,get,names,showTask,showMap}:Pr
  const current=results.find(i=>i.id===id)??results[0]
  const [start,end]=listSlice(list.offset,list.size,results.length)
  const stationList=Object.entries(stations)
- const achieved=Object.values(levels).reduce((n,x)=>n+x,0)
+ const achieved=stationList.reduce((n,[key,m])=>n+(m.levels.includes(levels[key])?levels[key]:0),0)
  const maximum=stationList.reduce((s,[,m])=>s+m.levels.length,0)
  const full=stationList.filter(([key,m])=>levels[key]===m.levels.at(-1)).length
- useEffect(()=>{localStorage.setItem(levelKey(game),JSON.stringify(levels))},[levels,game])
  useEffect(()=>{if(reset)modal.current?.showModal()},[reset])
  useEffect(()=>{
   if(hidden)return
@@ -129,17 +127,17 @@ export function Items({data,game,hidden,tasks,log,get,names,showTask,showMap}:Pr
  }
  return <main hidden={hidden} className="itemsPage">
   <div className="itemBar">
-   <Chips><button aria-pressed={!home} id="item-index" onClick={()=>tab(false)}><Boxes/>{t('物品库','Item index')}</button>
-    <button aria-pressed={home} id="hideout" onClick={()=>tab(true)}><House/>{t('藏身处','Hideout')}</button></Chips>
+   {home?<strong>{t('藏身处进度','Hideout progress')}</strong>:
+    <button className="itemTool" id="global-needs" aria-pressed={flags.need} onClick={()=>filter({...flags,need:!flags.need})}><ClipboardList/>{t('全局待筹（任务 + 藏身处）','All needs (tasks + hideout)')}</button>}
    <span className="itemMetric">{home?<>{t('已建','Built')} <b>{achieved}</b> / {maximum} {t('级','levels')}</>:<><b>{num(results.length)}</b> {t('件物品','items')}</>}</span>
    {home&&<><button className="itemTool" id="shopping" aria-expanded={drawer} onClick={()=>expand(!drawer)}><ShoppingBasket/>{t('待筹总清单','Shopping list')} <b>{shoppingList.length}</b></button>
-    <button className="itemTool" onClick={()=>confirm(true)}><RotateCcw/>{t('重置','Reset')}</button></>}
+    <button className="itemTool" id="reset-hideout" onClick={()=>confirm(true)}><RotateCcw/>{t('重置','Reset')}</button></>}
   </div>
   <div className="itemSplit" hidden={home}>
    <aside className="stock">
     <div className="indexFilters">
      {filterBox(index,q,query,t('搜索名称 / 简称 / 英文','Search name or short name'))}
-     <div className="quickTags">{(['need','fir','spots'] as const).map((k,n)=><button key={k} data-filter={k} aria-pressed={flags[k]} onClick={()=>filter({...flags,[k]:!flags[k]})}>{[t('任务与藏身处','Tasks & hideout'),t('需 FIR','FIR only'),t('有散落点','Loose loot')][n]}</button>)}</div>
+     <div className="quickTags">{(['fir','spots'] as const).map((k,n)=><button key={k} data-filter={k} aria-pressed={flags[k]} onClick={()=>filter({...flags,[k]:!flags[k]})}>{[t('需 FIR','FIR only'),t('有散落点','Loose loot')][n]}</button>)}</div>
      <div className="stockSort"><select aria-label={t('分类','Category')} value={cat} onChange={e=>category(e.target.value)}><option value="">{t('全部分类','All categories')}</option>{groups.map(g=><option key={g[1]} value={g[1]}>{g[lang]}</option>)}</select>
       <select aria-label={t('排序','Sort')} value={sort} onChange={e=>order(e.target.value)}>
        {['rank','name','need','price','slot'].map((s,i)=><option key={s} value={s}>{[t('推荐排序','Recommended'),t('名称','Name'),t('缺口优先','Most needed'),t('参考价','Reference price'),t('单格价','Per slot')][i]}</option>)}</select></div>
@@ -178,16 +176,16 @@ export function Items({data,game,hidden,tasks,log,get,names,showTask,showMap}:Pr
      })}
     </div></div>
    </div>
-   {drawer&&<aside className="buyList"><h2><ShoppingBasket/>{t('待筹总清单','Shopping list')}<button aria-label={t('关闭','Close')} onClick={()=>expand(false)}><X/></button></h2>
+   <aside className="buyList" data-open={drawer}><h2><ShoppingBasket/>{t('待筹总清单','Shopping list')}<button aria-label={t('关闭','Close')} onClick={()=>expand(false)}><X/></button></h2>
     <div className="buySummary">{t('全部未建等级','Unbuilt levels')}<b>{shoppingList.length} {t('种','items')}</b></div>
     <div>{shoppingList.map(([key,b])=>{
      const i=byId.get(key)!
      return <button key={key} title={i.name[lang]} onClick={()=>inspect(key)}><Art item={i}/><span>{i.name[lang]}</span>{!!b.homeFir&&<em>FIR {num(b.homeFir)}</em>}<b>×{num(b.needed)}</b><ChevronRight/></button>
     })}{!shoppingList.length&&<p>{t('已全部建成','All built')}</p>}</div>
-   </aside>}
+   </aside>
   </div>}
   <dialog className="resetStation" ref={modal} onCancel={()=>confirm(false)} onClose={()=>confirm(false)}>
-   <h2>{t('重置藏身处等级？','Reset hideout levels?')}</h2><p>{game} / {t('全部模块将回到 0 级，任务进度保留。','All stations return to level 0. Task progress is kept.')}</p>
+   <h2>{t('重置藏身处等级？','Reset hideout levels?')}</h2><p>{modeName(game,!!lang)} / {t('全部模块将回到 0 级，任务进度保留。','All stations return to level 0. Task progress is kept.')}</p>
    <button onClick={()=>modal.current?.close()}>{t('取消','Cancel')}</button><button onClick={()=>{save({});modal.current?.close()}}>{t('确认重置','Reset levels')}</button>
   </dialog>
  </main>

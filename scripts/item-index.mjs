@@ -49,7 +49,7 @@ const items=Object.entries(index.byId).map(([id,[zh,en,sz,se,,w,h,,,,refs,book]]
 const {rows,stations}=hideout
 console.log('catalog',items.length,'spots',Object.keys(spots).length,'stations',Object.keys(stations).length)
 save('shared',{digest,items,spots,rows,stations})
-for(const mode of ['pve','regular']){
+for(const mode of ['pve','regular','pvp-season']){
  const {taskNames,rows}=source('index/'+mode+'/tasks')
  const prices=Object.fromEntries(Object.entries(source('index/'+mode+'/prices').byId).map(([k,[,avg,,, ,offer]])=>[k,[avg,offer?.[1]??null]]))
  const ids=new Set(read('maps/tasks.json').map(t=>t.id))

@@ -102,7 +102,8 @@ async function load(name:string){
  if(!res.ok||!res.body)throw Error('Catalog unavailable')
  return new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json()
 }
+let sharedPack:ReturnType<typeof load>|undefined
 export async function catalog(game:Game):Promise<Catalog>{
- const [shared,mode]=await Promise.all([load('shared'),load(game==='PvE'?'pve':'regular')])
+ const [shared,mode]=await Promise.all([sharedPack??=load('shared').catch(e=>{sharedPack=undefined;throw e}),load(game)])
  return {...shared,...mode}
 }

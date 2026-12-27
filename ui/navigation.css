@@ -1,0 +1,27 @@
+header.flex{white-space:nowrap}
+header.flex .brand{padding:0 clamp(12px,1.45vw,28px)}
+header.flex nav button{min-width:clamp(80px,7.15vw,128px);gap:8px;padding:0 clamp(10px,1.25vw,24px);font-size:14px}
+header.flex .right{gap:10px;padding:0 16px 0 10px}
+header.flex .langToggle,header #settings-tab,.headerGroup{display:inline-flex;align-items:center;justify-content:center;height:32px;background:#17191a;border:1px solid #45433e;border-radius:6px}
+header #settings-tab{width:32px;padding:0;color:#bcbab1}
+header #settings-tab svg{width:18px;height:18px}
+header #settings-tab:hover,header.flex .langToggle:hover{border-color:#ac9469;color:#eed6a7}
+.headerGroup{padding:2px;gap:2px}
+header .headerGroup button{font:600 12px var(--mono);min-height:26px;min-width:40px;border:1px solid transparent;border-radius:4px;padding:0 8px;color:#b3b4ae}
+header .headerGroup button[aria-pressed=true],header #settings-tab[aria-pressed=true],.itemsPage #global-needs[aria-pressed=true]{background:#383023;color:#f3d7a3;border-color:#806942}
+header .headerGroup button[data-side][aria-pressed=true]{color:#c6dfb0;border-color:#758b60;background:#263124}
+@media(max-width:1410px){
+ header.flex .right{gap:6px;padding-inline:8px}
+ header.flex nav button{min-width:80px;padding-inline:11px;gap:6px}
+ header.flex:has(.raidClock) nav button{padding-inline:8px;min-width:68px}
+ header.flex:has(.raidClock) .brand small,header.flex:has(.raidClock) .wordmark>span{display:none}
+}
+@media(max-width:1180px){
+ header.flex .brand small,header.flex .wordmark>span,header.flex:has(.raidClock) nav svg{display:none}
+ header.flex nav button{min-width:65px;padding-inline:7px}
+ header .headerGroup button{padding-inline:5px;min-width:32px}
+}
+@media(max-width:1020px){
+ header.flex nav{overflow-x:auto}
+ header.flex nav button{min-width:max-content}
+}

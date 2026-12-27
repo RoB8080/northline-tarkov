@@ -6,7 +6,7 @@ import {refreshKey} from './map-refresh'
 import {MapHelp,useMapPanel} from './MapHelp'
 import {loadMapPrefs,saveCut,saveLayers} from './map-preferences'
 import {Stash} from './Stash'
-import {Boxes,Package} from 'lucide-react'
+import {Boxes,Package,House} from 'lucide-react'
 import {catalog as loadCatalog,type Catalog} from './item-index'
 import {Items} from './Items'
 import {Language,useLocale} from './Language'
@@ -40,9 +40,10 @@ import {goalLocation,model} from './model'
 import type {Actor,Bundle,MapEntry,Position,Reply,Result,State,Log,Status,Task,Goal,Fix,Message} from './types'
 import './style.css'
 import {ProfilePage} from './ProfilePage'
-import {identity,scope,profileKey,loadProfile,type Game,type Side} from './profile'
+import {identity,scope,activeMode,emptyProgress,loadProgress,modeName,modes,progressKey,updateSlot,type Progress,type Profile,type Game,type Side} from './profile'
 import {useMirror,publish,floating} from './mirror'
 import './console.css'
+import './navigation.css'
 const emptyLog:Log={active:[],done:[],objectives:[],at:''}
 const names:Record<string,string>={customs:'海关',woods:'森林',factory:'工厂','night-factory':'夜间工厂','ground-zero':'中心区','ground-zero-21':'中心区 21+',shoreline:'海岸线',interchange:'立交桥',reserve:'储备站',lighthouse:'灯塔','the-lab':'实验室','streets-of-tarkov':'塔科夫街区','the-labyrinth':'迷宫',terminal:'终点站','end-of-the-line':'终点站'}
 async function file<T>(key:string):Promise<T>{
@@ -55,46 +56,64 @@ const shell=(window as Window&{__TAURI__?:Shell}).__TAURI__
 async function readLog(){
  return shell?shell.core.invoke<Log>('mission_progress').catch(()=>file<Log>('progress')):file<Log>('progress')
 }
-function load(storage:string):State{
- try{const s=JSON.parse(localStorage.getItem(storage)||'null');if(s?.tasks&&Array.isArray(s.skip))return s}catch{}
- return {tasks:{},skip:[]}
-}
 type Pack={bundle:Bundle;binary:ArrayBuffer;revision:number}
 type Initial={entries:MapEntry[];tasks:Task[];initial:Log}
 declare const __PRODUCT_NAME__:string
 function App(props:Initial){
- const [game,set]=useState<Game>(()=>localStorage.getItem('northline.game')==='PvP'?'PvP':'PvE')
+ const [game,set]=useState<Game>(()=>activeMode(localStorage.getItem('northline.game')))
  const [page,setPage]=useState('map')
- return <RaidProvider key={game} shell={shell} game={game}><Session key={game} {...props} {...{page,setPage,game}} chooseGame={g=>{localStorage.setItem('northline.game',g);set(g)}}/></RaidProvider>
+ useEffect(()=>{
+  if(!floating)return
+  const sync=(e:StorageEvent)=>{if(e.key==='northline.game')set(activeMode(e.newValue))}
+  window.addEventListener('storage',sync)
+  return ()=>window.removeEventListener('storage',sync)
+ },[])
+ return <RaidProvider shell={shell} game={game}><Session {...props} {...{page,setPage,game}} chooseGame={g=>{set(g);localStorage.setItem('northline.game',g)}}/></RaidProvider>
 }
 function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:Initial&{page:string;setPage:(p:string)=>void;game:Game;chooseGame:(g:Game)=>void}){
  const language=useLocale()
  const mirror=useMirror()
- const storage='northline.'+game.toLowerCase()+'.v1'
- const [profile,config]=useState(()=>loadProfile(game))
+ const [profilesByMode,saveBook]=useState(()=>loadProgress(localStorage,game))
+ const {profile,state:localState,hideout}=profilesByMode[game]
+ const update=(apply:(slot:Progress)=>Progress)=>saveBook(book=>updateSlot(book,game,apply))
+ const config=(profile:Profile)=>update(slot=>({...slot,profile}))
+ const setState:React.Dispatch<React.SetStateAction<State>>=value=>update(slot=>({...slot,state:typeof value==='function'?value(slot.state):value}))
+ const [saveFailed,failed]=useState(false)
+ useEffect(()=>{
+  if(floating)return
+  try{localStorage.setItem(progressKey,JSON.stringify(profilesByMode));failed(false)}catch{failed(true)}
+ },[profilesByMode])
  const hud=useOverlay(shell?.core)
  const updates=useUpdates(floating?undefined:shell?.core)
  const mapVisible=page==='map'||floating
- const [selectedMap,choose]=useState(entries[0].key),[localState,setState]=useState(()=>load(storage)),[localLog,setLog]=useState(game==='PvE'?initial:emptyLog)
- const state=mirror?.state??localState,log=mirror?.log??localLog
+ const [selectedMap,choose]=useState(entries[0].key),[localLog,setLog]=useState(initial)
+ const state=mirror?.state??localState,log=mirror?.log??(game==='pve'?localLog:emptyLog)
  const info=useMemo(()=>identity(catalog,log,profile.side),[catalog,log,profile.side])
  const side=mirror?.side??info.side
- const [items,setItems]=useState<Catalog>(),[unavailable,setUnavailable]=useState(false)
+ const [catalogs,setCatalogs]=useState<Partial<Record<Game,Catalog>>>({})
+ const items=catalogs[game]
+ const [unavailable,setUnavailable]=useState(false)
  const [jump,journal]=useState<{id:string}>()
+ const showIndex=page==='items'||page==='hideout'
  useEffect(()=>{
-  if(items||page!=='items')return
+  if(floating)return
   let current=true
   setUnavailable(false)
-  loadCatalog(game).then(d=>{if(current)setItems(d)}).catch(()=>{if(current)setUnavailable(true)})
+  // The three small mode packs share one decoded item list.
+  for(const mode of modes)if(!catalogs[mode]){
+   loadCatalog(mode).then(data=>{
+    if(current)setCatalogs(prev=>({...prev,[mode]:data}))
+   }).catch(()=>{if(current&&mode===game)setUnavailable(true)})
+  }
   return ()=>{current=false}
- },[game,page,items])
+ },[game,showIndex])
  const tasks=useMemo(()=>{
   const base=scope(catalog,side).map(t=>({...t,name:taskName(t.id,t.name)}))
   if(!items?.extra.length)return base
   return base.concat(scope(items.extra,side).map(t=>({...t,name:items.taskNames[t.id][language==='en'?1:0]})))
  },[catalog,items,side,language])
  const sync=async()=>{
-  if(game!=='PvE')throw Error('未接入 PvP 进度')
+  if(game!=='pve')throw Error('未接入 PvP 进度')
   const next=await readLog();setLog(next);note('日志已刷新')
  }
  const [pack,setPack]=useState<Pack>(),[error,fail]=useState('')
@@ -113,13 +132,12 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const fix=live&&sameCoordinates(clock?.raidMapId,key)&&sample?.raid===session?sample?.point:undefined
  const [flash,notify]=useState('')
  const [message,note]=useState('')
- useEffect(()=>{if(!floating)localStorage.setItem(storage,JSON.stringify(state))},[state])
  useEffect(()=>{
-  if(floating||game!=='PvE')return
+  if(floating||game!=='pve')return
   const sync=async()=>{try{const next=await readLog();setLog(last=>refresh(last,next))}catch{note('日志暂不可用，保留上次进度')}}
   const timer=setInterval(sync,15000)
   return ()=>clearInterval(timer)
- },[])
+ },[game])
  useEffect(()=>{
   if(floating||!live||!shell)return
   let busy=false,stopped=false
@@ -172,7 +190,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
     })
     }
     const [bundle,binary,relief,transit,bosses]=await Promise.all([file<Bundle>(key),geometryBytes(),reuse?reuse.bundle.data.relief:reliefKey(key)?loadRelief(key):undefined,file<TransitPack>('transit'),file<Record<string,Record<string,[number,number,number,string][]>>>('boss-spawns')])
-    bundle.bosses=bosses[game==='PvE'?'pve':'regular']?.[key]??[]
+    bundle.bosses=bosses[game]?.[key]??[]
     bundle.transits=transitsFor(transit,key)
     bundle.seasonal??=historicalPoints(key)
     bundle.lootCounts.loose=ordinaryCount(bundle.lootCounts.loose,bundle.seasonal)
@@ -205,7 +223,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
    revision++;clearTimeout(timer);window.removeEventListener('keydown',shortcut,true)
    if(import.meta.hot)import.meta.hot.off('northline:maps-updated',changed)
   }
- },[key])
+ },[key,game])
  const get=(id:string):Status=>log.done.includes(id)?'done':state.tasks[id]??(log.active.includes(id)?'active':'pending')
  const change=(id:string,s:Status)=>setState(prev=>({...prev,tasks:{...prev.tasks,[id]:s},skip:prev.skip.filter(k=>!k.startsWith(id+'/'))}))
  function open(k:string,uid=''){focus(uid?{map:k,uid}:undefined);choose(k);setPage('map')}
@@ -221,28 +239,41 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   </span>
   <small>FIELD OPERATIONS</small>
  </div>
- {!floating&&<nav>{['map','tasks','stash','items','profile','settings'].map((k,i)=>{
-  const Icon=[MapIcon,NotebookTabs,Boxes,Package,UserRound,Settings][i]
-  return <Button key={k} id={k+'-tab'} aria-pressed={page===k} onClick={()=>setPage(k)}><Icon/>{(language==='en'?['Tactical Map','Tasks','Stash','Items','Profile','Settings']:['战术地图','任务日志','仓库','物品','角色与进度','设置'])[i]}</Button>
+ {!floating&&<nav>{['map','tasks','stash','items','hideout','profile'].map((k,i)=>{
+  const Icon=[MapIcon,NotebookTabs,Boxes,Package,House,UserRound][i]
+  return <Button key={k} id={k+'-tab'} aria-pressed={page===k} onClick={()=>setPage(k)}><Icon/>{(language==='en'?['Tactical Map','Tasks','Stash','Items','Hideout','Profile']:['战术地图','任务','仓库','物品','藏身处','角色'])[i]}</Button>
  })}</nav>}
- <div className="right">{hud.mini&&!clock&&<span className="raidClock idleTimer">--:--</span>}<RaidClock names={names} go={entries.some(e=>e.key===clock?.raidMapId)?open:undefined}/>{!floating&&<Language/>}<span className="pve">{game}</span><span className="status">{uiText(side)}</span>{message&&<span role="status" className="mapNotice">{uiText(message)}</span>}
-
-</div>
+ <div className="right">
+  {hud.mini&&!clock&&<span className="raidClock idleTimer">--:--</span>}
+  <RaidClock names={names} go={entries.some(e=>e.key===clock?.raidMapId)?open:undefined}/>
+  {!floating&&<>
+   <Language/>
+   <div className="headerGroup" role="group" aria-label={uiText('游戏模式')}>
+    {modes.map(g=><button key={g} data-game={g} aria-pressed={game===g} onClick={()=>chooseGame(g)}>{modeName(g,language==='en')}</button>)}
+   </div>
+   <div className="headerGroup" role="group" aria-label={uiText('PMC 阵营')}>
+    {(['BEAR','USEC'] as const).map(f=><button key={f} data-side={f} aria-pressed={side===f} onClick={()=>config({...profile,side:f})}>{f}</button>)}
+   </div>
+   <button id="settings-tab" aria-label={uiText('设置')} title={uiText('设置')} aria-pressed={page==='settings'} onClick={()=>setPage('settings')}><Settings/></button>
+  </>}
+  {(saveFailed||message)&&<span role="status" className="mapNotice">{saveFailed?(language==='en'?'Progress could not be saved':'进度未能保存'):uiText(message)}</span>}
+ </div>
  </header>
  {!floating&&<Stash hidden={page!=='stash'} invoke={shell?.core.invoke}/>}
- {page==='profile'&&<ProfilePage game={game} choose={chooseGame} value={profile} save={v=>{config(v);localStorage.setItem(profileKey(game),JSON.stringify(v))}} identity={info} log={log} sync={sync}/>}
+ {page==='profile'&&<ProfilePage key={game} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} log={log} sync={sync}/>}
  {page==='settings'&&<Paths updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);note('路径已更新')}}/>}
- {!floating&&items&&<Items data={items} {...{game,tasks,get,log,names}} hidden={page!=='items'}
+ {!floating&&items&&<Items data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={home=>setPage(home?'hideout':'items')}
+  levels={hideout} save={hideout=>update(slot=>({...slot,hideout}))}
   showTask={id=>{journal({id});setPage('tasks')}}
   showMap={(map,item)=>{choose(map);focus({map,item});setPage('map')}}/>}
- {page==='items'&&!items&&<div className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading items…':'读取物品库…')}</div>}
- {!floating&&<Tasks key={side} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
+ {showIndex&&!items&&<div className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading items…':'读取物品库…')}</div>}
+ {!floating&&<Tasks key={game+side} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
  <main hidden={!mapVisible} className="atlas">
  {flash&&<div role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'#c7b289',borderRadius:5,fontSize:13}}>{flash}</div>}
- {pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage key={primaryMap(key)} hud={hud} side={side} sample={sample} pve={game==='PvE'} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
+ {pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage key={primaryMap(key)} hud={hud} side={side} sample={sample} pve={game==='pve'} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
   toggle={()=>{listen(!live);setFix(undefined);note(live?'':'等待坐标')}}
   apply={async()=>{
-   if(game!=='PvE')return
+   if(game!=='pve')return
    try{
     const next=await readLog();setLog(last=>refresh(last,next))
     const ids=new Set(tasks.filter(t=>t.maps.includes(key)).map(t=>t.id))

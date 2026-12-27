@@ -34,7 +34,7 @@ async function newest(){
  return folders.sort((a,b)=>b.time-a.time)[0]?.path
 }
 type Tail={offset:number;part:string;rows:ClockRow[]}
-export function raidReader(minutes:Durations,findFolder=newest,game:"PvE"|"PvP"="PvE"){
+export function raidReader(minutes:Durations,findFolder=newest,game:Parameters<typeof pairRaid>[3]="PvE"){
  let folder='',scanAt=0
  const tails=new Map<string,Tail>()
  async function poll(){

@@ -41,11 +41,13 @@ export default defineConfig({define:{__PRODUCT_NAME__:JSON.stringify(app.product
    server.middlewares.use('/__dev/stash',stashDev)
    const ids=JSON.parse(readFileSync('maps/manifest.json','utf8')).maps.map((m:{key:string})=>m.key)
    server.middlewares.use('/__dev/qa-annotations',qaServer(server.config.root,new Set(ids)))
-   const readClock=raidReader(minutes),readPvp=raidReader(minutes,undefined,"PvP")
+   const readClock=raidReader(minutes),readPvp=raidReader(minutes,undefined,"PvP"),readRegular=raidReader(minutes,undefined,"regular"),readSeason=raidReader(minutes,undefined,"pvp-season")
    server.middlewares.use('/maps/raid-clock.json',async(req,res)=>{
     res.setHeader('Cache-Control','no-store')
     res.setHeader('Content-Type','application/json')
-    try{res.end(JSON.stringify(await (new URL(req.url||"/","http://localhost").searchParams.get("mode")==="PvP"?readPvp:readClock)()))}
+    const mode=new URL(req.url||"/","http://localhost").searchParams.get("mode")
+    const reader=mode==="pvp-season"?readSeason:mode==="regular"?readRegular:mode==="PvP"?readPvp:readClock
+    try{res.end(JSON.stringify(await reader()))}
     catch{res.statusCode=503;res.end('null')}
    })
    server.middlewares.use('/maps/progress.json',(_,res,next)=>{

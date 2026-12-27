@@ -1,3 +1,4 @@
+import type {Game} from './profile'
 import {uiText} from './i18n'
 import {floating,useMirror} from './mirror'
 import {desktopFeed} from './desktop-feed'
@@ -26,7 +27,7 @@ export function useRaid(){
  if(!state)throw Error('Missing RaidProvider')
  return state
 }
-export function RaidProvider({shell,game,children}:{shell?:Shell;game:"PvP"|"PvE";children:ReactNode}){
+export function RaidProvider({shell,game,children}:{shell?:Shell;game:Game;children:ReactNode}){
  const [clock,set]=useState<Clock|null>(null)
  const [now,tick]=useState(()=>performance.now())
  const [offline,fail]=useState(false)
@@ -34,6 +35,7 @@ export function RaidProvider({shell,game,children}:{shell?:Shell;game:"PvP"|"PvE
  useEffect(()=>{if(floating)set(mirror?.clock??null)},[mirror])
  useEffect(()=>{
   if(floating)return
+  set(null)
   if(shell){
    const stream=desktopFeed(shell.core,rows=>{
     const sample=pairRaid(rows,__RAID_MINUTES__,Date.now(),game)
@@ -50,7 +52,7 @@ export function RaidProvider({shell,game,children}:{shell?:Shell;game:"PvP"|"PvE
   const read=async()=>{
    const before=performance.now()
    try{
-    const res=await fetch('./maps/raid-clock.json?mode='+game,{cache:'no-store',signal:AbortSignal.timeout(4500)})
+    const res=await fetch('./maps/raid-clock.json?mode='+(game==='pve'?'PvE':game),{cache:'no-store',signal:AbortSignal.timeout(4500)})
     if(!res.ok)throw Error('No log reader')
     const sample:Sample|null=await res.json()
     if(stop)return

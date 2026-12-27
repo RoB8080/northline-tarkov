@@ -194,6 +194,8 @@ test('PvP 计时与 PvE 读取独立',()=>{
  for(const mode of ['Pvp','PvpSeason']){
   const rows=[row(-160000,'mode',mode),...entry.slice(1)]
   assert.equal(pairRaid(rows,minutes,epoch,'PvP').raidMapId,'customs')
+  assert.equal(!!pairRaid(rows,minutes,epoch,'regular'),mode==='Pvp')
+  assert.equal(!!pairRaid(rows,minutes,epoch,'pvp-season'),mode==='PvpSeason')
   assert.equal(pairRaid(rows,minutes,epoch,'PvE'),null)
  }
 })
