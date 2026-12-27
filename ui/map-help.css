@@ -129,4 +129,5 @@ html[lang=en] #filter-panel .poi button{font-size:11px}
 .layerFilters .layerGroup .poi button,.layerFilters .layerGroup .exitOptions button{border-radius:2px;box-shadow:none}
 .layerFilters .layerGroup .poi button[aria-pressed=true]:not([id]){border-color:#9a8866}
 
-.v3Controls #ai-nav{grid-column:1/-1;--tint:#79dabc;width:100%}
+.v3Controls #wall-reveal:first-child,.v3Controls #ai-nav{grid-column:1/-1;width:100%}
+.v3Controls #ai-nav{--tint:#79dabc}
