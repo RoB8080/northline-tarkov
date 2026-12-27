@@ -5,7 +5,9 @@ import {refreshKey} from './map-refresh'
 import {MapHelp,useMapPanel} from './MapHelp'
 import {loadMapPrefs,saveCut,saveLayers} from './map-preferences'
 import {Stash} from './Stash'
-import {Boxes} from 'lucide-react'
+import {Boxes,Package} from 'lucide-react'
+import {catalog as loadCatalog,type Catalog} from './item-index'
+import {Items} from './Items'
 import {Language,useLocale} from './Language'
 import {locale,taskName,uiText} from './i18n'
 import {loadRelief,reliefKey,reliefFor} from './relief.ts'
@@ -76,7 +78,20 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const state=mirror?.state??localState,log=mirror?.log??localLog
  const info=useMemo(()=>identity(catalog,log,profile.side),[catalog,log,profile.side])
  const side=mirror?.side??info.side
- const tasks=useMemo(()=>scope(catalog,side).map(t=>({...t,name:taskName(t.id,t.name)})),[catalog,side,language])
+ const [items,setItems]=useState<Catalog>(),[unavailable,setUnavailable]=useState(false)
+ const [jump,journal]=useState<{id:string}>()
+ useEffect(()=>{
+  if(items||page!=='items')return
+  let current=true
+  setUnavailable(false)
+  loadCatalog(game).then(d=>{if(current)setItems(d)}).catch(()=>{if(current)setUnavailable(true)})
+  return ()=>{current=false}
+ },[game,page,items])
+ const tasks=useMemo(()=>{
+  const base=scope(catalog,side).map(t=>({...t,name:taskName(t.id,t.name)}))
+  if(!items?.extra.length)return base
+  return base.concat(scope(items.extra,side).map(t=>({...t,name:items.taskNames[t.id][language==='en'?1:0]})))
+ },[catalog,items,side,language])
  const sync=async()=>{
   if(game!=='PvE')throw Error('未接入 PvP 进度')
   const next=await readLog();setLog(next);note('日志已刷新')
@@ -84,7 +99,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const [pack,setPack]=useState<Pack>(),[error,fail]=useState('')
  const [listening,listen]=useState(locationDefault(!!shell)),[pointSample,setFix]=useState<{raid:string;point:Position;capturedAt?:number}>()
  const live=mirror?.live??listening,sample=mirror?.sample??pointSample
- const [target,focus]=useState<{map:string;uid:string}>()
+ const [target,focus]=useState<MapTarget>()
  const clock=useRaidClock()
  const session=clock?.id
  // Follow the new raid once. Manual browsing afterwards must stay possible.
@@ -198,9 +213,9 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   </span>
   <small>FIELD OPERATIONS</small>
  </div>
- {!floating&&<nav>{['map','tasks','stash','profile','settings'].map((k,i)=>{
-  const Icon=[MapIcon,NotebookTabs,Boxes,UserRound,Settings][i]
-  return <Button key={k} id={k+'-tab'} aria-pressed={page===k} onClick={()=>setPage(k)}><Icon/>{k==='stash'?(language==='en'?'Stash':'仓库'):uiText(['战术地图','任务日志','','角色与进度','设置'][i])}</Button>
+ {!floating&&<nav>{['map','tasks','stash','items','profile','settings'].map((k,i)=>{
+  const Icon=[MapIcon,NotebookTabs,Boxes,Package,UserRound,Settings][i]
+  return <Button key={k} id={k+'-tab'} aria-pressed={page===k} onClick={()=>setPage(k)}><Icon/>{(language==='en'?['Tactical Map','Tasks','Stash','Items','Profile','Settings']:['战术地图','任务日志','仓库','物品','角色与进度','设置'])[i]}</Button>
  })}</nav>}
  <div className="right">{hud.mini&&!clock&&<span className="raidClock idleTimer">--:--</span>}<RaidClock names={names} go={entries.some(e=>e.key===clock?.raidMapId)?open:undefined}/>{!floating&&<Language/>}<span className="pve">{game}</span><span className="status">{uiText(side)}</span>{message&&<span role="status" className="mapNotice">{uiText(message)}</span>}
 
@@ -209,7 +224,11 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {!floating&&<Stash hidden={page!=='stash'} invoke={shell?.core.invoke}/>}
  {page==='profile'&&<ProfilePage game={game} choose={chooseGame} value={profile} save={v=>{config(v);localStorage.setItem(profileKey(game),JSON.stringify(v))}} identity={info} log={log} sync={sync}/>}
  {page==='settings'&&<Paths updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);note('路径已更新')}}/>}
- {!floating&&<Tasks key={side} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
+ {!floating&&items&&<Items data={items} {...{game,tasks,get,log,names}} hidden={page!=='items'}
+  showTask={id=>{journal({id});setPage('tasks')}}
+  showMap={(map,item)=>{choose(map);focus({map,item});setPage('map')}}/>}
+ {page==='items'&&!items&&<div className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading items…':'读取物品库…')}</div>}
+ {!floating&&<Tasks key={side} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
  <main hidden={!mapVisible} className="atlas">
  {flash&&<div role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'#c7b289',borderRadius:5,fontSize:13}}>{flash}</div>}
  {pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage key={primaryMap(key)} hud={hud} side={side} sample={sample} pve={game==='PvE'} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
@@ -226,7 +245,8 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  </main></>
 }
 
-type Props={side:Side;pve:boolean;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:{map:string;uid:string};session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;apply:()=>void;live:boolean;toggle:()=>void;fix?:Position}
+type MapTarget={map:string;uid?:string;item?:string}
+type Props={side:Side;pve:boolean;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;apply:()=>void;live:boolean;toggle:()=>void;fix?:Position}
 import {WikiGuide} from './WikiGuide'
 function DocumentFilters({points,pois,toggle}:{points:NonNullable<Bundle['seasonal']>;pois:string[];toggle:(key:string)=>void}){
  const en=useLocale()==='en'
@@ -324,9 +344,19 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  const hasPins=new Set(marks.map(p=>p.task))
  const filtered=local.filter(t=>search?(t.name+t.trader+t.id).toLowerCase().includes(search.toLowerCase()):all||(hasPins.has(t.id)&&get(t.id)==='active')).sort((a,b)=>Number(hasPins.has(b.id))-Number(hasPins.has(a.id)))
  const leg=route?.direct.legs[0],next=leg&&route?.stops[leg.to] as (Fix&Goal)|undefined
+ const lastLookup=useRef<MapTarget|null>(null)
  const point=(p:Position)=>{focusPin('uid' in p?p as Goal:undefined);update({x:p.x,z:p.z,range:85,follow:false,mode:'A',floor:p.floor||0})}
  useEffect(()=>{
   if(target?.map!==key)return
+  const item=target.item
+  if(item){
+   if(lastLookup.current===target)return
+   lastLookup.current=target
+   loot.set(prev=>({...prev,enabled:prev.enabled.includes('loose')?prev.enabled:[...prev.enabled,'loose'],pins:[...new Set([...prev.pins,item])],query:''}))
+   focusPin(undefined)
+   update({...home,mode:'D',floor:0,replayCuts:undefined,exterior:performance.now()})
+   return
+  }
   const p=marks.find(g=>g.uid===target.uid)
   if(p)point(p)
  },[target,key,marks])

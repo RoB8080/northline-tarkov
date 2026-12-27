@@ -22,7 +22,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' customprotocol: asset:; connect-src 'self' ipc: http://ipc.localhost https://escapefromtarkov.fandom.com/api.php; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://static.wikia.nocookie.net/escapefromtarkov_gamepedia/images/; object-src 'none'; frame-src 'none'"
+      "csp": "default-src 'self' customprotocol: asset:; connect-src 'self' ipc: http://ipc.localhost https://escapefromtarkov.fandom.com/api.php; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://assets.tarkov.dev/ https://static.wikia.nocookie.net/escapefromtarkov_gamepedia/images/; object-src 'none'; frame-src 'none'"
     }
   },
   "bundle": {

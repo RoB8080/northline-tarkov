@@ -11,7 +11,7 @@ import {floorName} from './model'
 import type {Bundle,Task,Status,Log,Goal} from './types'
 const statusName={active:'进行中',done:'已完成',pending:'未接取'}
 const action:Record<string,string>={shoot:'消灭目标',visit:'到达指定地点',giveItem:'提交物品',findItem:'找到物品',findQuestItem:'搜寻任务物品',giveQuestItem:'上交任务物品',extract:'成功撤离',plantItem:'放置物品',mark:'放置信标',skill:'提升技能',taskStatus:'完成指定任务',useItem:'使用物品',traderLevel:'提升商人等级',playerLevel:'提升等级',experience:'获得经验',buildWeapon:'组装武器',plantQuestItem:'放置任务物品',globalVariable:'满足任务条件',sellItem:'出售物品',traderStanding:'提升商人声望',dialogue:'对话'}
-type Props={levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;open:(key:string,uid?:string)=>void;maps:string[];sync:()=>Promise<void>;hidden:boolean}
+type Props={jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;open:(key:string,uid?:string)=>void;maps:string[];sync:()=>Promise<void>;hidden:boolean}
 const stages={active:'进行中',available:'可接取',locked:'未解锁',done:'已完成'}
 type JournalMode=Mode|'frontier'
 const modes={frontier:'推进前沿',all:'全图',ll:'好感 × 深度',trader:'商人 × 深度',matrix:'商人 × 好感',clusters:'依赖链簇'}
@@ -37,6 +37,11 @@ export function Tasks(props:Props){
  const graph=useMemo(()=>projection?.graph??(mode==='frontier'||mode==='all'?base:layout(tasks,mode,expanded)),[projection,base,mode,tasks,expanded])
  const [focus,recenter]=useState(0)
  const [more,openMore]=useState(false)
+ useEffect(()=>{
+  if(!props.jump||!base.cells.has(props.jump.id))return
+  update({...clean,stages:['active','available','locked','done']})
+  aim('');select(props.jump.id);toggle(false);recenter(n=>n+1)
+ },[props.jump])
  const list=tasks.filter(t=>matches(t,filter,get)).sort((a,b)=>Number(get(b.id)==='active')-Number(get(a.id)==='active'))
  const match=new Set(list.map(t=>t.id))
  const current=tree&&!graph.cells.has(id)&&graph.cells.size
