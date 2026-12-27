@@ -114,3 +114,20 @@ export function estimate({clock,data,route,sight}:Layer,t:number){
  }
  return {...pos,waiting,from:leg.from,to:leg.to,departIn:Math.ceil(Math.max(0,dwell-elapsed)),eta}
 }
+
+/** Display the measured stops and the gap to each sampled road endpoint.
+ * Do not extend the timed legs or change distances used by the estimator. */
+export function anchoredRoads(roads:Leg[],stops:Stop[]){
+ return roads.map(({from,to,path})=>{
+  const points=path.slice()
+  for(const [start,id] of [[true,from],[false,to]] as const){
+   const stop=stops.find(s=>s.id===id),end=start?points[0]:points.at(-1)
+   if(!stop||!end)continue
+   const n=Math.ceil(Math.hypot(end[0]-stop.x,end[1]-stop.z))
+   const link=Array.from({length:n},(_,i)=>[stop.x+(end[0]-stop.x)*i/n,stop.z+(end[1]-stop.z)*i/n])
+   if(start)points.unshift(...link)
+   else points.push(...link.reverse())
+  }
+  return {path:points}
+ })
+}

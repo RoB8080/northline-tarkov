@@ -1,0 +1,436 @@
+import * as T from 'three'
+const vertexShader=`
+varying float pavement;
+varying vec3 wp,shade,wn;
+varying vec2 st;
+varying float owner,role,originY,partFloor;
+#ifndef GROUND
+ #ifdef VEGETATION
+  attribute float tone;
+  varying float crown;
+ #else
+  attribute vec4 tag;attribute float roadway;
+ #endif
+ attribute vec3 paint;
+#endif
+void main(){
+ pavement=0.;vec4 p=vec4(position,1.);
+ vec3 n=normal;
+ #ifdef USE_INSTANCING
+  p=instanceMatrix*p;
+  n=transpose(inverse(mat3(instanceMatrix)))*n;
+ #endif
+ #ifdef GROUND
+  owner=0.;role=0.;originY=0.;partFloor=-1.;shade=vec3(1.);
+ #else
+  #ifdef VEGETATION
+   owner=0.;role=0.;originY=0.;partFloor=-1.;shade=paint*tone;crown=position.y;
+  #else
+   pavement=roadway;owner=tag.x;role=tag.y;originY=tag.z;partFloor=tag.w;shade=paint;
+  #endif
+ #endif
+ p=modelMatrix*p;
+ n=mat3(modelMatrix)*n;
+ st=uv;wp=p.xyz;wn=n/max(length(n),.0001);
+ gl_Position=projectionMatrix*viewMatrix*p;
+}`
+// rear.xy is the outward unit normal in Three world coordinates. Only
+// the last 85 cm before the facade are curved, regardless of building size.
+const profile=`
+uniform vec4 rear;
+uniform float cutY,lowY,peel;
+const float roll=.85;
+float cutHeight(vec2 p){
+ float t=clamp(1.+(dot(rear.xy,p)-rear.z)/roll,0.,1.);
+ float s=t*t*t*(10.+t*(6.*t-15.));
+ return mix(cutY,mix(lowY,cutY,rear.w*s),peel);
+}
+`
+const fragmentShader=`
+varying float pavement;
+uniform sampler2D hazardMap,hazardHeight;
+uniform float hazards;
+uniform sampler2D extentMask,storeys;
+varying vec3 wp,shade,wn;
+varying vec2 st;
+varying float owner,role,originY,partFloor;
+#ifdef VEGETATION
+ varying float crown;
+ uniform vec3 frost;
+#endif
+uniform float house,viewFloor,detailY,baseY,winter,below,globalBelow;
+uniform vec3 ice,deckColor;
+uniform vec3 eye,aim,sun;
+uniform vec4 region;
+uniform sampler2D groundTex,foot,shadowTex;
+uniform vec4 terrainBox;
+vec3 soilTint(vec2 p){
+ vec2 uv=(vec2(-p.x,p.y)-terrainBox.xy)/terrainBox.zw;
+ vec4 soil=textureLod(groundTex,uv,1.);
+ float l=dot(soil.rgb,vec3(.22,.68,.10));
+ return vec3(.012,.016,.021)+soil.a*mix(vec3(l),soil.rgb,.38)*mix(.29,.16,winter);
+}
+uniform mat4 sunVP;
+uniform float sunSpan,shadowWeight;
+${profile}
+float floorDistance(vec2 p){
+ vec2 t=(vec2(-p.x,p.y)-region.xy)/region.zw;
+ if(any(lessThan(t,vec2(0.)))||any(greaterThan(t,vec2(1.))))return 12.;
+ return textureLod(foot,t,0.).r*24.-12.;
+}
+float visibility(vec3 n){
+ if(shadowWeight<=0.)return 1.;
+ vec3 coord=(sunVP*vec4(wp+n*.024,1.)).xyz*.5+.5;
+ if(any(lessThan(coord,vec3(.002)))||any(greaterThan(coord,vec3(.998))))return 1.;
+ float sum=0.;
+ float ndl=max(.1,abs(dot(n,sun)));
+ float slope=sqrt(max(0.,1.-ndl*ndl))/ndl;
+ float bias=(.013+sunSpan/2048.*min(2.,1.65*slope))/1100.;
+ for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+  sum+=step(coord.z-bias,textureLod(shadowTex,coord.xy+vec2(float(i),float(j))/2048.,0.).x);
+ }
+ float edge=max(abs(coord.x-.5),abs(coord.y-.5));
+ return mix(1.,sum/9.,shadowWeight*(1.-smoothstep(.37,.498,edge)));
+}
+void main(){
+ bool selected=house>.5&&abs(owner-house)<.25;
+ // Extra active sites (global cuts and nearby tracked buildings).
+ vec4 slice=texelFetch(storeys,ivec2(int(owner+.5),0),0);
+ bool linked=!selected&&slice.w>0.;
+ if(linked){
+  if(role>1.5|| (role>.5?wp.y>slice.x:partFloor>slice.y+.5))discard;
+ }
+ vec3 face=normalize(cross(dFdx(wp),dFdy(wp)));
+ float ceiling=cutY;float exposure=0.;vec2 atFloor=wp.xz;
+ // A neighbouring shell can supply the shared deck beneath an open
+ // garage. Include the ramp and its below-grade retaining faces. The
+ // shell's upper extent must meet this datum, never a higher roadway.
+ if(below>.5&&!selected&&!linked){
+   // Large shared slabs can have no building owner. tag.w holds their
+   // measured top only for structural floor, road and foundation geometry.
+   bool deck=abs(role-1.)<.25&&abs(partFloor-baseY)<.035
+     &&wp.y<=baseY+.035&&(wp.y>=baseY-.12||floorDistance(wp.xz)<=5.);
+   if(globalBelow>.5&&!deck)discard;
+   if(!deck){
+     // The aperture follows the sight line to the surveyed storey, not
+     // a circular screen-space brush. Compare both ends in world metres.
+     vec2 ray=(wp.xz-eye.xz)/max(eye.y-wp.y,.05);
+     atFloor=wp.xz+ray*(wp.y-baseY);
+     // Evaluate all surfaces of the same camera ray against the same
+     // corridor. Sampling the fragment position itself breaks steep cliffs
+     // and makes the front and back of a shell fade at different distances.
+     vec2 span=ray*max(0.,min(eye.y,cutY)-baseY);
+     float clearance=min(floorDistance(atFloor),floorDistance(atFloor-span));
+     clearance=min(clearance,floorDistance(atFloor-.5*span));
+     // At grazing incidence the projected height interval may exceed
+     // the width of a narrow stairwell. Refine long rays only.
+     if(dot(span,span)>64.){
+      for(int k=1;k<8;k++)if(k!=4)
+       clearance=min(clearance,floorDistance(atFloor-span*(float(k)/8.)));
+     }
+     if(clearance<=5.)discard;
+     exposure=1.-smoothstep(5.,10.,clearance);
+   }
+ }
+ #if !defined(GROUND) && !defined(VEGETATION)
+  // An unrelated facade (including an unowned shell) can sit between
+  // the eye and a selected room. Intersect the viewing ray with that
+  // room's storey, preserving the supporting deck and the far scenery.
+  if(house>.5&&!selected&&!linked&&below<.5&&wp.y>lowY&&eye.y>wp.y+.001&&
+     (role>.5||originY>cutY)){
+   // A slab just centimetres from the lens magnifies a room-sized
+   // opening into a tunnel. Clear the near field above the whole
+   // storey; the relief tapers to the measured silhouette at cutY.
+   float nearEye=smoothstep(.0,.65,(wp.y-cutY)/max(.01,eye.y-cutY))
+                *(1.-smoothstep(.35,.85,length(wp-eye)/max(1.,length(aim-eye))))
+                *(1.-smoothstep(1.,5.,floorDistance(aim.xz)));
+   if(nearEye>=1.)discard;
+   float pad=mix(1.25,11.75,nearEye);
+   vec2 slope=(wp.xz-eye.xz)/(eye.y-wp.y);
+   vec2 hit=wp.xz+slope*(wp.y-baseY);
+   vec2 span=slope*(min(cutY,wp.y)-baseY);
+   if(min(floorDistance(hit),floorDistance(hit-.5*span))<pad||
+      floorDistance(hit-span)<pad)discard;
+  }
+ #endif
+ #ifdef GROUND
+  vec4 base=texture2D(groundTex,st);
+  if(base.a<.45)base=vec4(.054,.061,.062,1.);
+ #else
+  if(selected){
+   if(role>1.5)discard;
+   // Underground survey steps can lie inside the height of a single truck.
+   // Filter by the object base, never slice props at a survey step.
+   if(role<.5){
+    if(below>.5){
+     if(originY>detailY+.001)discard;
+    }else if(partFloor>viewFloor+.5)discard;
+   }else{
+    ceiling=cutHeight(wp.xz);
+    if(wp.y>ceiling)discard;
+   }
+  }
+ #endif
+ float alpha=1.;
+ #ifdef FACADE
+  // Fade only tall, camera-side fragments. Leave the opaque base in
+  // the depth and picking passes. Never blend a fragment twice.
+  vec3 view=eye-aim;
+  float rangeToAim=max(1.,length(view));
+  float front=dot(wp-aim,view)/rangeToAim;
+  float height=smoothstep(7.,18.,wp.y-aim.y);
+  alpha=1.-height*smoothstep(-6.,12.,front)*(1.-smoothstep(245.,530.,rangeToAim));
+  #ifdef FADE_PASS
+   if(alpha<.02||alpha>=.999)discard;
+  #else
+   if(alpha<.999)discard;
+  #endif
+ #endif
+ #if defined(PICK)
+  float z=clamp(floor(4096.*log2(1.+1./gl_FragCoord.w)+.5),1.,65535.);
+    gl_FragColor=vec4(mod(owner,256.),floor(owner/256.),mod(z,256.),floor(z/256.))/255.;
+ #elif defined(DEPTH)
+  gl_FragColor=vec4(1.);
+ #else
+  vec3 n=face;
+  if(length(wn)>.5)n=normalize(mix(face,faceforward(normalize(wn),-face,normalize(wn)),.12));
+  #ifdef GROUND
+   vec3 albedo=base.rgb;
+   n=normalize(wn);
+   float contour=abs(fract(wp.y*.5)-.5);
+   albedo*=.94+.06*smoothstep(.0,.025+fwidth(wp.y),contour);
+  #else
+   vec3 albedo=shade;
+   // A roof can double as the walkable slab of the next floor.
+   if(selected&&pavement>3.5&&abs(wp.y-baseY)<.15&&abs(face.y)>.97)albedo=deckColor;
+   if(winter>.5){
+    #ifdef VEGETATION
+    float snow=smoothstep(.72,.996,crown)*mix(.48,1.,smoothstep(.04,.65,n.y));
+    albedo=mix(frost*clamp(length(shade)*4.8,.68,1.16),vec3(.55,.65,.69),snow*.66);
+    #else
+    float l=dot(shade,vec3(.24,.64,.12));
+    albedo=mix(shade,vec3(.83,.97,1.14)*l,.59);
+    albedo=mix(albedo,vec3(.60,.69,.75),smoothstep(.74,.97,n.y)*.68);
+    #endif
+   }
+  #endif
+  float direct=max(0.,dot(n,sun));
+  float light=.53+.18*n.y+.59*direct*visibility(n);
+  vec3 lit=albedo*light*mix(vec3(1.055,1.,.935),vec3(.97,1.,1.04),winter);
+  #ifndef GROUND
+   if(!gl_FrontFacing)lit*=.72;
+   if(selected&&role>.5){
+    float edge=1.-smoothstep(.045,.066+min(.09,fwidth(wp.y)),abs(wp.y-ceiling));
+    lit=mix(lit,albedo*.82,edge);
+   }
+  #endif
+  if(winter>.5&&abs(pavement-2.)<.25)lit=ice;
+  #ifdef GROUND
+   bool drape=true;
+  #else
+   bool drape=(abs(pavement-1.)<.25||abs(pavement-3.)<.25)&&abs(face.y)>.56;
+  #endif
+  {
+   // Dim scenery beyond the surveyed extent too. UV clamp must not extend the last valid texel.
+   vec2 uv=(vec2(-wp.x,wp.z)-terrainBox.xy)/terrainBox.zw;
+   float coverage=texture2D(extentMask,uv).r;
+   if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))coverage=0.;
+   float hatch=smoothstep(.38,.46,abs(fract((gl_FragCoord.x-gl_FragCoord.y)/13.)-.5));
+   lit=mix(vec3(.006,.009,.012)+lit*(.037-.018*hatch),
+           lit*mix(.72,1.,smoothstep(.77,.98,coverage)),smoothstep(.02,.23,coverage));
+  }
+  if(hazards>.5&&below<.5&&drape){
+   vec2 uv=(vec2(-wp.x,wp.z)-terrainBox.xy)/terrainBox.zw;
+   vec4 risk=texture2D(hazardMap,uv);
+   if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))risk.a=0.;
+   if(risk.r>.5?hazards==2.:hazards==1.)risk.a=0.;
+   if(risk.a>0.){
+    float top=textureLod(hazardHeight,uv,0.).r;
+    // Transfer the deck warning onto a flush repair skin in a 22 cm band.
+    // No depth bias on the mesh itself, the underpass or other render passes.
+    if(pavement>2.5)risk.a*=1.-smoothstep(.20,.22,abs(wp.y-top));
+    else risk.a*=1.-smoothstep(.20,.45,top-wp.y);
+   }
+   float hatch=abs(fract((gl_FragCoord.x+gl_FragCoord.y)/13.)-.5);
+   float stripe=1.-smoothstep(.065,.145,hatch);
+   vec3 ink=mix(vec3(.96,.18,.028),vec3(.98,.018,.035),risk.r);
+   lit=mix(lit,ink,risk.a*mix(.30+.40*stripe,.59+.16*stripe,risk.b));
+  }
+  if(exposure>0.)lit=mix(lit,soilTint(atFloor),exposure);
+  gl_FragColor=vec4(lit,alpha);
+  #include <colorspace_fragment>
+ #endif
+}`
+export function shaders(){
+ const shadow=new T.WebGLRenderTarget(2048,2048,{depthTexture:new T.DepthTexture(2048,2048),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+ const u=Object.fromEntries(Object.entries({house:0,viewFloor:0,cutY:999,baseY:0,winter:0,globalBelow:0,below:0,peel:1,rear:new T.Vector4(0,1,0,0),lowY:.68,detailY:999,
+  ice:new T.Color('#2C4454'),deckColor:new T.Color('#a09788'),frost:new T.Color('#384A4B'),eye:new T.Vector3(),aim:new T.Vector3(),sun:new T.Vector3(-.49,.84,.32).normalize(),region:new T.Vector4(),
+  extentMask:null,storeys:null,hazards:0,hazardMap:null,hazardHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
+ // Only draw into untouched background pixels. The projected summer/winter
+ // ground remains a muted reference, never a new floor, shadow or pick target.
+ u.terrainBox={value:new T.Vector4()}
+ const context=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+  uniforms:u,side:T.DoubleSide,depthWrite:false,
+  vertexShader:`
+   varying vec3 ray;
+   void main(){
+    ray=(vec4(position.x/projectionMatrix[0][0],position.y/projectionMatrix[1][1],-1.,0.)*viewMatrix).xyz;
+    gl_Position=vec4(position.xy,1.,1.);
+   }`,
+  fragmentShader:`
+   varying vec3 ray;
+   uniform sampler2D groundTex;
+   uniform float baseY;
+   uniform float winter;
+   uniform vec4 terrainBox;
+vec3 soilTint(vec2 p){
+ vec2 uv=(vec2(-p.x,p.y)-terrainBox.xy)/terrainBox.zw;
+ vec4 soil=textureLod(groundTex,uv,1.);
+ float l=dot(soil.rgb,vec3(.22,.68,.10));
+ return vec3(.012,.016,.021)+soil.a*mix(vec3(l),soil.rgb,.38)*mix(.29,.16,winter);
+}
+   void main(){
+    vec2 at=cameraPosition.xz+ray.xz*(cameraPosition.y-baseY)/max(.001,-ray.y);
+    gl_FragColor=vec4(soilTint(at),1.);
+    #include <colorspace_fragment>
+   }`
+ }))
+ context.frustumCulled=false
+ context.renderOrder=1000
+ context.visible=false
+ const make=(defines,opts={})=>new T.ShaderMaterial({uniforms:u,defines,side:T.DoubleSide,vertexShader,fragmentShader,...opts})
+ const solid=make({}),ground=make({GROUND:1})
+ const facadeBase=make({FACADE:1}),idFacade=make({FACADE:1,PICK:1})
+ const facade=make({FACADE:1,FADE_PASS:1},{transparent:true,depthWrite:false,depthTest:true,forceSinglePass:true})
+ const plants=make({VEGETATION:1},{side:T.FrontSide})
+ const depth=make({DEPTH:1},{colorWrite:false}),camera=new T.OrthographicCamera(-360,360,360,-360,.1,1100.1)
+ function shadows(renderer,scene,aim,range,select){
+  u.shadowWeight.value=1-T.MathUtils.smoothstep(range,145,300)
+  if(!u.shadowWeight.value)return
+  const r=Math.min(90,Math.max(38,range*.87))
+  camera.left=camera.bottom=-r;camera.right=camera.top=r
+  camera.position.copy(aim).addScaledVector(u.sun.value,550)
+  camera.lookAt(aim);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  u.sunVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+  u.sunSpan.value=r*2
+  select?.(camera)
+  renderer.setRenderTarget(shadow);scene.overrideMaterial=depth
+  renderer.render(scene,camera)
+  scene.overrideMaterial=null;renderer.setRenderTarget(null)
+ }
+ camera.layers.set(1)
+ const pickTarget=new T.WebGLRenderTarget(1,1,{stencilBuffer:true}),pixel=new Uint8Array(4)
+ const idMat=make({PICK:1}),idGround=make({PICK:1,GROUND:1})
+ function pick(renderer,scene,cam,x,y){
+  const {clientWidth:innerWidth,clientHeight:innerHeight}=renderer.domElement
+  const other=cam.clone()
+  other.setViewOffset(innerWidth,innerHeight,Math.floor(x),Math.floor(y),1,1)
+  const restore=scene.children.map(o=>[o,o.material,o.visible])
+  for(const [o,m] of restore){
+   if(o.userData.sectionPass){if(o.userData.pick)o.material=o.userData.pick;continue}
+   if(o===context||o.userData.vegetation)o.visible=false
+   else if(o.userData.facade)o.material=idFacade
+   else o.material=m===ground?idGround:idMat
+  }
+  const background=scene.background;scene.background=null;const clear=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha();renderer.setClearColor(0,0)
+  renderer.setRenderTarget(pickTarget);renderer.render(scene,other)
+  renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel)
+  renderer.setRenderTarget(null);scene.background=background;renderer.setClearColor(clear,alpha)
+  for(const [o,m,v] of restore){o.material=m;o.visible=v}
+  return {id:pixel[0]+pixel[1]*256,depth:2**((pixel[2]+pixel[3]*256)/4096)-1}
+ }
+ function dispose(materials=new Set()){
+  shadow.dispose();pickTarget.dispose()
+  for(const m of [depth,idMat,idGround,idFacade,facadeBase,facade,plants,solid,ground])materials.add(m)
+  for(const m of materials)m.dispose()
+ }
+ return {dispose,u,context,ground,solid,facade,facadeBase,plants,shadows,pick}
+}
+// A ruled surface: along the facade the height is constant. Spend all
+// subdivisions across the bend instead of sampling empty space on a square grid.
+function capGrid(){
+ const vertices=[],triangles=[]
+ const steps=96
+ for(let i=-1;i<=steps+1;i++){
+  const n=vertices.length/3,t=i<0?-1:i>steps?2:i/steps
+  vertices.push(-1,0,t,1,0,t)
+  if(n)triangles.push(n-2,n-1,n,n,n-1,n+1)
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ return g.setIndex(triangles)
+}
+const sectionVS=`
+ varying vec3 wp;
+ ${profile}
+ void main(){
+  #ifdef COUNT
+   wp=(modelMatrix*vec4(position,1.)).xyz;
+  #else
+   vec2 c=modelMatrix[3].xz;
+   vec2 across=vec2(-rear.y,rear.x);
+   float span=length(modelMatrix[0].xyz);
+   float line=rear.z+(position.z-1.)*roll;
+   if(position.z<0.)line=min(line,dot(c,rear.xy)-span);
+   if(position.z>1.)line=max(line,dot(c,rear.xy)+span);
+   wp.xz=across*(dot(c,across)+span*position.x)+rear.xy*line;
+   wp.y=cutHeight(wp.xz);
+  #endif
+  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+ }`
+const sectionFS=`
+ varying vec3 wp;
+ uniform float house,winter;
+ uniform vec3 capPaint;
+ ${profile}
+ void main(){
+  #ifdef COUNT
+   if(wp.y>cutHeight(wp.xz))discard;
+   gl_FragColor=vec4(0.);
+  #else
+   #ifdef PICK
+    float z=clamp(floor(4096.*log2(1.+1./gl_FragCoord.w)+.5),1.,65535.);
+    gl_FragColor=vec4(mod(house,256.),floor(house/256.),mod(z,256.),floor(z/256.))/255.;
+   #else
+    vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));
+    vec3 paint=mix(capPaint,vec3(.83,.97,1.14)*dot(capPaint,vec3(.24,.64,.12)),winter*.59);
+    gl_FragColor=vec4(paint*(.75+.07*abs(n.y)),1.);
+    #include <colorspace_fragment>
+   #endif
+  #endif
+ }`
+
+export function sectionPass(shared,color='#b6aa95',order=0){
+ const uniforms={...shared,capPaint:{value:new T.Color(color)}}
+ function material(defines,params){
+  return new T.ShaderMaterial({vertexShader:sectionVS,fragmentShader:sectionFS,
+   uniforms,defines,stencilWrite:true,...params})
+ }
+ const count=(side,op)=>material({COUNT:1},{
+  colorWrite:false,depthTest:false,depthWrite:false,side,
+  stencilFunc:T.AlwaysStencilFunc,stencilFail:op,stencilZFail:op,stencilZPass:op})
+ const fill=pick=>material({...pick?{PICK:1}:{}},{
+  side:T.DoubleSide,depthWrite:true,depthTest:true,polygonOffset:true,polygonOffsetUnits:-1,stencilFunc:T.NotEqualStencilFunc,stencilRef:0,
+  stencilFail:T.ZeroStencilOp,stencilZFail:T.ZeroStencilOp,stencilZPass:T.ZeroStencilOp})
+ const empty=new T.BufferGeometry()
+ const back=new T.Mesh(empty,count(T.BackSide,T.IncrementWrapStencilOp))
+ const front=new T.Mesh(empty,count(T.FrontSide,T.DecrementWrapStencilOp))
+ const cap=new T.Mesh(capGrid(),fill(false))
+ cap.userData.pick=fill(true)
+ cap.onAfterRender=r=>r.clearStencil()
+ const nodes=[back,front,cap]
+ nodes.forEach((o,i)=>{
+  o.userData.sectionPass=true;o.visible=false;o.frustumCulled=false
+  o.renderOrder=10+order*3+i
+ })
+ return {nodes,update(g,y){
+  const show=!!g
+  for(const o of nodes)o.visible=show
+  if(!show)return
+  front.geometry=back.geometry=g
+  if(!g.boundingBox)g.computeBoundingBox()
+  const {min:a,max:b}=g.boundingBox
+  cap.scale.setScalar(Math.hypot(b.x-a.x,b.z-a.z)*.5+1)
+  cap.position.set((a.x+b.x)*.5,y,(a.z+b.z)*.5)
+ }}
+}

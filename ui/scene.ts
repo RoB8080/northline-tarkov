@@ -1,5 +1,6 @@
+import {nativeScene,prepared} from './v3/runtime.mjs'
 import {snow,winterBuilding,frost} from './snow.ts'
-import {uniqueEdges} from './btr'
+import {uniqueEdges,anchoredRoads} from './btr'
 import {cameraAim,planeTarget,settleY} from './camera-plane.ts'
 import {pixelRatio} from './performance.ts'
 import {cutRegion,clipGroundStoreys} from './sections.ts'
@@ -18,10 +19,13 @@ import {ribbonLayer,type Frame} from './ribbon.ts'
 import {beacon,deck,box,model} from './model.ts'
 import type {Goal,World} from './types.ts'
 import {sitesOf,localLevel} from './sections.ts'
-export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:ArrayBuffer,invalidate:()=>void=()=>{},mini=false,reuse?:T.WebGLRenderer) {
-  const surfaceY=model(data).height
-  const renderer=reuse??new T.WebGLRenderer({canvas,stencil:true,antialias:true,powerPreference:'low-power',alpha:true})
+export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:ArrayBuffer,invalidate:()=>void=()=>{},mini=false,reuse?:T.WebGLRenderer) {
+  const isNative=!!prepared(binary)
+  const data:World=isNative?{...input,terrain:undefined,sections:undefined,raster:undefined,relief:undefined}:input
+  const renderer=reuse??new T.WebGLRenderer({canvas,stencil:true,antialias:true,powerPreference:'high-performance',alpha:true})
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,2,6000)
+  const native=nativeScene(binary,renderer,scene,invalidate)
+  const surfaceY=native?.surfaceY??model(data).height
   const patrol=new LineSegments2(new LineSegmentsGeometry(),new LineMaterial({
     color:0x74d9f3,linewidth:2.4,dashed:true,dashSize:10,gapSize:6,
     transparent:true,opacity:.92,depthTest:false,depthWrite:false
@@ -38,7 +42,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   const openings=cutaway()
   let masked=''
   const relief=reliefFor(data.relief)
-  const sites=sitesOf(data,relief?.m.building_sections,relief?.m.subsurface)
+  const sites=native?.sites??sitesOf(data,relief?.m.building_sections,relief?.m.subsurface)
   const limits=new Float32Array(Math.max(1,...sites.map(b=>b.id),data.features.filter(f=>f.group.startsWith('Buildings/')).length)+1).fill(99)
   const ceilings=new T.DataTexture(limits,limits.length,1,T.RedFormat,T.FloatType)
   ceilings.needsUpdate=true
@@ -48,7 +52,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   const geo=new T.BufferGeometry()
 
   if(relief)binary=binary.slice(0)
-  const n=binary.byteLength/32
+  const n=native?0:binary.byteLength/32
   for(const [name,start,width] of [['position',0,3],['tint',3,3],['info',6,2]] as const)
     geo.setAttribute(name,new T.BufferAttribute(new Float32Array(binary,start*n*4,n*width),width))
   const ground=data.terrain?.groundVertices??0
@@ -307,13 +311,14 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   }
   const grid=new T.GridHelper(2400,120,0x453f33,0x262621)
   grid.position.y=data.sections?Math.min(...sites.flatMap(b=>b.levels.map(l=>l.floor_y)))-10:relief?Math.min(-24,relief.m.minY-10):-4.4
-  scene.add(grid)
+  if(!native)scene.add(grid)
   const winterGrid=new T.GridHelper(2400,120,snow.grid,snow.grid)
-  winterGrid.position.copy(grid.position);winterGrid.visible=false;scene.add(winterGrid)
+  winterGrid.position.copy(grid.position);winterGrid.visible=false;if(!native)scene.add(winterGrid)
   const rocks=landscape?.getObjectByName('rocks_lowpoly') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>|undefined
   function setWinter(on:boolean){
     if(on===uniforms.winter.value)return
     uniforms.winter.value=on
+    if(native){native.setWinter(on);return}
     grid.visible=!on;winterGrid.visible=on
     scene.background=on?new T.Color(snow.void):null
     rocks?.material.color.set(on?snow.rock:0x53534f)
@@ -415,6 +420,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     return [(vec.x+1)*size.x*.5,(1-vec.y)*size.y*.5]
   }
   function groundCut(x:number,z:number){
+    if(native)return native.groundCut(x,z)
     const {cut}=uniforms
     return cut.value.x===3&&cut.value.y<0&&cut.value.z>0&&openings.removed(x,z)
   }
@@ -426,26 +432,26 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     clippedAt(p:T.Vector3,rock:boolean,depth=0){
       return uniforms.cut.value.z>0&&uniforms.cut.value.y<0&&openings.removed(-p.x,p.z,p.y,camera.position,rock,depth)
     },
-    target:new T.Vector3(),camera,geo,data,landscape,bunker,entrance,lowerStreet,footprints,groups,frame:null as Frame|null,
-    capture:()=>renderer.render(scene,camera),onFrame:()=>{},restore:()=>{}
+    target:new T.Vector3(),camera,geo,data:input,landscape,bunker,entrance,lowerStreet,footprints,groups,frame:null as Frame|null,
+    capture:()=>native?native.paint(camera):renderer.render(scene,camera),onFrame:()=>{},restore:()=>{}
   }
   let pivotY:number|undefined,lastTime=0
   let held:{x:number;z:number;pivotY?:number;aim:number;floor:number;bid:number;mode:string}|undefined
   function retain(snapshot:typeof held){held=snapshot;pivotY=snapshot?.pivotY}
   function freeAim(v:Frame['view'],t:number){
     const fixed=held&&held.x===v.x&&held.z===v.z?held.pivotY:undefined
-    const wanted=fixed??relief?.navigation(v.x,v.z)??(relief&&!relief.city&&pivotY!=null?pivotY:surfaceY(1,v.x,v.z))
+    const wanted=fixed??native?.height(v.x,v.z)??relief?.navigation(v.x,v.z)??(relief&&!relief.city&&pivotY!=null?pivotY:surfaceY(1,v.x,v.z))
     return {...cameraAim(v,settleY(pivotY,wanted,t-lastTime),camera.fov),wanted}
   }
   const direction=new T.Vector3()
-  function draw(s:Frame,t:number,loot:Match[],btr?:Layer){
+  function draw(s:Frame,t:number,loot:Match[],btr?:Layer,flags:string[]=[]){
     patrol.visible=!!btr?.roads.length&&!(s.mode==='A'&&s.floor<1)
     if(btr?.roads.length&&btr.roads!==roads){
       roads=btr.roads
       const vertices:number[]=[]
       // Disconnected legs must not acquire straight connectors across the map.
-      for(const edge of uniqueEdges(roads))for(const [x,z] of edge){
-        vertices.push(-x,surfaceY(1,x,z)+.28,z)
+      for(const edge of uniqueEdges(native?anchoredRoads(roads,btr.data.stops):roads))for(const [x,z] of edge){
+        vertices.push(-x,native?native.height(x,z)+.55:surfaceY(1,x,z)+.28,z)
       }
       patrol.geometry.dispose()
       patrol.geometry=new LineSegmentsGeometry().setPositions(vertices)
@@ -453,7 +459,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       outline.geometry=patrol.geometry
     }
     if(btr)patrol.material.dashScale=12/Math.max(1,s.view.range/size.y*10)
-    outline.visible=patrol.visible&&uniforms.winter.value
+    outline.visible=patrol.visible&&(!!native||uniforms.winter.value)
     outline.material.dashScale=patrol.material.dashScale
     const {player:pose,view:v,mode,floor,bid,radius}=s
     const underground=mode==='D'?[...s.cuts?.values()??[]].some(v=>v<0):floor<0
@@ -476,7 +482,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     lastTime=t
     pivotY=targetY
     if(targetY!==wanted)invalidate()
-    camera.near=Math.max(2,range*.1)
+    camera.near=native?Math.max(.08,range*.003):Math.max(2,range*.1)
     camera.far=range+3200
     camera.position.set(-eye.x,eye.y,eye.z)
     const aimY=held?.aim??(chosen?localLevel(chosen,v).floor_y:floor===1?targetY:surfaceY(floor,v.x,v.z))
@@ -495,7 +501,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     context.visible=overview||below.length>0||!!single
     const local=!below.length&&chosen&&floor>0&&s.cuts?.size===1?chosen:undefined
     uniforms.localClip.value.set(local?bid:0,local?local.floor_y+1.15:0)
-    const maskId=overview?'A'+floor:local?'L'+bid+'/'+floor:below.length?'D'+below.map(b=>b.id+'-'+s.cuts!.get(b.id)).join(','):single?'C'+bid+'/'+floor:''
+    const maskId=native?'':overview?'A'+floor:local?'L'+bid+'/'+floor:below.length?'D'+below.map(b=>b.id+'-'+s.cuts!.get(b.id)).join(','):single?'C'+bid+'/'+floor:''
     if(maskId&&masked!==maskId&&local){
       const polygons=local.footprint as number[][][][]
       const [x,z,right,bottom]=box(polygons.flat(2)),ctx=mask.getContext('2d')!
@@ -536,7 +542,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     if(nextKey!==limitKey){
       limitKey=nextKey;limits.fill(99)
       for(const [id,l] of s.cuts??[])limits[id]=l
-      if(below.length)clipGroundStoreys(sites,limits,groundCut)
+      if(!native&&below.length)clipGroundStoreys(sites,limits,groundCut)
       ceilings.needsUpdate=true
     }
     uniforms.actor.value.set(-p.x,p.z)
@@ -559,7 +565,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       let n=0
       for(const m of goals){
         if(m.floor>0&&groundCut(m.x,m.z))continue
-        if((mode==='D'&&m.floor>limits[m.bid])||((data.raster||((data.key==='the-lab'||data.key?.endsWith('factory'))&&s.override&&mode!=='D'))&&m.floor!==floor)||!s.active.has(m.uid)||(mode==='A'&&m.floor>floor))continue
+        if((mode==='D'&&(native?!native.visible(m,s.cuts):m.floor>limits[m.bid]))||((data.raster||((data.key==='the-lab'||data.key?.endsWith('factory'))&&s.override&&mode!=='D'))&&m.floor!==floor)||!s.active.has(m.uid)||(mode==='A'&&m.floor>floor))continue
         const {base,tip,radius}=beacon(m.floor,v.range,surfaceY(m.floor,m.x,m.z,m.y)+.04)
         stamp.position.set(-m.x,base,m.z)
         stamp.rotation.x=-Math.PI/2;stamp.scale.setScalar(radius);stamp.updateMatrix()
@@ -576,7 +582,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       stamp.rotation.x=0;stamp.scale.setScalar(1)
       for(const m of loot){
         if(m.floor>0&&groundCut(m.x,m.z))continue
-        if(mode==='D'?m.floor>limits[m.bid??0]:!visible(m,mode,floor,pose,radius))continue
+        if(mode==='D'?!native&&m.floor>limits[m.bid??0]:!visible(m,mode,floor,pose,radius))continue
         const [x,y]=project(m.x,surfaceY(m.floor,m.x,m.z,m.y)+.22,m.z)
         if(x<0||y<0||x>size.x||y>size.y)continue
         stamp.position.set(-m.x,surfaceY(m.floor,m.x,m.z,m.y)+.22,m.z);stamp.updateMatrix()
@@ -589,12 +595,14 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     }
     pathOverlay(s,t,size)
     for(const [level,sheet] of sheets)sheet.visible=level===(sheets.has(floor)?floor:1)
-    renderer.render(scene,camera)
+    if(native)native.draw(camera,qa.target,s,t,flags)
+    else renderer.render(scene,camera)
     qa.frame=s
-    if(import.meta.env.DEV)qa.restore=()=>draw(s,t,loot,btr)
+    if(import.meta.env.DEV)qa.restore=()=>draw(s,t,loot,btr,flags)
     qa.onFrame()
   }
   function dispose(keep=false){
+    native?.dispose()
     disposed=true
     for(const sheet of sheets.values())sheet.material.map?.dispose()
     observer.disconnect()
@@ -607,5 +615,5 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     })
     openings.dispose();ceilings.dispose();maskTexture.dispose();renderer.renderLists.dispose();if(!keep)renderer.dispose()
   }
-  return {renderer,updateMarks,setWinter,retain,freeAim,pivot:()=>pivotY,sites,qa,project,surfaceY,groundCut,measured:!!relief,size,draw,dispose,stats:()=>renderer.info.render}
+  return {native,renderer,updateMarks,setWinter,retain,freeAim,pivot:()=>pivotY,sites,qa,project,surfaceY,groundCut,measured:!!native||!!relief,size,draw,dispose,stats:()=>renderer.info.render}
 }

@@ -1,0 +1,236 @@
+import * as T from 'three'
+import {LineSegments2} from 'three/addons/lines/LineSegments2.js'
+import {LineSegmentsGeometry} from 'three/addons/lines/LineSegmentsGeometry.js'
+import {LineMaterial} from 'three/addons/lines/LineMaterial.js'
+import {assemble,tileGround} from './model.mjs'
+import {maskFor} from './terrain.mjs'
+import {shaders} from './shader.mjs'
+import {vegetation} from './vegetation.mjs'
+import {drape,hazardTexture} from './support.mjs'
+import {prepared} from './pack.mjs'
+import {has} from './focus.mjs'
+export {prepared,loadScene} from './pack.mjs'
+export {sceneKey} from './play.mjs'
+
+function extentLayer(extent,bounds,height){
+ const {minX,minZ,maxX,maxZ}=bounds
+ const canvas=document.createElement('canvas')
+ const size=2048
+ canvas.width=canvas.height=size
+ const ctx=canvas.getContext('2d')
+ ctx.fillStyle='black';ctx.fillRect(0,0,size,size)
+ ctx.globalCompositeOperation='lighter'
+ ctx.fillStyle='rgba(255,255,255,'+1/(1+extent.borders.length)+')'
+ for(const rings of [...extent.clip,...extent.borders.map(r=>[r])]){
+  ctx.beginPath()
+  for(const ring of rings){
+   ring.forEach(([x,z],i)=>ctx[i?'lineTo':'moveTo']((x-minX)*size/(maxX-minX),(z-minZ)*size/(maxZ-minZ)))
+   ctx.closePath()
+  }
+  ctx.fill('evenodd')
+ }
+ const tex=new T.CanvasTexture(canvas);tex.flipY=false
+ const points=[]
+ const unique=new Set()
+ for(const ring of [...extent.clip.flat(),...extent.borders]){
+  const key=JSON.stringify(ring)
+  if(!ring.length||unique.has(key))continue
+  unique.add(key)
+  let a=ring.at(-1)
+  for(const b of ring){
+   const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2)
+   for(let i=0;i<n;i++)for(const f of [i/n,(i+1)/n]){
+    const x=T.MathUtils.lerp(a[0],b[0],f),z=T.MathUtils.lerp(a[1],b[1],f)
+    points.push(-x,height(x,z)+.25,z)
+   }
+   a=b
+  }
+ }
+ const lines=new T.Group()
+ if(points.length){
+  const g=new LineSegmentsGeometry().setPositions(points)
+  for(const [width,color,opacity] of [[3.2,0x121519,.72],[1.35,0xead29a,.9]]){
+   const line=new LineSegments2(g,new LineMaterial({linewidth:width,color,opacity,transparent:true,depthWrite:false,depthTest:false}))
+   line.renderOrder=2+lines.children.length*.01
+   lines.add(line)
+  }
+ }
+ return {tex,lines}
+}
+
+export function nativeScene(bin,renderer,overlay,invalidate){
+ const pack=prepared(bin)
+ if(!pack)return
+ const {land,base,plants,play,buildings,byId,sites}=pack
+ const scene=new T.Scene()
+ scene.scale.x=-1
+ const fx=shaders(),{u}=fx
+ const world=assemble(base,bin,fx,buildings)
+ if(world.faces!==base.stats.after)throw Error('Invalid scene triangle count')
+ const {minX,minZ,maxX,maxZ,draw_terrain}=land.bounds
+ const entries=buildings.flatMap(b=>b.levels.filter(l=>l.ord===1).map(l=>l.y)).sort((a,b)=>a-b)
+ const datum=land.referenceY??entries[entries.length>>1]??0
+ const solidStreet=draw_terrain===false&&!land.queryOnly
+ const support=drape(base,bin,solidStreet?{height:()=>-Infinity}:land)
+ const height=(x,z,ref=datum)=>{
+  if(land.queryOnly)return land.surface(x,z,ref)??ref
+  const y=support(x,z)
+  return Number.isFinite(y)?y:datum
+ }
+ u.terrainBox.value.set(minX,minZ,maxX-minX,maxZ-minZ)
+ if(!land.queryOnly&&draw_terrain!==false){
+  const ground=new T.Mesh(land.g,fx.ground)
+  land.spatial=tileGround(ground)
+  scene.add(ground)
+ }
+ scene.add(fx.context,...world.nodes)
+ const extent=extentLayer(play.extent,land.bounds,height)
+ overlay.add(extent.lines)
+ u.extentMask.value=extent.tex
+ const risk=play.hazards.length?hazardTexture(play.hazards,land.bounds,land.boundary,support):null
+ if(risk){u.hazardMap.value=risk.tex;u.hazardHeight.value=risk.height}
+ const selected=new Float32Array((Math.max(0,...buildings.map(b=>b.id))+1)*4)
+ const table=new T.DataTexture(selected,selected.length/4,1,T.RGBAFormat,T.FloatType)
+ u.storeys.value=table
+ let trees,signature,last=0,dirty=true,previous='',active
+ const allowed=new Map(sites.map(b=>[b.id,b]))
+ function setWinter(value){
+  u.winter.value=Number(value)
+  u.groundTex.value=land.texture(value)
+  scene.background=new T.Color(value?'#121519':'#11171b')
+ }
+ setWinter(false)
+ function at(x,z,floor){
+  return buildings.filter(b=>has(b,x,z)).sort((a,b)=>Number(a.below!==(floor<0))-Number(b.below!==(floor<0))||a.size-b.size)
+ }
+ function surfaceY(floor,x,z,y){
+  if(Number.isFinite(y))return y
+  for(const b of at(x,z,floor)){
+   const level=allowed.get(b.id).levels.find(l=>l.ordinal===floor)
+   if(level)return level.floor_y
+  }
+  return height(x,z)
+ }
+ // POIs carry legacy building numbers. Resolve their membership in world space.
+ function visible(point,cuts){
+  if(!cuts||point.type==='site')return true
+  for(const [id,ord] of cuts){
+   const b=byId.get(id)
+   if(!b||!has(b,point.x,point.z))continue
+   const level=allowed.get(b.id).levels.find(l=>l.ordinal===ord)
+   if(!level)continue
+   if(Number.isFinite(point.y))return point.y>=level.floor_y-.65&&point.y<=level.ceiling_y+.2
+   return !point.floor||point.floor===ord
+  }
+  return true
+ }
+ function select(frame){
+  const {floor,bid,mode,view}=frame
+  const global=mode==='A'&&floor!==0
+  const cuts=mode==='D'?frame.cuts:new Map()
+  const levels=[]
+  for(const site of sites){
+   const ord=global?floor:cuts?.get(site.id)
+   if(ord==null)continue
+   const b=byId.get(site.id)
+   let i=site.levels.findIndex(l=>l.ordinal===ord)
+   if(global&&b.below)i=floor<0?b.entry:-1
+   if(i>=0)levels.push({b,l:b.levels[i],i,ord:site.levels[i].ordinal})
+  }
+  const below=levels.filter(a=>a.ord<0)
+  const candidates=below.length?below:levels
+  const rank=a=>Math.hypot(a.b.x-view.x,a.b.z-view.z)-(has(a.l.shape??a.b,view.x,view.z)?10000:0)
+  active=candidates.find(a=>a.b.id===bid)??candidates.sort((a,b)=>rank(a)-rank(b))[0]
+  // In global underground view no unrelated upper storey may leak into a cut.
+  const key=[active?.b.id,global,...levels.map(a=>a.b.id+'/'+a.i)].join(',')
+  if(key===signature)return
+  signature=key;dirty=true
+  selected.fill(0)
+  for(const a of levels)selected.set([a.l.cut,a.i,a.l.y,1],4*a.b.id)
+  table.needsUpdate=true
+  const {b,l,i}=active??{}
+  u.house.value=b?.id??0
+  u.baseY.value=l?.y??0
+  u.lowY.value=l?.low??999
+  u.cutY.value=l?.cut??999
+  u.detailY.value=l?.detail??999
+  u.viewFloor.value=i??-1
+  u.below.value=Number(!!below.length)
+  u.globalBelow.value=Number(global&&!!below.length)
+  fx.context.visible=!!below.length
+  u.foot.value?.dispose();u.foot.value=null
+  if(l){
+   if(below.length>1){
+    const shapes=below.map(a=>a.l.shape??a.b)
+    const box=[0,1,2,3].map(k=>(k<2?Math.min:Math.max)(...shapes.map(s=>s.box[k])))
+    const shape={box,footprint:shapes.flatMap(s=>s.footprint)}
+    u.foot.value=maskFor(b,{...l,shape},[])
+   }else u.foot.value=maskFor(b,l,world.structures(b.id))
+   u.region.value.fromArray(u.foot.value.userData.region)
+  }
+ }
+ function paint(camera){
+  renderer.info.reset()
+  renderer.render(scene,camera)
+  renderer.autoClear=false
+  try{renderer.render(overlay,camera)}finally{renderer.autoClear=true}
+ }
+ renderer.info.autoReset=false
+ function draw(camera,aim,frame,t,flags){
+  const dt=T.MathUtils.clamp(t-last,.001,.1);last=t
+  const {range}=frame.view
+  u.eye.value.copy(camera.position);u.aim.value.copy(aim)
+  u.hazards.value=(flags.includes('hide-mine')?0:1)+(flags.includes('hide-sniper')?0:2)
+  u.peel.value=flags.includes('no-peel')?0:1
+  const plantsOn=!(frame.mode==='A'&&frame.floor<0)&&flags.includes('vegetation')&&plants.length>0
+  if(plantsOn&&!trees){
+   trees=vegetation(plants,fx.plants)
+   scene.add(...trees.nodes)
+  }
+  trees?.show(plantsOn)
+  select(frame)
+  const focus=u.house.value
+  const moving=world.reveal(focus,dt,camera)
+  if(moving)invalidate()
+  const stamp=[...camera.position.toArray(),...aim.toArray(),range,u.peel.value].join()
+  if(dirty||moving||stamp!==previous){
+   fx.shadows(renderer,scene,aim,range,light=>world.spatial.update(light,camera.position,focus,true))
+   dirty=moving;previous=stamp
+  }
+  land.spatial?.update(camera,camera.position,0)
+  world.spatial.update(camera,camera.position,focus)
+  if(plantsOn)trees.spatial.update(camera,camera.position,0)
+  paint(camera)
+ }
+ function pick(cam,x,y){
+  const {id,depth}=fx.pick(renderer,scene,cam,x*renderer.domElement.clientWidth,y*renderer.domElement.clientHeight)
+  if(!depth)return
+  const pos=new T.Vector3(2*x-1,1-2*y,.5).unproject(cam).sub(cam.position)
+  pos.multiplyScalar(depth/pos.dot(cam.getWorldDirection(new T.Vector3()))).add(cam.position)
+  return {id,pos}
+ }
+ let released=false
+ function dispose(){
+  if(released)return
+  released=true
+  const geometries=new Set(),materials=new Set()
+  function collect(o){
+   if(o.isInstancedMesh)o.dispose()
+   if(o.geometry&&o.geometry!==land.g)geometries.add(o.geometry)
+   for(const m of [o.material,o.userData.pick].flat())if(m?.dispose)materials.add(m)
+  }
+  scene.traverse(collect)
+  extent.lines.traverse(collect)
+  overlay.remove(extent.lines)
+  scene.clear()
+  world.release(geometries)
+  for(const g of geometries)g.dispose()
+  u.foot.value?.dispose();risk?.dispose();table.dispose();extent.tex.dispose()
+  fx.dispose(materials);land.dispose()
+  renderer.renderLists.dispose()
+  renderer.info.autoReset=true
+ }
+ return {sites,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
+  groundCut:(x,z)=>!!u.globalBelow.value||!!u.below.value&&buildings.some(b=>selected[b.id*4+3]&&has(b,x,z)),
+  includes:(id,x,z)=>{const b=byId.get(id);return b&&has(b,x,z)}}
+}

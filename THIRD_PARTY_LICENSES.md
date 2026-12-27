@@ -2,11 +2,13 @@
 
 ## Northline 独立底图
 
-12 张主图全部使用 Northline 制图成果。灯塔、街区、海关、森林、海岸线、储备站、立交桥与中心区从独立包编译。中心区与 21+ 共用几何，日夜工厂共用四层结构。实验室和迷宫使用独立矢量图。底图不需要第三方 SVG。
+11 张主图使用由客户端场景测量、简化和分组生成的 v3 几何与战术空间数据，迷宫使用独立矢量图。中心区与 21+ 共用几何，日夜工厂共用几何。保留此前的独立底图用于兼容。游戏场景设计和相关权利归原权利人，项目许可不授予对游戏原始素材的权利。导入清单和单项校验值见 `maps/v3-manifest.json`。
 
 - Northline 的许可仅涉及独立制图贡献，不主张对游戏场景、布局事实、名称或他人素材享有独占权。
 
 ## 数据与图标
+
+- 首领候选点来自 [tarkov.dev 静态地图数据](https://json.tarkov.dev/)，运行 `node scripts/boss-spawns.mjs <快照目录>` 按模式提取有正概率的记录并合并同位名称。出生点使用下列 MIT 图标中的玩家图形并在运行时按类别调色。
 
 - 终点站与森林的增量数据来自 [tarkov.dev 静态数据](https://json.tarkov.dev/) 的 PvE 快照。用 `node scripts/import-eol.mjs <快照目录> <manifest.json的SHA256>` 校验并提取出生点、撤离、锁门、转移、任务区域与时长，随后运行 `node scripts/sync.ts --pack-only end-of-the-line` 编译终点站。本地赛季文件候选池单独保留。
 - 物品库与藏身处的中英文名称、价格、任务交付与建造需求来自 [tarkov.dev 静态数据](https://json.tarkov.dev/)。用 `node scripts/item-index.mjs <快照目录> <manifest.json的SHA256>` 校验输入并重建压缩索引。散落点统计取自当前本地地图数据，地图更新后需重建索引。容器参考仅为类别提示。

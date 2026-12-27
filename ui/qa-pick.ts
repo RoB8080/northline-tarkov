@@ -15,6 +15,18 @@ export function pick(engine:Board,u:number,v:number){
  raycaster.setFromCamera(new T.Vector2(u*2-1,1-v*2),camera)
  const ray=raycaster.ray
  const actor=player?{x:player.x,z:player.z}:null
+ if(engine.native){
+  const h=engine.native.pick(camera,u,v)
+  if(!h)return
+  const {pos,id}=h
+  const site=engine.sites.find(b=>b.id===id)
+  const kind=site?'structure':'terrain'
+  return {mapId:data.key,floor,cut:{mode,override,bid,radius,actor,sections:frame.cuts?[...frame.cuts]:undefined},scene:point(pos),
+   world:{x:-pos.x,y:pos.y,z:pos.z},heightReference:'world',layer:site?.key??kind,kind,featureId:site?.key??kind,featureIndex:undefined,
+   building:id||undefined,hitFloor:frame.cuts?.get(id)??floor,triangle:-1,paintTriangle:undefined,
+   camera:{position:point(camera.position),target:point(engine.qa.target),zoom:camera.zoom,fov:camera.fov,near:camera.near,far:camera.far,
+    aspect:camera.aspect,width:engine.size.x,height:engine.size.y,view:{x:view.x,z:view.z,pitch:view.pitch,yaw:view.yaw,range:view.range}},screen:{u,v}}
+ }
  const distance=(x:number,z:number)=>Math.hypot(x+(actor?.x??10000),z-(actor?.z??10000))
  const hidden=(level:number,id:number,p:T.Vector3)=>{
   if(engine.qa.faded(id,level,p.y))return true

@@ -61,3 +61,22 @@ let pending:Promise<void>|undefined
 export function loadIcons(){return pending??=prepare()}
 export function iconURL(key:IconKey){return registry.get(key)!.src}
 export function mapSprite(key:IconKey){return registry.get(key)!.tile}
+
+// Reuse the MIT player glyph. Only its coloured silhouette varies by spawn role.
+const spawnTiles=new Map<string,HTMLCanvasElement>()
+export function spawnSprite(role:string){
+ const hit=spawnTiles.get(role)
+ if(hit)return hit
+ const tile=canvas(),ctx=tile.getContext('2d')!
+ ctx.drawImage(mapSprite('player'),0,0)
+ const pixels=ctx.getImageData(0,0,60,60),d=pixels.data
+ const rgb=role==='spawn-boss'?[241,94,75]:role==='spawn-scav'?[235,170,65]:[120,188,91]
+ for(let i=0;i<d.length;i+=4){
+  const hi=Math.max(d[i],d[i+1],d[i+2]),lo=Math.min(d[i],d[i+1],d[i+2])
+  if(hi-lo<18)continue
+  for(let j=0;j<3;j++)d[i+j]=lo+(hi-lo)*rgb[j]/255
+ }
+ ctx.putImageData(pixels,0,0)
+ spawnTiles.set(role,tile)
+ return tile
+}

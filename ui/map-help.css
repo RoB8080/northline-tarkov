@@ -107,3 +107,12 @@ html[lang=en] #filter-panel .poi button{font-size:11px}
 #radar-panel .radarOptions>div>span button{flex:1;padding-inline:3px}
 #seasonal-docs .seasonLabel{display:flex;align-items:center;gap:8px;margin:6px 0;color:#c7b289;font-size:11px;font-weight:600;letter-spacing:.06em}
 #seasonal-docs .seasonLabel::after{content:"";flex:1;height:1px;background:rgba(199,178,137,.18)}
+
+.v3Controls .row button {flex:1;min-width:0;gap:6px}
+.v3Controls .row small {font:11px monospace;color:#c1b8a7}
+.v3Controls i {width:15px;height:12px;background:repeating-linear-gradient(-45deg,currentColor 0 2px,transparent 2px 5px);border:1px solid;border-radius:2px}
+.v3Controls .mine{color:#ef604f}
+.v3Controls .sniper{color:#eb9a48}
+.v3Controls [aria-pressed=true]#spawn-pmc{color:#a4cb86}
+.v3Controls [aria-pressed=true]#spawn-scav{color:#e7b56c}
+.v3Controls [aria-pressed=true]#spawn-boss{color:#f79076}

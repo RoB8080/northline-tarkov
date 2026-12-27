@@ -1,3 +1,4 @@
+import {prepared} from './v3/runtime.mjs'
 import {undergroundOnly} from './sections'
 import {useWinter} from './Coating'
 import {useDocumentIcons} from './document-icons'
@@ -76,11 +77,15 @@ export function MapCanvas(props:Props){
    x:p.x,y:p.y,z:p.z,floor:p.floor??undefined,type:'transit',label:'',title:transitTitle(p,language==='en')
   })):[]
   const sites=bundle.data.labels.filter(l=>!l.size).map(({text,zh,position:[x,z]})=>({x,z,type:'site',floor:1,title:text,label:language==='en'?text:zh||translations[text]||text}))
-  return [...(props.pin?[{...props.pin,type:'highlight',title:uiText(props.pin.place),label:taskName(props.pin.task,props.pin.name)}]:[]),...transits,...docs,...tasks,...mapLabels(bundle.pois,view.pois),...sites]
- },[bundle,route,goals,props.pin,props.routing,view.pois,language,pools])
+  const play=prepared(binary)?.play
+  const spawn=play?.spawns.filter(p=>view.pois.includes(p.type)).map(p=>({...p,label:'',title:(p.type==='spawn-scav'?'Scav':'PMC')+(en?' spawn':' 出生点')}))??[]
+  if(view.pois.includes('spawn-boss'))for(const [x,y,z,name] of bundle.bosses??[])spawn.push({x,y,z,type:'spawn-boss',label:'',title:(en?'Boss spawn ':'首领出生点 ')+name})
+  const mines=view.pois.includes('hide-mine')?[]:play?.mines.map(([x,y,z])=>({x,y,z,type:'mine',title:en?'Directional mine':'定向雷',label:''}))??[]
+  return [...spawn,...mines,...(props.pin?[{...props.pin,type:'highlight',title:uiText(props.pin.place),label:taskName(props.pin.task,props.pin.name)}]:[]),...transits,...docs,...tasks,...mapLabels(bundle.pois,view.pois),...sites]
+ },[binary,bundle,route,goals,props.pin,props.routing,view.pois,language,pools])
  const anchors=useRef(labels);anchors.current=labels
  useEffect(()=>{
-  const raster=!!bundle.data.raster
+  const raster=!prepared(binary)&&!!bundle.data.raster
   let lastFloor=0,lastLoot:Match[]|undefined,filtered:Match[]=[]
   const prior=swap.current
   swap.current=null
@@ -139,6 +144,11 @@ export function MapCanvas(props:Props){
   }
   function press(e:KeyboardEvent){
    if(frame.current.hidden||frame.current.mini||drag.current)return
+   if(e.code==='KeyV'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.repeat&&prepared(binary)?.plants.length&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]'))){
+    const {view,update}=frame.current
+    update({pois:view.pois.includes('vegetation')?view.pois.filter(x=>x!=='vegetation'):[...view.pois,'vegetation']})
+    e.preventDefault();return
+   }
    if(slicer.active&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]'))){
     if(panelKey(e,e.target instanceof HTMLElement?e.target:null)==='close'){pause=frame.current.view;slicer.reset();invalidate();return}
     if(e.key==='PageUp'||e.key==='PageDown'){e.preventDefault();slicer.step(e.key==='PageUp'?1:-1);invalidate();return}
@@ -236,7 +246,8 @@ export function MapCanvas(props:Props){
    const mode=dynamic?'D':(!player&&view.floor)||(bundle.data.author==='Northline'&&view.floor===-1)?'A':view.mode
    const sig=bid?[bid,floor,+slicer.locked,+!!track,slicer.manual.size,...slicer.auto.keys(),...slicer.cuts].join('/'):''
    if(sig!==signature){signature=sig;setPanel(sig)}
-   const allowed=(a:{bid?:number;floor?:number;type?:string})=>{
+   const allowed=(a:{x:number;z:number;y?:number|null;bid?:number;floor?:number;type?:string})=>{
+    if(engine.native)return engine.native.visible(a,slicer.cuts)
     if(!dynamic||!a.bid||!a.floor)return true
     const limit=slicer.cuts.get(a.bid)
     return limit==null||(a.type==='seasonal'?a.floor===limit:a.floor<=limit)
@@ -249,9 +260,9 @@ export function MapCanvas(props:Props){
     cachedLoot=p.loot;previousCut=sig;localLoot=p.loot.filter(allowed)
    }
    const loot=singleFloor?filtered:dynamic&&bid?localLoot:p.loot
-   const labels=singleFloor?anchors.current.filter(a=>a.floor===floor):dynamic&&bid?anchors.current.filter(allowed):anchors.current
+   const labels=singleFloor?anchors.current.filter(a=>!('floor' in a)||a.floor===floor):dynamic&&bid?anchors.current.filter(allowed):anchors.current
    engine.setWinter(ice.current)
-   engine.draw({exterior:!!pause,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail)},t/1000,loot,p.btr)
+   engine.draw({exterior:!!pause,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail)},t/1000,loot,p.btr,view.pois)
    if(dynamic&&[...slicer.cuts.values()].some(level=>level<0)){
     if(groundFilter?.input!==loot||groundFilter.signature!==sig){
      groundFilter={input:loot,signature:sig,visible:loot.filter(m=>m.floor<1||!engine.groundCut(m.x,m.z))}

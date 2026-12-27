@@ -1,3 +1,4 @@
+import {loadScene,prepared,sceneKey} from './v3/runtime.mjs'
 import {documentURL,useDocumentIcons} from './document-icons'
 import {historicalPoints,ordinaryCount,documentGroups,docKey} from './seasonal'
 import {transitsFor,type TransitPack} from './transit'
@@ -145,7 +146,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  },[live,session])
  useEffect(()=>{
   let revision=0,timer=0,loaded=false
-  const geometry=primaryMap(key)
+  const geometry=primaryMap(key),nativeKey=sceneKey(geometry)
   const existing=pack&&primaryMap(pack.bundle.data.key)===geometry?pack:undefined
   fail('');if(!existing)setPack(undefined);notify('')
   const show=(text:string)=>{
@@ -159,17 +160,24 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
     if(manifest&&!entry)throw Error('Missing map')
     if(id!==revision)return
     const reuse=!refresh&&existing
-    const [bundle,binary,relief,transit]=await Promise.all([file<Bundle>(key),reuse?reuse.binary:fetch('./maps/'+geometry+'.bin',{cache:'no-store'}).then(async r=>{
+    const geometryBytes=async()=>{
+     if(reuse)return reuse.binary
+     const fresh=nativeKey&&await loadScene(nativeKey)
+     if(fresh)return fresh
+     return fetch('./maps/'+geometry+'.bin',{cache:'no-store'}).then(async r=>{
      if(!r.ok)throw Error('白模未生成')
      const bytes=await r.arrayBuffer(),magic=new Uint8Array(bytes,0,2)
      if(magic[0]!==31||magic[1]!==139)return bytes
      return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-    }),reuse?reuse.bundle.data.relief:reliefKey(key)?loadRelief(key):undefined,file<TransitPack>('transit')])
+    })
+    }
+    const [bundle,binary,relief,transit,bosses]=await Promise.all([file<Bundle>(key),geometryBytes(),reuse?reuse.bundle.data.relief:reliefKey(key)?loadRelief(key):undefined,file<TransitPack>('transit'),file<Record<string,Record<string,[number,number,number,string][]>>>('boss-spawns')])
+    bundle.bosses=bosses[game==='PvE'?'pve':'regular']?.[key]??[]
     bundle.transits=transitsFor(transit,key)
     bundle.seasonal??=historicalPoints(key)
     bundle.lootCounts.loose=ordinaryCount(bundle.lootCounts.loose,bundle.seasonal)
     if(id!==revision)return
-    if(bundle.data.key!==key||!binary.byteLength||binary.byteLength%32||entry&&entry.vertexCount*32!==binary.byteLength||!Array.isArray(bundle.data.features))throw Error('Map version mismatch')
+    if(bundle.data.key!==key||!binary.byteLength||(!prepared(binary)&&(binary.byteLength%32||entry&&entry.vertexCount*32!==binary.byteLength))||!Array.isArray(bundle.data.features))throw Error('Map version mismatch')
     if(reuse){
      const {features,terrain}=reuse.bundle.data
      bundle.data={...bundle.data,features,terrain}
@@ -271,12 +279,13 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  const {mini}=hud
  const mirror=useMirror()
  const {bundle,binary}=pack,{data,marks}=bundle,key=data.key
- const network=key==='woods'||key==='streets-of-tarkov'?bundle.btr:undefined
+ const network=bundle.btr
+ const native=prepared(binary)
  const btr=useBtr(network,clock?.raidMapId===key?clock:null)
  const loot=useLoot(key,tasks,log,get,pack.revision)
  const [[a,b],[c,d]]=data.bounds
  const home=key==='the-labyrinth'?{x:0,z:26,range:116,pitch:62,yaw:Math.PI,follow:false}:key==='the-lab'?{x:-180,z:-312,range:276,pitch:58,yaw:Math.PI,follow:false}:{x:(a+c)/2,z:(b+d)/2+Math.abs(b-d)*.135,range:Math.max(Math.abs(c-a)*.9,Math.abs(d-b)*1.1),pitch:45,yaw:Math.PI,follow:false}
- const underground=useMemo(()=>hasUnderground(data,reliefFor(data.relief)?.m),[data])
+ const underground=useMemo(()=>native?native.sites.some(s=>s.levels.some(l=>l.ordinal<0)):hasUnderground(data,reliefFor(data.relief)?.m),[data,native])
  const [view,setView]=useState<View>(()=>{
   const prefs=loadMapPrefs()
   return {...home,...prefs,...(!underground&&prefs.floor<0?{mode:'D',floor:0}:{})}
@@ -303,7 +312,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  const [search,query]=useState(''),[all,browse]=useState(false),[expand,reveal]=useState('')
  const pos=fix
  const geo=useMemo(()=>model(data),[data])
- const actor=useMemo(()=>pos?observation(geo,pos):null,[geo,pos])
+ const actor=useMemo(()=>pos?{...observation(geo,pos),...(native&&Number.isFinite(pos.y)?{h:pos.y}:{})}:null,[geo,pos,native])
  // Keep the full-size camera untouched while a known player is framed in the radar.
  const {camera,cut,zoom,dock}=hud.state
  useEffect(()=>{publish({map:key,side,state,log,clock,sample,live,filter:loot.filter,pois:view.pois,trail:view.trail,routing,pin})},[key,side,state,log,clock,sample,live,loot.filter,view.pois,view.trail,routing,pin])
@@ -427,6 +436,24 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  <div className="layerGroup">
  <div className="row poi"><Button aria-pressed={view.pois.includes('lock')} onClick={()=>showPoi('lock')}><LegendIcon name="lock"/>{uiText('锁门')}</Button></div>
  </div>
+ {native&&<>
+ <div className="layerGroup v3Controls">
+ <h3>{english?'Spawns':'出生点'}</h3>
+ <div className="row">{['pmc','scav','boss'].map(k=>{
+  const id='spawn-'+k,count=k==='boss'?bundle.bosses?.length:native.play.spawns.filter(s=>s.type===id).length
+  return <Button key={id} id={id} disabled={!count} aria-pressed={view.pois.includes(id)} onClick={()=>showPoi(id)}>{k==='pmc'?'PMC':k==='boss'?'Boss':'Scav'} <small>{count??0}</small></Button>
+ })}</div></div>
+ <div className="layerGroup v3Controls">
+ <h3>{english?'Danger zones':'危险区'}</h3>
+ <div className="row">{['mine','sniper'].map(k=>{
+  const mine=k==='mine',id='hide-'+k
+  const count=native.play.hazards.filter(h=>h.group===(mine?'Minefield':'SniperFiringZone')).length+(mine?native.play.mines.length:0)
+  return <Button key={k} id={'risk-'+k} disabled={!count} aria-pressed={!!count&&!view.pois.includes(id)} onClick={()=>showPoi(id)}><i className={k}/>{mine?(english?'Mines':'地雷'):(english?'Snipers':'狙击区')} <small>{count}</small></Button>
+ })}</div></div>
+ <div className="layerGroup v3Controls"><div className="row">
+ {!!native.plants.length&&<Button id="vegetation" aria-pressed={view.pois.includes('vegetation')} onClick={()=>showPoi('vegetation')}>{english?'Vegetation':'植被'} <kbd>V</kbd></Button>}
+ <Button id="wall-reveal" aria-pressed={!view.pois.includes('no-peel')} onClick={()=>showPoi('no-peel')}>{english?'Lower front walls':'前景墙让位'}</Button>
+ </div></div></>}
  {!!bundle.seasonal?.length&&<DocumentFilters points={bundle.seasonal} pois={view.pois} toggle={showPoi}/>}
  <LootFilters control={loot} counts={bundle.lootCounts}/>
  </section>

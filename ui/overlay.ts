@@ -5,7 +5,7 @@ import type {LootLevels} from './loot-levels'
 import type {LootMotion,Chip} from './loot-motion'
 import {iconSize,documentBadge} from './icon-layout'
 import {documentTile} from './document-icons'
-import {mapSprite} from './sprites'
+import {mapSprite,spawnSprite} from './sprites'
 import type {Badge} from './extracts'
 import {beacon,floorName} from './model'
 import {groups,type Match,type Cluster,type Needs} from './loot'
@@ -100,7 +100,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    }
    // Keep surveyed pins in place. A neutral leader identifies a road snap,
    // never a drivable extension of the dotted patrol route.
-   if(a.station&&btr){
+   if(a.station&&btr&&!engine.native){
     const leg=btr.roads.find(l=>l.from===a.station||l.to===a.station)
     const node=leg&&(leg.from===a.station?leg.path[0]:leg.path.at(-1))
     if(node&&Math.hypot(node[0]-a.x,node[1]-a.z)>3){
@@ -116,7 +116,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   const active=btr.roads.some(leg=>leg.from===stop.id||leg.to===stop.id)
   place({...stop,station:stop.id,floor:1,type:'btr',label:'',title:stop.name+(active?'':'（其他线路）')})
  }
- for(const a of anchors)if(a.type==='lock'||a.type==='stairs')place(a)
+ for(const a of anchors)if(a.type==='lock'||a.type==='stairs'||a.type.startsWith('spawn-')||a.type==='mine')place(a)
  const start=performance.now()
  const {clusters,level,changed,rebuilt,revision}=levels.select(loot,range,height,mode,floor,player,radius)
  const clusterMs=performance.now()-start
@@ -159,6 +159,16 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  }
  function draw({sx,sy,w,h,anchor:a,group:g}:Hit){
   const type=a?.type||g!.group,pin=type==='highlight',site=type==='site'
+  if(type==='mine'){
+   ctx.save();ctx.fillStyle='#ff503a';ctx.strokeStyle='#261712';ctx.lineWidth=1.4
+   ctx.beginPath();ctx.arc(sx,sy,3.3,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.restore();return
+  }
+  if(type.startsWith('spawn-')){
+   ctx.save();ctx.shadowBlur=4;ctx.shadowColor='#111519'
+   ctx.fillStyle=type==='spawn-boss'?'#fc856d':type==='spawn-pmc'?'#9fc883':'#ebb568'
+   ctx.beginPath();ctx.arc(sx,sy,10,0,2*Math.PI);ctx.fill()
+   icon(spawnSprite(type),sx-9,sy-9,18,18);ctx.restore();return
+  }
   const exit=type==='seasonal'?documentTile(a?.icon):type==='transit'?mapSprite('transit'):a?.badge&&mapSprite(a.badge)
   if(exit){
    const size=type==='seasonal'?iconSize:30
