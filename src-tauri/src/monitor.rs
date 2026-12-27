@@ -24,7 +24,7 @@ fn timestamp(s: &str) -> Option<u64> {
     Some(n)
 }
 // Application timestamps are local wall time. File modified times are UTC.
-fn game_started(stamp: &str) -> Option<SystemTime> {
+pub(crate) fn game_started(stamp: &str) -> Option<SystemTime> {
     use windows_sys::Win32::{Foundation::{FILETIME,SYSTEMTIME},System::Time::{TzSpecificLocalTimeToSystemTime,SystemTimeToFileTime}};
     if stamp.len()!=23 || [4,7,10,13,16,19].map(|i|stamp.as_bytes()[i])!=*b"-- ::." {return None}
     let part=|a,b|stamp.get(a..b)?.parse::<u16>().ok();
@@ -96,7 +96,7 @@ impl Session {
             if let Some(mode) = msg.strip_prefix("Session mode: ") {
                 self.end();
                 self.pve = mode.trim().eq_ignore_ascii_case("pve");
-                self.pvp = matches!(mode.trim().to_ascii_lowercase().as_str(),"pvp"|"pvpseason");
+                self.pvp = matches!(mode.trim().to_ascii_lowercase().as_str(),"regular"|"pvp"|"pvpseason");
                 return;
             }
             if !self.pve && !self.pvp {

@@ -7,6 +7,7 @@ mod credits;
 mod updates;
 mod paths;
 mod monitor;
+mod missions;
 mod overlay;
 mod hotkeys;
 fn main() {

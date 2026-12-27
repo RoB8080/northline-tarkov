@@ -56,3 +56,22 @@ test('three separate catalogues use current progress for FIR, global needs and h
  assert.equal(reset.regular.profile,book.regular.profile)
  assert.equal(reset.regular.state,book.regular.state)
 })
+
+import {blank,currentLog,logLabel} from '../ui/log-sync.ts'
+test('log evidence never crosses modes or carries over from an older snapshot',()=>{
+ const pve={mode:'pve',log:{...blank,done:['a'],events:2,status:'ok'}}
+ assert.equal(currentLog(pve,'pve').done[0],'a')
+ for(const mode of ['regular','pvp-season'])assert.deepEqual(currentLog(pve,mode),blank)
+ assert.deepEqual(currentLog({mode:'pve',log:{...blank,failed:['a']}},'pve').done,[])
+ assert.equal(logLabel(pve.log,true),'2 task events')
+ assert.equal(logLabel(pve.log,false),'2 条任务事件')
+})
+test('sync feedback distinguishes missing paths, empty sessions, modes and read errors',()=>{
+ const states=['missing','unreadable','empty','noMode','noEvents','error']
+ for(const en of [true,false]){
+  const labels=states.map(status=>logLabel({...blank,status},en))
+  assert.equal(new Set(labels).size,states.length)
+  assert.ok(labels.every(s=>/[一-龥]/.test(s)!==en))
+  assert.ok(labels[0].includes(en?'Settings':'设置'))
+ }
+})

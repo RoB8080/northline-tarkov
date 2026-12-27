@@ -23,7 +23,9 @@ export interface Result{
 }
 export type MapEntry={nativeOnly?:boolean;key:string;name:string;scene:string;points:number;stairs:number}
 export type Bundle={bosses?:[number,number,number,string][];seasonal?:import('./seasonal.ts').Seasonal[];transits?:ReturnType<typeof import("./transit.ts").transitsFor>;btr?:import('./btr.ts').BtrData;lootCounts:import('./loot.ts').Counts;data:World;cfg:NavConfig;marks:Goal[];spawn:Position;pois:import('./extracts.ts').POI[]}
-export type Log={active:string[];done:string[];objectives:string[];at:string}
+export type Log={active:string[];done:string[];objectives:string[];at:string|number
+ failed?:string[];roots?:string[];events?:number;errors?:number
+ status?:'ok'|'error'|'empty'|'missing'|'noMode'|'noEvents'|'unreadable'}
 export type Status='active'|'pending'|'done'
 export type State={tasks:Record<string,Status>;skip:string[]}
 export type TraderGate={trader:string;type:'level'|'reputation';value:number;op:string}

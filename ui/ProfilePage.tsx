@@ -1,19 +1,19 @@
+import {LogSync} from './LogSync'
+import type {Sync} from './log-sync'
 import {uiText} from './i18n'
-import {useState,useRef} from 'react'
-import {Shield,RefreshCw,Users,Radio} from 'lucide-react'
+import {useRef} from 'react'
+import {Shield,Users,Radio} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {TraderAvatar} from './TraderAvatar'
 const traders=['Prapor','Therapist','Skier','Peacekeeper','Mechanic','Ragman','Jaeger','Ref']
 import type {Log} from './types'
 import {useLocale} from './Language'
 import {modeName,modes,type identity,type Game,type Side,type Profile} from './profile'
-export function ProfilePage({game,choose,reset,value:v,save,identity:i,log,sync}:{reset:()=>void;game:Game;choose:(g:Game)=>void;value:Profile;save:(v:Profile)=>void;identity:ReturnType<typeof identity>;log:Log;sync:()=>Promise<void>}){
+export function ProfilePage({game,choose,reset,value:v,save,identity:i,log,sync}:{reset:()=>void;game:Game;choose:(g:Game)=>void;value:Profile;save:(v:Profile)=>void;identity:ReturnType<typeof identity>;log:Log;sync:Sync}){
  const en=useLocale()==='en'
  const mode=modeName(game,en)
  const standing=useRef<HTMLInputElement>(null)
  const dialog=useRef<HTMLDialogElement>(null)
- const [feedback,note]=useState('')
- const [pending,busy]=useState(false)
  return <main className="consolePage scroll"><div className="accountGrid">
  <div><section><h2><Shield/>{uiText("基础档案")} <small>{uiText(i.side)}</small></h2>
  <label>{uiText("游戏模式")}</label><div className="seg">{modes.map(g=><Button key={g} aria-pressed={game===g} onClick={()=>choose(g)}>{modeName(g,en)}</Button>)}</div>
@@ -22,10 +22,10 @@ export function ProfilePage({game,choose,reset,value:v,save,identity:i,log,sync}
  <div className="numbers"><label>{uiText("PMC 等级")}<input aria-label={uiText("PMC 等级")} type="number" min="1" max="100" placeholder={uiText("未设")} value={v.pmc??''} onChange={e=>save({...v,pmc:e.target.value?Math.min(100,Math.max(1,Math.trunc(e.target.valueAsNumber))):undefined})}/></label>
  <label>{uiText("Fence 声望")}<input aria-label={uiText("Fence 声望")} type="number" step="any" placeholder={uiText("未设")} ref={standing} defaultValue={v.standing} onChange={e=>save({...v,standing:e.target.value?e.target.valueAsNumber:undefined})}/></label></div>
  </section>
- <section><h2><Radio/>{uiText("日志进度")} <small>{uiText(log.at?'已同步':'未接入')}</small></h2>
- {log.at?<><time>{new Date(log.at).toLocaleString(en?'en-US':'zh-CN',{hour12:false})}</time>
- <div className="totals">{[['命中任务',i.count],['已完成',log.done.length],['进行中',log.active.length]].map(([text,n])=><div key={text}><b>{uiText(n)}</b>{uiText(text)}</div>)}</div>
- <Button className="resync" disabled={pending} onClick={async()=>{busy(true);try{await sync();note('已刷新')}catch{note('同步失败')}finally{busy(false)}}}><RefreshCw/>{uiText(pending?'同步中':'同步日志')} <span role="status">{uiText(feedback)}</span></Button></>:<p>{uiText("当前日志源仅含 PvE 快照")}</p>}
+ <section><h2><Radio/>{uiText("日志进度")} <small>{mode}</small></h2>
+ {!!log.at&&<time>{en?'Latest event':'最近事件'}　{new Date(log.at).toLocaleString(en?'en-US':'zh-CN',{hour12:false})}</time>}
+ <div className="totals">{[['已完成',log.done.length],['进行中',log.active.length],[en?'Failed':'失败',log.failed?.length??0]].map(([text,n])=><div key={text}><b>{uiText(n)}</b>{uiText(text)}</div>)}</div>
+ <LogSync log={log} sync={sync} place="profile"/>
  </section>
  <button className="itemTool" id="reset-progress" onClick={()=>dialog.current?.showModal()}>{en?'Reset progress':'重置进度'}</button>
  <dialog className="resetStation" ref={dialog}>

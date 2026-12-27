@@ -71,12 +71,27 @@ fn raid_clock(state: tauri::State<'_, Shared>) -> Result<Value, String> {
     Ok(json!(w.clock))
 }
 
-// Fixed read-only progress export. Do not expose arbitrary filesystem access.
+type Missions = Arc<Mutex<crate::missions::Scanner>>;
+
 #[tauri::command]
-fn mission_progress() -> Result<Value, String> {
-    let path = std::env::var_os("NORTHLINE_PROGRESS_FILE").map(PathBuf::from)
-        .or_else(|| std::env::current_exe().ok()?.parent().map(|p| p.join("NorthlineData/task_progress_from_logs.json")))
-        .ok_or("progress unavailable")?;
+async fn mission_progress(state: tauri::State<'_,Shared>, scanner: tauri::State<'_,Missions>,
+    mode: String, force: bool) -> Result<Value,String> {
+    if !matches!(mode.as_str(),"regular"|"pve"|"pvp-season") {return Err("invalid mode".into())}
+    let roots=state.lock().map_err(|_|"monitor unavailable")?.paths.logs.clone();
+    let scanner=scanner.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if mode=="pve" {
+            if let Some(path)=std::env::var_os("NORTHLINE_PROGRESS_FILE") {
+                return development_progress(PathBuf::from(path));
+            }
+        }
+        let roots=if roots.is_empty() {Paths::load().logs} else {roots};
+        let mut scanner=scanner.lock().map_err(|_|"scanner unavailable")?;
+        Ok(scanner.scan(&roots,&mode,force))
+    }).await.map_err(|_|"scan failed")?
+}
+
+fn development_progress(path: PathBuf) -> Result<Value, String> {
     let raw = std::fs::read(path).map_err(|_| "progress unavailable")?;
     let p: Value = serde_json::from_slice(&raw).map_err(|_| "invalid progress")?;
     if p["game_mode"] != "pve" || p["enabled"] != true || !p["active_task_ids"].is_array()
@@ -227,6 +242,7 @@ pub fn launch(){
     let result=tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(crate::updates::Pending::default())
+        .manage(Missions::default())
         .manage(Arc::new(Mutex::new(MonitorState::new(Paths::load()))))
         .manage(Mutex::new(Mirror::default()))
         .invoke_handler(tauri::generate_handler![crate::pin_export::qa_enabled,crate::pin_export::export_pins,close_preference,crate::stash_request,crate::credits::open_credit,crate::credits::wiki_api,crate::credits::document_icon,crate::credits::boss_portrait,crate::updates::update_info,crate::updates::check_update,crate::updates::install_update,publish_map,listen_map,crate::displays::displays,observe,mission_progress,raid_clock,subscribe_clock,path_settings,change_path,

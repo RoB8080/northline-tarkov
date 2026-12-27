@@ -28,7 +28,7 @@ import {LegendIcon} from './LegendIcon'
 import {LootFilters,useLoot} from './LootFilters'
 import {useState,useEffect,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Map as MapIcon,Settings,UserRound,NotebookTabs,RadarIcon,Truck,Layers3,Search,ScanLine,RefreshCw,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
+import {Map as MapIcon,Settings,UserRound,NotebookTabs,RadarIcon,Truck,Layers3,Search,ScanLine,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {Switch} from '@base-ui/react/switch'
 import {Tasks} from './Tasks'
@@ -36,7 +36,7 @@ import {Region} from './Region'
 import {primaryMap,mapModes} from './map-modes'
 import {Coating} from './Coating'
 import {MapCanvas,type View} from './MapCanvas'
-import {selected,refresh} from './atlas'
+import {selected} from './atlas'
 import {appendTrail,observation} from './trail'
 import {goalLocation,model} from './model'
 import type {Actor,Bundle,MapEntry,Position,Reply,Result,State,Log,Status,Task,Goal,Fix,Message} from './types'
@@ -46,7 +46,8 @@ import {identity,scope,activeMode,emptyProgress,loadProgress,modeName,modes,prog
 import {useMirror,publish,floating} from './mirror'
 import './console.css'
 import './navigation.css'
-const emptyLog:Log={active:[],done:[],objectives:[],at:''}
+import {blank,currentLog,type Scan,type Sync} from './log-sync'
+import {LogSync} from './LogSync'
 const names:Record<string,string>={customs:'海关',woods:'森林',factory:'工厂','night-factory':'夜间工厂','ground-zero':'中心区','ground-zero-21':'中心区 21+',shoreline:'海岸线',interchange:'立交桥',reserve:'储备站',lighthouse:'灯塔','the-lab':'实验室','streets-of-tarkov':'塔科夫街区','the-labyrinth':'迷宫',icebreaker:'破冰船',terminal:'码头','end-of-the-line':'终点站'}
 async function file<T>(key:string):Promise<T>{
  const r=await fetch('./maps/'+key+'.json',{cache:'no-store'})
@@ -55,9 +56,6 @@ async function file<T>(key:string):Promise<T>{
 }
 type Shell={core:{invoke:<T>(cmd:string,p?:object)=>Promise<T>}}
 const shell=(window as Window&{__TAURI__?:Shell}).__TAURI__
-async function readLog(){
- return shell?shell.core.invoke<Log>('mission_progress').catch(()=>file<Log>('progress')):file<Log>('progress')
-}
 type Pack={bundle:Bundle;binary:ArrayBuffer;revision:number}
 type Initial={entries:MapEntry[];tasks:Task[];initial:Log}
 declare const __PRODUCT_NAME__:string
@@ -88,8 +86,10 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const hud=useOverlay(shell?.core)
  const updates=useUpdates(floating?undefined:shell?.core)
  const mapVisible=page==='map'||floating
- const [selectedMap,choose]=useState(entries[0].key),[localLog,setLog]=useState(initial)
- const state=mirror?.state??localState,log=mirror?.log??(game==='pve'?localLog:emptyLog)
+ const [selectedMap,choose]=useState(entries[0].key)
+ const [scan,setScan]=useState<Scan>({mode:'pve',log:initial})
+ const request=useRef(0),scanning=useRef(false)
+ const state=mirror?.state??localState,log=mirror?.log??currentLog(scan,game)
  const info=useMemo(()=>identity(catalog,log,profile.side),[catalog,log,profile.side])
  const side=mirror?.side??info.side
  const [catalogs,setCatalogs]=useState<Partial<Record<Game,Catalog>>>({})
@@ -113,10 +113,18 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   if(!items?.extra.length)return base
   return base.concat(scope(items.extra,side).map(t=>({...t,name:items.taskNames[t.id][language==='en'?1:0]})))
  },[catalog,items,side,language])
- const sync=async()=>{
-  if(game!=='pve')throw Error('未接入 PvP 进度')
-  const next=await readLog();setLog(next);note('日志已刷新')
+ const readLogs=async(force:boolean)=>{
+  if(!shell||floating||(!force&&scanning.current))return
+  scanning.current=true
+  const token=++request.current
+  try{
+   const next=await shell.core.invoke<Log>('mission_progress',{mode:game,force})
+   if(token===request.current)setScan(prev=>prev?.mode===game&&JSON.stringify(prev.log)===JSON.stringify(next)?prev:{mode:game,log:next})
+  }catch{
+   if(token===request.current)setScan(prev=>({mode:game,log:{...currentLog(prev,game),status:'error'}}))
+  }finally{if(token===request.current)scanning.current=false}
  }
+ const sync:Sync=shell&&!floating?()=>readLogs(true):undefined
  const [pack,setPack]=useState<Pack>(),[error,fail]=useState('')
  const [listening,listen]=useState(locationDefault(!!shell)),[pointSample,setFix]=useState<{raid:string;point:Position;capturedAt?:number}>()
  const live=mirror?.live??listening,sample=mirror?.sample??pointSample
@@ -134,10 +142,10 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const [flash,notify]=useState('')
  const [message,note]=useState('')
  useEffect(()=>{
-  if(floating||game!=='pve')return
-  const sync=async()=>{try{const next=await readLog();setLog(last=>refresh(last,next))}catch{note('日志暂不可用，保留上次进度')}}
-  const timer=setInterval(sync,15000)
-  return ()=>clearInterval(timer)
+  if(floating||!shell)return
+  void readLogs(false)
+  const timer=setInterval(()=>void readLogs(false),15000)
+  return ()=>{request.current++;scanning.current=false;clearInterval(timer)}
  },[game])
  useEffect(()=>{
   if(floating||!live||!shell)return
@@ -263,7 +271,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  </header>
  {!floating&&<Stash hidden={page!=='stash'} invoke={shell?.core.invoke}/>}
  {page==='profile'&&<ProfilePage key={game} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} log={log} sync={sync}/>}
- {page==='settings'&&<Paths updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);note('路径已更新')}}/>}
+ {page==='settings'&&<Paths updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);note('路径已更新');void readLogs(true)}}/>}
  {!floating&&items&&<Items data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={home=>setPage(home?'hideout':'items')}
   levels={hideout} save={apply=>update(slot=>({...slot,hideout:apply(slot.hideout)}))}
   showTask={id=>{journal({id});setPage('tasks')}}
@@ -272,22 +280,14 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {!floating&&<Tasks key={game+side} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
  <main hidden={!mapVisible} className="atlas">
  {flash&&<div role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'#c7b289',borderRadius:5,fontSize:13}}>{flash}</div>}
- {pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage items={items} key={primaryMap(key)} hud={hud} side={side} sample={sample} pve={game==='pve'} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
+ {pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage items={items} key={primaryMap(key)} hud={hud} side={side} sample={sample} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
   toggle={()=>{listen(!live);setFix(undefined);note(live?'':'等待坐标')}}
-  apply={async()=>{
-   if(game!=='pve')return
-   try{
-    const next=await readLog();setLog(last=>refresh(last,next))
-    const ids=new Set(tasks.filter(t=>t.maps.includes(key)).map(t=>t.id))
-    setState(prev=>({tasks:Object.fromEntries(Object.entries(prev.tasks).filter(([k])=>!ids.has(k))),skip:prev.skip.filter(k=>!ids.has(k.split('/')[0]))}))
-    note('已应用本图日志')
-   }catch{note('日志读取失败，保留本机配置')}
-  }}/> : <div className="pad">{uiText(error||'载入地形…')}</div>}
+/> : <div className="pad">{uiText(error||'载入地形…')}</div>}
  </main></>
 }
 
 type MapTarget={map:string;uid?:string;item?:string;door?:string}
-type Props={items?:Catalog;side:Side;pve:boolean;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;apply:()=>void;live:boolean;toggle:()=>void;fix?:Position}
+type Props={items?:Catalog;side:Side;sync:Sync;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;live:boolean;toggle:()=>void;fix?:Position}
 import {WikiGuide} from './WikiGuide'
 function DocumentFilters({points,pois,toggle}:{points:NonNullable<Bundle['seasonal']>;pois:string[];toggle:(key:string)=>void}){
  const en=useLocale()==='en'
@@ -308,7 +308,7 @@ function DocumentFilters({points,pois,toggle}:{points:NonNullable<Bundle['season
   </div>)}
  </div>
 }
-function MapPage({items,side,sample,pve,hud,clock,target,session,pack,entries,tasks,get,change,log,state,setState,open,hidden,apply,live,toggle,fix}:Props){
+function MapPage({items,side,sample,sync,hud,clock,target,session,pack,entries,tasks,get,change,log,state,setState,open,hidden,live,toggle,fix}:Props){
  const {mini}=hud
  const mirror=useMirror()
  const {bundle,binary}=pack,{data,marks}=bundle,key=data.key
@@ -526,7 +526,7 @@ function MapPage({items,side,sample,pve,hud,clock,target,session,pack,entries,ta
  </section>
  </div>}
  {panel==='tasks'&&<div className="mapDock rail scroll" id="task-panel"><section><h2><Flag/>{uiText("任务标记")} <small>{goals.length}</small></h2>
- {pve&&<Button id="apply" className="primary w-full" onClick={apply}><RefreshCw/> {uiText("同步日志")}</Button>}
+ <LogSync log={log} sync={sync} place="map"/>
  <label className="search"><Search/><input placeholder={uiText('搜索本图 '+local.length+' 个任务')} value={search} onChange={e=>query(e.target.value)}/><Button aria-pressed={all} onClick={()=>browse(!all)}>{uiText(all?'收起':'全部')}</Button></label>
  <div className="missionlist scroll">
  {filtered.map(t=>{
@@ -545,4 +545,4 @@ function MapPage({items,side,sample,pve,hud,clock,target,session,pack,entries,ta
  </div></>
 }
 const root=createRoot(document.getElementById('root')!)
-Promise.all([file<{maps:MapEntry[]}>('manifest'),file<Task[]>('tasks'),readLog(),loadIcons()]).then(([m,t,l])=>root.render(<App entries={m.maps} tasks={t} initial={l}/>)).catch(e=>root.render(<div className="pad">{uiText("地图数据不可用")}　{String(e)}</div>))
+Promise.all([file<{maps:MapEntry[]}>('manifest'),file<Task[]>('tasks'),shell?blank:file<Log>('progress'),loadIcons()]).then(([m,t,l])=>root.render(<App entries={m.maps} tasks={t} initial={l}/>)).catch(e=>root.render(<div className="pad">{uiText("地图数据不可用")}　{String(e)}</div>))
