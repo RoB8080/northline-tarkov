@@ -1,4 +1,5 @@
 import {terrainClip} from './terrain-clip.ts'
+import {cutGLSL} from './cutaway.ts'
 import * as T from 'three'
 
 export type Rocks={indexBytes?:2|4;vertices:number;indices:number;ranges:[string,number,number,number[],number[]][]}
@@ -52,14 +53,14 @@ export function rockMesh(geometry:T.BufferGeometry,b:Bounds,mask:Uint8Array,shar
  limits.needsUpdate=true
  const material=new T.MeshStandardMaterial({color:0x53534f,flatShading:true,roughness:1})
  material.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{cutY:shared.cutY,cut:shared.cut,actor:shared.actor,rect:shared.rect,footprint:shared.footprint,limits:{value:limits},
+  Object.assign(s.uniforms,{openings:shared.openings,openingBoxes:shared.openingBoxes,openingCount:shared.openingCount,openingSettings:shared.openingSettings,cut:shared.cut,actor:shared.actor,limits:{value:limits},
    boundsXZ:{value:new T.Vector4(b.minX,b.minZ,b.step_m*b.cols,b.step_m*b.rows)}})
   s.vertexShader='varying vec2 rockXZ;varying float rockY;\n'+s.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\nrockXZ=position.xz;rockY=position.y;')
-  s.fragmentShader='varying vec2 rockXZ;varying float rockY;uniform vec4 cut,boundsXZ;uniform vec2 actor;uniform sampler2D limits,footprint,cutY;uniform vec4 rect;\n'+
+  s.fragmentShader=cutGLSL+'varying vec2 rockXZ;varying float rockY;uniform vec4 cut,boundsXZ;uniform vec2 actor;uniform sampler2D limits;\n'+
    s.fragmentShader.replace('#include <clipping_planes_fragment>',`
     if(cut.x==1.&&cut.y<0.&&distance(rockXZ,actor)<cut.w) discard;
-    ${terrainClip("rockXZ","rockY")}
+    ${terrainClip("vec3(rockXZ.x,rockY,rockXZ.y)",true)}
     vec2 coord=(vec2(-rockXZ.x,rockXZ.y)-boundsXZ.xy)/boundsXZ.zw+.5/vec2(textureSize(limits,0));
     if(any(lessThan(coord,vec2(0.)))||any(greaterThan(coord,vec2(1.)))||rockY<texture2D(limits,coord).r)discard;`)
  }

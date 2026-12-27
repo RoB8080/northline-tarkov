@@ -8,6 +8,41 @@ import {geometry} from '../ui/geometry.ts'
 import {BufferAttribute} from 'three'
 import {drapeShells} from '../ui/relief.ts'
 import {rockGeometry,rockMesh} from '../ui/rocks_lowpoly.ts'
+import {distanceField,clearance,feather,bands,intersectsOpening} from '../ui/cutaway.ts'
+
+test('cutaway distance is Euclidean in metres, including diagonals, separated corridors and empty rows',()=>{
+ const n=42,step=.5,pixels=new Uint8ClampedArray(n*n*4)
+ const seeds=[[2,4],[21,8],[24,33],[39,8]]
+ for(const [x,z] of seeds)pixels[4*(z*n+x)+3]=255
+ const field=distanceField(pixels,n,step)
+ assert.deepEqual([clearance,feather],[5,5])
+ for(let i=0;i<n*n;i++){
+  const expected=Math.min(12,...seeds.map(([x,z])=>step*Math.hypot(x-i%n,z-Math.floor(i/n))))
+  assert.ok(Math.abs(field[i]*12/255-expected)<.024)
+ }
+})
+test('projected openings follow mirrored camera X, pan and yaw without changing the fixed ground footprint',()=>{
+ const tunnel=(x,z)=>Math.hypot(x-10,z-6)<5
+ const view={x:-70,y:20,z:6}
+ assert.ok(intersectsOpening(30,6,-10,tunnel,0,view))
+ assert.equal(intersectsOpening(30,6,-10,tunnel),false)
+ assert.equal(intersectsOpening(30,6,-10,tunnel,0,{...view,x:10}),false)
+ assert.ok(intersectsOpening(10,-14,-10,tunnel,0,{x:-10,y:20,z:-54}))
+ assert.ok(intersectsOpening(10,6,-10,tunnel,0,view))
+ assert.equal(intersectsOpening(10,6,-10,tunnel,-11,view),false)
+ assert.equal(intersectsOpening(30,6,-10,tunnel,0,{...view,y:0}),false)
+ // A grazing sightline passes through the tunnel between its endpoints.
+ assert.ok(intersectsOpening(42,6,-10,tunnel,0,{x:-54,y:1,z:6}))
+})
+test('separate excavation heights and rock-only masks retain all footprints within the sampler budget',()=>{
+ const regions=Array.from({length:35},(_,i)=>({terrain:-i,rocks:-i,polygons:[[[[i,1],[i,3],[i+1,1]]]]}))
+ const result=bands([...regions,{...regions[0],terrain:1e6}])
+ assert.ok(result.length<=16)
+ assert.equal(result.filter(r=>r.terrain===1e6).length,1)
+ assert.equal(result.flatMap(r=>r.polygons).length,36)
+ assert.equal(regions[0].polygons.length,1)
+ assert.equal(bands(regions.slice(0,2)).length,2)
+})
 for(const [map,instances,vertices,faces,maxEdge] of [
  ['lighthouse',2047,97278,166251,67],['streets-of-tarkov',27,489,775,7],
  ['woods',441,27803,51019,46],['customs',349,8054,14221,20],

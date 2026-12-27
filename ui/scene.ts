@@ -2,6 +2,7 @@ import {uniqueEdges} from './btr'
 import {cameraAim,planeTarget,settleY} from './camera-plane.ts'
 import {pixelRatio} from './performance.ts'
 import {cutRegion,clipGroundStoreys} from './sections.ts'
+import {cutaway,cutGLSL} from './cutaway.ts'
 import {bunkerMesh} from './reserve-detail.ts'
 import {terrainMesh,reliefFor,drapeShells} from './relief.ts'
 import {capBasementWalls,terrainPasses,storeyBatches,clusterIndex} from './terrain-passes.ts'
@@ -29,9 +30,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   const mask=document.createElement('canvas');mask.width=mask.height=256
   const maskTexture=new T.CanvasTexture(mask)
   maskTexture.flipY=false
-  const heights=new Float32Array(256*256*2)
-  const cutY=new T.DataTexture(heights,256,256,T.RGFormat,T.FloatType)
-  cutY.needsUpdate=true
+  const openings=cutaway()
   let masked=''
   const relief=reliefFor(data.relief)
   const sites=sitesOf(data,relief?.m.building_sections,relief?.m.subsurface)
@@ -40,7 +39,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   ceilings.needsUpdate=true
   let limitKey=''
   const footprints=data.features.filter(f=>f.group.startsWith('Buildings/'))
-  const uniforms={cutY:{value:cutY},localClip:{value:new T.Vector2(0,0)},ceilings:{value:ceilings},footprint:{value:maskTexture},rect:{value:new T.Vector4()},cut:{value:new T.Vector4()},actor:{value:new T.Vector2()}}
+  const uniforms={...openings.uniforms,localClip:{value:new T.Vector2(0,0)},ceilings:{value:ceilings},footprint:{value:maskTexture},rect:{value:new T.Vector4()},cut:{value:new T.Vector4()},actor:{value:new T.Vector2()}}
   const geo=new T.BufferGeometry()
 
   if(relief)binary=binary.slice(0)
@@ -60,7 +59,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       forceSinglePass:true,depthWrite:false,depthTest:false,
       defines:{CUT_GHOST:1},fragmentShader:mat.fragmentShader
     }))
-    ghost.renderOrder=-8
+    ghost.renderOrder=-2.01
     context.add(ghost)
   }
   const bunker=relief?.m.subsurface&&bunkerMesh(relief.m.subsurface)
@@ -126,7 +125,8 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
       if(trimHeight>0.)gl_Position.z-=.000001*gl_Position.w;
     }`,
-    fragmentShader:`uniform vec2 localClip;varying float limitY;varying vec3 surfacePoint;varying float opacity;uniform vec4 cut;uniform vec2 actor;uniform sampler2D footprint;uniform vec4 rect;${wall?'flat ':''}varying vec3 col;varying vec4 p;
+    fragmentShader:`${cutGLSL}
+    uniform vec2 localClip;varying float limitY;varying vec3 surfacePoint;varying float opacity;uniform vec4 cut;uniform vec2 actor;uniform sampler2D footprint;uniform vec4 rect;${wall?'flat ':''}varying vec3 col;varying vec4 p;
     void main(){
       float dist=distance(p.xy,actor);
       // Interpolated floor IDs can differ from an integer by a few ulps.
@@ -143,8 +143,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       bool upper=level>cut.y;
       if(upper && (cut.x<0.5 || (cut.x==2. && cut.z>0. && abs(p.w-cut.z)<.1)))discard;
       if(cut.x>1.5 && cut.y<0. && cut.z>0. && upper && (p.w<.5||cut.x==3.)){
-        vec2 uv=(vec2(-p.x,p.y)-rect.xy)/rect.zw;
-        if(all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.)))&&texture2D(footprint,uv).a>.5)discard;
+        if(opening(surfacePoint,false)>.5)discard;
       }
       float alpha=opacity;
       if(upper && cut.x>.5 && cut.x<1.5){
@@ -351,17 +350,13 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     return [(vec.x+1)*size.x*.5,(1-vec.y)*size.y*.5]
   }
   function groundCut(x:number,z:number){
-    const {cut,rect}=uniforms
-    if(cut.value.x!==3||cut.value.y>=0||!cut.value.z)return false
-    const u=Math.floor((x-rect.value.x)*256/rect.value.z),v=Math.floor((z-rect.value.y)*256/rect.value.w)
-    return u>=0&&u<256&&v>=0&&v<256&&heights[(v*256+u)*2]<1e6
+    const {cut}=uniforms
+    return cut.value.x===3&&cut.value.y<0&&cut.value.z>0&&openings.removed(x,z)
   }
   const qa={
     limits,
     clippedAt(p:T.Vector3,rock:boolean){
-      const rect=uniforms.rect.value
-      const u=Math.floor((-p.x-rect.x)*256/rect.z),v=Math.floor((p.z-rect.y)*256/rect.w)
-      return uniforms.cut.value.z>0&&uniforms.cut.value.y<0&&u>=0&&u<256&&v>=0&&v<256&&p.y>heights[(v*256+u)*2+Number(rock)]
+      return uniforms.cut.value.z>0&&uniforms.cut.value.y<0&&openings.removed(-p.x,p.z,p.y,camera.position,rock)
     },
     target:new T.Vector3(),camera,geo,data,landscape,bunker,lowerStreet,footprints,groups,frame:null as Frame|null,
     capture:()=>renderer.render(scene,camera),onFrame:()=>{},restore:()=>{}
@@ -422,46 +417,35 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     // Only explicit cuts open the ground. Clipping a neighbouring facade
     // must never create a second excavation or feed back into focus.
     const below=mode==='D'?sites.filter(b=>(s.cuts?.get(b.id)??99)<(b.cut?.below??0)):[]
-    context.visible=overview||below.length>0
+    const single=mode==='C'&&floor<0&&footprints[bid-1]
+    context.visible=overview||below.length>0||!!single
     const local=!below.length&&chosen&&floor>0&&s.cuts?.size===1?chosen:undefined
     uniforms.localClip.value.set(local?bid:0,local?local.floor_y+1.15:0)
-    const maskId=local?'L'+bid+'/'+floor:below.length?'D'+below.map(b=>b.id+'-'+s.cuts!.get(b.id)).join(','):mode==='C'&&floor<0&&footprints[bid-1]?'C'+bid:''
-    if(maskId&&masked!==maskId){
-      const regions=below.map(b=>cutRegion(b,s.cuts!.get(b.id)!)!)
-      const polygons=local?local.footprint as number[][][][]:below.length?regions.flatMap(r=>r.polygons):[[footprints[bid-1].rings[0]]]
-      // Leave viewing clearance around the narrow galleries at oblique pitches.
-      // Expand the visual mask only, never the hit-test footprint.
-      const margin=below.some(b=>b.levels.every(l=>l.subsurface))?12:0
-      const [left,top,r,bottom]=box(polygons.flat(2)),ctx=mask.getContext('2d')!
-      const x=left-margin,z=top-margin,right=r+margin
-      const height=bottom+margin-z
-      uniforms.rect.value.set(x,z,right-x,height)
-      ctx.setTransform(256/(right-x),0,0,256/height,0,0)
-      ctx.lineWidth=2*margin||1
-      ctx.lineJoin='round'
-      const raster=(paths:number[][][][])=>{for(const poly of paths){
+    const maskId=overview?'A'+floor:local?'L'+bid+'/'+floor:below.length?'D'+below.map(b=>b.id+'-'+s.cuts!.get(b.id)).join(','):single?'C'+bid+'/'+floor:''
+    if(maskId&&masked!==maskId&&local){
+      const polygons=local.footprint as number[][][][]
+      const [x,z,right,bottom]=box(polygons.flat(2)),ctx=mask.getContext('2d')!
+      uniforms.rect.value.set(x,z,right-x,bottom-z)
+      ctx.setTransform(256/(right-x),0,0,256/(bottom-z),0,0)
+      ctx.clearRect(0,0,right-x,bottom-z)
+      for(const poly of polygons){
         ctx.beginPath()
         for(const ring of poly){
           ring.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](p[0]-x,p[1]-z))
           ctx.closePath()
         }
         ctx.fill('evenodd')
-        if(margin)ctx.stroke()
       }
-      }
-      heights.fill(regions.length?1e6:-1e6)
-      for(const region of regions){
-        ctx.clearRect(0,0,right-x,height);raster(region.polygons)
-        const pixels=ctx.getImageData(0,0,256,256).data
-        for(let j=0;j<pixels.length;j+=4)if(pixels[j+3]>=128){
-          const i=j/2
-          heights[i]=Math.min(heights[i],region.terrain)
-          heights[i+1]=Math.min(heights[i+1],region.rocks)
-        }
-      }
-      cutY.needsUpdate=true
-      ctx.clearRect(0,0,right-x,height);raster(polygons)
       maskTexture.needsUpdate=true;masked=maskId
+    }else if(maskId&&masked!==maskId){
+      const regions=overview?sites.flatMap(b=>b.levels.filter(l=>l.ordinal<0&&l.ordinal<=floor)
+        .flatMap(l=>cutRegion(b,l.ordinal)??[])):below.map(b=>cutRegion(b,s.cuts!.get(b.id)!)!)
+      if(single){
+        const y=sites.find(b=>b.id===bid)?.levels.find(l=>l.ordinal===floor)?.floor_y??surfaceY(floor,v.x,v.z)
+        regions.push({terrain:y,rocks:y,polygons:[single.rings]})
+      }
+      openings.build(regions)
+      masked=maskId
     }
     frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     if(previousHeight!==size.y||!previousClip.equals(clipMatrix)){
@@ -544,7 +528,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
         for(const m of [o.material].flat())m.dispose()
       }
     })
-    cutY.dispose();ceilings.dispose();maskTexture.dispose();renderer.renderLists.dispose();if(!keep)renderer.dispose()
+    openings.dispose();ceilings.dispose();maskTexture.dispose();renderer.renderLists.dispose();if(!keep)renderer.dispose()
   }
   return {renderer,retain,freeAim,pivot:()=>pivotY,sites,qa,project,surfaceY,groundCut,measured:!!relief,size,draw,dispose,stats:()=>renderer.info.render}
 }

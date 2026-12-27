@@ -1,5 +1,6 @@
 import {panHeight} from './camera-plane.ts'
 import {terrainClip} from './terrain-clip.ts'
+import {cutGLSL} from './cutaway.ts'
 import {supports,obstacles,type Layers} from './support.ts'
 import {vectorIndex,vectorGLSL} from './ground-vector.ts'
 import * as T from 'three'
@@ -238,17 +239,18 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
  vertexShader:`varying vec2 st;varying float h;varying vec3 n;varying vec2 world;
  void main(){world=position.xz;st=uv;h=position.y;n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:` ${vectorGLSL}
- uniform sampler2D footprint,cutY;uniform bool city,deck,lowerDeck;uniform vec4 cut,rect;uniform vec2 actor;varying vec2 world;varying vec2 st;varying float h;varying vec3 n;
+ ${cutGLSL}
+ uniform bool city,deck,lowerDeck;uniform vec4 cut;uniform vec2 actor;varying vec2 world;varying vec2 st;varying float h;varying vec3 n;
  void main(){
+  float reveal=0.;
   if(!lowerDeck&&cut.y<0.){
     if(cut.x==1. && distance(world,actor)<cut.w)discard;
+    if(cut.x==0.||(cut.x>=2.&&cut.z>0.))reveal=opening(vec3(world.x,h,world.y),false);
     if(cut.x>=2. && cut.z>0.){
-      vec2 uv=(vec2(-world.x,world.y)-rect.xy)/rect.zw;
-      bool removed=all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.)))&&h>texture2D(cutY,uv).r;
       #ifdef CUT_GHOST
-       if(!removed)discard;
+       if(reveal<=0.)discard;
       #else
-       if(removed)discard;
+       if(reveal>0.)discard;
       #endif
     }
   }
@@ -267,7 +269,10 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
   if(!deck)rgb+=vec3(.018,.022,.018)*line*smoothstep(.002,.02,dx)*(1.-smoothstep(.22,.5,dx));
   if(st.x<0.)rgb=mix(vec3(.006),vec3(.022,.025,.022),st.y);
   #ifdef CUT_GHOST
-   gl_FragColor=vec4(rgb*.72,.15);
+   // Only this depth-free pass draws the transition. Even nearly transparent
+   // terrain must not occlude a basement or set the street stencil bit.
+   gl_FragColor=cut.x==0.?vec4(rgb*.72,mix(.15,.03,reveal))
+                         :vec4(rgb*mix(1.,.72,reveal),mix(1.,.15,reveal));
   #else
    gl_FragColor=vec4(rgb,1.);
   #endif
@@ -285,10 +290,11 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
     if(limit<section.y){gl_Position=vec4(2.,2.,2.,1.);return;}
    }
    world=position;tint=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform vec4 cut,rect;uniform sampler2D footprint;uniform vec2 actor; varying vec3 tint;varying vec3 world;
+  fragmentShader:`${cutGLSL}
+  uniform vec4 cut;uniform vec2 actor; varying vec3 tint;varying vec3 world;
   void main(){
    if(cut.x==1.&&cut.y<0.&&distance(world.xz,actor)<cut.w)discard;
-   ${terrainClip("world.xz")}
+   ${terrainClip("world")}
    vec3 n=normalize(cross(dFdx(world),dFdy(world)));
    gl_FragColor=vec4(tint*(.8+.38*dot(n,normalize(vec3(-.48,.78,-.4)))),1.);
    #include <colorspace_fragment>

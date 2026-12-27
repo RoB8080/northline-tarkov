@@ -1,4 +1,5 @@
 import {terrainClip} from './terrain-clip.ts'
+import {cutGLSL} from './cutaway.ts'
 import * as T from 'three'
 import {rockGeometry,type Rocks} from './rocks_lowpoly.ts'
 import type {XZ} from './support.ts'
@@ -32,9 +33,9 @@ export function propMesh(spec:Props,bytes:DataView,shared:Record<string,T.IUnifo
   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
    outgoingLight*=.86+.22*max(0.,dot(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),vec3(.35,.85,.38)));
    #include <opaque_fragment>`)
-  Object.assign(s.uniforms,{cut:shared.cut,actor:shared.actor,rect:shared.rect,footprint:shared.footprint})
-  s.vertexShader='varying vec2 propXZ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npropXZ=position.xz;')
-  s.fragmentShader='uniform vec4 cut,rect;uniform sampler2D footprint;uniform vec2 actor;varying vec2 propXZ;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>','if(cut.x==1.&&cut.y<0.&&distance(actor,propXZ)<cut.w) discard;'+terrainClip('propXZ')+'')
+  Object.assign(s.uniforms,{openings:shared.openings,openingBoxes:shared.openingBoxes,openingCount:shared.openingCount,openingSettings:shared.openingSettings,cut:shared.cut,actor:shared.actor})
+  s.vertexShader='varying vec3 propPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npropPoint=position;')
+  s.fragmentShader=cutGLSL+'uniform vec4 cut;uniform vec2 actor;varying vec3 propPoint;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>','if(cut.x==1.&&cut.y<0.&&distance(actor,propPoint.xz)<cut.w) discard;'+terrainClip('propPoint'))
  }
  const mesh=new T.Mesh(g,mat)
  mesh.name='props_lowpoly'
