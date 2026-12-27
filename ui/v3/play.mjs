@@ -16,7 +16,7 @@ export function playLayers(play){
 }
 // Game coordinates are independent of the UI mode and the source scene index.
 export function sceneKey(primary){
- if(primary==='the-labyrinth')return null
+ if(primary==='the-labyrinth')return 'labyrinth'
  return ({'the-lab':'labs','streets-of-tarkov':'streets','end-of-the-line':'end_of_line'})[primary]??primary.replaceAll('-','_')
 }
 export function sectionSites(buildings){
@@ -29,7 +29,7 @@ export function sectionSites(buildings){
    }
   })
   const rings=b.footprint.flat()
-  return {id:b.id,key:b.key,name:b.name,en:/^[\x20-\x7e]+$/.test(b.name)?b.name:b.key.startsWith('auto_')?'Building '+b.id:b.key.replaceAll('_',' '),
+  return {id:b.id,key:b.key,name:b.name,en:b.en??(/^[\x20-\x7e]+$/.test(b.name)?b.name:b.key.startsWith('auto_')?'Building '+b.id:b.key.replaceAll('_',' ')),
    rings,bounds:b.box,levels,terrainCut:levels.some(l=>l.ordinal<0)?b.footprint:undefined}
  })
 }

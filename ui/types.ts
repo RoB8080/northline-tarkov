@@ -21,7 +21,7 @@ export interface Result{
  stops:(Fix|null)[];blocked:Goal[];exact:boolean;time:number
  direct:{legs:(Leg&{from:number;to:number})[];meters:number}
 }
-export type MapEntry={key:string;name:string;scene:string;points:number;stairs:number}
+export type MapEntry={nativeOnly?:boolean;key:string;name:string;scene:string;points:number;stairs:number}
 export type Bundle={bosses?:[number,number,number,string][];seasonal?:import('./seasonal.ts').Seasonal[];transits?:ReturnType<typeof import("./transit.ts").transitsFor>;btr?:import('./btr.ts').BtrData;lootCounts:import('./loot.ts').Counts;data:World;cfg:NavConfig;marks:Goal[];spawn:Position;pois:import('./extracts.ts').POI[]}
 export type Log={active:string[];done:string[];objectives:string[];at:string}
 export type Status='active'|'pending'|'done'

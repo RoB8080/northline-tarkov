@@ -20,7 +20,7 @@ export function mapHmr(server:ViteDevServer){
    if(!/^[a-z0-9-]+$/.test(key))throw Error('Invalid map key')
    const hash=createHash('sha256').update(JSON.stringify(entry))
    const base=primaryMap(key)
-   for(const file of ['transit.json','boss-spawns.json',...(sceneKey(base)?[sceneKey(base)+'-v3.bin']:[]),key+'.json',base+'.bin',key+'.loot.json',base+'.relief.bin']){
+   for(const file of ['transit.json','boss-spawns.json',...(sceneKey(base)?[sceneKey(base)+'-v3.bin']:[]),key+'.json',...(entry.nativeOnly?[]:[base+'.bin']),key+'.loot.json',base+'.relief.bin']){
     if(!hashes.has(file)||dirty.has(file)){
      if((file.endsWith('.relief.bin')||file.endsWith('-v3.bin'))&&!dirs.some(d=>existsSync(join(d,file)))){hashes.delete(file);continue}
      const bytes=read(file)

@@ -20,7 +20,7 @@ type Override=Partial<NavConfig>&{spawn?:number}
 import {network} from '../ui/grid.ts'
 import {geometry} from '../ui/geometry.ts'
 const read=<T>(p:string):T=>JSON.parse(readFileSync(p,'utf8').replace(/^\uFEFF/,''))
-function save(p:string,data:unknown){
+export function save(p:string,data:unknown){
  const tmp=p+'.tmp'
  const bytes=Buffer.isBuffer(data)?data:Buffer.from(JSON.stringify(data))
  if(existsSync(p)&&readFileSync(p).equals(bytes))return
@@ -45,7 +45,7 @@ function save(p:string,data:unknown){
  }
 }
 const source='../tarkov-stash-engine/progress_sync/'
-const titles:Record<string,string>={customs:'海关',woods:'森林',shoreline:'海岸线',factory:'工厂（日间）','night-factory':'工厂（夜间）','the-labyrinth':'迷宫',lighthouse:'灯塔',reserve:'储备站',interchange:'立交桥','ground-zero':'中心区','ground-zero-21':'中心区 21+','streets-of-tarkov':'塔科夫街区',terminal:'终点站','the-lab':'实验室'}
+export const titles:Record<string,string>={customs:'海关',woods:'森林',shoreline:'海岸线',factory:'工厂（日间）','night-factory':'工厂（夜间）','the-labyrinth':'迷宫',lighthouse:'灯塔',reserve:'储备站',interchange:'立交桥','ground-zero':'中心区','ground-zero-21':'中心区 21+','streets-of-tarkov':'塔科夫街区',icebreaker:'破冰船',terminal:'码头','end-of-the-line':'终点站','the-lab':'实验室'}
 const traders:Record<string,string>={'54cb5777':'Therapist','54cb50c7':'Prapor','58330581':'Skier','5a7c2eca':'Mechanic','5935c25f':'Peacekeeper','5c0647fd':'Jaeger','6617beea':'Ref','579dc571':'Fence','5ac3b934':'Ragman','638f541a':'Lightkeeper','656f0f98':'BTR Driver'}
 export function progress():Log{
  const p=read<{game_mode:string;enabled:boolean;active_task_ids:string[];direct_completed_task_ids:string[];completed_objective_ids?:string[];generated_at:string}>(source+'task_progress_from_logs.json')

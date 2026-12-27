@@ -1,7 +1,7 @@
 import type {ExitRecord,Exit,ExitPOI} from '../ui/extracts.ts'
 
 const nicknames:Record<string,string>={
- nakatani_stairs_free_exit:'中谷地下楼梯',coop_exit:'Scav 合作检查站',groundzero_secret_adaptation:'塔科夫塔楼售楼处',
+ heli:'直升机撤离',nakatani_stairs_free_exit:'中谷地下楼梯',coop_exit:'Scav 合作检查站',groundzero_secret_adaptation:'塔科夫塔楼售楼处',
  sniper_exit:'米拉大街',unity_free_exit:'紧急情况部检查站',sandbox_vexit:'警察封锁线车辆撤离',
  gasstation:'老加油站',crossroads:'十字路口',rail_milbase:'通往军事基地的铁路',
  trailerpark:'拖车公园',zb1011:'ZB-1011',zb1013:'ZB-1013',auto:'宿舍区车辆撤离',

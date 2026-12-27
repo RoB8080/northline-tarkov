@@ -47,7 +47,7 @@ import {useMirror,publish,floating} from './mirror'
 import './console.css'
 import './navigation.css'
 const emptyLog:Log={active:[],done:[],objectives:[],at:''}
-const names:Record<string,string>={customs:'海关',woods:'森林',factory:'工厂','night-factory':'夜间工厂','ground-zero':'中心区','ground-zero-21':'中心区 21+',shoreline:'海岸线',interchange:'立交桥',reserve:'储备站',lighthouse:'灯塔','the-lab':'实验室','streets-of-tarkov':'塔科夫街区','the-labyrinth':'迷宫',terminal:'终点站','end-of-the-line':'终点站'}
+const names:Record<string,string>={customs:'海关',woods:'森林',factory:'工厂','night-factory':'夜间工厂','ground-zero':'中心区','ground-zero-21':'中心区 21+',shoreline:'海岸线',interchange:'立交桥',reserve:'储备站',lighthouse:'灯塔','the-lab':'实验室','streets-of-tarkov':'塔科夫街区','the-labyrinth':'迷宫',icebreaker:'破冰船',terminal:'码头','end-of-the-line':'终点站'}
 async function file<T>(key:string):Promise<T>{
  const r=await fetch('./maps/'+key+'.json',{cache:'no-store'})
  if(!r.ok)throw Error(key+' 数据未同步')
@@ -183,6 +183,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
      if(reuse)return reuse.binary
      const fresh=nativeKey&&await loadScene(nativeKey)
      if(fresh)return fresh
+     if((entry??entries.find(m=>m.key===key))?.nativeOnly)throw Error(locale()==='en'?'Native map package missing':'原生地图包缺失')
      return fetch('./maps/'+geometry+'.bin',{cache:'no-store'}).then(async r=>{
      if(!r.ok)throw Error('白模未生成')
      const bytes=await r.arrayBuffer(),magic=new Uint8Array(bytes,0,2)
@@ -358,7 +359,8 @@ function MapPage({items,side,sample,pve,hud,clock,target,session,pack,entries,ta
  }
  const showPoi=(k:string)=>setView(v=>({...v,pois:v.pois.includes(k)?v.pois.filter(p=>p!==k):[...v.pois,k]}))
  const [localRouting,plan]=useState(false)
- const routing=!data.raster&&(mirror?.routing??localRouting)
+ const noGraph=entries.some(m=>m.key===key&&m.nativeOnly)
+ const routing=!noGraph&&!data.raster&&(mirror?.routing??localRouting)
  const [localPin,focusPin]=useState<Goal>()
  useEffect(()=>{focusPin(undefined)},[key])
  const pin=mirror?mirror.map===key?mirror.pin:undefined:localPin
@@ -446,7 +448,7 @@ function MapPage({items,side,sample,pve,hud,clock,target,session,pack,entries,ta
  <span className="toolRule"/>
  <Button title={uiText("显示全图")} onClick={()=>{focusPin(undefined);update({...home,mode:'D',floor:0,exterior:performance.now()})}}><ScanLine/></Button>
  <Button title={uiText("回到玩家")} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,mode:'D',floor:0,exterior:performance.now(),range:Math.min(80,view.range)})}><LocateFixed/></Button>
- <Button disabled={!!data.raster} title={uiText(data.raster?"瓦片底图缺少可通行边界":routing?'收起路线':'规划路线')} id="plan" onClick={()=>plan(!routing)} aria-pressed={routing}><Route/></Button>
+ <Button disabled={noGraph||!!data.raster} title={uiText(noGraph?"此地图暂无路线数据":data.raster?"瓦片底图缺少可通行边界":routing?'收起路线':'规划路线')} id="plan" onClick={()=>plan(!routing)} aria-pressed={routing}><Route/></Button>
  <span className="pinSlot"/>
  <span className="toolRule"/>
  <Coating/>

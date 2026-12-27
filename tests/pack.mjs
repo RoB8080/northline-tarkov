@@ -231,7 +231,7 @@ for(const [key,n,faces,hash] of [
 
 test('14 entry points use independent base maps without SVG fetch or fallback',()=>{
  const entries=JSON.parse(readFileSync('maps/manifest.json')).maps
- assert.equal(new Set(entries.map(e=>e.key)).size,14)
+ assert.equal(new Set(entries.map(e=>e.key)).size,16)
  for(const {key} of entries){
   const raw=readFileSync('maps/'+key+'.json','utf8')
   assert.equal(JSON.parse(raw).data.author,'Northline',key)

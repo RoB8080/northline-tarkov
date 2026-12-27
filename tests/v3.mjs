@@ -15,12 +15,33 @@ import {primaryMap} from '../ui/map-modes.ts'
 import {loadMapPrefs,saveLayers} from '../ui/map-preferences.ts'
 
 const read=name=>readFileSync(new URL('../maps/'+name,import.meta.url))
-test('14 modes share 11 native scenes and a legacy labyrinth',()=>{
+test('16 modes share 14 native scenes',()=>{
  const modes=JSON.parse(read('manifest.json')).maps
- assert.equal(modes.length,14)
+ assert.equal(modes.length,16)
  const names=modes.map(m=>sceneKey(primaryMap(m.key)))
- assert.equal(names.filter(k=>k===null).length,1)
+ assert.equal(names.filter(k=>k===null).length,0)
  assert.deepEqual([...new Set(names.filter(Boolean))].sort(),Object.keys(JSON.parse(read('v3-manifest.json')).maps).sort())
+})
+test('native-only maps preserve the offline atlas and every surveyed floor',async()=>{
+ const entries=JSON.parse(read('manifest.json')).maps
+ const atlas=Object.values(JSON.parse(readFileSync('sources/atlas-pve.json')).data.maps)
+ for(const [key,name,n] of [['icebreaker','破冰船',9],['terminal','码头',4]]){
+  const e=entries.find(m=>m.key===key)
+  assert.equal(e.name,name)
+  assert.equal(e.nativeOnly,true)
+  const w=atlas.find(m=>m.normalizedName===key)
+  const {data,pois,raidDuration,spawn}=JSON.parse(read(key+'.json'))
+  assert.equal(raidDuration,w.raidDuration)
+  assert.deepEqual(pois.filter(p=>p.type==='lock').map(p=>p.keyId),w.locks.map(p=>p.key))
+  assert.equal(pois.filter(p=>p.type==='extract').length,w.extracts.length)
+  const loot=JSON.parse(read(key+'.loot.json')).points
+  assert.equal(loot.length,w.lootLoose.length)
+  const levels=data.sections.buildings[0].levels
+  assert.equal(levels.length,n)
+  for(const p of [spawn,...pois,...loot])assert.ok(p.bid===1&&levels.some(l=>l.ordinal===p.floor))
+ }
+ assert.equal(entries.find(m=>m.key==='end-of-the-line').name,'终点站')
+ assert.equal(sceneKey('the-labyrinth'),'labyrinth')
 })
 test('published headers, payload hashes, canonical sites, play and masks',async()=>{
  const manifest=read('v3-manifest.json')
@@ -74,7 +95,7 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
   boxes+=layer.hazards.length
   mines+=layer.mines.length
  }
- assert.deepEqual([pmc,scav,boxes,mines],[1153,1035,160,136])
+ assert.deepEqual([pmc,scav,boxes,mines],[1166,1035,160,137])
 })
 test('wrong, truncated and mismatched scenes fail closed',async()=>{
  for(const data of ['{}\n','not a pack','{"id":"wrong","index":[]}\n'])await assert.rejects(unpack(Buffer.from(data),'woods'))

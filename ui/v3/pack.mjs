@@ -41,6 +41,8 @@ export async function loadScene(key){
  const bin=files.get('v3.bin'),raw=files.get('v3_meta.json'),meta=json(raw)
  if(meta.map!==key||bin.byteLength!==meta.stats.bin_bytes||meta.stats.instances!==meta.instances.length)throw Error('Scene mismatch')
  const {primary:buildings,byId}=buildingIndex(meta.buildings)
+ const title={icebreaker:['破冰船','Icebreaker'],terminal:['码头','Terminal'],labyrinth:['迷宫','Labyrinth']}[key]
+ if(title&&buildings.length===1) [buildings[0].name,buildings[0].en]=title
  const mask=await asset('v3_vegetation_mask.json')
  // Parent indices refer to the original array, before vegetation filtering.
  for(const item of meta.instances)if(item.shell_parent!=null){

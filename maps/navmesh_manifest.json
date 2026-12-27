@@ -1,6 +1,6 @@
 {
   "schema": "NNV1",
-  "version": "403cbc1991b789bd3ab2c553ee683a4c6765459f31af80409e1d73e5519fb2ba",
+  "version": "1dda453396eec35cecd6360f69248959351b1308fca85595fa27b57f8fb8c08a",
   "maps": {
     "customs": {
       "detail": true,
@@ -133,6 +133,42 @@
       "gzip_sha256": "19685d850a04609a5a18938be68c61562959a8f8056528e014b1dc5aa5d8bb19",
       "min_y": -20.545001983642578,
       "max_y": 62.089996337890625
+    },
+    "icebreaker": {
+      "detail": true,
+      "file": "icebreaker_v3_navmesh.bin.gz",
+      "vertices": 6508,
+      "triangles": 7131,
+      "bytes": 51593,
+      "gzip_bytes": 32571,
+      "sha256": "ef11727e0f32902bc9ccadfb15323a2ad52b6d88b8384c4d4c1746f66b3e1f20",
+      "gzip_sha256": "5735456fae6614a5c0c412385c814e7af571f722f297d528c58d4844f3312b45",
+      "min_y": 7.571249008178711,
+      "max_y": 35.02124786376953
+    },
+    "terminal": {
+      "detail": true,
+      "file": "terminal_v3_navmesh.bin.gz",
+      "vertices": 78151,
+      "triangles": 104571,
+      "bytes": 710361,
+      "gzip_bytes": 472149,
+      "sha256": "1b727b621d837b2a3136b52624ebaffc3667a1598d00f4f4529f4ddaa46ce620",
+      "gzip_sha256": "9d7a3a5a5104240fcf269b8f90b1ff1c17046c9c8ab48d8350c720b8b15d32e9",
+      "min_y": -63.42500305175781,
+      "max_y": -8.813339233398438
+    },
+    "labyrinth": {
+      "detail": true,
+      "file": "labyrinth_v3_navmesh.bin.gz",
+      "vertices": 3483,
+      "triangles": 4284,
+      "bytes": 31971,
+      "gzip_bytes": 20398,
+      "sha256": "d8bee6a1d7911f7f7af6ed34e521dba2018b73983c80f85b1c35be36597bbb21",
+      "gzip_sha256": "ccc6f3e9de8b77c1dd43d8392b789fe89d6e99be2b67f00a60596c9af225a3f3",
+      "min_y": -0.6384153366088867,
+      "max_y": 1.31158447265625
     }
   }
 }

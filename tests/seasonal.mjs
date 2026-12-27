@@ -8,9 +8,9 @@ import {docKey,documentGroups,documentKinds,selectedPools,historicalPoints,ordin
 import {loadMapPrefs,saveLayers} from '../ui/map-preferences.ts'
 
 const json=file=>JSON.parse(readFileSync(file))
-test('12 primary maps share geometry while all 14 gameplay sets remain addressable',()=>{
+test('14 primary maps share geometry while all 16 gameplay sets remain addressable',()=>{
  const all=json('maps/manifest.json').maps
- assert.equal(primaryEntries(all).length,12)
+ assert.equal(primaryEntries(all).length,14)
  assert.deepEqual(primaryEntries(all).flatMap(m=>mapModes(m.key)).sort(),all.map(m=>m.key).sort())
  for(const k of ['ground-zero-21','night-factory']){
   const base=primaryMap(k)
@@ -71,16 +71,17 @@ test('Seasonal docs is independently persisted and opt-in',()=>{
  assert.deepEqual(loadMapPrefs(store).pois,[])
 })
 
-test('All 14 entries retain every ordinary item while separating seasonal pools',()=>{
+test('All 16 entries retain every ordinary item while separating seasonal pools',()=>{
  const ids=new Set(Object.keys(json('overrides/seasonal-s1.json').items))
  const maps=json('maps/manifest.json').maps
- assert.equal(maps.length,14)
+ assert.equal(maps.length,16)
  let rows=0,mixed=0,dual=0,reference=0
  for(const {key} of maps){
   const pack=json('maps/'+key+'.loot.json')
   const docs=key==='end-of-the-line'?map.seasonal:historicalPoints(key)
   const ordinary=ordinaryLoot(pack.points)
-  assert.ok(docs.length)
+  if(key==="icebreaker"||key==="terminal")assert.equal(docs.length,0)
+  else assert.ok(docs.length)
   assert.equal(new Set(docs.map(x=>x.id)).size,docs.length)
   assert.equal(ordinaryCount(pack.counts.loose,docs),ordinary.filter(p=>p.group==='loose').length)
   if(key==='end-of-the-line'){

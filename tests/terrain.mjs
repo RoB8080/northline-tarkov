@@ -116,7 +116,14 @@ test('fade pass isolates upper tower skins without any unrelated floor or stair 
 })
 
 const read=p=>JSON.parse(readFileSync(p))
-for(const {key,vertexCount} of read('maps/manifest.json').maps){
+for(const {key,vertexCount,nativeOnly} of read('maps/manifest.json').maps){
+ if(nativeOnly){
+  test(key+' uses its native scene without an empty legacy mesh',()=>{
+   assert.equal(read('maps/'+key+'.json').data.features.length,0)
+   assert.ok(readFileSync('maps/'+key+'-v3.bin').length>1000)
+  })
+  continue
+ }
  test(key+' emits triangles for every drawable SVG feature and keeps painter order',()=>{
   const {data}=read('maps/'+key+'.json')
   const {features,terrain}=data

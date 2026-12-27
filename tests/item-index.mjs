@@ -85,7 +85,7 @@ test('all remaining upgrades aggregate by item, FIR first and level storage is m
  const max=Object.fromEntries(Object.entries(data.stations).map(([k,m])=>[k,m.levels.at(-1)]))
  assert.deepEqual(shopping(balance(data,max,idle,[],new Set())),[])
 })
-test('309 supply items agree with every map and mode after seasonal exclusion and pinning',()=>{
+test('312 supply items agree with every map and mode after seasonal exclusion and pinning',()=>{
  const locations={}
  for(const {key} of read('manifest').maps){
   const points=ordinaryLoot(read(key+'.loot').points)
@@ -96,7 +96,7 @@ test('309 supply items agree with every map and mode after seasonal exclusion an
   }
  }
  for(const rows of Object.values(locations))rows.sort((a,b)=>b[1]-a[1])
- assert.equal(Object.keys(locations).length,309)
+ assert.equal(Object.keys(locations).length,312)
  assert.deepEqual(data.spots,locations)
 })
 test('56px virtual rows remain bounded at both ends and after filtering',()=>{

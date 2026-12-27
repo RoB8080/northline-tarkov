@@ -11,7 +11,7 @@ const raw=read(join(root,'manifest.json'))
 assert.equal(sha(raw),revision,'Manifest revision')
 const manifest=JSON.parse(raw)
 assert.equal(manifest.schema,1)
-const expected='customs end_of_line factory ground_zero interchange labs lighthouse reserve shoreline streets woods'
+const expected='customs end_of_line factory ground_zero icebreaker interchange labs labyrinth lighthouse reserve shoreline streets terminal woods'
 assert.equal(Object.keys(manifest.maps).sort().join(' '),expected)
 const assets='boundary_clip.json ground.json terrain_dem.bin.gz terrain_dem.json terrain_holes.bin.gz v3.bin v3_meta.json v3_play.json v3_terrain.bin v3_terrain.json v3_vegetation.json v3_vegetation_mask.json water.json'
 const outputs=[]

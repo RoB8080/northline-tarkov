@@ -10,9 +10,9 @@ const levels=[-2,-1,1,2].map((ordinal,i)=>({ordinal,label:String(ordinal),floor_
 const meta={buildings:[{building_id:'wing',levels}],surfaces:[{id:'roof',building_id:'wing',bottom_y:6,top_y:7,is_cap:true,footprint}]}
 const sites=sitesOf({features:[]},meta),site=sites[0]
 const point=(x,range=80)=>({x,z:5,range})
-test('14 compiled entrances each expose independently surveyed rooms',()=>{
+test('16 compiled entrances each expose independently surveyed rooms',()=>{
  const maps=read('manifest').maps
- assert.equal(maps.length,14)
+ assert.equal(maps.length,16)
  for(const {key} of maps){
   const b=sitesOf(read(key).data)
   assert.ok(b.length,key)
