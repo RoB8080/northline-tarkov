@@ -63,6 +63,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     context.add(ghost)
   }
   const bunker=relief?.m.subsurface&&bunkerMesh(relief.m.subsurface)
+  const threshold=landscape?.getObjectByName('threshold')
   const lowerStreet=landscape?.getObjectByName('street-B1')
   if(lowerStreet)scene.add(lowerStreet)
   if(bunker)scene.add(bunker)
@@ -355,8 +356,8 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   }
   const qa={
     limits,
-    clippedAt(p:T.Vector3,rock:boolean){
-      return uniforms.cut.value.z>0&&uniforms.cut.value.y<0&&openings.removed(-p.x,p.z,p.y,camera.position,rock)
+    clippedAt(p:T.Vector3,rock:boolean,depth=0){
+      return uniforms.cut.value.z>0&&uniforms.cut.value.y<0&&openings.removed(-p.x,p.z,p.y,camera.position,rock,depth)
     },
     target:new T.Vector3(),camera,geo,data,landscape,bunker,lowerStreet,footprints,groups,frame:null as Frame|null,
     capture:()=>renderer.render(scene,camera),onFrame:()=>{},restore:()=>{}
@@ -387,6 +388,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     const {player:pose,view:v,mode,floor,bid,radius}=s
     const underground=mode==='D'?[...s.cuts?.values()??[]].some(v=>v<0):floor<0
     if(bunker)bunker.visible=underground
+    if(threshold)threshold.visible=!underground
     if(lowerStreet)lowerStreet.visible=underground
     const overview=mode==='A'&&floor<1
     if(landscape)landscape.visible=!overview

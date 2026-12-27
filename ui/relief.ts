@@ -1,6 +1,7 @@
 import {panHeight} from './camera-plane.ts'
 import {terrainClip} from './terrain-clip.ts'
-import {cutGLSL} from './cutaway.ts'
+import {cutGLSL,approachDepth,retainingDepth} from './cutaway.ts'
+import {foundationSeams,thresholds} from './foundation.ts'
 import {supports,obstacles,type Layers} from './support.ts'
 import {vectorIndex,vectorGLSL} from './ground-vector.ts'
 import * as T from 'three'
@@ -75,7 +76,7 @@ export function decodeRelief(raw:ArrayBuffer){
   const start=(positions.length+rim.length)/3
   for(const i of [a,b]){
    const [X,Y,Z]=positions.slice(i*3,i*3+3)
-   rim.push(X,Y,Z,X,Y-5,Z)
+   rim.push(X,Y,Z,X,Y-retainingDepth,Z)
    rimUV.push(-1,1,-1,0)
   }
   rimIndices.push(start+2,start,start+1,start+2,start+1,start+3)
@@ -86,7 +87,7 @@ export function decodeRelief(raw:ArrayBuffer){
   const start=(positions.length+rim.length)/3
   for(const id of pair){
    const [x,y,z]=patch.vertices[id]
-   rim.push(-x,y,z,-x,y-5,z)
+   rim.push(-x,y,z,-x,y-retainingDepth,z)
    rimUV.push(-1,1,-1,0)
   }
   rimIndices.push(start+2,start,start+1,start+2,start+1,start+3)
@@ -163,15 +164,27 @@ export function decodeRelief(raw:ArrayBuffer){
   return (y==null?list[0]:list.reduce((a,b)=>Math.abs(b[3]-y)<Math.abs(a[3]-y)?b:a))[2]
  }
  const {support,array,basement}=supports(m,m.key==='streets-of-tarkov'?m.water:undefined)
+ // Preserve the native hole mask. Only surveyed foundations and at-grade
+ // approaches can contribute to the display surface.
+ const seams=patch?foundationSeams(m,patch):[]
+ const entries=patch&&m.subsurface?thresholds(m.subsurface,patch,sample):undefined
+ const porch=entries?.faces.length?{...supports({...m,plates:[],slopes:entries.faces,street:undefined}),paint:entries.paint}:undefined
+ const apron=seams.length?supports({...m,plates:[],slopes:seams,street:undefined}):undefined
  const city=!!m.street
- const surface=(x:number,z:number)=>support(x,z)??(city?undefined:sample(x,z))
+ const surface=(x:number,z:number)=>{
+  const slab=support(x,z)
+  if(slab!=null||city)return slab
+  const ground=sample(x,z)??apron?.support(x,z)
+  const entry=porch?.support(x,z)
+  return entry!=null&&(ground==null||entry>ground)?entry:ground
+ }
  // Height beneath a native opening is for camera navigation only.
  const navigation=(x:number,z:number)=>city||m.draw_terrain===false?support(x,z,undefined,1):
   panHeight((x-minX)/step,(z-minZ)/step,cols,rows,i=>{
    const q=d.getUint16(offset+2*i,true)
    return q>=65534?NaN:m.minY+q*m.quantum_m
   })
- return {navigation,drawCells,fringe,fringeUV,fringeIndices,propData:props&&new DataView(raw,start+rockSize,propSize),heights,rockData:rocks&&new DataView(raw,start,rockSize),mask,city,support,surface,array,basement,m,positions,uv,cells,rim,rimUV,rimIndices,sample,anchor,holes,outside}
+ return {navigation,drawCells,fringe,fringeUV,fringeIndices,apron,porch,propData:props&&new DataView(raw,start+rockSize,propSize),heights,rockData:rocks&&new DataView(raw,start,rockSize),mask,city,support,surface,array,basement,m,positions,uv,cells,rim,rimUV,rimIndices,sample,anchor,holes,outside}
 }
 export type Relief=ReturnType<typeof decodeRelief>
 // Keep non-indexed triangle ranges stable for picking, clipping and floor batches.
@@ -232,9 +245,16 @@ export function waterMesh(bodies:NonNullable<Meta['water']>){
 export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:Record<string,T.IUniform>,sites:import('./sections.ts').Site[]=[],features:import('./types').Feature[]=[]){
  const paint=vectorIndex(r,geo,ground,features)
  const g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(r.positions.concat(r.rim,r.fringe),3))
- g.setAttribute('uv',new T.Float32BufferAttribute(r.uv.concat(r.rimUV,r.fringeUV),2))
- g.setIndex(r.drawCells.concat(r.rimIndices,r.fringeIndices));g.computeVertexNormals()
+ const xyz=r.positions.concat(r.rim,r.fringe),uv=r.uv.concat(r.rimUV,r.fringeUV)
+ const indices=r.drawCells.concat(r.rimIndices,r.fringeIndices)
+ if(r.apron)for(let i=0;i<r.apron.array.length;i+=3){
+  indices.push(xyz.length/3)
+  xyz.push(-r.apron.array[i],r.apron.array[i+1],r.apron.array[i+2])
+  uv.push(0,0)
+ }
+ g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ g.setIndex(indices);g.computeVertexNormals()
  const mat=new T.ShaderMaterial({transparent:true,depthWrite:true,uniforms:{...shared,...paint.uniforms,city:{value:r.city},deck:{value:false},lowerDeck:{value:false}},
  vertexShader:`varying vec2 st;varying float h;varying vec3 n;varying vec2 world;
  void main(){world=position.xz;st=uv;h=position.y;n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -245,7 +265,8 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
   float reveal=0.;
   if(!lowerDeck&&cut.y<0.){
     if(cut.x==1. && distance(world,actor)<cut.w)discard;
-    if(cut.x==0.||(cut.x>=2.&&cut.z>0.))reveal=opening(vec3(world.x,h,world.y),false);
+    float depth=deck?0.:${approachDepth}.0+(st.x<0.?${retainingDepth}.0*(1.-st.y):0.);
+    if(cut.x==0.||(cut.x>=2.&&cut.z>0.))reveal=opening(vec3(world.x,h,world.y),false,depth);
     if(cut.x>=2. && cut.z>0.){
       #ifdef CUT_GHOST
        if(reveal<=0.)discard;
@@ -258,21 +279,25 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
   float a=h/3.;float dx=max(.001,fwidth(a));float line=1.-smoothstep(0.,1.15*dx,abs(fract(a+.5)-.5));
   vec3 base=deck?vec3(.062,.066,.064):vec3(.023,.029,.023);
   vec2 wp=vec2(-world.x,world.y);
+  #ifdef THRESHOLD
+   wp=st;
+  #endif
   ${r.m.structures||r.m.border?`
   // Rotated-grid 4x supersampling across one projected pixel, including grazing views.
   vec2 dxp=dFdx(wp),dyp=dFdy(wp);
   vec2 tapA=.375*dxp+.125*dyp,tapB=.375*dyp-.125*dxp;
-  if(!lowerDeck&&st.x>=0.&&(!city||deck))base=.25*(vectorPaint(wp+tapA,base)+vectorPaint(wp-tapA,base)+vectorPaint(wp+tapB,base)+vectorPaint(wp-tapB,base));
+  if(!lowerDeck&&(deck||st.x>=0.)&&(!city||deck))base=.25*(vectorPaint(wp+tapA,base)+vectorPaint(wp-tapA,base)+vectorPaint(wp+tapB,base)+vectorPaint(wp-tapB,base));
   `:'if(!city||deck)base=vectorPaint(wp,base);'} 
   if(deck)slope=.78;
   vec3 rgb=base*(.59+.62*slope)+vec3(.019,.017,.012)*smoothstep(-8.,24.,h);
   if(!deck)rgb+=vec3(.018,.022,.018)*line*smoothstep(.002,.02,dx)*(1.-smoothstep(.22,.5,dx));
-  if(st.x<0.)rgb=mix(vec3(.006),vec3(.022,.025,.022),st.y);
+  if(!deck&&st.x<0.)rgb=mix(vec3(.006),vec3(.022,.025,.022),st.y);
   #ifdef CUT_GHOST
    // Only this depth-free pass draws the transition. Even nearly transparent
    // terrain must not occlude a basement or set the street stencil bit.
    gl_FragColor=cut.x==0.?vec4(rgb*.72,mix(.15,.03,reveal))
                          :vec4(rgb*mix(1.,.72,reveal),mix(1.,.15,reveal));
+   if(!deck&&st.x<0.)gl_FragColor.a*=1.-reveal;
   #else
    gl_FragColor=vec4(rgb,1.);
   #endif
@@ -302,23 +327,24 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
  }))
  objects.renderOrder=-1.97
  const parts:T.Mesh[]=[objects]
- for(const deck of [r.array,r.basement]){
-  if(!deck.length)continue
-  const lower=deck===r.basement
+ for(const deck of [r.array,r.basement,r.porch?.array]){
+  if(!deck?.length)continue
+  const lower=deck===r.basement,entry=deck===r.porch?.array
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(deck.map((q,i)=>i%3?q:-q),3))
-  g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(deck.length/3*2),2))
+  g.setAttribute('uv',new T.Float32BufferAttribute(entry?r.porch!.paint:new Float32Array(deck.length/3*2),2))
   g.computeVertexNormals()
   const surface=new T.Mesh(g,new T.ShaderMaterial({
    uniforms:{...mat.uniforms,deck:{value:true},lowerDeck:{value:lower}},
+   defines:entry?{THRESHOLD:1}:{},
    vertexShader:mat.vertexShader,fragmentShader:mat.fragmentShader,
    side:T.DoubleSide,transparent:false,forceSinglePass:true,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2
   }))
-  surface.name=lower?'street-B1':'street'
+  surface.name=lower?'street-B1':entry?'threshold':'street'
   surface.renderOrder=lower?-1.99:-4
   // Reserve the high stencil bit for actual street coverage. Discarded
   // cutaways and open shafts never write this bit.
-  if(!lower){
+  if(surface.name==='street'){
    const deckMask=surface.material
    deckMask.stencilWrite=true
    deckMask.stencilWriteMask=0x80

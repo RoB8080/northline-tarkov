@@ -305,6 +305,17 @@ test('Reserve focus resolves both King and the independent network under Helicop
  assert.ok(!s.sites.find(b=>b.key==='subsurface:south').terrainCut.includes(linked))
  s.follow({x,z,y:-7.02});assert.equal(s.cuts.size,0)
  s.follow({x,z,y:-14.42});assert.equal(s.cuts.get(s.active.id),-1)
+ s.reset()
+ const aim=cameraAim({x:235.37284,z:-4.24635,pitch:45,yaw:7.194247,range:99.27851},-2.66925,42)
+ focus(aim)
+ assert.equal(s.active.key,'subsurface:aa')
+ assert.equal(s.cuts.size,0)
+ s.choose(-1)
+ assert.deepEqual([...s.cuts],[[s.active.id,-1]])
+ assert.ok(cutRegion(s.active,-1).polygons.includes(m.subsurface.layers.find(a=>a[0]==='aa-085')[2][0]))
+ s.surface()
+ assert.equal(s.cuts.size,0)
+ assert.equal(s.active.key,'subsurface:aa')
 })
 
 test('subsurface footprints respect courtyards, real hosts and display capability',()=>{

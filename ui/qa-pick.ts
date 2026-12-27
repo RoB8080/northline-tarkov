@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {approachDepth,retainingDepth} from './cutaway'
 import {geometry} from './geometry'
 import {contains} from './model'
 import type {board} from './scene'
@@ -33,14 +34,17 @@ export function pick(engine:Board,u:number,v:number){
   nearest=d;hit.copy(p);index=i;triangle=face
  }
  if(landscape?.visible)for(const h of raycaster.intersectObject(landscape,true)){
+  if(!h.object.visible)continue
   const sections=(h.object as T.Mesh).geometry?.getAttribute('section')
   if(sections&&h.face){
    const id=sections.getX(h.face.a),limit=mode==='D'?engine.qa.limits[id]:mode==='A'?floor:undefined
    if(id&&limit!=null&&limit<sections.getY(h.face.a))continue
   }
-  if(mode==='D'&&(h.object===landscape||h.object.name==='street'||h.object.name==='rocks_lowpoly')&&engine.qa.clippedAt(h.point,h.object.name==='rocks_lowpoly'))continue
+  const native=h.object===landscape,rock=h.object.name==='rocks_lowpoly'
+  const depth=native?approachDepth+(h.uv&&h.uv.x<0?retainingDepth*(1-h.uv.y):0):0
+  if(mode==='D'&&(native||h.object.name==='street'||rock)&&engine.qa.clippedAt(h.point,rock,depth))continue
   if(h.object.userData.visibleAt&&!h.object.userData.visibleAt(h.point))continue
-  p.copy(h.point);accept(1,0,h.object===landscape?-2:h.object.name==='props_lowpoly'?-6:h.object.name==='rocks_lowpoly'?-5:h.object===landscape.children[0]?-3:-4,originalFace(h))
+  p.copy(h.point);accept(1,0,h.object===landscape||h.object.name==='threshold'?-2:h.object.name==='props_lowpoly'?-6:h.object.name==='rocks_lowpoly'?-5:h.object===landscape.children[0]?-3:-4,originalFace(h))
  }
  if(lowerStreet?.visible)for(const h of raycaster.intersectObject(lowerStreet)){
   p.copy(h.point);accept(-1,0,-4,originalFace(h))

@@ -8,7 +8,17 @@ import {geometry} from '../ui/geometry.ts'
 import {BufferAttribute} from 'three'
 import {drapeShells} from '../ui/relief.ts'
 import {rockGeometry,rockMesh} from '../ui/rocks_lowpoly.ts'
-import {distanceField,clearance,feather,bands,intersectsOpening} from '../ui/cutaway.ts'
+import {distanceField,clearance,feather,bands,intersectsOpening,approachDepth,retainingDepth} from '../ui/cutaway.ts'
+
+test('A cut removes the retaining face with its sunken lip but never projects backwards from below the slab',()=>{
+ const near=(x,z)=>Math.hypot(x,z)<1
+ const eye={x:12,y:0,z:0}
+ assert.ok(!intersectsOpening(0,0,-10,near,-11,eye))
+ assert.ok(intersectsOpening(0,0,-10,near,-11,eye,approachDepth))
+ assert.ok(intersectsOpening(0,0,-10,near,-16,eye,approachDepth+retainingDepth))
+ assert.ok(!intersectsOpening(0,0,-10,near,-18,eye,approachDepth+retainingDepth))
+ assert.ok(!intersectsOpening(1.2,0,-10,near,-11,eye,approachDepth))
+})
 
 test('cutaway distance is Euclidean in metres, including diagonals, separated corridors and empty rows',()=>{
  const n=42,step=.5,pixels=new Uint8ClampedArray(n*n*4)
@@ -185,6 +195,76 @@ test('unsupported and empty features fail the build explicitly',()=>{
 })
 
 import {decodeRelief} from '../ui/relief.ts'
+import {foundationSeams,thresholds} from '../ui/foundation.ts'
+test('Closed near-grade foundation seams need matching plinths and cannot bridge portals',()=>{
+ const ring=[[0,0],[2,0],[2,2],[0,2],[0,0]]
+ const base=ring.map(([x,z])=>[.2+.8*x,.2+.8*z])
+ const floor={ordinal:1,footprint:[[base]]}
+ const building={building_id:'a',levels:[floor]}
+ const m={building_sections:{buildings:[building]},skirts:[['a',.5,-1,[base]]]}
+ const patch={cell:.68,vertices:ring.slice(0,-1).map(([x,z])=>[x,0,z]),rims:[[0,1],[1,2],[2,3],[3,0]]}
+ const faces=foundationSeams(m,patch)
+ const area=faces.reduce((s,[[x,,z],[a,,b],[c,,d]])=>s+((a-x)*(d-z)-(c-x)*(b-z))/2,0)
+ assert.ok(Math.abs(area-(4-1.6**2))<1e-6)
+ assert.deepEqual(foundationSeams(m,{...patch,rims:patch.rims.slice(1)}),[])
+ assert.deepEqual(foundationSeams(m,{...patch,rims:[...patch.rims,[1,3]]}),[])
+ assert.deepEqual(foundationSeams({...m,skirts:[]},patch),[])
+ building.levels.push({ordinal:-1})
+ assert.deepEqual(foundationSeams(m,patch),[])
+ const deck=[[-1,-1],[8,-1],[8,8],[-1,8],[-1,-1]]
+ const data={layers:[['entry',0,[[deck]]]]}
+ assert.deepEqual(thresholds(data,patch,()=>undefined).faces,[])
+ assert.deepEqual(thresholds(data,patch,()=>3).faces,[])
+ assert.ok(thresholds(data,patch,()=>0).faces.length)
+ data.layers[0][2][0].push(ring)
+ assert.deepEqual(thresholds(data,patch,()=>0).faces,[])
+})
+test('Reserve pawn foundation transitions leave native voids intact and AA meets the measured floor',()=>{
+ const r=decodeRelief(Uint8Array.from(gunzipSync(readFileSync('maps/reserve.relief.bin'))).buffer)
+ for(const [x,z] of [[-111.59322,103.18748],[-154.46454,60.87685]]){
+  assert.equal(r.sample(x,z),undefined)
+  assert.ok(Math.abs(r.surface(x,z)+7.08)<.005)
+ }
+ assert.equal(r.surface(-25.3,181.5),undefined)
+ const y=r.m.subsurface.layers.find(a=>a[0]==='aa-085')[1]
+ assert.equal(r.porch.array.length/3,r.porch.paint.length/2)
+ assert.equal(r.porch.support(231.86,-5.94),undefined)
+ assert.ok(Math.abs(r.sample(217.364,-10.801)-y)<.013)
+ assert.equal(r.sample(220.5,-10.8),undefined)
+ let last=r.surface(217,-10.8)
+ for(let i=1;i<=75;i++){
+  const h=r.surface(217+.05*i,-10.8)
+  assert.ok(Math.abs(last-h)<.01)
+  last=h
+ }
+ assert.ok(Math.abs(last-y)<.0001)
+})
+test('King second-floor wall retains each surveyed side and the perforated cap area',()=>{
+ const {features}=read('maps/reserve.json').data
+ const wall=features.find(f=>f.group==='Survey/king-2F-full_wall'&&
+  f.profile?.some(([x,z])=>Math.hypot(x+50.932,z-37.376)<.001))
+ const mesh=geometry([wall])
+ const p=mesh.getAttribute('position').array
+ const key=(...values)=>values.map(Math.fround).join(',')
+ const triangles=new Set()
+ let projected=0
+ for(let i=0;i<p.length;i+=9){
+  const face=p.subarray(i,i+9)
+  const [x,,z,u,,v,a,,b]=face
+  triangles.add(key(...face))
+  projected+=Math.abs((u-x)*(b-z)-(v-z)*(a-x))/2
+ }
+ for(const [x,z,u,v,lo,hi] of wall.profile){
+  assert.ok(triangles.has(key(-x,lo,z,-u,lo,v,-x,hi,z)))
+  assert.ok(triangles.has(key(-u,lo,v,-u,hi,v,-x,hi,z)))
+ }
+ const area=wall.rings.reduce((total,ring,j)=>total+(j?-1:1)*Math.abs(ring.reduce((sum,[x,z],i)=>{
+  const [u,v]=ring[(i+1)%ring.length]
+  return sum+x*v-z*u
+ },0))/2,0)
+ assert.ok(Math.abs(projected-area)<.001)
+ mesh.dispose()
+})
 test('Reserve DEM preserves the mask, section datums and D2 depth',()=>{
  const r=decodeRelief(Uint8Array.from(gunzipSync(readFileSync('maps/reserve.relief.bin'))).buffer)
  assert.deepEqual([r.outside,r.holes,r.positions.length/3,r.cells.length/3],[38559,1112,46913,92421])

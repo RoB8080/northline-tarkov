@@ -95,10 +95,13 @@ function raster(paths:Vec[][][],ctx:CanvasRenderingContext2D){
 
 // Points use game XZ, the camera uses Three's mirrored X. Keep static queries
 // (storey ownership, loot filtering) independent of the current projection.
-export function intersectsOpening(x:number,z:number,h:number,inside:(x:number,z:number)=>boolean,y?:number,eye?:Point){
- if(y!=null&&y<=h)return false
+// Native rim faces extend five metres below a jagged DEM edge. Cut them
+// together with the lip even where it dips slightly under the selected slab.
+export const approachDepth=2,retainingDepth=5
+export function intersectsOpening(x:number,z:number,h:number,inside:(x:number,z:number)=>boolean,y?:number,eye?:Point,depth=0){
+ if(y!=null&&y<=h-depth)return false
  if(inside(x,z))return true
- if(!eye||y==null||eye.y-y<=.001)return false
+ if(!eye||y==null||y<=h||eye.y-y<=.001)return false
  const along=(y-h)/(eye.y-y)
  const dx=(x+eye.x)*along,dz=(z-eye.z)*along
  const step=Math.max(1/maxSteps,stride/Math.max(.001,Math.hypot(dx,dz)))
@@ -142,13 +145,13 @@ export function cutaway(){
   texture.needsUpdate=true
  }
  // Picking mirrors the shader; purely spatial queries never change with the camera.
- function removed(x:number,z:number,y?:number,eye?:Point,rock=false){
+ function removed(x:number,z:number,y?:number,eye?:Point,rock=false,depth=0){
   return layers.some(({x:left,z:top,width,field},i)=>{
    if(!(rock?settings[i].y:settings[i].x))return false
    return intersectsOpening(x,z,boxes[i].w,(px,pz)=>{
     const u=Math.floor((px-left)*size/width),v=Math.floor((pz-top)*size/width)
     return u>=0&&v>=0&&u<size&&v<size&&field[v*size+u]*extent/255<clearance+feather/2
-   },y,eye)
+   },y,eye,depth)
   })
  }
  return {uniforms,build,removed,dispose:()=>texture.dispose()}
@@ -160,15 +163,15 @@ uniform int openingCount;
 uniform vec4 openingBoxes[${maxLayers}],openingSettings[${maxLayers}];
 // Trace the line from the foreground fragment down to the selected deck.
 // The swept window also clears the wall tops and the vertical footprint.
-float opening(vec3 world,bool rock){
+float opening(vec3 world,bool rock,float depth){
  vec3 ray=world-cameraPosition;
  vec2 p=vec2(-world.x,world.z);
  float d=${extent}.0;
  for(int i=0;i<openingCount;i++){
   vec4 box=openingBoxes[i];
-  if((rock?openingSettings[i].y:openingSettings[i].x)<.5||world.y<=box.w)continue;
+  if((rock?openingSettings[i].y:openingSettings[i].x)<.5||world.y<=box.w-depth)continue;
   vec2 uv=(p-box.xy)/box.z;
-  vec2 delta=ray.y<-.001?vec2(-ray.x,ray.z)*((box.w-world.y)/ray.y)/box.z:vec2(0.);
+  vec2 delta=ray.y<-.001&&world.y>box.w?vec2(-ray.x,ray.z)*((box.w-world.y)/ray.y)/box.z:vec2(0.);
   if(any(lessThan(max(uv,uv+delta),vec2(0.)))||any(greaterThan(min(uv,uv+delta),vec2(1.))))continue;
   // Fixed spacing keeps existing taps stationary as a grazing ray lengthens.
   float dt=max(1./${maxSteps}.,${stride}./max(.001,length(delta)*box.z));
@@ -182,4 +185,5 @@ float opening(vec3 world,bool rock){
  }
  return 1.-smoothstep(${clearance}.0,${reach}.0,d);
 }
+float opening(vec3 world,bool rock){return opening(world,rock,0.);}
 `
