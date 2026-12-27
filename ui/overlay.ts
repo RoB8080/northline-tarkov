@@ -13,7 +13,7 @@ import {groups,type Match,type Cluster,type Needs} from './loot'
 import type {Actor} from './types'
 import type {board} from './scene'
 
-type Anchor={bid?:number;highlighted?:boolean;floor_label?:string;icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
+type Anchor={uid?:string;bid?:number;highlighted?:boolean;floor_label?:string;icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
 export type Hit={sx:number;sy:number;w:number;h:number;anchor?:Anchor;group?:Cluster;alpha?:number}
 export type Exclusion={left:number;right:number;top:number;bottom:number}
 type Engine=ReturnType<typeof board>
@@ -66,7 +66,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  const leaders:number[][]=[]
  ctx.textBaseline='middle';ctx.textAlign='center'
  ctx.font='bold 12px "Microsoft YaHei UI",sans-serif'
- const hits:Hit[]=[]
+ const hits:Hit[]=[],rings:Hit[]=[]
  function ramp(t:number){
   return t<=0?0:t>=1?1:t*t*(3-2*t)
  }
@@ -85,7 +85,13 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   if(a.floor&&mode==='A'&&(a.type==='seasonal'||a.type.startsWith('spawn-')?a.floor!==floor:a.floor>floor))return
   const task=a.type==='task'||a.type==='highlight'
   const level=a.floor??1
-  const [x,y]=project(a.x,a.station&&engine.native?engine.native.height(a.x,a.z)+.55:(a.type==='transit'||a.type==='seasonal'||a.type==='lock')&&a.y!=null?a.y:task?beacon(level,range,engine.surfaceY(level,a.x,a.z,a.y??undefined)+.04).tip:engine.surfaceY(level,a.x,a.z,a.y??undefined)+.4,a.z)
+  // Label placement may be suppressed by a nearby label. The 3D ring stays clickable.
+  const marker=task?beacon(level,range,engine.surfaceY(level,a.x,a.z,a.y??undefined)+.04):undefined
+  if(marker){
+   const [sx,sy]=project(a.x,marker.base,a.z)
+   if(sx>=0&&sy>=0&&sx<=width&&sy<=height)rings.push({sx,sy,w:11,h:11,anchor:a})
+  }
+  const [x,y]=project(a.x,a.station&&engine.native?engine.native.height(a.x,a.z)+.55:(a.type==='transit'||a.type==='seasonal'||a.type==='lock')&&a.y!=null?a.y:marker?marker.tip:engine.surfaceY(level,a.x,a.z,a.y??undefined)+.4,a.z)
   if(x<0||x>width||y<0||y>height)return
   if(task)a={...a,label:a.label+'   '+(a.floor_label??floorName(level))}
   const badge=a.type==='seasonal'&&documentBadge(a.matched)
@@ -296,6 +302,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   }
   const nextBtr=state&&btr?.clock?.paused===undefined&&left(btr?.clock??null,now)>0?
    (state.waiting||reduce?1000:33):0
+  interactive.push(...rings)
   return {hits:interactive,moving,splits,merges,pulses,nextBtr}
  }
  return {redraw,focus,points,clusters:clusters.length,clusterMs,level,revision}

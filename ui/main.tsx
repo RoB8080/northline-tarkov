@@ -26,6 +26,8 @@ import {RaidClock,RaidProvider,useRaidClock} from './RaidClock'
 import {loadIcons} from './sprites'
 import {LegendIcon} from './LegendIcon'
 import {LootFilters,useLoot} from './LootFilters'
+import type {Journal} from './TaskPeek'
+import {effectiveLog,toggleObjective} from './objectives'
 import {useState,useEffect,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Map as MapIcon,Settings,UserRound,NotebookTabs,RadarIcon,Truck,Layers3,Search,ScanLine,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
@@ -89,13 +91,16 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const [selectedMap,choose]=useState(entries[0].key)
  const [scan,setScan]=useState<Scan>({mode:'pve',log:initial})
  const request=useRef(0),scanning=useRef(false)
- const state=mirror?.state??localState,log=mirror?.log??currentLog(scan,game)
+ const state=mirror?.state??localState,verified=mirror?.log??currentLog(scan,game)
+ const log=useMemo(()=>effectiveLog(verified,state.checked),[verified,state.checked])
+ const toggleGoal=(id:string)=>setState(prev=>toggleObjective(prev,verified,id))
  const info=useMemo(()=>identity(catalog,log,profile.side),[catalog,log,profile.side])
  const side=mirror?.side??info.side
  const [catalogs,setCatalogs]=useState<Partial<Record<Game,Catalog>>>({})
  const items=catalogs[game]
  const [unavailable,setUnavailable]=useState(false)
- const [jump,journal]=useState<{id:string}>()
+ const [jump,journal]=useState<{id:string;fromMap?:boolean}>()
+ useEffect(()=>{if(page!=='tasks')journal(undefined)},[page])
  const showIndex=page==='items'||page==='hideout'
  useEffect(()=>{
   let current=true
@@ -266,7 +271,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
    </div>
    <button id="settings-tab" aria-label={uiText('设置')} title={uiText('设置')} aria-pressed={page==='settings'} onClick={()=>setPage('settings')}><Settings/></button>
   </>}
-  {(saveFailed||message)&&<span role="status" className="mapNotice">{saveFailed?(language==='en'?'Progress could not be saved':'进度未能保存'):uiText(message)}</span>}
+  {(saveFailed||message&&(mapVisible||message==='路径已更新'))&&<span role="status" className="mapNotice">{saveFailed?(language==='en'?'Progress could not be saved':'进度未能保存'):uiText(message)}</span>}
  </div>
  </header>
  {!floating&&<Stash hidden={page!=='stash'} invoke={shell?.core.invoke}/>}
@@ -277,17 +282,17 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   showTask={id=>{journal({id});setPage('tasks')}}
   showMap={(map,item,door)=>{choose(map);focus(door?{map,door:item}:{map,item});setPage('map')}}/>}
  {showIndex&&!items&&<div className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading items…':'读取物品库…')}</div>}
- {!floating&&<Tasks key={game+side} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
+ {!floating&&<Tasks verified={verified} toggleGoal={toggleGoal} back={jump?.fromMap?()=>setPage('map'):undefined} key={game+side} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
  <main hidden={!mapVisible} className="atlas">
  {flash&&<div role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'#c7b289',borderRadius:5,fontSize:13}}>{flash}</div>}
- {pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage items={items} key={primaryMap(key)} hud={hud} side={side} sample={sample} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
+ {pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={primaryMap(key)} hud={hud} side={side} sample={sample} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
   toggle={()=>{listen(!live);setFix(undefined);note(live?'':'等待坐标')}}
 /> : <div className="pad">{uiText(error||'载入地形…')}</div>}
  </main></>
 }
 
 type MapTarget={map:string;uid?:string;item?:string;door?:string}
-type Props={items?:Catalog;side:Side;sync:Sync;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;live:boolean;toggle:()=>void;fix?:Position}
+type Props={quests:Journal;items?:Catalog;side:Side;sync:Sync;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;live:boolean;toggle:()=>void;fix?:Position}
 import {WikiGuide} from './WikiGuide'
 function DocumentFilters({points,pois,toggle}:{points:NonNullable<Bundle['seasonal']>;pois:string[];toggle:(key:string)=>void}){
  const en=useLocale()==='en'
@@ -308,7 +313,7 @@ function DocumentFilters({points,pois,toggle}:{points:NonNullable<Bundle['season
   </div>)}
  </div>
 }
-function MapPage({items,side,sample,sync,hud,clock,target,session,pack,entries,tasks,get,change,log,state,setState,open,hidden,live,toggle,fix}:Props){
+function MapPage({quests,items,side,sample,sync,hud,clock,target,session,pack,entries,tasks,get,change,log,state,setState,open,hidden,live,toggle,fix}:Props){
  const {mini}=hud
  const mirror=useMirror()
  const {bundle,binary}=pack,{data,marks}=bundle,key=data.key
@@ -430,14 +435,14 @@ function MapPage({items,side,sample,sync,hud,clock,target,session,pack,entries,t
    return
   }
   const p=marks.find(g=>g.uid===target.uid)
-  if(p)point(p)
+  if(p&&lastLookup.current!==target){lastLookup.current=target;point(p)}
  },[target,key,marks,groups])
  const skip=(uid:string)=>setState(s=>({...s,skip:s.skip.includes(uid)?s.skip.filter(x=>x!==uid):[...s.skip,uid]}))
  const turn=leg?.edges.find(e=>e.kind==='bridge'||e.kind==='stairs')
  return <>
  <div className="viewport">
  {routing&&next&&leg&&<div className="miniGoal"><strong>{uiText(next.name)}</strong><b>{Math.round(leg.meters)} m</b></div>}
- <MapCanvas onNavStatus={setNavStatus} locks={locks} mini={mini} btr={btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={loot.matches} required={loot.required} {...{routing,bundle,binary,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history,hidden}}/>
+ <MapCanvas quests={quests} onNavStatus={setNavStatus} locks={locks} mini={mini} btr={btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={loot.matches} required={loot.required} {...{routing,bundle,binary,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history,hidden}}/>
  <div className="mapRegion"><Region current={key} entries={entries} en={english} open={open}/>
  {hud.state.enabled&&<button className="radarBadge" aria-label={english?'Minimap on':'小地图已开启'} title={english?'Minimap on':'小地图已开启'} onClick={()=>togglePanel('radar')}><RadarIcon/></button>}
  {!goalCount&&<Button id="map-tasks" title={uiText("任务标记")} aria-expanded={panel==='tasks'} onClick={()=>togglePanel('tasks')}><Flag/></Button>}</div>

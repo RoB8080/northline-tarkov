@@ -18,7 +18,7 @@ export function LogSync({log,sync,place}:{log:Log;sync:Sync;place:'profile'|'tas
    <span className="logCount">{busy?(en?'Scanning…':'扫描中…'):logLabel(log,en)}</span>
    {detail&&!!log.errors&&log.status!=='unreadable'&&<small>{en?'Some logs could not be read':'部分日志无法读取'}</small>}
    {detail&&log.roots?.map(path=><code key={path}>{path}</code>)}
-   {full&&log.status==='ok'&&<small>{en?'Only recorded events are available. Manual changes are kept.':'仅统计现有日志记录，保留手动设置。'}</small>}
+   {full&&log.status==='ok'&&<small>{en?'Recorded events only. Manual edits stay.':'仅统计现有日志记录，保留手动设置。'}</small>}
   </div>
   <Button id={full?'profile-sync':place==='map'?'apply':'sync-log'} disabled={busy}
    onClick={async()=>{setBusy(true);try{await sync();setScanned(true)}finally{setBusy(false)}}}>

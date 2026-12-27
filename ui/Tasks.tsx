@@ -1,3 +1,4 @@
+import {description,materials,type ObjectiveControls} from './objectives'
 import {LogSync} from './LogSync'
 import type {Sync} from './log-sync'
 import {locale,uiText} from './i18n'
@@ -13,7 +14,7 @@ import {floorName} from './model'
 import type {Bundle,Task,Status,Log,Goal} from './types'
 const statusName={active:'进行中',done:'已完成',pending:'未接取'}
 const action:Record<string,string>={shoot:'消灭目标',visit:'到达指定地点',giveItem:'提交物品',findItem:'找到物品',findQuestItem:'搜寻任务物品',giveQuestItem:'上交任务物品',extract:'成功撤离',plantItem:'放置物品',mark:'放置信标',skill:'提升技能',taskStatus:'完成指定任务',useItem:'使用物品',traderLevel:'提升商人等级',playerLevel:'提升等级',experience:'获得经验',buildWeapon:'组装武器',plantQuestItem:'放置任务物品',globalVariable:'满足任务条件',sellItem:'出售物品',traderStanding:'提升商人声望',dialogue:'对话'}
-type Props={jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;open:(key:string,uid?:string)=>void;maps:string[];sync:Sync;hidden:boolean}
+type Props=ObjectiveControls&{back?:()=>void;jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;open:(key:string,uid?:string)=>void;maps:string[];sync:Sync;hidden:boolean}
 const stages={active:'进行中',available:'可接取',locked:'未解锁',done:'已完成'}
 type JournalMode=Mode|'frontier'
 const modes={frontier:'推进前沿',all:'全图',ll:'好感 × 深度',trader:'商人 × 深度',matrix:'商人 × 好感',clusters:'依赖链簇'}
@@ -53,6 +54,20 @@ export function Tasks(props:Props){
   const el=document.querySelector<HTMLElement>('.catalog .record[aria-pressed=true]')
   el?.scrollIntoView({block:'nearest'})
  },[hidden,current.id,filter,focus,statuses])
+ useEffect(()=>{
+  const back=props.back
+  if(hidden||!back)return
+  const key=(e:KeyboardEvent)=>{if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();back()}}
+  const mouse=(e:MouseEvent)=>{if(e.button===3){e.preventDefault();if(e.type==='mouseup')back()}}
+  window.addEventListener('keydown',key,true)
+  window.addEventListener('mousedown',mouse,true)
+  window.addEventListener('mouseup',mouse,true)
+  return ()=>{
+   window.removeEventListener('keydown',key,true)
+   window.removeEventListener('mousedown',mouse,true)
+   window.removeEventListener('mouseup',mouse,true)
+  }
+ },[hidden,props.back])
  if(hidden)return null
  function go(next:string){
   if(target)aim(next)
@@ -79,6 +94,7 @@ export function Tasks(props:Props){
  const set=(s:Status)=>{if(!locked)change(current.id,s)}
  return <main className="journal">
  <aside className="catalog">
+ {props.back&&<Button id="back-map" title="Alt + ←" onClick={props.back}>← {locale()==='en'?'Back to map':'返回地图'}<kbd>Alt + ←</kbd></Button>}
  <div className="pad"><h2><FolderOpen/> {uiText("任务目录")} <small>{list.length} / {tasks.length}</small></h2>
  <label className="search"><Search/><input id="task-search" placeholder={uiText("搜索任务、商人或 ID")} value={filter.term} onChange={e=>apply({term:e.target.value})}/>
  <Button aria-label={uiText("清除筛选")} onClick={()=>apply(clean)}>{uiText("重置")}</Button></label>
@@ -145,16 +161,16 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  <div><h2><Crosshair/>{uiText("任务目标")} <small>{t.goals.length}</small></h2>
  {t.goals.map((g,i)=><div className="objective" key={g.id}>
  <b>{String(i+1).padStart(2,'0')}</b><div>
- <strong>{uiText(action[g.type]||g.type)} {g.targets.map(v=>v==='Savage'?'Scav':v).join(' / ')} {uiText(g.optional?'（可选）':'')}</strong>
+ <strong>{description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} {uiText(g.optional?'（可选）':'')}</strong>
  {g.maps.length>0&&<p>{uiText(g.maps.map(label).join('、'))}</p>}
- {g.items.length>0&&<p>{uiText(g.items.length===1?g.items[0]:'可用 '+g.items.length+' 种物品')}</p>}
+ {g.items.length>0&&<p>{uiText(g.items.length===1?materials(g,locale()==='en',uiText)[0]:'可用 '+g.items.length+' 种物品')}</p>}
  {g.fir===true&&<em>{uiText("FIR 局内拾取")}</em>}
  {g.fir===false&&<small>{uiText("无需 FIR")}</small>}
- </div><span>{g.count?'× '+g.count:''}{(log.objectives.includes(g.id)||locked&&!g.optional)&&<Check/>}</span>
+ </div><span>{g.count?'× '+g.count:''}<input className="objectiveCheck" type="checkbox" aria-label={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} checked={log.objectives.includes(g.id)||locked&&!g.optional} disabled={locked||props.verified.objectives.includes(g.id)} onChange={()=>props.toggleGoal(g.id)}/></span>
  </div>)}
  {t.goals.some(g=>g.items.length)&&<h2><PackageOpen/>{uiText("物品需求")}</h2>}
  {t.goals.filter(g=>g.items.length).map(g=><div key={g.id} className="material"><div><strong>{uiText(action[g.type])} {g.count||1} {uiText("件")}</strong>{g.fir&&<em>FIR</em>}</div>
- <div>{g.items.map(k=><span key={k}>{uiText(k)}</span>)}</div></div>)}
+ <div>{materials(g,locale()==='en',uiText).map(k=><span key={k}>{k}</span>)}</div></div>)}
  </div>
  <div>{linked.length>0&&<h2><MapPin/>{uiText("地图位置")}</h2>}
  {failed&&<p className="warning">{uiText("暂时无法加载地图")}</p>}

@@ -8,6 +8,7 @@
 
 ## 数据与图标
 
+- 地图任务浮窗与任务页的目标说明来自 [tarkov.dev 静态数据](https://json.tarkov.dev/)。用 scripts/objective-text.mjs 按目标 ID 合并三模式双语文本，补译部分英文回退条目。
 - 首领候选点来自 [tarkov.dev 静态地图数据](https://json.tarkov.dev/)，运行 `node scripts/boss-spawns.mjs <快照目录>` 按模式提取有正概率的记录并合并同位名称。出生点使用下列 MIT 图标中的玩家图形并在运行时按类别调色。
 
 - 终点站与森林的增量数据来自 [tarkov.dev 静态数据](https://json.tarkov.dev/) 的 PvE 快照。用 `node scripts/import-eol.mjs <快照目录> <manifest.json的SHA256>` 校验并提取出生点、撤离、锁门、转移、任务区域与时长，随后运行 `node scripts/sync.ts --pack-only end-of-the-line` 编译终点站。本地赛季文件候选池单独保留。

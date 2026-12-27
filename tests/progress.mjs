@@ -75,3 +75,41 @@ test('sync feedback distinguishes missing paths, empty sessions, modes and read 
   assert.ok(labels[0].includes(en?'Settings':'设置'))
  }
 })
+
+import {atPoint,cardPosition,description,effectiveLog,materials,toggleObjective} from '../ui/objectives.ts'
+import {selected} from '../ui/atlas.ts'
+test('live map and journal share objective checks in one slot, verified checks cannot be undone',()=>{
+ const log={active:['q'],done:[],objectives:['verified'],at:1}
+ const goal={task:'q',uid:'q/a',objectives:['first','verified']}
+ const book=loadProgress(store({}),'pve')
+ const saved=updateSlot(book,'pve',slot=>({...slot,state:toggleObjective(slot.state,log,'first')}))
+ const data=loadProgress(store({[progressKey]:saved}),'regular')
+ const state=data.pve.state
+ assert.deepEqual(state.checked,['first'])
+ assert.deepEqual(log.objectives,['verified'])
+ assert.equal(toggleObjective(state,log,'verified'),state)
+ assert.deepEqual(selected([goal],effectiveLog(log,state.checked),state),[])
+ assert.deepEqual(selected([goal],log,toggleObjective(state,log,'first')),[goal])
+ for(const mode of ['regular','pvp-season'])assert.equal(data[mode].state.checked,undefined)
+})
+test('every base objective has both translations and quest-only items have real names',()=>{
+ const tasks=JSON.parse(readFileSync('maps/tasks.json','utf8'))
+ for(const goal of tasks.flatMap(t=>t.goals)){
+  assert.match(description(goal.id,false),/\p{Script=Han}/u)
+  assert.doesNotMatch(description(goal.id,true),/\p{Script=Han}|\u00b7/u)
+  assert.ok(!materials(goal,false,String).includes('未知物品'))
+ }
+})
+test('coincident task pins can be selected separately without crossing storeys',()=>{
+ const a={x:1,y:2,z:3,floor:1,uid:'a'},b={...a,uid:'b'}
+ assert.deepEqual(atPoint(a,[a,b,{...b,floor:2},{...b,x:9}]),[a,b])
+})
+test('popover stays between floor controls and dock at screen edges',()=>{
+ for(const width of [1280,1440])for(const height of [800,900]){
+  const right=width-364,bottom=height-56-72
+  for(const x of [0,301,width/2,width])for(const y of [0,420,height]){
+   const p=cardPosition(x,y,66,354,492,152,right,bottom)
+   assert.ok(p.left>=152&&p.left+354<=right&&p.top>=76&&p.top+492<=bottom)
+  }
+ }
+})

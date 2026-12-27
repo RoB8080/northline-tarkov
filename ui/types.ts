@@ -27,7 +27,7 @@ export type Log={active:string[];done:string[];objectives:string[];at:string|num
  failed?:string[];roots?:string[];events?:number;errors?:number
  status?:'ok'|'error'|'empty'|'missing'|'noMode'|'noEvents'|'unreadable'}
 export type Status='active'|'pending'|'done'
-export type State={tasks:Record<string,Status>;skip:string[]}
+export type State={tasks:Record<string,Status>;skip:string[];checked?:string[]}
 export type TraderGate={trader:string;type:'level'|'reputation';value:number;op:string}
 export type Task={wikiLink?:string;factionName:'BEAR'|'USEC'|'Any';gates?:TraderGate[];ll?:number;id:string;name:string;level:number;xp:number;trader:string;parents:{id:string;status:string[]}[];keys:{map:string;items:string[]}[];goals:{id:string;type:string;count?:number;items:string[];itemIds:string[];fir?:boolean;optional?:boolean;targets:string[];keys:string[];maps:string[]}[];maps:string[]}
 export type Message={bundle?:Bundle;position:Position;goals:Goal[];seq:number}

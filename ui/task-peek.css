@@ -1,0 +1,34 @@
+.taskPeek{
+ position:absolute;z-index:8;display:flex;flex-direction:column;width:354px;max-height:min(492px,calc(100% - 148px));
+ color:#e4e5e0;background:#151819fa;border:1px solid #595341;border-top:2px solid #bc9c5f;
+ box-shadow:0 10px 32px #0009;border-radius:3px;font-size:13px;line-height:1.55;overflow-wrap:anywhere
+}
+.peekHeading,.peekActions,.peekLocate,.peekKeys,.peekMore,.peekRow label,.peekOpen,.peekClose,.catalog #back-map{
+ display:flex;align-items:center;gap:9px
+}
+.peekHeading{padding:13px 14px;background:#202322;border-bottom:1px solid #373a35}
+.peekHeading strong{font-size:16px;line-height:1.35;color:#f0e5cb}
+.peekHeading .traderAvatar,.peekHeading .traderAvatar img{width:36px;height:36px;flex:none}
+.peekHeading small,.peekChoice small{display:block;color:#b5b8b4;font-size:12px;margin-top:3px}
+.peekHeading b{color:#a7c88f;font-weight:500}
+.peekClose{margin-left:auto;flex:none;color:#b8b9ad;justify-content:center;width:26px;height:26px}
+.peekClose:hover,.peekChoice:hover,.peekLocate:hover,.peekMore:hover{color:white;background:#2c302f}
+.peekBody{min-height:0;padding:5px 14px 10px}
+.peekLocate,.peekMore,.peekChoice{width:100%;padding:8px 0;text-align:left;color:#d6c296}
+.peekChoice{display:block;border-bottom:1px solid #353935}
+.peekLocate span,.peekMore svg{margin-left:auto;flex:none}
+.peekLocate svg,.peekKeys svg{flex:none}
+.peekRow{padding:9px 0;border-top:1px solid #333733}
+.peekRow label{align-items:flex-start;cursor:pointer}
+input.objectiveCheck{display:block;flex:none;width:15px;height:15px;accent-color:#c8ad72;cursor:pointer;margin-top:3px}
+input.objectiveCheck:disabled{cursor:default}
+.peekRow input:checked+span{color:#9caa93;text-decoration:line-through}
+.peekRow p{margin:4px 0 0 24px;color:#bfc5bf;font-size:12px}
+.peekKeys{color:#e0bd75;font-size:12px;padding:4px 0 8px}
+.peekMore{border-top:1px solid #414238;padding-bottom:4px;color:#c0c3bf}
+.peekMore[aria-expanded=true] svg{transform:rotate(180deg)}
+.peekActions{padding:10px 14px;border-top:1px solid #404138;color:#c9c5b8}
+.peekOpen,.catalog #back-map{background:#302b20;border:1px solid #776643;color:#edd39c;border-radius:2px;justify-content:center;height:34px;flex:1}
+.catalog #back-map{margin:14px 20px 0;flex:none;font-weight:600;padding:0 12px;justify-content:flex-start}
+.catalog #back-map kbd{font-size:11px;color:#c0ae8e;margin-left:auto}
+.peekOpen:hover,.catalog #back-map:hover{background:#473d28;border-color:#bd9d60}

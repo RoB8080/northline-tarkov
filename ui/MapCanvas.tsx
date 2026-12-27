@@ -1,3 +1,5 @@
+import {TaskPeek,type Journal,type Placement,type MoveCard} from './TaskPeek'
+import {atPoint} from './objectives'
 import {bossLabel,bossSlug,useBossIcons} from './boss-icons'
 import {doorLevel,type Door} from './door-keys'
 import {prepared} from './v3/runtime.mjs'
@@ -29,7 +31,7 @@ import {visibleTrail} from './trail'
 import type {Actor,Goal,Fix,Bundle,Result} from './types'
 
 export type View={door?:Door;cutRadius?:number;exterior?:number;replayCuts?:[number,number][];x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode:string;floor:number;trail:boolean;pois:string[]}
-type Props={onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
+type Props={quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
 const translations:Record<string,string>={Silos:'筒仓区','Blue Containers':'蓝色集装箱',Rafters:'高架走道',Maze:'迷宫','Big Red':'大红仓库',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'骷髅楼','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'要塞',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
 
 function buildingTitle(site:{name:string;en:string},en:boolean){
@@ -42,6 +44,21 @@ export function MapCanvas(props:Props){
  const currentBoard=useRef<ReturnType<typeof board>|null>(null)
  const canvas=useRef<HTMLCanvasElement>(null),layer=useRef<HTMLCanvasElement>(null),tip=useRef<HTMLDivElement>(null)
  const hits=useRef<Hit[]>([]),wake=useRef(()=>{}),hover=useRef<Hit|null>(null)
+ const [peek,inspect]=useState<Placement>()
+ const opened=useRef(peek)
+ opened.current=peek
+ const anchor=useRef<MoveCard>(uid=>{
+  const hit=hits.current.find(m=>m.anchor?.uid===uid)
+  if(hit)return [hit.sx,hit.sy,hit.w]
+  // Checking the last objective can remove its marker while the card stays open.
+  const point=opened.current?.points.find(p=>p.uid===uid)
+  const engine=currentBoard.current
+  if(point&&engine){
+   const [x,y]=engine.project(point.x,point.y,point.z)
+   if(Number.isFinite(x+y))return [Math.round(x),Math.round(y),16]
+  }
+ })
+ useEffect(()=>inspect(undefined),[props.quests.game,props.hidden,props.mini,props.bundle.data.key])
  const scale=useRef<HTMLElement>(null)
  const compass=useRef<HTMLSpanElement>(null)
  const gesture=useRef<Partial<View>>({}),timer=useRef(0)
@@ -309,6 +326,10 @@ export function MapCanvas(props:Props){
    }
    const result=layout.redraw(t)
    hits.current=result.hits
+   if(opened.current)viewport.dispatchEvent(new Event('questmove'))
+   if(import.meta.env.DEV&&window.northlineProbe)Object.assign(window.northlineProbe,{
+    markers:result.hits.flatMap(h=>h.anchor?.uid?[{x:h.sx,y:h.sy,id:h.anchor.uid}]:[])
+   })
    if(import.meta.env.DEV&&window.northlineProbe)Object.assign(window.northlineProbe,{bosses:result.hits.filter(h=>h.anchor?.type==='spawn-boss').length,locks:result.hits.filter(h=>h.anchor?.type==='lock').map(h=>h.anchor?.title),seasonal:result.hits.filter(h=>h.anchor?.type==='seasonal').map(h=>[h.sx,h.sy,h.anchor?.title]),transits:result.hits.filter(h=>h.anchor?.type==='transit').map(h=>[h.sx,h.sy,h.anchor?.title])})
    hover.current=null
    if(tip.current&&!tip.current.hidden){tip.current.hidden=true;c.style.cursor=''}
@@ -334,7 +355,7 @@ export function MapCanvas(props:Props){
   const viewport=c.parentElement!
   const observer=new ResizeObserver(()=>{
    blocks=Array.from(viewport.children).flatMap(item=>{
-    if(!(item instanceof HTMLElement)||item===tip.current||item instanceof HTMLCanvasElement)return []
+    if(!(item instanceof HTMLElement)||item===tip.current||item.classList.contains('taskPeek')||item instanceof HTMLCanvasElement)return []
     const left=item.offsetLeft,top=item.offsetTop-(item.classList.contains("localFloors")?item.offsetHeight/2:0)
     return [{left,top,right:left+item.offsetWidth,bottom:top+item.offsetHeight}]
    })
@@ -342,7 +363,7 @@ export function MapCanvas(props:Props){
   })
   const observePanels=()=>{
    observer.disconnect()
-   for(const item of Array.from(viewport.children))if(item!==tip.current)observer.observe(item)
+   for(const item of Array.from(viewport.children))if(item!==tip.current&&!item.classList.contains('taskPeek'))observer.observe(item)
   }
   const changes=new MutationObserver(observePanels)
   changes.observe(viewport,{childList:true})
@@ -392,7 +413,7 @@ export function MapCanvas(props:Props){
   hover.current=h
   const box=tip.current!
   box.hidden=!h
-  canvas.current!.style.cursor=h?.anchor?.type==='transit'||h?.anchor?.type==='seasonal'?'pointer':h?'zoom-in':''
+  canvas.current!.style.cursor=h?.anchor?.uid||h?.anchor?.type==='transit'||h?.anchor?.type==='seasonal'?'pointer':h?'zoom-in':''
   if(!h)return
   const content=describe(h,props.required).split('\n').map(line=>uiText(line)).join('\n')
   box.classList.toggle('exitTip',!!h.anchor?.badge)
@@ -432,6 +453,7 @@ export function MapCanvas(props:Props){
   onContextMenu={e=>e.preventDefault()}
   onPointerDown={e=>{
    if(props.mini||(e.button!==0&&e.button!==2))return
+   inspect(undefined)
    if(e.isTrusted)e.currentTarget.setPointerCapture(e.pointerId)
    moved.current=false
    drag.current={rotate:e.button===2,startYaw:view.follow?props.actor?.yaw??view.yaw:view.yaw,u:e.clientX,v:e.clientY,x:view.follow&&props.actor?props.actor.x:view.x,z:view.follow&&props.actor?props.actor.z:view.z}
@@ -463,6 +485,14 @@ export function MapCanvas(props:Props){
   onClick={e=>{
    if(props.mini||moved.current)return
    const h=hit(e.nativeEvent)
+   if(h?.anchor?.uid&&(h.anchor.type==='task'||h.anchor.type==='highlight')){
+    const point=props.pin?.uid===h.anchor.uid?props.pin:goals.find(g=>g.uid===h.anchor?.uid)
+    if(point){
+     hint(null)
+     inspect({points:atPoint(point,goals),x:h.sx,y:h.sy,half:h.w})
+     return
+    }
+   }
    if(h?.anchor?.type==='transit'||h?.anchor?.type==='seasonal'){hint(h);return}
    if(h?.anchor?.station){props.station(h.anchor.station);return}
    const target=h?.group??h?.anchor
@@ -506,6 +536,12 @@ export function MapCanvas(props:Props){
   <div>{undergroundOnly(site)&&<button aria-pressed={!ctrl.cuts.has(site.id)} onClick={()=>{ctrl.surface();wake.current()}}>{en?'Surface':'地面'}</button>}{site.levels.slice().reverse().map(l=><button key={l.ordinal} aria-pressed={ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>{ctrl.choose(l.ordinal);wake.current()}}>{l.subsurface?'B'+(-l.ordinal):l.ordinal===1.5?(en?'M':'夹层'):l.label}</button>)}</div>
   {view.follow?ctrl.manual.size>0&&<button onClick={restore}>{en?'Resume auto':'恢复自动'}</button>:<button onClick={()=>{if(ctrl.locked)props.update({exterior:performance.now()});ctrl.lock(ctrl.locked?undefined:site);wake.current()}}>{ctrl.locked?(en?'Unlock':'解锁'):(en?'Lock':'锁定')}</button>}
  </div>}
+ {peek&&!props.hidden&&!props.mini&&<TaskPeek quests={props.quests} placement={peek} anchor={anchor}
+  close={()=>inspect(undefined)} locate={p=>{
+   const target=spawnLevel(currentBoard.current?.sites??[],p)
+   update({x:p.x,z:p.z,range:Math.min(54,view.range),follow:false,door:undefined,
+    mode:target.bid?'D':'A',floor:target.bid?0:p.floor,replayCuts:target.bid?[[target.bid,target.floor]]:undefined})
+  }}/>}
  <div className="lootTip" ref={tip} role="tooltip" hidden/>
  </>
 }

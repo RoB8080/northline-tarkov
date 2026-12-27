@@ -43,6 +43,7 @@ export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
   }
   window.addEventListener('click',canvasClick,true)
   function keys(e:KeyboardEvent){
+   if(e.key==='Escape'&&document.querySelector('.taskPeek'))return
    const action=panelKey(e,e.target instanceof HTMLElement?e.target:document.activeElement as HTMLElement|null)
    if(!action||e.repeat||(action==='btr'&&!hasBtr))return
    const next=action==='close'?panel??stack.at(-1):action
