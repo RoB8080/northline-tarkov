@@ -10,6 +10,10 @@ header #settings-tab:hover,header.flex .langToggle:hover{border-color:#ac9469;co
 header .headerGroup button{font:600 12px var(--mono);min-height:26px;min-width:40px;border:1px solid transparent;border-radius:4px;padding:0 8px;color:#b3b4ae}
 header .headerGroup button[aria-pressed=true],header #settings-tab[aria-pressed=true],.itemsPage #global-needs[aria-pressed=true]{background:#383023;color:#f3d7a3;border-color:#806942}
 header .headerGroup button[data-side][aria-pressed=true]{color:#c6dfb0;border-color:#758b60;background:#263124}
+@media(max-width:1600px){
+ header.flex:has(.raidClock) nav button{min-width:80px;padding-inline:9px;gap:6px}
+ header.flex:has(.raidClock) .right{gap:6px;padding-inline:8px}
+}
 @media(max-width:1410px){
  header.flex .right{gap:6px;padding-inline:8px}
  header.flex nav button{min-width:80px;padding-inline:11px;gap:6px}
