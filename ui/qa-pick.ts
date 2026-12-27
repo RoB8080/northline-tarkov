@@ -16,7 +16,7 @@ export function pick(engine:Board,u:number,v:number){
  const actor=player?{x:player.x,z:player.z}:null
  const distance=(x:number,z:number)=>Math.hypot(x+(actor?.x??10000),z-(actor?.z??10000))
  const hidden=(level:number,id:number,p:T.Vector3)=>{
-  if(mode==='D')return level>(frame!.cuts?.get(id)??99)||(level>=0&&engine.qa.clippedAt(p,false))
+  if(mode==='D')return level>engine.qa.limits[id]||(level>=0&&engine.qa.clippedAt(p,false))
   if(level<=floor)return false
   if(mode==='A')return true
   if(mode==='B')return distance(p.x,p.z)<=radius
@@ -35,7 +35,7 @@ export function pick(engine:Board,u:number,v:number){
  if(landscape?.visible)for(const h of raycaster.intersectObject(landscape,true)){
   const sections=(h.object as T.Mesh).geometry?.getAttribute('section')
   if(sections&&h.face){
-   const id=sections.getX(h.face.a),limit=mode==='D'?frame.cuts?.get(id):mode==='A'?floor:undefined
+   const id=sections.getX(h.face.a),limit=mode==='D'?engine.qa.limits[id]:mode==='A'?floor:undefined
    if(id&&limit!=null&&limit<sections.getY(h.face.a))continue
   }
   if(mode==='D'&&(h.object===landscape||h.object.name==='street'||h.object.name==='rocks_lowpoly')&&engine.qa.clippedAt(h.point,h.object.name==='rocks_lowpoly'))continue

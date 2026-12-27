@@ -84,10 +84,18 @@ export function obstacles(m:Layers,sample:(x:number,z:number)=>number|undefined,
  function side(a:XZ,b:XZ,low:number,l:number,h:number){
   put(a,low);put(b,low);put(b,h);put(b,h);put(a,l);put(a,low)
  }
+ // Plinths belong to the ground floor even where their vertices descend
+ // below B1 on a slope. Never share their vertices across owners.
+ const spans:number[][]=[]
+ const owners=new Map(sites.map(site=>[site.key,site.id]))
+ let lastOwner:string|undefined
  for(const [id,h,low,edges] of m.skirts){
+  if(id!==lastOwner){vertices.clear();lastOwner=id}
+  const start=pos.length/3,owner=owners.get(id)
   parts.push([ids.length/3,'skirt',id])
   color.set('#534e42')
   for(const line of edges)for(let j=1;j<line.length;j++)side(line[j-1],line[j],low,h,h)
+  if(owner)spans.push([start,pos.length/3,owner,1])
  }
  m.solids.forEach(([kind,low,top,paths],i)=>{
   vertices.clear();parts.push([ids.length/3,kind,String(i+1)])
@@ -114,7 +122,6 @@ export function obstacles(m:Layers,sample:(x:number,z:number)=>number|undefined,
  // World altitudes already include the terrain. Never apply the DEM twice.
  const caps=new Map<string,import('./sections.ts').Cap>()
  const structures=[...m.structures??[]]
- const spans:number[][]=[]
  for(const s of [...m.building_sections?.surfaces??[],...m.building_sections?.shells_and_caps??[]]){
   const id=s.surface_id??s.id??'cap-'+caps.size
   caps.set(id,s)

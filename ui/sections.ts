@@ -122,6 +122,25 @@ export function matchLevel(site:Site,y:number,previous?:number,p?:XZ){
  return levels.reduce((a,b)=>gap(b)<=gap(a)?b:a).ordinal
 }
 export const undergroundOnly=(s:Site)=>s.levels.every(l=>l.ordinal<0)
+// Sample edges as well as corners: long straight facades can span an entire
+// underground passage. Called only when the active cuts change.
+export function clipGroundStoreys(sites:Site[],limits:Float32Array,removed:(x:number,z:number)=>boolean){
+ function intersects(ring:Vec[]){
+  let prev=ring.at(-1)!
+  for(const p of ring){
+   const dx=prev[0]-p[0],dz=prev[1]-p[1]
+   const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)))
+   for(let i=0;i<steps;i++)if(removed(p[0]+dx*i/steps,p[1]+dz*i/steps))return true
+   prev=p
+  }
+  return false
+ }
+ for(const site of sites){
+  if(limits[site.id]<0)continue
+  const ground=site.levels.find(l=>l.ordinal===1)
+  if(ground&&ringsOf(ground.footprint??site.rings).some(intersects))limits[site.id]=-1
+ }
+}
 const initial=(s:Site)=>undergroundOnly(s)?undefined:s.levels.find(l=>l.ordinal===1)?.ordinal??s.levels.at(-1)!.ordinal
 export function undergroundCuts(site:Site,ordinal:number){
  return site.levels.filter(l=>l.subsurface&&l.ordinal<=ordinal)

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {Slicer,sitesOf,matchLevel,undergroundCuts,cutRegion,hasUnderground} from '../ui/sections.ts'
+import {Slicer,sitesOf,matchLevel,undergroundCuts,cutRegion,hasUnderground,clipGroundStoreys} from '../ui/sections.ts'
 import {obstacles} from '../ui/support.ts'
 const read=k=>JSON.parse(fs.readFileSync('maps/'+k+'.json'))
 const footprint=[[0,0],[10,0],[10,10],[0,10],[0,0]]
@@ -59,6 +59,25 @@ test('Shoreline skybridge opens both wings at their own second deck, leaves admi
  s.preferred=1
  s.follow({x:-251.5,z:-90,y:-.75})
  s.choose(1);assert.deepEqual([...s.cuts].sort(),[[1,1],[2,2],[88,1]])
+})
+test('underground clipping hides whole ground skins across mask edges without removing B1 or changing focus',()=>{
+ const above={...site,id:2,key:'surface',levels:site.levels.filter(l=>l.ordinal>0)}
+ const remote={...above,id:3,levels:[{ordinal:1,footprint:footprint.map(([x,z])=>[x+50,z])}]}
+ const cut=new Float32Array([99,-2,99,99])
+ const mask=(x,z)=>x>=4&&x<=6&&z<1
+ clipGroundStoreys([site,above,remote],cut,mask)
+ assert.deepEqual([...cut],[99,-2,-1,99])
+ cut.fill(99)
+ clipGroundStoreys([site,above,remote],cut,mask)
+ assert.deepEqual([...cut],[99,-1,-1,99])
+ const mesh=obstacles({skirts:[['wing',0,-8,[[[0,0],[10,0]]]],['surface',0,-8,[[[10,0],[10,10]]]]],solids:[]},()=>0,[site,above])
+ const tags=mesh.getAttribute('section')
+ for(let i=0;i<mesh.index.count;i++){
+  const v=mesh.index.getX(i)
+  assert.equal(tags.getX(v),i<6?1:2)
+  assert.equal(tags.getY(v),1)
+ }
+ mesh.dispose()
 })
 test('Section-only B2 buildings and solid caps are associated by building_id',()=>{
  assert.deepEqual(site.levels.map(l=>l.ordinal),[-2,-1,1,2])

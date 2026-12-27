@@ -1,7 +1,7 @@
 import {uniqueEdges} from './btr'
 import {planeTarget,settleY} from './camera-plane.ts'
 import {pixelRatio} from './performance.ts'
-import {cutRegion} from './sections.ts'
+import {cutRegion,clipGroundStoreys} from './sections.ts'
 import {bunkerMesh} from './reserve-detail.ts'
 import {terrainMesh,reliefFor,drapeShells} from './relief.ts'
 import {capBasementWalls,terrainPasses,storeyBatches,clusterIndex} from './terrain-passes.ts'
@@ -14,7 +14,7 @@ import * as T from 'three'
 import {ribbonLayer,type Frame} from './ribbon.ts'
 import {beacon,deck,box,model} from './model.ts'
 import type {Goal,World} from './types.ts'
-import {sitesOf,ringsOf,localLevel} from './sections.ts'
+import {sitesOf,localLevel} from './sections.ts'
 export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:ArrayBuffer,invalidate:()=>void=()=>{},mini=false,reuse?:T.WebGLRenderer) {
   const surfaceY=model(data).height
   const renderer=reuse??new T.WebGLRenderer({canvas,stencil:true,antialias:true,powerPreference:'low-power',alpha:true})
@@ -63,19 +63,6 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     ghost.renderOrder=-8
     context.add(ghost)
   }
-  const outlines:number[]=[]
-  for(const site of sites){
-    const level=site.levels.find(l=>l.ordinal===1)
-    if(!level)continue
-    for(const ring of ringsOf(level.footprint??site.rings))for(let j=0;j<ring.length;j++){
-      const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length]
-      outlines.push(-x,level.floor_y,z,-u,level.floor_y,v)
-    }
-  }
-  const guide=new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(outlines,3)),
-    new T.LineBasicMaterial({color:0xc7bfae,transparent:true,opacity:.16,depthWrite:false,depthTest:false}))
-  guide.renderOrder=-7
-  context.add(guide)
   const bunker=relief?.m.subsurface&&bunkerMesh(relief.m.subsurface)
   const lowerStreet=landscape?.getObjectByName('street-B1')
   if(lowerStreet)scene.add(lowerStreet)
@@ -370,6 +357,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     return u>=0&&u<256&&v>=0&&v<256&&heights[(v*256+u)*2]<1e6
   }
   const qa={
+    limits,
     clippedAt(p:T.Vector3,rock:boolean){
       const rect=uniforms.rect.value
       const u=Math.floor((-p.x-rect.x)*256/rect.z),v=Math.floor((p.z-rect.y)*256/rect.w)
@@ -429,20 +417,15 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     camera.lookAt(-v.x,targetY,v.z)
     camera.aspect=aspect
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
-    const nextKey=Array.from(s.cuts??[]).join('|')
-    if(nextKey!==limitKey){
-      limitKey=nextKey;limits.fill(99)
-      for(const [id,l] of s.cuts??[])limits[id]=l
-      ceilings.needsUpdate=true
-    }
-    const below=mode==='D'?sites.filter(b=>limits[b.id]<(b.cut?.below??0)):[]
-    guide.visible=overview
+    // Only explicit cuts open the ground. Clipping a neighbouring facade
+    // must never create a second excavation or feed back into focus.
+    const below=mode==='D'?sites.filter(b=>(s.cuts?.get(b.id)??99)<(b.cut?.below??0)):[]
     context.visible=overview||below.length>0
     const local=!below.length&&chosen&&floor>0&&s.cuts?.size===1?chosen:undefined
     uniforms.localClip.value.set(local?bid:0,local?local.floor_y+1.15:0)
-    const maskId=local?'L'+bid+'/'+floor:below.length?'D'+below.map(b=>b.id+'-'+limits[b.id]).join(','):mode==='C'&&floor<0&&footprints[bid-1]?'C'+bid:''
+    const maskId=local?'L'+bid+'/'+floor:below.length?'D'+below.map(b=>b.id+'-'+s.cuts!.get(b.id)).join(','):mode==='C'&&floor<0&&footprints[bid-1]?'C'+bid:''
     if(maskId&&masked!==maskId){
-      const regions=below.map(b=>cutRegion(b,limits[b.id])!)
+      const regions=below.map(b=>cutRegion(b,s.cuts!.get(b.id)!)!)
       const polygons=local?local.footprint as number[][][][]:below.length?regions.flatMap(r=>r.polygons):[[footprints[bid-1].rings[0]]]
       // Leave viewing clearance around the narrow galleries at oblique pitches.
       // Expand the visual mask only, never the hit-test footprint.
@@ -486,6 +469,13 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     }
     for(const {level,body} of groups)body.visible=(mode!=='A'||level<=floor)&&body.geometry.drawRange.count!==0
     uniforms.cut.value.set('ABCD'.indexOf(mode),below.length?-1:floor,mode==='D'?Number(below.length>0):bid,radius)
+    const nextKey=mode+Array.from(s.cuts??[]).join('|')
+    if(nextKey!==limitKey){
+      limitKey=nextKey;limits.fill(99)
+      for(const [id,l] of s.cuts??[])limits[id]=l
+      if(below.length)clipGroundStoreys(sites,limits,groundCut)
+      ceilings.needsUpdate=true
+    }
     uniforms.actor.value.set(-p.x,p.z)
     group.position.set(-p.x,(p.h)+.24,p.z)
     group.rotation.y=Math.PI-(p.yaw??0)
