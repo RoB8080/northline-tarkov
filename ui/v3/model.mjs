@@ -51,10 +51,11 @@ function bake(rows,material,record=false){
  for(const {g} of rows){nv+=g.attributes.position.count;ni+=g.index.count}
  const positions=new Float32Array(nv*3),normals=new Int16Array(nv*3),tags=new Float32Array(nv*4),colors=new Uint16Array(nv*3)
  const index=nv<=65535?new Uint16Array(ni):new Uint32Array(ni)
+ const upper=!record&&rows[0].anchor?new Float32Array(4*nv):null
  const road=new Uint8Array(nv)
  const n=new T.Vector3(),m=new T.Matrix3()
  let first=0,offset=0
- for(const {g,mt,i,rgb} of rows){
+ for(const {g,mt,i,rgb,anchor} of rows){
   const {position,normal}=g.attributes,attr=tag(i)
   if(record)parts.push({start:offset,end:offset+g.index.count,minY:i.minY,maxY:i.maxY,source:g})
   m.getNormalMatrix(mt)
@@ -62,6 +63,7 @@ function bake(rows,material,record=false){
    const k=first+j
    n.fromBufferAttribute(position,j).applyMatrix4(mt).toArray(positions,k*3)
    n.fromBufferAttribute(normal,j).applyMatrix3(m).normalize().multiplyScalar(32767).toArray(normals,k*3)
+   if(upper)upper.set(anchor,k*4)
    colors.set(rgb,k*3);tags.set(attr,k*4);road[k]=roadSurface(i)
   }
   for(const a of g.index.array)index[offset++]=first+a
@@ -69,6 +71,7 @@ function bake(rows,material,record=false){
  }
  const out=new T.BufferGeometry()
  out.setIndex(new T.BufferAttribute(index,1))
+ if(upper)out.setAttribute('upper',new T.BufferAttribute(upper,4))
  out.setAttribute('position',new T.BufferAttribute(positions,3))
  out.setAttribute('normal',new T.BufferAttribute(normals,3,true))
  out.setAttribute('roadway',new T.BufferAttribute(road,1))
@@ -77,7 +80,9 @@ function bake(rows,material,record=false){
  if(record)out.userData.parts=parts
  return new T.Mesh(out,material)
 }
+// Use a per-fragment upper limit even if the source floor spans several storeys.
 export function roadSurface(i){
+ if(i.category==='floor'&&i.building_id&&cutRole(i)===1&&Number.isFinite(i.cut_floor_y))return 5
  if(i.category==='roof'&&i.building_id&&cutRole(i)===1)return 4
  if(i.category==='water')return 2
  if(['road','bridge','street','pavement'].includes(i.category))return 1
@@ -86,9 +91,71 @@ export function roadSurface(i){
  if(!i.building_id&&['floor','prop','structure'].includes(i.category)&&i.maxY-i.minY<=.30)return 3
  return 0
 }
-export function tallFacade(i){
- const [x,y,z]=i.aabb_min,[X,Y,Z]=i.aabb_max
- return Y-y>=26&&Math.max(X-x,Z-z)>=6&&/^(structure|facade|roof|window|wall|tower|building|upper_volume)$/.test(i.category)
+// Derive one view-space fade factor per building, never per window or
+// per fragment. Ownership for picking and storey selection stays unchanged.
+export function upperGroups(items,sites){
+ const limits=new Map(sites.filter(b=>!b.below).map(b=>{
+  const l=b.levels.at(-1)
+  return [b.id,Math.max(l.cut,b.ceiling_y?.at(-1)??l.cut)]
+ }))
+ const owners=new Map(),shells=new Map(),result=new Map()
+ const surveyed=items.some(i=>Number.isFinite(i.upper_shell_y))
+ const envelope=i=>({id:i.building_id,a:i.aabb_min.slice(),b:i.aabb_max.slice()})
+ const eligible=i=>!['water','road','street','bridge','pavement'].includes(i.category)
+ for(const i of items){
+  if(!eligible(i))continue
+  if(i.building_id){
+   if(!limits.has(i.building_id))continue
+   let g=owners.get(i.building_id)
+   if(!g){g=envelope(i);owners.set(i.building_id,g)}
+   for(let k=0;k<3;k++){
+    g.a[k]=Math.min(g.a[k],i.aabb_min[k]);g.b[k]=Math.max(g.b[k],i.aabb_max[k])
+   }
+   if(Number.isFinite(i.upper_shell_y)){
+    g.measured=true
+    g.podium=Math.max(g.podium??-Infinity,i.upper_shell_y)
+   }
+  }else if(!i.shellRoot&&(Number.isFinite(i.upper_shell_y)||!surveyed&&i.maxY-i.minY>=26&&cutRole(i)!==0)){
+   shells.set(i,{...envelope(i),measured:Number.isFinite(i.upper_shell_y),start:i.upper_shell_y})
+  }
+ }
+ const towers=[]
+ for(const g of [...owners.values(),...shells.values()]){
+  const {a,b}=g
+  const bottom=limits.get(g.id)??g.start??a[1]+Math.max(8,(b[1]-a[1])*.28)
+  if((!g.measured&&b[1]-a[1]<26)||b[1]<=bottom)continue
+  g.anchor=[-(a[0]+b[0])*.5,b[1],(a[2]+b[2])*.5,bottom]
+  towers.push(g)
+ }
+ for(const i of items){
+  if(!eligible(i))continue
+  const root=i.shellRoot??i
+  let g=owners.get(i.building_id||root.building_id)??shells.get(root)
+  // Exporters may leave roof and trim meshes unowned. Match them to a
+  // vertical shell by horizontal contact and height, without binding
+  // unrelated neighbours to a new floor or changing any source IDs.
+  if(!g&&!i.building_id&&(!surveyed||i.cut_role==='structure'&&i.category!=='floor')){
+   let score=Infinity
+   const a=i.aabb_min,b=i.aabb_max
+   for(const s of towers){
+    if(b[1]<=Math.max(s.anchor[3],s.a[1]+8)||a[1]>s.b[1]+5)continue
+    const dx=Math.max(a[0]-s.b[0],s.a[0]-b[0],0),dz=Math.max(a[2]-s.b[2],s.a[2]-b[2],0)
+    if(dx>1.5||dz>1.5)continue
+    const distance=Math.hypot((a[0]+b[0])*.5+s.anchor[0],(a[2]+b[2])*.5-s.anchor[2])
+    const cost=distance+8*(dx+dz)+Math.abs(b[1]-s.b[1])*.25
+    if(cost<score){g=s;score=cost}
+   }
+  }
+  if(g?.anchor&&i.maxY>g.anchor[3]){
+   // A detached mesh may include road tiles or the podium as well as the roof.
+   // A site's only surveyed storey can be a basement. Keep the street
+   // above it through the highest measured landing on its tower.
+   const keep=Math.max(g.anchor[3],g.podium??-Infinity)
+   const floor=i.upper_shell_y??(i.building_id?keep:Math.max(keep,g.a[1]+8))
+   if(i.maxY>floor)result.set(i,floor===g.anchor[3]?g.anchor:[...g.anchor.slice(0,3),floor])
+  }
+ }
+ return result
 }
 function instances(rows,material){
  const g=rows[0].g
@@ -131,10 +198,15 @@ export function slabLimits(b,rows){
   }
  }
  b.levels.forEach((l,k)=>{
-  const hits=[...evidence[k]].filter(([,size])=>size>Math.max(6,.19*area)).map(([bin])=>bin/20)
+  // A local panel just grazing the cut needs the same clearance as a
+  // broad ceiling. Ignore small props and surfaces well below the cut.
+  const hits=[...evidence[k]].filter(([bin,size])=>size>6&&(
+   size>.19*area||Math.abs(l.y+bin/20-l.cut)<.07
+  )).map(([bin])=>bin/20)
   if(hits.length){
    l.cut=Math.min(l.cut,l.y+Math.min(...hits)-.055)
    l.low=Math.min(l.cut,l.low)
+   l.detail=Math.min(l.cut,l.detail??l.cut)
   }
  })
 }
@@ -207,7 +279,7 @@ export function spatialIndex(uniforms){
    const extent=Math.max(X-x,Y-y,Z-z)
    const small=i.building_id>0&&i.cut_role==='interior_prop'&&extent<=3.25
    const entry={box,first,count:inst?1:i.indices,stamp:0,owner:i.building_id,
-    role:i.role,storey:i.cut_floor??-1,origin:i.cut_floor_y??y,
+    deck:i.deck,role:i.role,storey:i.cut_floor??-1,origin:i.cut_floor_y??y,
     limit:small?Math.max(112,extent*113):Infinity,far:false}
    first+=entry.count
    cell.box.union(box);cell.entries.push(entry)
@@ -222,6 +294,7 @@ export function spatialIndex(uniforms){
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
   let active=0,visible=0,culledSmall=0,culledLevel=0
   const cut=focus&&uniforms?.house.value===focus?uniforms:null
+  const zones=cut?.accessTable?.value?.userData.bounds.get(cut.storeys.value.image.data[4*focus+3])
   for(const {box,entries} of cells.values()){
    if(!frustum.intersectsBox(box))continue
    active++
@@ -231,8 +304,11 @@ export function spatialIndex(uniforms){
     // Lower storeys remain visible through atria. Never clip a prop on its top Y.
     if(cut&&r.owner===focus&&(
      r.role===2||
-     r.role===1&&r.box.min.y>cutRange(r.box,cut,true)+.01||
+     r.role===1&&r.box.min.y>cutRange(r.box,cut,true)+.01&&
+      !(r.deck&&Math.abs(r.origin-cut.baseY.value)<.05&&r.box.min.y<=cut.detailY.value+.01)||
      r.role===0&&(cut.below.value?r.origin>cut.detailY.value+.002:r.storey>cut.viewFloor.value+.5)
+    )&&!zones?.some(({box:[x,z,X,Z],min,max})=>
+      r.box.max.x>=-X&&r.box.min.x<=-x&&r.box.max.z>=z&&r.box.min.z<=Z&&r.box.max.y>=min&&r.box.min.y<=max
     )){culledLevel++;continue}
     if(r.limit!==Infinity&&r.owner!==focus){
      const distance=tmp.copy(eye).clamp(r.box.min,r.box.max).distanceToSquared(eye)
@@ -282,7 +358,7 @@ export function assemble(meta,bin,shaders,sites=[]){
  const groups=new Map(),chunks=new Map(),geo=new Map(),walls=new Map(),nodes=[],facades=new Map()
  let faces=0,mirrored=0,instanced=0,paintFaces=0
  const underground=new Set(sites.filter(s=>s.below).map(s=>s.id))
- const color=new T.Color(),owned=new Map()
+ const color=new T.Color(),owned=new Map(),all=[]
  for(const i of meta.instances){
   const mt=new T.Matrix4().fromArray(i.matrix),p=meta.prototypes[i.prototype_id]
   if(p?.prototype_id!==i.prototype_id||i.matrix.length!==16||!i.matrix.every(Number.isFinite))throw Error('实例引用无效')
@@ -296,15 +372,22 @@ export function assemble(meta,bin,shaders,sites=[]){
    row.g=trimPaint(row.g,mt)
    paintFaces+=(p.index_count-row.g.index.count)/3
   }
-  if(tallFacade(i))group(facades,cellKey((i.aabb_min[0]+i.aabb_max[0])*.5,(i.aabb_min[2]+i.aabb_max[2])*.5),row)
-  else group(groups,row.g===geo.get(key)?key:row.g,row)
+  row.key=row.g===geo.get(key)?key:row.g
+  all.push(row)
   if(i.building_id&&sites.length)group(owned,i.building_id,row)
   if(i.building_id&&cutRole(i)===1)group(walls,i.building_id,row)
  }
  for(const b of sites)slabLimits(b,owned.get(b.id)??[])
+ const upper=upperGroups(meta.instances,sites)
+ for(const row of all){
+  const i=row.i
+  row.anchor=upper.get(i)
+  if(row.anchor)group(facades,cellKey((i.aabb_min[0]+i.aabb_max[0])*.5,(i.aabb_min[2]+i.aabb_max[2])*.5),row)
+  else group(groups,row.key,row)
+ }
  function add(mesh,rows){
   spatial.add(mesh,rows.map(({i,g})=>({aabb_min:i.aabb_min,aabb_max:i.aabb_max,indices:g.index.count,
-   building_id:i.building_id,role:cutRole(i),cut_role:i.cut_role,cut_floor:i.cut_floor,cut_floor_y:i.cut_floor_y})))
+   building_id:i.building_id,deck:roadSurface(i)===5,role:cutRole(i),cut_role:i.cut_role,cut_floor:i.cut_floor,cut_floor_y:i.cut_floor_y})))
   mesh.layers.enable(1)
   mesh.matrixAutoUpdate=false
   nodes.push(mesh)

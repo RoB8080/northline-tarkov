@@ -1,3 +1,4 @@
+import {accessIndex} from './access.mjs'
 import {navigation} from './navigation.mjs'
 import * as T from 'three'
 import {LineSegments2} from 'three/addons/lines/LineSegments2.js'
@@ -94,6 +95,8 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  const selected=new Float32Array((Math.max(0,...buildings.map(b=>b.id))+1)*4)
  const table=new T.DataTexture(selected,selected.length/4,1,T.RGBAFormat,T.FloatType)
  u.storeys.value=table
+ const access=accessIndex(buildings)
+ u.accessTable.value=access.texture
  let trees,signature,last=0,dirty=true,previous='',active
  const allowed=new Map(sites.map(b=>[b.id,b]))
  function setWinter(value){
@@ -156,7 +159,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   signature=key;dirty=true
   navLevels=below.length?below:levels
   selected.fill(0)
-  for(const a of levels)selected.set([a.l.cut,a.i,a.l.y,1],4*a.b.id)
+  for(const a of levels)selected.set([a.l.cut,a.i,a.l.y,access.offsets.get(a.l)??1],4*a.b.id)
   table.needsUpdate=true
   const {b,l,i}=active??{}
   u.house.value=b?.id??0
@@ -218,13 +221,17 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   if(!depth)return
   const pos=new T.Vector3(2*x-1,1-2*y,.5).unproject(cam).sub(cam.position)
   pos.multiplyScalar(depth/pos.dot(cam.getWorldDirection(new T.Vector3()))).add(cam.position)
-  return {id,pos}
+  const site=allowed.get(id)
+  const level=site?.levels[selected[4*id+3]?selected[4*id+1]:-1]
+  const sealed=(level?[level]:site?.levels)?.some(l=>l.sealedAt?.(-pos.x,pos.z,pos.y))
+  return {id,pos,sealed}
  }
  let released=false
  function dispose(){
   if(released)return
   released=true
   nav.dispose()
+  access.texture?.dispose()
   const geometries=new Set(),materials=new Set()
   function collect(o){
    if(o.isInstancedMesh)o.dispose()

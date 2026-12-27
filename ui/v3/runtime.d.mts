@@ -17,6 +17,6 @@ export function nativeScene(binary:ArrayBuffer,renderer:T.WebGLRenderer,overlay:
  setWinter:(value:boolean)=>void
  draw:(cam:T.PerspectiveCamera,target:T.Vector3,s:Frame,t:number,flags:string[])=>void
  paint:(cam:T.PerspectiveCamera)=>void
- pick:(cam:T.PerspectiveCamera,u:number,v:number)=>{id:number;pos:T.Vector3}|undefined
+ pick:(cam:T.PerspectiveCamera,u:number,v:number)=>{id:number;pos:T.Vector3;sealed?:boolean}|undefined
  dispose:()=>void
 }|undefined

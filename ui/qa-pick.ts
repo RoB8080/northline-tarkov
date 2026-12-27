@@ -20,7 +20,7 @@ export function pick(engine:Board,u:number,v:number){
   if(!h)return
   const {pos,id}=h
   const site=engine.sites.find(b=>b.id===id)
-  const kind=site?'structure':'terrain'
+  const kind=h.sealed?'sealed':site?'structure':'terrain'
   return {mapId:data.key,floor,cut:{mode,override,bid,radius,actor,sections:frame.cuts?[...frame.cuts]:undefined},scene:point(pos),
    world:{x:-pos.x,y:pos.y,z:pos.z},heightReference:'world',layer:site?.key??kind,kind,featureId:site?.key??kind,featureIndex:undefined,
    building:id||undefined,hitFloor:frame.cuts?.get(id)??floor,triangle:-1,paintTriangle:undefined,

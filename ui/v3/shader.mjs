@@ -1,5 +1,9 @@
+import {accessShader} from './access.mjs'
 import * as T from 'three'
 const vertexShader=`
+#ifdef FACADE
+ attribute vec4 upper; varying vec4 tower;
+#endif
 varying float pavement;
 varying vec3 wp,shade,wn;
 varying vec2 st;
@@ -14,6 +18,9 @@ varying float owner,role,originY,partFloor;
  attribute vec3 paint;
 #endif
 void main(){
+ #ifdef FACADE
+  tower=upper;
+ #endif
  pavement=0.;vec4 p=vec4(position,1.);
  vec3 n=normal;
  #ifdef USE_INSTANCING
@@ -47,10 +54,14 @@ float cutHeight(vec2 p){
 }
 `
 const fragmentShader=`
+#ifdef FACADE
+ varying vec4 tower;
+#endif
 varying float pavement;
 uniform sampler2D hazardMap,hazardHeight;
 uniform float hazards;
 uniform sampler2D extentMask,storeys;
+${accessShader}
 varying vec3 wp,shade,wn;
 varying vec2 st;
 varying float owner,role,originY,partFloor;
@@ -97,7 +108,9 @@ void main(){
  // Extra active sites (global cuts and nearby tracked buildings).
  vec4 slice=texelFetch(storeys,ivec2(int(owner+.5),0),0);
  bool linked=!selected&&slice.w>0.;
- if(linked){
+ int zone=sectionZone(slice.w,wp);
+ bool closed=zone==1;
+ if(linked&&!closed){
   if(role>1.5|| (role>.5?wp.y>slice.x:partFloor>slice.y+.5))discard;
  }
  vec3 face=normalize(cross(dFdx(wp),dFdy(wp)));
@@ -157,7 +170,7 @@ void main(){
   vec4 base=texture2D(groundTex,st);
   if(base.a<.45)base=vec4(.054,.061,.062,1.);
  #else
-  if(selected){
+  if(selected&&!closed){
    if(role>1.5)discard;
    // Underground survey steps can lie inside the height of a single truck.
    // Filter by the object base, never slice props at a survey step.
@@ -166,20 +179,23 @@ void main(){
      if(originY>detailY+.001)discard;
     }else if(partFloor>viewFloor+.5)discard;
    }else{
+    // Raised walkable slabs use the surveyed support band, not the
+    // lowered wall rim. Shared by colour, shadow and ID passes.
     ceiling=cutHeight(wp.xz);
+    if(pavement>4.5&&abs(originY-baseY)<.05)ceiling=max(ceiling,min(cutY,detailY));
+    if(zone==2&&abs(face.y)>.65)ceiling=cutY;
     if(wp.y>ceiling)discard;
    }
   }
  #endif
  float alpha=1.;
  #ifdef FACADE
-  // Fade only tall, camera-side fragments. Leave the opaque base in
-  // the depth and picking passes. Never blend a fragment twice.
+  // Every part uses the same projected top, including pick-only geometry.
   vec3 view=eye-aim;
   float rangeToAim=max(1.,length(view));
-  float front=dot(wp-aim,view)/rangeToAim;
-  float height=smoothstep(7.,18.,wp.y-aim.y);
-  alpha=1.-height*smoothstep(-6.,12.,front)*(1.-smoothstep(245.,530.,rangeToAim));
+  float front=dot(tower.xyz-aim,view)/rangeToAim;
+  float high=smoothstep(7.,18.,tower.y-aim.y);
+  if(wp.y>tower.w)alpha=1.-high*smoothstep(-6.,12.,front)*(1.-smoothstep(245.,530.,rangeToAim));
   #ifdef FADE_PASS
    if(alpha<.02||alpha>=.999)discard;
   #else
@@ -202,7 +218,7 @@ void main(){
   #else
    vec3 albedo=shade;
    // A roof can double as the walkable slab of the next floor.
-   if(selected&&pavement>3.5&&abs(wp.y-baseY)<.15&&abs(face.y)>.97)albedo=deckColor;
+   if(selected&&abs(pavement-4.)<.25&&abs(wp.y-baseY)<.15&&abs(face.y)>.97)albedo=deckColor;
    if(winter>.5){
     #ifdef VEGETATION
     float snow=smoothstep(.72,.996,crown)*mix(.48,1.,smoothstep(.04,.65,n.y));
@@ -210,7 +226,7 @@ void main(){
     #else
     float l=dot(shade,vec3(.24,.64,.12));
     albedo=mix(shade,vec3(.83,.97,1.14)*l,.59);
-    bool indoorDeck=(selected||linked)&&role>.5&&abs(wp.y-(selected?baseY:slice.z))<.35&&abs(face.y)>.8;
+    bool indoorDeck=(selected||linked)&&role>.5&&(abs(wp.y-(selected?baseY:slice.z))<.35||(pavement>4.5&&abs(originY-(selected?baseY:slice.z))<.05))&&abs(face.y)>.8;
     if(indoorDeck)albedo=mix(vec3(.069,.080,.098),vec3(.085,.091,.102),below);
     else albedo=mix(albedo,vec3(.60,.69,.75),smoothstep(.74,.97,n.y)*.68);
     #endif
@@ -223,11 +239,14 @@ void main(){
    // Coplanar road tiles have identical paint but can disagree on winding.
    // Their upward-facing side must not alternate between shell and cavity light.
    if(!gl_FrontFacing&&!(pavement==1.&&face.y>.85))lit*=.72;
-   if(selected&&role>.5){
+   if(selected&&!closed&&role>.5){
     float edge=1.-smoothstep(.045,.066+min(.09,fwidth(wp.y)),abs(wp.y-ceiling));
     lit=mix(lit,albedo*.82,edge);
    }
   #endif
+  if(closed)lit*=.58;
+  // Unverified floor patches remain selectable and do not block the room.
+  if(zone==3&&abs(face.y)>.65)lit=mix(lit,vec3(.025,.034,.039),.82);
   if(winter>.5&&abs(pavement-2.)<.25)lit=ice;
   #ifdef GROUND
    bool drape=true;
@@ -269,7 +288,7 @@ export function shaders(){
  const shadow=new T.WebGLRenderTarget(2048,2048,{depthTexture:new T.DepthTexture(2048,2048),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
  const u=Object.fromEntries(Object.entries({house:0,viewFloor:0,cutY:999,baseY:0,winter:0,globalBelow:0,below:0,peel:1,rear:new T.Vector4(0,1,0,0),lowY:.68,detailY:999,
   ice:new T.Color('#2C4454'),deckColor:new T.Color('#a09788'),frost:new T.Color('#384A4B'),eye:new T.Vector3(),aim:new T.Vector3(),sun:new T.Vector3(-.49,.84,.32).normalize(),region:new T.Vector4(),
-  extentMask:null,storeys:null,hazards:0,hazardMap:null,hazardHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
+  extentMask:null,accessTable:null,storeys:null,hazards:0,hazardMap:null,hazardHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
  // Only draw into untouched background pixels. The projected summer/winter
  // ground remains a muted reference, never a new floor, shadow or pick target.
  u.terrainBox={value:new T.Vector4()}
@@ -386,12 +405,15 @@ const sectionFS=`
  varying vec3 wp;
  uniform float house,winter;
  uniform vec3 capPaint;
+ uniform sampler2D storeys;
+ ${accessShader}
  ${profile}
  void main(){
   #ifdef COUNT
    if(wp.y>cutHeight(wp.xz))discard;
    gl_FragColor=vec4(0.);
   #else
+   if(sectionZone(texelFetch(storeys,ivec2(int(house),0),0).w,wp)==1)discard;
    #ifdef PICK
     float z=clamp(floor(4096.*log2(1.+1./gl_FragCoord.w)+.5),1.,65535.);
     gl_FragColor=vec4(mod(house,256.),floor(house/256.),mod(z,256.),floor(z/256.))/255.;

@@ -42,6 +42,12 @@ export async function loadScene(key){
  if(meta.map!==key||bin.byteLength!==meta.stats.bin_bytes||meta.stats.instances!==meta.instances.length)throw Error('Scene mismatch')
  const {primary:buildings,byId}=buildingIndex(meta.buildings)
  const mask=await asset('v3_vegetation_mask.json')
+ // Parent indices refer to the original array, before vegetation filtering.
+ for(const item of meta.instances)if(item.shell_parent!=null){
+  const parent=meta.instances[item.shell_parent]
+  if(!Number.isInteger(item.shell_parent)||!Number.isFinite(parent?.upper_shell_y))throw Error('Invalid shell link')
+  item.shellRoot=parent
+ }
  const base=await separatePlants(meta,raw,mask)
  const land=await terrain(asset)
  if(land.bounds.map!==key||land.water.surfaces.some(s=>meta.instances[s.instance_index]?.category!=='water'))throw Error('Scene references')

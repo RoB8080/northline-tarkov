@@ -4,7 +4,7 @@ import type {Site} from './sections.ts'
 import type {Vec} from './types.ts'
 
 type Point={x:number;y:number;z:number}
-type Volume={site:Site;bounds:Box3;polygon?:Vec[][];triangles?:Vec[][]}
+type Volume={sealedAt?:Site['levels'][number]['sealedAt'];site:Site;bounds:Box3;polygon?:Vec[][];triangles?:Vec[][]}
 
 // Level footprints are multipolygons. Older packs also use a single contour.
 function polygons(raw:unknown,fallback:Vec[][]):Vec[][][]{
@@ -51,7 +51,7 @@ export function focusRay(sites:Site[]){
     const bounds=new Box3()
     for(const [x,z] of polygon[0])bounds.expandByPoint(a.set(x,bottom,z))
     bounds.max.y=top
-    volumes.push({site,bounds,polygon})
+    volumes.push({site,bounds,polygon,sealedAt:l.sealedAt})
    }
   }
   // Keep the original roof/upper mesh even while the renderer hides it.
@@ -67,7 +67,7 @@ export function focusRay(sites:Site[]){
   if(ray.direction.y>=-1e-8)return
   let limit=ray.direction.length(),nearest:Site|undefined
   ray.direction.normalize()
-  for(const {site,bounds,polygon,triangles} of volumes){
+  for(const {site,bounds,polygon,triangles,sealedAt} of volumes){
    if(only&&site!==only||!ray.intersectsBox(bounds))continue
    let t=Infinity
    if(polygon)t=prism(ray,bounds,polygon,limit)
@@ -75,7 +75,11 @@ export function focusRay(sites:Site[]){
     if(ray.intersectTriangle(a.fromArray(v),b.fromArray(w),c.fromArray(q),false,hit))
      t=Math.min(t,hit.distanceTo(ray.origin))
    }
-   if(t<limit){limit=t;nearest=site}
+   if(t<limit){
+    ray.at(t,hit)
+    if(sealedAt?.(hit.x,hit.z,hit.y))continue
+    limit=t;nearest=site
+   }
   }
   return nearest
  }

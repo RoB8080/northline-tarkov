@@ -1,7 +1,7 @@
 import {bossLabel,bossSlug,useBossIcons} from './boss-icons'
 import {doorLevel,type Door} from './door-keys'
 import {prepared} from './v3/runtime.mjs'
-import {undergroundOnly} from './sections'
+import {spawnLevel,undergroundOnly} from './sections'
 import {useWinter} from './Coating'
 import {useDocumentIcons} from './document-icons'
 import {seasonalTitle,selectedPools} from './seasonal'
@@ -85,11 +85,12 @@ export function MapCanvas(props:Props){
    x:p.x,y:p.y,z:p.z,floor:p.floor??undefined,type:'transit',label:'',title:transitTitle(p,language==='en')
   })):[]
   const sites=bundle.data.labels.filter(l=>!l.size).map(({text,zh,position:[x,z]})=>({x,z,type:'site',floor:1,title:text,label:language==='en'?text:zh||translations[text]||text}))
-  const play=prepared(binary)?.play
+  const native=prepared(binary),play=native?.play
   const spawn:{x:number;y:number;z:number;type:string;title:string;label:string;icon?:string}[]=play?.spawns.filter(p=>view.pois.includes(p.type)).map(p=>({...p,label:'',title:(p.type==='spawn-scav'?'Scav':'PMC')+(en?' spawn':' 出生点')}))??[]
   if(view.pois.includes('spawn-boss'))for(const [x,y,z,name] of bundle.bosses??[])spawn.push({x,y,z,type:'spawn-boss',icon:bossSlug(name),label:'',title:bossLabel(name,en)})
   const mines=view.pois.includes('hide-mine')?[]:play?.mines.map(([x,y,z])=>({x,y,z,type:'mine',title:en?'Directional mine':'定向雷',label:''}))??[]
-  return [...spawn,...mines,...(props.pin?[{...props.pin,type:'highlight',title:uiText(props.pin.place),label:taskName(props.pin.task,props.pin.name)}]:[]),...transits,...docs,...tasks,...mapLabels([...props.locks,...bundle.pois.filter(p=>p.type!=='lock')],view.pois),...sites]
+  const points=spawn.map(p=>({...p,...spawnLevel(native?.sites??[],p)}))
+  return [...points,...mines,...(props.pin?[{...props.pin,type:'highlight',title:uiText(props.pin.place),label:taskName(props.pin.task,props.pin.name)}]:[]),...transits,...docs,...tasks,...mapLabels([...props.locks,...bundle.pois.filter(p=>p.type!=='lock')],view.pois),...sites]
  },[props.locks,binary,bundle,route,goals,props.pin,props.routing,view.pois,language,pools])
  const anchors=useRef(labels);anchors.current=labels
  useEffect(()=>{
@@ -275,6 +276,10 @@ export function MapCanvas(props:Props){
    const sig=bid?[bid,floor,+slicer.locked,+!!track,slicer.manual.size,...slicer.auto.keys(),...slicer.cuts].join('/'):''
    if(sig!==signature){signature=sig;setPanel(sig)}
    const allowed=(a:{x:number;z:number;y?:number|null;bid?:number;floor?:number;type?:string})=>{
+    if(a.type?.startsWith('spawn-')){
+     const slice=a.bid?cuts?.get(a.bid):undefined
+     return a.floor===(slice??floor)
+    }
     if(engine.native)return engine.native.visible(a,slicer.cuts)
     if(!dynamic||!a.bid||!a.floor)return true
     const limit=slicer.cuts.get(a.bid)
@@ -463,6 +468,12 @@ export function MapCanvas(props:Props){
    const target=h?.group??h?.anchor
    if(h?.anchor?.type==='site'&&clickSite.current(0,0,h.anchor)){
     update({x:h.anchor.x,z:h.anchor.z,range:Math.min(92,view.range)})
+    return
+   }
+   if(h?.anchor?.type.startsWith('spawn-')&&h.anchor.bid&&h.anchor.floor){
+    const a=h.anchor
+    restore()
+    update({x:a.x,z:a.z,follow:false,range:54,mode:'D',floor:0,replayCuts:[[h.anchor.bid,h.anchor.floor]],door:undefined})
     return
    }
    if(target){restore();update({x:target.x,z:target.z,range:h?.group?Math.max(18,view.range*.42):92,follow:false,floor:target.floor||0,mode:'A'})}

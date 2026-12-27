@@ -34,16 +34,16 @@
         "compressed": 55
       },
       "v3.bin": {
-        "sha256": "fa80993bb8b4a9e48b7202ab30cda9019de33094440c662be07882a77fb951bd",
-        "bytes": 23152900,
-        "uri": "objects/fa80993bb8b4a9e48b7202ab30cda9019de33094440c662be07882a77fb951bd.gz",
-        "compressed": 11158676
+        "sha256": "c127daf142a71338d47d06995e904cb6493551de49ccd989b55a965d5a2b55cf",
+        "bytes": 23249116,
+        "uri": "objects/c127daf142a71338d47d06995e904cb6493551de49ccd989b55a965d5a2b55cf.gz",
+        "compressed": 11196211
       },
       "v3_meta.json": {
-        "sha256": "ee89f414638dc7b68465c6e6c4506d85b8079f23f8aca5218a332d89f69363c7",
-        "bytes": 14746009,
-        "uri": "objects/ee89f414638dc7b68465c6e6c4506d85b8079f23f8aca5218a332d89f69363c7.gz",
-        "compressed": 2680746
+        "sha256": "fe3fbf39bc989b6eb13d24d1838346b7640cc5e52af7ea1fb7dafc554f0d3aa4",
+        "bytes": 14792699,
+        "uri": "objects/fe3fbf39bc989b6eb13d24d1838346b7640cc5e52af7ea1fb7dafc554f0d3aa4.gz",
+        "compressed": 2681282
       },
       "v3_terrain.bin": {
         "sha256": "b075a9b7ba5433d650faefb9845f2260facbdeebbcc64ad7e1c34f2606dd3c77",
@@ -58,21 +58,21 @@
         "compressed": 430
       },
       "v3_vegetation.json": {
-        "sha256": "aed05cfc17e16a3f32f235513b4a4ee8ef411b6e8318bcdaec54d38e0c45de47",
-        "bytes": 184993,
-        "uri": "objects/aed05cfc17e16a3f32f235513b4a4ee8ef411b6e8318bcdaec54d38e0c45de47.gz",
-        "compressed": 58414
+        "sha256": "a001dd98d7d7e8e07c2e77c8e4520b63ae0fb86c0b29bc9bab871dc3fdec86ca",
+        "bytes": 217846,
+        "uri": "objects/a001dd98d7d7e8e07c2e77c8e4520b63ae0fb86c0b29bc9bab871dc3fdec86ca.gz",
+        "compressed": 67905
       },
       "v3_vegetation_mask.json": {
-        "sha256": "2becd69a19f7b6d82fd5ece246ec26b6551743100386962b86e34064a7e99902",
-        "bytes": 6227,
-        "uri": "objects/2becd69a19f7b6d82fd5ece246ec26b6551743100386962b86e34064a7e99902.gz",
-        "compressed": 2208
+        "sha256": "ee0d2f3548caf10dd109870dbe4f3e68f25ee06aec9428f91ade9f4416470b24",
+        "bytes": 12676,
+        "uri": "objects/ee0d2f3548caf10dd109870dbe4f3e68f25ee06aec9428f91ade9f4416470b24.gz",
+        "compressed": 4878
       },
       "water.json": {
-        "sha256": "c5ed9c1fc05fe4d0add2cc993863808425ed903a70752f0eedbd43a2c3ef712d",
+        "sha256": "87609db5c21845350c1917c67cf011b72c64a424e0c83f679742d7b81938e614",
         "bytes": 52459,
-        "uri": "objects/c5ed9c1fc05fe4d0add2cc993863808425ed903a70752f0eedbd43a2c3ef712d.gz",
+        "uri": "objects/87609db5c21845350c1917c67cf011b72c64a424e0c83f679742d7b81938e614.gz",
         "compressed": 19223
       },
       "v3_play.json": {
@@ -194,28 +194,28 @@
         "compressed": 1431
       },
       "v3.bin": {
-        "sha256": "6af3ea981f4bc8faceb63beb73a1b75c71a0ac9193dbd7c243b923561cb55087",
-        "bytes": 11374984,
-        "uri": "objects/6af3ea981f4bc8faceb63beb73a1b75c71a0ac9193dbd7c243b923561cb55087.gz",
-        "compressed": 5337781
+        "sha256": "497ec2716f95cbd5be70f57a953d4a7bd23d1bfb4524e8104398054ec25e938e",
+        "bytes": 11824724,
+        "uri": "objects/497ec2716f95cbd5be70f57a953d4a7bd23d1bfb4524e8104398054ec25e938e.gz",
+        "compressed": 5616654
       },
       "v3_meta.json": {
-        "sha256": "d6cf2cb29792ff0f20fd1f1f09ffee9e71e590431ed4471827b8cb905f1fcb50",
-        "bytes": 4776214,
-        "uri": "objects/d6cf2cb29792ff0f20fd1f1f09ffee9e71e590431ed4471827b8cb905f1fcb50.gz",
-        "compressed": 724556
+        "sha256": "392fe0fc81bc8d7a79dc190041eb2e1a4e403a702e2b286be60aa14b4c99fd20",
+        "bytes": 4767815,
+        "uri": "objects/392fe0fc81bc8d7a79dc190041eb2e1a4e403a702e2b286be60aa14b4c99fd20.gz",
+        "compressed": 721673
       },
       "v3_terrain.bin": {
-        "sha256": "1c87c6bcf01150faa747c128b66bcc8e459f2c242cac18ca786bd6004dde5bc6",
-        "bytes": 251052,
-        "uri": "objects/1c87c6bcf01150faa747c128b66bcc8e459f2c242cac18ca786bd6004dde5bc6.gz",
-        "compressed": 127117
+        "sha256": "aab0f4b9b54c913ddceb560eaf337dd49ec81e47ea14428122df9aed0d042dff",
+        "bytes": 250980,
+        "uri": "objects/aab0f4b9b54c913ddceb560eaf337dd49ec81e47ea14428122df9aed0d042dff.gz",
+        "compressed": 127055
       },
       "v3_terrain.json": {
-        "sha256": "01a387d2a3f18114851bd167cff27051b6ba980fb6d7855352e8552368519868",
+        "sha256": "a3ede01d4a7699415a0f563df7415c90f2288866533dfba003a2dd690af9c9fb",
         "bytes": 275,
-        "uri": "objects/01a387d2a3f18114851bd167cff27051b6ba980fb6d7855352e8552368519868.gz",
-        "compressed": 202
+        "uri": "objects/a3ede01d4a7699415a0f563df7415c90f2288866533dfba003a2dd690af9c9fb.gz",
+        "compressed": 205
       },
       "v3_vegetation.json": {
         "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -230,10 +230,10 @@
         "compressed": 22
       },
       "water.json": {
-        "sha256": "81124f51d9d7435b8f38280ac203b821a606027698cd9bff6f016d25a524fb3d",
-        "bytes": 2869,
-        "uri": "objects/81124f51d9d7435b8f38280ac203b821a606027698cd9bff6f016d25a524fb3d.gz",
-        "compressed": 966
+        "sha256": "e3922e9c7021831315cc827134ae9df41be9d7271a271af6944a15d807294415",
+        "bytes": 5859,
+        "uri": "objects/e3922e9c7021831315cc827134ae9df41be9d7271a271af6944a15d807294415.gz",
+        "compressed": 2003
       },
       "v3_play.json": {
         "sha256": "24da821786b4cf4e41009a2d6c59e86b336c9c65c366a1806e66f67751a66d0c",
@@ -736,46 +736,46 @@
         "compressed": 37976
       },
       "terrain_dem.bin.gz": {
-        "sha256": "8a65f6710e6015ec14a1e656af82fedffd6ea5a1d2dfbc7442958c3f4b251843",
-        "bytes": 159178,
-        "uri": "objects/8a65f6710e6015ec14a1e656af82fedffd6ea5a1d2dfbc7442958c3f4b251843.gz",
-        "compressed": 158306
+        "sha256": "3a6991b7e6e7def5363d6006bf862b0451526f18e746aa62cd072c9ef115329f",
+        "bytes": 160444,
+        "uri": "objects/3a6991b7e6e7def5363d6006bf862b0451526f18e746aa62cd072c9ef115329f.gz",
+        "compressed": 159575
       },
       "terrain_dem.json": {
-        "sha256": "22cdab9447f46a7850e6e9c1f1a77e8cae9606b4aa53869be2ee4291a8760e70",
+        "sha256": "2d45ee7b3a959ebd7cf0897924de6224a0d3059f245d9769a3496e3afa0f4e6a",
         "bytes": 308,
-        "uri": "objects/22cdab9447f46a7850e6e9c1f1a77e8cae9606b4aa53869be2ee4291a8760e70.gz",
-        "compressed": 225
+        "uri": "objects/2d45ee7b3a959ebd7cf0897924de6224a0d3059f245d9769a3496e3afa0f4e6a.gz",
+        "compressed": 224
       },
       "terrain_holes.bin.gz": {
-        "sha256": "942de18f316f5e45f1e5fd710efd8365ed9a0c908a403be016a45f615ff26bfa",
-        "bytes": 10795,
-        "uri": "objects/942de18f316f5e45f1e5fd710efd8365ed9a0c908a403be016a45f615ff26bfa.gz",
-        "compressed": 10773
+        "sha256": "d73421d1b045b2704d4bad3b6b1d6a1add33b8cff58acb0e49860afac21e8949",
+        "bytes": 10580,
+        "uri": "objects/d73421d1b045b2704d4bad3b6b1d6a1add33b8cff58acb0e49860afac21e8949.gz",
+        "compressed": 10572
       },
       "v3.bin": {
-        "sha256": "55379d172e2e049b99c388ac741614c54f9605c8c8932826cc54d8ebd927e1d0",
-        "bytes": 67954508,
-        "uri": "objects/55379d172e2e049b99c388ac741614c54f9605c8c8932826cc54d8ebd927e1d0.gz",
-        "compressed": 29957835
+        "sha256": "f5a3c42a981775d193f2e4e79a0a89c47aaff9b08d43f435bc2150faa7063721",
+        "bytes": 67813804,
+        "uri": "objects/f5a3c42a981775d193f2e4e79a0a89c47aaff9b08d43f435bc2150faa7063721.gz",
+        "compressed": 29876947
       },
       "v3_meta.json": {
-        "sha256": "937f10da25f7097ef9075d56ec8a39ca55964addd61d1e6ec539c8d9635f0e99",
-        "bytes": 23097430,
-        "uri": "objects/937f10da25f7097ef9075d56ec8a39ca55964addd61d1e6ec539c8d9635f0e99.gz",
-        "compressed": 3852746
+        "sha256": "eadc1418f291a63cb97f5565e9d81903deaeb06e0c085a05451c5f8a57917072",
+        "bytes": 23040968,
+        "uri": "objects/eadc1418f291a63cb97f5565e9d81903deaeb06e0c085a05451c5f8a57917072.gz",
+        "compressed": 3842623
       },
       "v3_terrain.bin": {
-        "sha256": "88bb7b13e67607123e168cd401cc489e9b22fa776a221989c36b5a5e756a35d2",
-        "bytes": 1802400,
-        "uri": "objects/88bb7b13e67607123e168cd401cc489e9b22fa776a221989c36b5a5e756a35d2.gz",
-        "compressed": 1065475
+        "sha256": "606a6d350010364d986d9446486496411747b53db6de331b42073c998cc58e9f",
+        "bytes": 1760040,
+        "uri": "objects/606a6d350010364d986d9446486496411747b53db6de331b42073c998cc58e9f.gz",
+        "compressed": 1036042
       },
       "v3_terrain.json": {
-        "sha256": "d9778e92378e72f3062d37baab73595105c53ecaa55df25809133404664af061",
-        "bytes": 278,
-        "uri": "objects/d9778e92378e72f3062d37baab73595105c53ecaa55df25809133404664af061.gz",
-        "compressed": 205
+        "sha256": "588998fe616ca0b5d99ba917e2e9d7c27f4741c0c076b92049a0ef10ec8f8549",
+        "bytes": 277,
+        "uri": "objects/588998fe616ca0b5d99ba917e2e9d7c27f4741c0c076b92049a0ef10ec8f8549.gz",
+        "compressed": 203
       },
       "v3_vegetation.json": {
         "sha256": "04403fb28859770088c4961be3ac9c376146a099268305598d2a47d86da80f13",
@@ -784,16 +784,16 @@
         "compressed": 28524
       },
       "v3_vegetation_mask.json": {
-        "sha256": "c8c7109c638e10e2420b92c3a8224388230c51c1ae821b37b901abc1c189ec0f",
+        "sha256": "aa4abc5d1ae23c2bb09cf76b0072125effef6ac7b8dd76b7c418ffb440b929f2",
         "bytes": 2808,
-        "uri": "objects/c8c7109c638e10e2420b92c3a8224388230c51c1ae821b37b901abc1c189ec0f.gz",
-        "compressed": 961
+        "uri": "objects/aa4abc5d1ae23c2bb09cf76b0072125effef6ac7b8dd76b7c418ffb440b929f2.gz",
+        "compressed": 946
       },
       "water.json": {
-        "sha256": "3ebb532b013a28d8527fe181da7e90501c6d50a8cf211f1baafc296a2ec20a1f",
+        "sha256": "0a8c9c8db9af15725ad6f81eecb7db2551d95b5635c72c3f3c70352722c26d24",
         "bytes": 4903,
-        "uri": "objects/3ebb532b013a28d8527fe181da7e90501c6d50a8cf211f1baafc296a2ec20a1f.gz",
-        "compressed": 1624
+        "uri": "objects/0a8c9c8db9af15725ad6f81eecb7db2551d95b5635c72c3f3c70352722c26d24.gz",
+        "compressed": 1626
       },
       "v3_play.json": {
         "sha256": "40baee6ab16fb4832c3cd66b5ef99ef1953b3a9341c9b64b1fc730be93fed81b",

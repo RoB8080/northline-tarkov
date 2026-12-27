@@ -1,3 +1,8 @@
+import * as T from 'three'
+import {Slicer,sealedAt,spawnLevel} from '../ui/sections.ts'
+import {focusRay} from '../ui/focus-ray.ts'
+import {accessIndex,closedRooms,closedAt,platforms} from '../ui/v3/access.mjs'
+import {roadSurface,upperGroups,slabLimits} from '../ui/v3/model.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -48,6 +53,20 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
   }
   const sites=sectionSites(index.primary)
   assert.ok(sites.length&&sites.every(s=>s.levels.every(l=>l.ordinal!==0&&l.ceiling_y>l.floor_y)))
+  for(const i of meta.instances)if(i.shell_parent!=null){
+   const parent=meta.instances[i.shell_parent]
+   assert.ok(Number.isFinite(parent?.upper_shell_y))
+   assert.equal(i.upper_shell_y,parent.upper_shell_y)
+  }
+  if(id==='customs'){
+   const l=sites.find(s=>s.id===45).levels.find(l=>l.ordinal===1)
+   assert.equal(l.sealedAt(1.74152,-99.28832,1.21),true)
+   assert.equal(l.sealedAt(1.74152,-99.28832,-2),false)
+  }
+  if(id==='factory'){
+   const b=index.byId.get(1),l=b.levels.find(l=>l.ord===1)
+   assert.ok(platforms(b,l).some(a=>has(a,-42.11,57.45)&&a.max>1.24))
+  }
   const layer=playLayers(play)
   assert.ok(exteriorRing(layer.extent).length>=3)
   pmc+=layer.spawns.filter(s=>s.type==='spawn-pmc').length
@@ -87,4 +106,111 @@ test('BTR stops are actual rendered endpoints on every active network',()=>{
   const ends=new Set(lines.flatMap(({path})=>[path[0],path.at(-1)]).map(([x,z])=>x+'/'+z))
   for(const p of btr.stops)assert.ok(ends.has(p.x+'/'+p.z),id+'/'+p.id)
  }
+})
+
+const square=(a,b)=>[[a,a],[b,a],[b,b],[a,b]]
+function survey(state='sealed',ordinal=1){
+ const footprint=[[square(0,20)]]
+ const room={state,ordinal,footprint:[[square(2,10),square(4,6)],[square(12,15)]],min_y:-.1,max_y:3.1}
+ return buildingIndex([{key:'test',building_id:1,footprint,access_zones:[room],
+  labels:['B1','1F'],ordinals:[-1,1],floor_y:[-3,0],floor_cut_y:[-.2,3],ceiling_y:[-.2,3]}]).primary
+}
+test('only affirmative sealed evidence applies to this level, polygon and vertical interval',()=>{
+ const [b]=survey()
+ const rooms=closedRooms(b,b.levels[1])
+ assert.equal(rooms.length,2)
+ assert.ok(closedAt(rooms,3,3,1)&&closedAt(rooms,14,14,2))
+ assert.ok(!closedAt(rooms,5,5,1)&&!closedAt(rooms,3,3,4)&&!closedAt(rooms,3,3,-1))
+ const [site]=sectionSites([b])
+ assert.ok(sealedAt(site,{x:3,z:3},1))
+ assert.ok(!sealedAt(site,{x:3,z:3},-1))
+ for(const state of ['locked','accessible','unverified','unknown','alternative']){
+  const [other]=survey(state)
+  const {texture}=accessIndex([other])
+  if(state==='unverified'){
+   assert.equal(texture.image.data[11],3) // shading only
+   texture.dispose()
+  }else assert.equal(texture,null)
+  assert.equal(closedRooms(other,other.levels[1]).length,0)
+ }
+})
+test('automatic focus, follow and clicks reject a sealed room without blocking the adjacent room',()=>{
+ const sites=sectionSites(survey()),slicer=new Slicer(sites)
+ const eye={x:3,y:20,z:3},p={x:3,y:0,z:3},open={x:5,y:1,z:5}
+ assert.equal(focusRay(sites)(eye,p),undefined)
+ assert.equal(slicer.pick(p,1),undefined)
+ assert.equal(slicer.pick(open,1),sites[0])
+ for(const t of [1,300])slicer.free({...p,range:20,eye},t)
+ assert.equal(slicer.active,undefined)
+ slicer.follow(p)
+ assert.equal(slicer.cuts.size,0)
+ slicer.follow({...p,y:-2})
+ assert.equal(slicer.cuts.get(1),-1)
+ slicer.follow(open)
+ assert.equal(slicer.cuts.get(1),1)
+})
+test('GPU access records keep holes, floors and raised support separate',()=>{
+ const [b]=survey()
+ b.support_zones=[{ordinal:-1,top_y:-2,footprint:[[square(1,3)]]}]
+ const [bottom,upper]=b.levels
+ const {offsets,texture}=accessIndex([b])
+ const data=texture.image.data
+ const index=l=>(offsets.get(l)-2)*4
+ assert.equal(data[index(upper)],2)
+ assert.equal(data[index(upper)+10],8)
+ assert.equal(data[index(upper)+11],1)
+ assert.equal(data[index(bottom)+11],2)
+ assert.equal(platforms(b,upper).length,0)
+ assert.equal(platforms(b,bottom)[0].max,-1.965)
+ texture.dispose()
+ const item={category:'floor',cut_role:'structure',cut_floor_y:0,building_id:1}
+ assert.equal(roadSurface(item),5)
+ for(const patch of [{category:'wall'},{cut_role:'overhead'},{cut_floor_y:null},{cut_role:'interior_prop'}]){
+  assert.notEqual(roadSurface({...item,...patch}),5)
+ }
+})
+
+test('spawn support is storey-specific and excludes holes and sealed interiors',()=>{
+ const sites=sectionSites(survey())
+ const at=(x,y,z)=>spawnLevel(sites,{x,y,z})
+ assert.deepEqual(at(3,-2.9,3),{bid:1,floor:-1})
+ assert.deepEqual(at(5,.2,5),{bid:1,floor:1})
+ assert.deepEqual(at(3,.1,3),{bid:undefined,floor:1})
+ assert.deepEqual(at(-1,-3,3),{bid:undefined,floor:1})
+ sites[0].levels[0].footprint=[[square(0,20),square(4,6)]]
+ assert.equal(at(5,-2.9,5).bid,undefined)
+})
+test('the nine garage spawns stay below ground in every raid mode',async()=>{
+ const files=await unpack(read('interchange-v3.bin'),'interchange')
+ const sites=sectionSites(buildingIndex(JSON.parse(Buffer.from(files.get('v3_meta.json'))).buildings).primary)
+ const modes=JSON.parse(read('boss-spawns.json'))
+ for(const mode of Object.values(modes)){
+  const rows=mode.interchange.filter(p=>p[3]==='bossTagilla')
+  assert.equal(rows.length,9)
+  for(const [x,y,z] of rows)assert.deepEqual(spawnLevel(sites,{x,y,z}),{bid:1,floor:-1})
+ }
+})
+test('the whole tower fades as a unit above its last playable ceiling',()=>{
+ const [site]=survey()
+ const part=(category,min,max,id=1)=>({category,building_id:id,minY:min,maxY:max,aabb_min:[1,min,1],aabb_max:[2,max,2]})
+ const shell=part('wall',0,24),window=part('window',12,16),stairs=part('stairs',0,35)
+ const cap=part('roof',34,35,0),inside=part('wall',0,2.9),ornament=part('prop',35,36)
+ const a=upperGroups([shell,window,stairs,cap,inside,ornament],[site])
+ assert.equal(a.size,5)
+ for(const p of [shell,window,stairs,ornament])assert.equal(a.get(p),a.get(shell))
+ assert.equal(a.get(cap)[1],36)
+ assert.equal(a.get(shell)[3],3)
+ assert.ok(!a.has(inside))
+})
+test('a local overhead panel within one centimetre of the cut clears without lowering other floors',()=>{
+ const level={y:2.557,cut:6.157,detail:6.157,low:3.237}
+ const other={y:6.85,cut:10.45,low:7.53}
+ const g=new T.PlaneGeometry(4,4).rotateX(-Math.PI/2)
+ const mt=new T.Matrix4().makeTranslation(0,6.147,0)
+ slabLimits({footprint:[[square(0,100)]],levels:[level,other]},[{g,mt,i:{category:'structure',cut_role:'structure',aabb_min:[-2,2,-2],aabb_max:[2,7,2]}}])
+ assert.ok(level.cut<6.147&&level.cut>6)
+ assert.equal(level.detail,level.cut)
+ assert.equal(level.low,3.237)
+ assert.equal(other.cut,10.45)
+ g.dispose()
 })
