@@ -88,7 +88,7 @@ export function MapCanvas(props:Props){
   clickSite.current=(u,v,label)=>{
    if(frame.current.view.follow)return false
    const hit=label?undefined:pick(engine,u,v)
-   const b=label?slicer.pick(label):hit&&slicer.pick(hit.world,hit.building)
+   const b=label?slicer.pick(label):hit&&hit.kind!=='sealed'?slicer.pick(hit.world,hit.building):undefined
    // A place label can cover the only clickable surface above a bunker.
    if(label&&(!b||!undergroundOnly(b)))return false
    pause=undefined
@@ -251,7 +251,7 @@ export function MapCanvas(props:Props){
    }
    const loot=singleFloor?filtered:dynamic&&bid?localLoot:p.loot
    const labels=singleFloor?anchors.current.filter(a=>a.floor===floor):dynamic&&bid?anchors.current.filter(allowed):anchors.current
-   engine.draw({following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail)},t/1000,loot,p.btr)
+   engine.draw({exterior:!!pause,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail)},t/1000,loot,p.btr)
    if(dynamic&&[...slicer.cuts.values()].some(level=>level<0)){
     if(groundFilter?.input!==loot||groundFilter.signature!==sig){
      groundFilter={input:loot,signature:sig,visible:loot.filter(m=>m.floor<1||!engine.groundCut(m.x,m.z))}

@@ -377,3 +377,70 @@ test('Shoreline garden shelter roofs retain their supports and measured height b
    assert.ok(y>=roof.baseY-.001&&y<=roof.topY+.001)
  }
 })
+
+import {propSection,propMesh,bunkerMesh} from '../ui/reserve-detail.ts'
+import {fadeBand,towerBases,softenSills} from '../ui/elevation-style.ts'
+function compiledSections(key){
+ const {m}=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/'+key.replace('-21','')+'.relief.bin'))).buffer)
+ const sites=sitesOf(read(key).data,m.building_sections,m.subsurface)
+ return {m,sites,s:new Slicer(sites)}
+}
+test('Reserve dome follows its owner and the measured stair maps network B1 to hangar B2 in both directions',()=>{
+ const {m,sites,s}=compiledSections('reserve')
+ const range=m.props.ranges[m.props.colors.findIndex(a=>a.includes('radome'))]
+ const dome=sites.find(a=>a.key==='dome')
+ assert.deepEqual(propSection(range,sites),[dome.id,4.5])
+ assert.equal(propSection(range,[dome,{...dome,id:999}]),undefined)
+ s.lock(dome)
+ assert.ok(s.cuts.get(dome.id)<4.5)
+ const group=sites.find(a=>a.key==='subsurface:south')
+ const hangar=sites.find(a=>a.levels.some(l=>l.sheet==='south-006'))
+ s.lock(group);s.choose(-1)
+ assert.equal(s.cuts.get(hangar.id),-2)
+ s.surface();assert.equal(s.cuts.size,0)
+ s.lock(hangar);s.choose(-2);assert.equal(s.cuts.get(group.id),-1)
+ s.choose(-1);assert.equal(s.cuts.has(group.id),false)
+})
+test('Ground Zero shared upper slab connects split entry and leaves the lobby behind upstairs',()=>{
+ const {sites,s}=compiledSections('ground-zero-21')
+ const root=sites.find(a=>a.key==='terra')
+ s.lock(root)
+ assert.deepEqual([...s.cuts.keys()].sort((a,b)=>a-b),[6,32,36])
+ s.choose(2)
+ assert.deepEqual([...s.cuts],[[6,2],[36,2]])
+ assert.ok(towerBases(sites).size>0)
+ assert.ok(fadeBand(70,45,42)[1]<fadeBand(300,45,42)[1])
+ assert.ok(fadeBand(70,45,42,true)[0]>10000)
+})
+test('explicit links relay cuts across different ordinals in free and follow mode, sealed footprints do not invent locks',()=>{
+ const a={building_id:'wing',ordinal:1},b={building_id:'annex',ordinal:2}
+ const rooms=sitesOf({features:[]},{...meta,links:[{a,b}],portals:[{...a,state:'unknown'}],
+  sealed_regions:[{building_id:'wing',floor_y:0,polygon:[[[[6,3],[9,3],[9,7],[6,7]]]]}],
+  buildings:[...meta.buildings,{building_id:'annex',levels:[{...levels[3],footprint:footprint.map(([x,z])=>[x+100,z])}]}]})
+ const [wing,annex]=rooms,s=new Slicer(rooms)
+ assert.equal(s.pick(point(7),'wing'),undefined)
+ assert.equal(s.pick(point(4),'wing'),wing)
+ s.lock(wing);assert.equal(s.cuts.get(annex.id),2)
+ s.choose(2);assert.ok(!s.cuts.has(annex.id))
+ s.follow({...point(3),y:1});assert.equal(s.cuts.get(annex.id),2)
+ s.choose(2);assert.ok(!s.cuts.has(annex.id))
+})
+test('annotated prop parts split shared vertices without a second draw and respect explicit owners',()=>{
+ const bytes=new DataView(new Uint16Array([0,0,0,1,0,0,1,1,0,0,1,0,0,1,2,0,2,3]).buffer)
+ const owner={id:'piece',building_id:'wing',ordinal:2,bottom_y:3,top_y:7,
+  parts:[{index_first:3,triangle_count:1,ordinal:1,is_cap:false}]}
+ const spec={vertices:4,indices:6,ranges:[['piece',4,2,[0,0,0],[1,1,1]]],colors:[['shell','radome']],instances:[owner]}
+ const mesh=propMesh(spec,bytes,{},sites)
+ assert.deepEqual([...mesh.geometry.attributes.section.array],[1,2.5,1,2.5,1,2.5,1,1,1,1,1,1])
+ assert.equal(mesh.geometry.userData.parts.length,1)
+ owner.parts[0].index_first=6
+ assert.throws(()=>propMesh(spec,bytes,{},sites),/span/)
+})
+test('subsurface door leaves have separate picking spans, measured sills do not retint full walls',()=>{
+ const g=bunkerMesh({layers:[],doors:[],markers:[],slopes:[],flights:[],leaves:[['aa-1','unknown','p',[[[0,0,0],[1,0,0],[1,2,0]]]]]}).geometry
+ assert.deepEqual(g.userData.parts,[[0,'portal_leaf','aa-1/p']])
+ assert.deepEqual(g.userData.leaves.get('aa-1/p'),{source:'p',state:'unknown'})
+ const tint=new Float32Array(18).fill(1)
+ softenSills([{kind:'low_wall',profile:[[0,0,1,0,0,1]]}],[[0,6]],new Float32Array([0,0,0,-1,0,0,0,1,0,0,0,0,-1,0,0,0,3,0]),tint)
+ assert.ok(tint[0]<.6&&tint[9]===1)
+})

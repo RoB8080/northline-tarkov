@@ -127,3 +127,18 @@ test('Dock and tooltip share short season labels without mixing pools',()=>{
   assert.match(seasonalTitle(gz[0],en),/^S1 /)
  }
 })
+
+import {documentFit,documentTileSize,iconSize,documentBadge} from '../ui/icon-layout.ts'
+test('document sprites fit the container square with room for the halo and an outside badge',()=>{
+ assert.equal(documentTileSize,3*iconSize)
+ for(const [w,h] of [[14,52],[52,14],[20,20]]){
+  const [x,y,a,b]=documentFit(w,h)
+  assert.equal(x*2+a,documentTileSize)
+  assert.equal(y*2+b,documentTileSize)
+  assert.ok(Math.min(x,y)>=6&&Math.abs(a/b-w/h)<1e-6)
+ }
+ assert.equal(documentBadge(1),undefined)
+ assert.equal(documentBadge(2).text,'+1')
+ assert.ok(documentBadge(2).x>iconSize/2)
+ assert.ok(documentBadge(11).w>documentBadge(2).w)
+})

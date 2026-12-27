@@ -3,6 +3,7 @@ import {deck} from './model.ts'
 import type {Vec,Source,Result,Actor} from './types.ts'
 type Segment={a:Vec;b:Vec;kind:string;source?:Source;start:number;end:number;index:number}
 export interface Frame{
+ exterior?:boolean
  following?:boolean
  cuts?:Map<number,number>
  player:Actor|null;mode:string;bid:number;radius:number;floor:number;override:number

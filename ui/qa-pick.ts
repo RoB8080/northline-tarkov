@@ -17,6 +17,7 @@ export function pick(engine:Board,u:number,v:number){
  const actor=player?{x:player.x,z:player.z}:null
  const distance=(x:number,z:number)=>Math.hypot(x+(actor?.x??10000),z-(actor?.z??10000))
  const hidden=(level:number,id:number,p:T.Vector3)=>{
+  if(engine.qa.faded(id,level,p.y))return true
   if(mode==='D')return level>engine.qa.limits[id]||(level>=0&&engine.qa.clippedAt(p,false))
   if(level<=floor)return false
   if(mode==='A')return true
@@ -26,25 +27,24 @@ export function pick(engine:Board,u:number,v:number){
  }
  const pos=geo.getAttribute('position'),info=geo.getAttribute('info'),trim=geo.getAttribute('trimHeight')
  const a=new T.Vector3(),b=a.clone(),c=a.clone(),p=a.clone(),hit=a.clone()
- let nearest=Infinity,index=-1,triangle=-1
- function accept(level:number,id:number,i:number,face:number){
+ let nearest=Infinity,index=-1,triangle=-1,attachment=0,attachedLevel=0
+ function accept(level:number,id:number,i:number,face:number,owner=0,ownerLevel=0){
   if(hidden(level,id,p))return
   const d=p.distanceTo(camera.position)
   if(d>nearest+1e-6||Math.abs(p.clone().project(camera).z)>1)return
-  nearest=d;hit.copy(p);index=i;triangle=face
+  nearest=d;hit.copy(p);index=i;triangle=face;attachment=owner;attachedLevel=ownerLevel
  }
  if(landscape?.visible)for(const h of raycaster.intersectObject(landscape,true)){
   if(!h.object.visible)continue
   const sections=(h.object as T.Mesh).geometry?.getAttribute('section')
-  if(sections&&h.face){
-   const id=sections.getX(h.face.a),limit=mode==='D'?engine.qa.limits[id]:mode==='A'?floor:undefined
-   if(id&&limit!=null&&limit<sections.getY(h.face.a))continue
-  }
+  const owner=sections&&h.face?sections.getX(h.face.a):0
+  const level=owner&&h.face?sections.getY(h.face.a):0
+  if(owner&&hidden(level,owner,h.point))continue
   const native=h.object===landscape,rock=h.object.name==='rocks_lowpoly'
   const depth=native?approachDepth+(h.uv&&h.uv.x<0?retainingDepth*(1-h.uv.y):0):0
   if(mode==='D'&&(native||h.object.name==='street'||rock)&&engine.qa.clippedAt(h.point,rock,depth))continue
   if(h.object.userData.visibleAt&&!h.object.userData.visibleAt(h.point))continue
-  p.copy(h.point);accept(1,0,h.object===landscape||h.object.name==='threshold'?-2:h.object.name==='props_lowpoly'?-6:h.object.name==='rocks_lowpoly'?-5:h.object===landscape.children[0]?-3:-4,originalFace(h))
+  p.copy(h.point);accept(1,0,h.object===landscape||h.object.name==='threshold'?-2:h.object.name==='props_lowpoly'?-6:h.object.name==='rocks_lowpoly'?-5:h.object===landscape.children[0]?-3:-4,originalFace(h),owner,level)
  }
  if(lowerStreet?.visible)for(const h of raycaster.intersectObject(lowerStreet)){
   p.copy(h.point);accept(-1,0,-4,originalFace(h))
@@ -116,8 +116,10 @@ export function pick(engine:Board,u:number,v:number){
  return {mapId:data.key,floor,cut:{mode,override,bid,radius,actor,sections:frame.cuts?[...frame.cuts]:undefined},scene:point(hit),
   world:{x:-hit.x,y:hit.y+(datum??0),z:hit.z},
   heightReference:datum!=null||landscape?'world':'relative',
-  layer:item?.group??kind,kind,featureId:item?.stairId??item?.tower??part?.[2]??featureIndex??kind,featureIndex,
-  building:item?.tower??item?.bid,hitFloor:index===-7?-1:item?.level||floor,paintTriangle:paintIndex==null?undefined:paintIndex/3,triangle,
+  ...(item?.feature==='portal_leaf'?{state:item.state??'unknown',source:item.source}:
+      part?.[1]==='portal_leaf'?bunker?.geometry.userData.leaves?.get(part[2]):{}),
+  layer:item?.group??kind,kind:item?.feature??kind,featureId:item?.source??item?.stairId??item?.tower??part?.[2]??featureIndex??kind,featureIndex,
+  building:item?.tower??item?.bid??(attachment||undefined),hitFloor:index===-7?-1:item?.level||attachedLevel||floor,paintTriangle:paintIndex==null?undefined:paintIndex/3,triangle,
   camera:{position:point(camera.position),target:point(target),zoom:camera.zoom,fov:camera.fov,near:camera.near,far:camera.far,
    aspect:camera.aspect,width:engine.size.x,height:engine.size.y,view:{x:view.x,z:view.z,pitch:view.pitch,yaw:view.yaw,range:view.range}},
   screen:{u,v}}

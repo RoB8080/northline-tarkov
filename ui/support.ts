@@ -8,7 +8,7 @@ export interface Layers{
  building_sections?:import('./sections.ts').Sections
  street?:Record<'1F'|'ramp'|'B1',[XYZ,XYZ,XYZ][][]>
  structures?:[string,number,number,Rings[],string][]
- fences?:[string,[number,number,number,number][],string][]
+ fences?:[string,[number,number,number,number][],string,('rail'|'plinth')?][]
  surface_spans?:[number,number,string][]
  plates:[number,Rings[]][]
  slopes:[XYZ,XYZ,XYZ][]
@@ -167,24 +167,35 @@ export function obstacles(m:Layers,sample:(x:number,z:number)=>number|undefined,
   color.set(kind==='bridge'||kind==='raised_deck'?'#777569':'#a09c90')
   for(let i=first;i<first+count;i++)for(const [x,y,z] of m.slopes[i])put([x,z],y)
  }
- for(const [kind,profile,id] of m.fences??[]){
-  vertices.clear();parts.push([ids.length/3,'wall_'+kind,id])
-  color.set('#717576')
+ for(const [kind,profile,id,feature] of m.fences??[]){
+  vertices.clear();parts.push([ids.length/3,feature??'wall_'+kind,id])
+  const rail=feature==='rail'
+  color.set(rail?'#91978f':feature==='plinth'?'#55544e':kind==='low_wall'||kind==='half_wall'?'#535a59':kind==='mid_wall'?'#61686a':'#717576')
   const fixed=({low_wall:.68,half_wall:.68,mid_wall:1.40,full_wall:2.8} as Record<string,number>)[kind]
   for(let i=1;i<profile.length;i++){
    const [x,z,y,h0]=profile[i-1],[u,v,t,k0]=profile[i]
    const h=fixed??h0,k=fixed??k0
    const len=Math.hypot(u-x,v-z)
    if(len<.001)continue
-   const dx=(v-z)*.12/len,dz=(x-u)*.12/len
+   const half=rail?.045:.12
+   const dx=(v-z)*half/len,dz=(x-u)*half/len
+   const lowA=rail?y+h-.09:y-.12,lowB=rail?t+k-.09:t-.12
+   if(rail){
+    const steps=Math.ceil(len/2.5)
+    for(let j=i===1?0:1;j<=steps;j++){
+     const f=j/steps,px=x+(u-x)*f,pz=z+(v-z)*f,base=y+(t-y)*f,top=base+h+(k-h)*f
+     side([px+dx,pz+dz],[px-dx,pz-dz],base,top,top)
+     side([px-dz,pz+dx],[px+dz,pz-dx],base,top,top)
+    }
+   }
    const a:XZ=[x+dx,z+dz],b:XZ=[u+dx,v+dz],c:XZ=[x-dx,z-dz],d:XZ=[u-dx,v-dz]
    for(const [l,r] of [[a,b],[c,d]]){
-    put(l,y-.12);put(r,t-.12);put(l,y+h)
-    put(r,t-.12);put(r,t+k);put(l,y+h)
+    put(l,lowA);put(r,lowB);put(l,y+h)
+    put(r,lowB);put(r,t+k);put(l,y+h)
    }
    put(a,y+h);put(c,y+h);put(b,t+k);put(b,t+k);put(c,y+h);put(d,t+k)
-   if(i===1)side(a,c,y-.12,y+h,y+h)
-   if(i===profile.length-1)side(b,d,t-.12,t+k,t+k)
+   if(i===1)side(a,c,lowA,y+h,y+h)
+   if(i===profile.length-1)side(b,d,lowB,t+k,t+k)
   }
  }
  const g=new T.BufferGeometry()

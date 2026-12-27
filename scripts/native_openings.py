@@ -45,6 +45,25 @@ def opening_patch(m, raw, openings, boundary=None):
     def height(i):
         return m['minY']+dem[i]*m['quantum_m']
     edge = holes.boundary
+    # A verified clear door frame is not evidence of an unlocked door.
+    # Split existing terrain at its surveyed apron. Adjust the common rim
+    # only, leaving the outside patch perimeter and native XZ mask intact.
+    thresholds = []
+    layers = {row[0]:row[1] for row in m.get('subsurface',{}).get('layers',[])}
+    for entry in m.get('building_sections',{}).get('entrance_boundaries',[]):
+        y = entry['floor_y']
+        if entry.get('clearance')!='frame_only' or entry.get('layer') not in layers:continue
+        if abs(layers[entry['layer']]-y)>.05 or entry.get('state')=='sealed':continue
+        area_xz=sh.union_all([sh.Polygon(p[0],p[1:]).buffer(0) for p in entry['polygon']])
+        if not area_xz.is_empty and area_xz.intersects(edge):
+            thresholds.append((area_xz,y))
+    def partitions(patch):
+        chunks=[patch]
+        for apron,_ in thresholds:
+            if not apron.intersects(patch):continue
+            chunks=[piece for part in chunks for piece in (part.difference(apron),part.intersection(apron))
+                    if piece.area>1e-9]
+        return chunks
     for i in sorted(affected):
         offsets.append([i,len(indices)])
         corners = [j for j in (i,i+1,i+w+1,i+w) if dem[j]<65534]
@@ -69,11 +88,18 @@ def opening_patch(m, raw, openings, boundary=None):
                 key = tuple(round(q,5) for q in pt)
                 if key not in lookup:
                     y = height(a)+(key[0]-x)*dy+(key[1]-z)*dz
+                    if thresholds:
+                        q=sh.Point(key)
+                        if q.distance(edge)<.00001:
+                            grade=min((v for apron,v in thresholds if apron.distance(q)<.00001),
+                                      key=lambda v:abs(v-y),default=None)
+                            if grade is not None and abs(grade-y)<.6:y=grade-.01
                     lookup[key] = len(vertices)
                     vertices.append([key[0],round(y,5),key[1]])
                 return lookup[key]
             total = 0.
-            for tri in sh.constrained_delaunay_triangles(patch).geoms:
+            parts=partitions(patch)
+            for tri in (t for part in parts for t in sh.constrained_delaunay_triangles(part).geoms):
                 if tri.area<1e-8:
                     continue
                 pts = list(tri.exterior.coords)[:3]
@@ -88,7 +114,7 @@ def opening_patch(m, raw, openings, boundary=None):
                 raise ValueError('Opening triangulation lost area')
             area += total
             if patch.area and holes.intersects(src):
-                for line in sh.get_parts(patch.boundary.intersection(edge)):
+                for line in (seg for part in parts for seg in sh.get_parts(part.boundary.intersection(edge))):
                     if line.geom_type!='LineString':
                         continue
                     ids = list(map(vertex,line.coords))

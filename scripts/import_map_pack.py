@@ -106,6 +106,22 @@ def validate_pack(m,files):
         surfaces=json.loads(files[key+'_surfaces.json'])
         owners=sections['buildings']+sections.get('background',[])
         check(len({b['building_id'] for b in owners})==len(owners),'duplicate building')
+        ids={b['building_id'] for b in owners}
+        levels={(b['building_id'],l['ordinal']) for b in owners for l in b['levels']}
+        for pair in sections.get('links',[]):
+            for endpoint in (pair['a'],pair['b']):
+                check((endpoint['building_id'],endpoint['ordinal']) in levels,'invalid linked storey')
+        for zone in sections.get('sealed_regions',[]):
+            check(zone['building_id'] in ids and math.isfinite(zone['floor_y']) and zone['polygon'],'sealed region')
+        for p in sections.get('portals',[]):
+            if 'from' in p and 'to' in p:continue
+            check(p['polygon'] and p['source'] and -5000<p['bottom_y']<p['top_y']<5000,'invalid portal')
+            check((p.get('building_id'),p.get('ordinal')) in levels or p.get('layer'),'missing portal owner')
+        for a in surfaces:
+            if a.get('feature')=='portal_leaf':
+                check((a.get('building_id'),a.get('ordinal')) in levels or a.get('layer'),'missing leaf owner')
+                check(a['slopes_xyz'] and all(len(t)==3 and all(len(v)==3 and all(map(math.isfinite,v)) for v in t)
+                                              for t in a['slopes_xyz']),'invalid portal mesh')
         seen=set()
         for b in owners:
             for i in b['cover_indices']:
@@ -117,8 +133,15 @@ def validate_pack(m,files):
                 if a['kind']=='roof':
                     if key=='shoreline' and a.get('method')=='gable':limit=63
                     if key=='streets':limit=107
+                facade=a.get('feature')=='facade'
+                if facade:
+                    check(a['kind']=='upper_volume' and -5000<a['playable_top_y']<=a['bottom_y']+.05
+                          and a['top_y']-a['bottom_y']<=400,'invalid facade interval')
                 for tri in a['slopes_xyz']:
                     check(len(tri)==3 and all(len(v)==3 and all(map(math.isfinite,v)) and any(v) for v in tri),'cover xyz')
+                    if facade:
+                        check(all(a['bottom_y']-.05<=v[1]<=a['top_y']+.05 for v in tri),'facade height')
+                        tri=[v[::2] for v in tri]
                     check(max(math.dist(v,tri[j-1]) for j,v in enumerate(tri))<=limit,'cover span')
         check(seen=={i for i,a in enumerate(surfaces) if a.get('is_cap')},'orphan cover')
         for b in sections['buildings']:
@@ -148,6 +171,10 @@ def validate_pack(m,files):
         basement={l['sheet'] for b in sections['buildings'] for l in b['levels'] if l['ordinal']<0}
         underground=json.loads(files[key+'_underground.json'])
         layer_ids={a['id'] for a in underground.get('layers',[])}
+        for entry in sections.get('entrance_boundaries',[]):
+            check(entry['layer'] in layer_ids and math.isfinite(entry['floor_y']) and entry['polygon'],'invalid entrance boundary')
+        for a in sections.get('portals',[])+[s for s in surfaces if s.get('feature')=='portal_leaf']:
+            if a.get('layer'):check(a['layer'] in layer_ids,'invalid portal layer')
         for b in sections['buildings']:
             links=b.get('subsurface_ids',[])
             check(set(links)<=layer_ids, 'subsurface references')

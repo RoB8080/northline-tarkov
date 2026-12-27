@@ -7,6 +7,27 @@ from shapely.geometry.polygon import orient
 def shape(p):
     return union_all([Polygon(r[0],r[1:]).buffer(0) for r in p])
 
+def normalize_region(row):
+    p=row['polygon']
+    if isinstance(p[0][0],(float,int)):p=[[p]]
+    elif isinstance(p[0][0][0],(float,int)):p=[p]
+    row['polygon']=p
+    return shape(p)
+
+def cover_feature(a,ix,key):
+    tag=a.get('feature')
+    leaf=tag=='portal_leaf'
+    pts=a['slopes_xyz'][0]
+    ordinal=a.get('ordinal') or 1
+    feature=dict(kind='cover',group='Cover/'+(tag if tag in ('gate','vault','portal_frame','portal_leaf','facade') else a['kind']),
+                 tower=key,level=ordinal if leaf else ordinal+.5,coverOrdinal=a.get('ordinal'),surfaceIndex=ix,
+                 baseY=a['bottom_y'],topY=a['top_y'],triangles=a['slopes_xyz'],rings=[[[x,z] for x,y,z in pts]])
+    if tag=='facade':
+        feature.update(feature=tag,playable_top_y=a['playable_top_y'])
+    if leaf:
+        feature.update(feature=tag,state=a.get('state') or 'unknown',source=a.get('source') or a.get('source_id'))
+    return feature
+
 def pieces(area):
     if area.is_empty or area.area<.001:return
     if area.geom_type=='Polygon':
@@ -21,18 +42,40 @@ class Sections:
         self.sheets=defaultdict(list)
         self.owners={}
         self.extents=[]
+        self.slab_mask={}
         self.cover=[]
+        regions=defaultdict(list)
+        for r in data.get('sealed_regions',[]):
+            regions[r['building_id']].append((r['floor_y'],normalize_region(r)))
+        portals={}
+        for p in data.get('portals',[]):
+            if 'polygon' in p:
+                normalize_region(p)
+                p['state']=p.get('state') or 'unknown'
+                if p.get('source'):portals[p['source']]=p
+        for a in pack['surfaces']:
+            if a.get('feature')!='portal_leaf':continue
+            portal=portals.get(a.get('source'),{})
+            for attr in ('building_id','ordinal','state','layer'):
+                if a.get(attr) is None:a[attr]=portal.get(attr)
+            if not a.get('building_id') and a.get('layer'):
+                pack.setdefault('underground_leaves',[]).append([
+                    a['layer'],a.get('state') or 'unknown',a.get('source'),a['slopes_xyz']])
+        # Some packs deliver door leaves separately from the cap index.
+        attached={i for b in data['buildings']+data.get('background',[]) for i in b['cover_indices']}
+        for i,a in enumerate(pack['surfaces']):
+            if i not in attached and a.get('building_id') and a.get('feature') in ('portal_leaf','facade') and a['slopes_xyz']:
+                self.cover.append(cover_feature(a,i,a['building_id']))
         for b in data['buildings']+data.get('background',[]):
             key=b['building_id']
             for ix in b['cover_indices']:
                 a=pack['surfaces'][ix]
                 if a['plates']:raise ValueError('Unsupported flat cover')
                 if not a['slopes_xyz']:continue
-                pts=a['slopes_xyz'][0]
-                self.cover.append(dict(kind='cover',group='Cover/'+(a.get('feature') if a.get('feature') in ('gate','vault','portal_frame') else a['kind']),tower=key,
-                    level=(a['ordinal'] or 1)+.5,coverOrdinal=a['ordinal'],surfaceIndex=ix,
-                    baseY=a['bottom_y'],topY=a['top_y'],triangles=a['slopes_xyz'],
-                    rings=[[[x,z] for x,y,z in pts]]))
+                item=cover_feature(a,ix,key)
+                if item.get('feature')=='facade' and b['levels']:
+                    item['level']=max(l['ordinal'] for l in b['levels'])+.5
+                self.cover.append(item)
             if not b['levels']:continue
             name=pack['buildings'].get(key,{}).get('name',key)
             if key.startswith(('auto_','island_')):name='建筑 '+str(len(self.extents)+1).zfill(2)
@@ -40,12 +83,21 @@ class Sections:
             self.extents.append(dict(kind='extent',tower=key,group='Buildings/'+name,level=0,
                 rings=max(b['footprint'],key=lambda p:Polygon(p[0]).area)))
             for l in b['levels']:
-                area=shape(l['footprint'])
+                area=original=shape(l['footprint'])
+                for y,zone in regions[key]:
+                    if abs(l['floor_y']-y)>.45 or not area.intersects(zone):continue
+                    for rings in pieces(area.intersection(zone)):
+                        self.cover.append(dict(kind='sealed',group='Survey/Sealed',tower=key,
+                            level=l['ordinal'],baseY=y,rings=rings))
+                    area=area.difference(zone)
+                    l['focus_footprint']=list(pieces(area))
+                if area is not original:self.slab_mask[key,l['ordinal']]=area
+                prepare(original)
                 prepare(area)
-                self.sheets[l['sheet']].append((key,l,area))
+                self.sheets[l['sheet']].append((key,l,original))
                 self.owners[key,l['ordinal']]=l
         self.index={k:STRtree([a for _,_,a in v]) for k,v in self.sheets.items()}
-        pack['surfaces']=[a for a in pack['surfaces'] if not a.get('is_cap')]
+        pack['surfaces']=[a for a in pack['surfaces'] if not a.get('is_cap') and a.get('feature') not in ('portal_leaf','facade')]
 
     def lookup(self,sheet,x,z,y):
         items=self.sheets[sheet]
@@ -85,6 +137,7 @@ class Sections:
     def slabs(self,sheet,feature):
         area=Polygon(feature['rings'][0],feature['rings'][1:]).buffer(0)
         for owner,l,outline in self.sheets[sheet]:
+            outline=self.slab_mask.get((owner,l['ordinal']),outline)
             if not outline.intersects(area):continue
             local=area.intersection(outline)
             for patch in l['floor_patches']:

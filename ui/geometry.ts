@@ -211,8 +211,14 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
       for(const tri of item.triangles)for(const [x,h,z] of tri)put([x,z],h,rgb,f,bid)
       return k==='incline'?'stair-parts':k
     }
+    if(k==='sealed'){
+      // A sealed region is a visual fill only. It never produces a floor or a route.
+      face(rings,y+.035,'#595952',f,bid)
+      return k
+    }
     if(k==='cover'&&item.triangles){
-      const cap=color(wallTop),side=color(wallSide)
+      const leaf=item.feature==='portal_leaf'
+      const cap=color(leaf?'#ac926b':wallTop),side=color(leaf?(item.state==='locked'?'#956647':'#746b5b'):wallSide)
       for(const tri of item.triangles){
         const [a,b,c]=tri
         const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],u=c[0]-a[0],v=c[1]-a[1],w=c[2]-a[2]
@@ -223,11 +229,15 @@ export function geometry(features:Feature[],audit?:(row:Emission)=>void) {
       return k
     }
     if(item.profile){
-      const patches=caps(item),top=color(wallTop),side=color(wallSide)
+      const rail=item.feature==='rail',plinth=item.feature==='plinth'
+      const edge=rail?'#9da79e':plinth?'#626660':wallSide
+      const patches=caps(item),top=color(rail?'#a1a795':plinth?'#969680':wallTop),side=color(edge)
       const mixed:{p:Vec;run:number[];rgb:Vec}[]=[]
       for(const run of item.profile){
         const [x,z,u,v,lo,hi]=run,start=points.length/3
-        ribbon([[[x||0,z||0],[u||0,v||0]]],lo||0,.04,wallSide,f,bid,hi-lo,.0005)
+        const base=rail?Math.max(lo,hi-.09):lo
+        ribbon([[[x||0,z||0],[u||0,v||0]]],base,.04,edge,f,bid,hi-base,.0005)
+        if(rail)continue
         for(const {tips,side:joint} of patches.get(run)??[]){
           const rgb=joint?side:top
           if(k==='walls'&&tips.some(t=>t.run[4]!==lo||t.run[5]!==hi)){

@@ -3,6 +3,7 @@ import {estimate,left,type Layer} from './btr'
 import {formatTime} from './raid-clock'
 import type {LootLevels} from './loot-levels'
 import type {LootMotion,Chip} from './loot-motion'
+import {iconSize,documentBadge} from './icon-layout'
 import {documentTile} from './document-icons'
 import {mapSprite} from './sprites'
 import type {Badge} from './extracts'
@@ -17,7 +18,7 @@ export type Exclusion={left:number;right:number;top:number;bottom:number}
 type Engine=ReturnType<typeof board>
 // Choose the nearest free vertical slot before displacing a label a full row.
 const labelOffsets=[0,...Array.from({length:16},(_,i)=>[-6*(i+1),6*(i+1)]).flat()]
-const iconSize=20,padX=7,padY=4,gap=5
+const padX=7,padY=4,gap=5
 const iconHalf=iconSize/2+padX,chipHalf=iconSize/2+padY
 const countFont='bold 12px monospace'
 // Use the exact same extents for collision checks, hit testing and painting.
@@ -86,8 +87,9 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   const [x,y]=project(a.x,(a.type==='transit'||a.type==='seasonal')&&a.y!=null?a.y:task?beacon(level,range,engine.surfaceY(level,a.x,a.z,a.y??undefined)+.04).tip:engine.surfaceY(level,a.x,a.z,a.y??undefined)+.4,a.z)
   if(x<0||x>width||y<0||y>height)return
   if(task)a={...a,label:a.label+'   '+floorName(level)}
-  const w=a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(ctx.measureText(a.label).width/2)+padX:12
-  const h=a.type==='site'?10:a.badge||a.type==='transit'?15:12
+  const badge=a.type==='seasonal'&&documentBadge(a.matched)
+  const w=a.type==='seasonal'?(badge?badge.x+badge.w:iconSize/2+2):a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(ctx.measureText(a.label).width/2)+padX:12
+  const h=a.type==='seasonal'?12:a.type==='site'?10:a.badge||a.type==='transit'?15:12
   const sx=Math.round(x),sy=Math.round(y)-(task?h:0)
   for(const dy of task?labelOffsets:a.type==='seasonal'?(a.mixed&&loot.length?[34,-34,62,-62,90,-90,0]:[0,26,-26,52,-52,78,-78,104,-104]):a.type==='btr'?[0,30,-30,60,-60]:(a.type==='extract'||a.type==='transit')?[0,-33,33,-66,66]:[0]){
    if(task&&(sy+dy<h||sy+dy>height-h))continue
@@ -154,13 +156,16 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   const type=a?.type||g!.group,pin=type==='highlight',site=type==='site'
   const exit=type==='seasonal'?documentTile(a?.icon):type==='transit'?mapSprite('transit'):a?.badge&&mapSprite(a.badge)
   if(exit){
-   ctx.drawImage(exit,sx-15,sy-15,30,30)
-   if(a?.type==='seasonal'&&a.matched&&a.matched>1){
+   const size=type==='seasonal'?iconSize:30
+   ctx.drawImage(exit,sx-size/2,sy-size/2,size,size)
+   const badge=a?.type==='seasonal'&&documentBadge(a.matched)
+   if(badge){
+    const {x,y,w,h,text}=badge
     ctx.save()
     ctx.fillStyle='#101214'
-    ctx.beginPath();ctx.roundRect(sx,sy+4,16,12,3);ctx.fill()
+    ctx.beginPath();ctx.roundRect(sx+x,sy+y,w,h,3);ctx.fill()
     ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
-    ctx.fillStyle='#f2d299';ctx.fillText('+'+(a.matched-1),sx+8,sy+10)
+    ctx.fillStyle='#f2d299';ctx.fillText(text,sx+x+w/2,sy+y+h/2)
     ctx.restore()
    }
    return

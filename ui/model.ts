@@ -115,7 +115,7 @@ export function model(data:World) {
   }
   const terrain=reliefFor(data.relief)
   const specs=terrain?.m.building_sections?.buildings
-  const sections=specs?.flatMap((b,i)=>b.levels.map(l=>({id:i+1,l,areas:(l.footprint as Vec[][][]).map(poly=>({poly,bounds:box(poly[0])}))})))
+  const sections=specs?.flatMap((b,i)=>b.levels.map(l=>({id:i+1,l,areas:((l.focus_footprint??l.footprint) as Vec[][][]).map(poly=>({poly,bounds:box(poly[0])}))})))
   function sectionAt(x:number,z:number,floor?:number,near?:number){
     const pt=[x,z]
     let result:{id:number;floor:number;y:number}|undefined,best=Infinity

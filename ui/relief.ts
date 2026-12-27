@@ -359,7 +359,7 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
  }
  if(r.m.rocks_lowpoly&&r.mask&&r.rockData)
   parts.push(rockMesh(rockGeometry(r.m.rocks_lowpoly,r.rockData),r.m,r.mask,shared,r.heights))
- if(r.m.props&&r.propData)parts.push(propMesh(r.m.props,r.propData,shared))
+ if(r.m.props&&r.propData)parts.push(propMesh(r.m.props,r.propData,shared,sites))
  if(r.m.water?.length){
   const water=waterMesh(r.m.water)
   if(r.m.draw_terrain===false&&r.m.key==='streets-of-tarkov'){

@@ -4,11 +4,13 @@ import {focusRay} from './focus-ray.ts'
 
 import {connect,type Portal} from './links.ts'
 type Patch={polygon:Vec[][][];y:number}
-export type Level={connector?:boolean;links?:Map<number,number>;subsurface?:boolean;sheet?:string;floor_patches?:Patch[];ceiling_patches?:Patch[];ordinal:number;label:string;floor_y:number;ceiling_y:number;footprint?:unknown}
-type Section={cut_rocks_on_select?:boolean;cut_below_ordinal?:number;cut_terrain_on_select?:boolean;subsurface_ids?:string[];kind?:string;cover_indices?:number[];footprint?:Vec[][][];building_id:string;levels:Level[];name?:string;name_en?:string}
+export type Level={paired?:Map<number,number>;connector?:boolean;links?:Map<number,number>;subsurface?:boolean;sheet?:string;floor_patches?:Patch[];ceiling_patches?:Patch[];ordinal:number;label:string;floor_y:number;ceiling_y:number;focus_footprint?:Vec[][][];footprint?:unknown}
+type Section={selectable?:boolean;accessible?:boolean;exterior_only?:boolean;cut_rocks_on_select?:boolean;cut_below_ordinal?:number;cut_terrain_on_select?:boolean;subsurface_ids?:string[];kind?:string;cover_indices?:number[];footprint?:Vec[][][];building_id:string;levels:Level[];name?:string;name_en?:string}
 export type Cap={building_id:string;bottom_y:number;top_y:number;is_cap:boolean;id?:string;surface_id?:string;footprint?:unknown;polygon?:unknown}
-export type Sections={portals?:Portal[];schema_version?:number;background?:Section[];buildings:Section[];surfaces?:Cap[];shells_and_caps?:Cap[];underground_facilities?:Section[]}
-export type Site={covers?:Vec[][][];cut?:{terrain:boolean;rocks:boolean;below:number;footprint:Vec[][][]};terrainCut?:Vec[][][];id:number;key:string;name:string;en:string;rings:Vec[][];bounds:Vec;levels:Level[]}
+export type Door={polygon:Vec[][][];bottom_y:number;top_y:number;state:string;source:string;building_id:string|null;ordinal:number|null;layer?:string}
+export type Sealed={polygon:Vec[][][];floor_y:number;building_id:string}
+export type Sections={entrance_boundaries?:{layer:string;floor_y:number;polygon:Vec[][][];clearance:string;state:string}[];links?:{a:Portal['from'];b:Portal['to']}[];portals?:(Portal|Door)[];sealed_regions?:Sealed[];schema_version?:number;background?:Section[];buildings:Section[];surfaces?:Cap[];shells_and_caps?:Cap[];underground_facilities?:Section[]}
+export type Site={playable_top_y?:number;sealed?:Sealed[];covers?:Vec[][][];cut?:{terrain:boolean;rocks:boolean;below:number;footprint:Vec[][][]};terrainCut?:Vec[][][];id:number;key:string;name:string;en:string;rings:Vec[][];bounds:Vec;levels:Level[]}
 type XZ={x:number;z:number}
 // Eye-to-target distance in metres, independent of the CSS viewport size.
 export const focusDistance={enter:210,exit:240}
@@ -31,6 +33,9 @@ export function sitesOf(data:World,meta:Sections|undefined=data.sections,undergr
  const defs=[...meta?.buildings??[],...meta?.underground_facilities??[]]
  const sites:Site[]=[]
  const add=(id:number,key:string,name:string,base:Vec[][],spec?:Section)=>{
+  // Only affirmative exterior-only evidence suppresses selection. An
+  // unknown entrance, key lock or underground-only access is not a seal.
+  if(spec?.exterior_only||spec?.accessible===false||spec?.selectable===false)return
   const ys=new Map<number,number[]>()
   if(!spec)for(const f of data.features){
    if(f.bid!==id||!f.level||!['floor','walls','full_wall','stairs','shaft'].includes(f.kind))continue
@@ -40,11 +45,13 @@ export function sitesOf(data:World,meta:Sections|undefined=data.sections,undergr
    ys.get(f.level)!.push(y)
   }
   const planes=[...ys].sort(([a],[b])=>a-b).map(([n,v])=>({ordinal:n,label:n<0?'B'+(-n):n+'F',floor_y:v.sort((a,b)=>a-b)[v.length>>1]}))
-  const levels:Level[]=spec?[...spec.levels].sort((a,b)=>a.floor_y-b.floor_y):planes.map((p,i)=>({...p,ceiling_y:planes[i+1]?.floor_y??p.floor_y+3}))
+  const levels:Level[]=spec?spec.levels.filter(l=>l.focus_footprint?.length!==0).map(l=>
+   ({...l,footprint:l.focus_footprint??l.footprint})).sort((a,b)=>a.floor_y-b.floor_y):planes.map((p,i)=>({...p,ceiling_y:planes[i+1]?.floor_y??p.floor_y+3}))
+  const sealed=meta?.sealed_regions?.filter(r=>r.building_id===key)
   const terrainCut=spec?.cut_terrain_on_select?spec.footprint:undefined
   const cut=spec?.footprint&&(terrainCut||spec.cut_rocks_on_select||spec.cut_below_ordinal!=null)?
    {terrain:!!terrainCut,rocks:spec.cut_rocks_on_select??!!terrainCut,below:spec.cut_below_ordinal??0,footprint:spec.footprint}:undefined
-  if(terrainCut&&levels.length){
+  if(spec?.subsurface_ids?.length&&levels.length){
    const links=underground?.layers.filter(([id])=>spec?.subsurface_ids?.includes(id))??[]
    for(const [label,y,polygons] of links.sort((a,b)=>b[1]-a[1])){
     const upper=levels[0]
@@ -58,7 +65,7 @@ export function sitesOf(data:World,meta:Sections|undefined=data.sections,undergr
   if(levels.some(l=>!l.ordinal||!(l.ceiling_y>l.floor_y)))throw Error('Invalid building levels '+key)
   const en=spec?.name_en??(key.startsWith('auto_')||key.startsWith('island_')?'Building '+id:key==='gz_underground'?'Underground':undefined)??(data.key==='streets-of-tarkov'&&key==='mall'?'Klimova Mall':names[key]??(key.startsWith('zb')?facilityNames[key]:undefined)??(/^[\x20-\x7e]+$/.test(name)?name:key)).replaceAll('_',' ')
   const hangar=levels.some(l=>l.subsurface)
-  sites.push({id,key,cut,terrainCut,name:spec?.name??facilityNames[key]??(hangar?'地堡机库':name),en:hangar?'Bunker Hangar':en,levels,rings,bounds:box(rings.flat())})
+  sites.push({id,key,cut,terrainCut,sealed,name:spec?.name??facilityNames[key]??(hangar?'地堡机库':name),en:hangar?'Bunker Hangar':en,levels,rings,bounds:box(rings.flat())})
  }
  hosts.forEach((f,i)=>{
   const name=f.group.slice(10),key=f.tower??name
@@ -94,9 +101,31 @@ export function sitesOf(data:World,meta:Sections|undefined=data.sections,undergr
  for(const f of data.features){
   if(f.kind!=='cover'||!f.tower||!f.triangles?.length)continue
   const owner=owners.get(f.tower)
-  if(owner)(owner.covers??=[]).push(f.triangles)
+  if(owner){
+   if(f.feature==='facade'&&f.playable_top_y!=null)owner.playable_top_y=Math.max(owner.playable_top_y??-Infinity,f.playable_top_y)
+   if(f.feature!=='portal_leaf')(owner.covers??=[]).push(f.triangles)
+  }
  }
- connect(sites,data.features,ringsOf,meta?.portals)
+ const portals:Portal[]=(meta?.portals??[]).filter((p):p is Portal=>'from' in p&&'to' in p)
+ for(const {a,b} of meta?.links??[])portals.push({from:a,to:b})
+ if(underground){
+  // Resolve the original measured sheet IDs before projecting a connection
+  // into local storeys. A network B1 may meet a neighbouring hangar B2.
+  const endpoints=new Map<string,Portal['from']>()
+  for(const site of sites)for(const l of site.levels)if(l.subsurface&&l.sheet){
+   endpoints.set(l.sheet,{building_id:site.key,ordinal:l.ordinal})
+  }
+  for(const [group,layers] of networks){
+   const owner=endpoints.get('subsurface:'+group)
+   if(owner)for(const [id] of layers)endpoints.set(id,owner)
+  }
+  for(const [,pair] of [...underground.flights??[],...underground.slopes??[]]){
+   if(pair.length!==2||!pair[0]||!pair[1])continue
+   const from=endpoints.get(pair[0]),to=endpoints.get(pair[1])
+   if(from&&to&&from.building_id!==to.building_id)portals.push({from,to})
+  }
+ }
+ connect(sites,data.features,ringsOf,portals)
  return sites
 }
 export function distance(b:Site,p:XZ){
@@ -115,6 +144,11 @@ export function distance(b:Site,p:XZ){
  return closest
 }
 const inside=(polys:Vec[][][],p:XZ)=>polys.some(poly=>poly.length&&contains([p.x,p.z],poly[0])&&!poly.slice(1).some(r=>contains([p.x,p.z],r)))
+export function sealedAt(site:Site,p:XZ,ordinal?:number){
+ if(!site.sealed?.length)return false
+ const level=site.levels.find(l=>l.ordinal===(ordinal??1))
+ return !!level&&site.sealed.some(r=>Math.abs(r.floor_y-localLevel(level,p).floor_y)<.45&&inside(r.polygon,p))
+}
 export function localLevel(l:Level,p:XZ){
  const at=(patches?:Patch[])=>patches?.find(a=>inside(a.polygon,p))?.y
  const floor_y=at(l.floor_patches)??l.floor_y,ceiling=at(l.ceiling_patches)??l.ceiling_y
@@ -169,7 +203,7 @@ export class Slicer{
  cuts=new Map<number,number>()
  auto=new Map<number,number>()
  manual=new Map<number,{level:number;origin:XZ;surface?:boolean}>()
- player?:XZ
+ player?:XZ&{y:number}
  preferred=0
  pending=0
  since=0
@@ -185,8 +219,10 @@ export class Slicer{
  }
  pick(p:XZ,building?:string|number){
   const host=this.sites.find(s=>s.id===building||s.key===building)
-  if(host)return host
-  const hits=this.near(p,4)
+  // A non-selectable exterior may overlap another room in plan.
+  if(building&&!host)return
+  if(host)return sealedAt(host,p,this.cuts.get(host.id))?undefined:host
+  const hits=this.near(p,4).filter(({b})=>!sealedAt(b,p,this.cuts.get(b.id)))
   return hits.find(a=>a.d===0)?.b??hits.find(a=>undergroundOnly(a.b))?.b
  }
  reset(){
@@ -216,8 +252,9 @@ export class Slicer{
   const nearby=entering&&!hit?this.near(p,4).filter(({b})=>!onlyBelow||undergroundOnly(b)):[]
   const rank=(s:Site)=>Number(s.levels.every(l=>l.subsurface))
   const compare=(a:Site,b:Site)=>rank(a)-rank(b)||area(a)-area(b)
-  const b=hit??nearby.filter(a=>a.d===0).sort((a,b)=>compare(a.b,b.b))[0]?.b??nearby[0]?.b
-  if(this.active&&holding&&(hit===this.active||distance(this.active,p)<=8)){
+  const candidate=hit??nearby.filter(a=>a.d===0).sort((a,b)=>compare(a.b,b.b))[0]?.b??nearby[0]?.b
+  const b=candidate&&!sealedAt(candidate,p,this.cuts.get(candidate.id))?candidate:undefined
+  if(this.active&&holding&&!sealedAt(this.active,p,this.cuts.get(this.active.id))&&(hit===this.active||distance(this.active,p)<=8)){
    const holdBelow=(this.cuts.get(this.active.id)??0)<0
    if(!b||b===this.active||holdBelow||!hit&&(distance(b,p)>0||distance(this.active,p)===0&&compare(b,this.active)>=0)){this.pending=0;return}
   }else{this.active=undefined;this.cuts.clear()}
@@ -228,7 +265,7 @@ export class Slicer{
  follow(p:XZ&{y:number},radius=20){
   if(!this.player)this.reset()
   this.player=p
-  const list=this.near(p,Math.max(18,Math.min(radius,25)))
+  const list=this.near(p,Math.max(18,Math.min(radius,25))).filter(({b})=>!sealedAt(b,p,matchLevel(b,p.y,this.auto.get(b.id),p)))
   const next=new Map<number,number>()
   this.cuts.clear()
   for(const {b} of list){
@@ -236,13 +273,6 @@ export class Slicer{
    next.set(b.id,level)
    const o=this.manual.get(b.id)
    if(o&&Math.hypot(p.x-o.origin.x,p.z-o.origin.z)>8)this.manual.delete(b.id)
-   const override=this.manual.get(b.id)
-   if(override?.surface)continue
-   if(!override&&undergroundOnly(b)){
-    const roof=Math.max(...b.levels.map(l=>localLevel(l,p).ceiling_y))
-    if(p.y>=roof)continue
-   }
-   this.cuts.set(b.id,override?.level??level)
   }
   const gap=(b:Site)=>{
    const l=localLevel(b.levels.find(a=>a.ordinal===next.get(b.id))!,p)
@@ -253,20 +283,36 @@ export class Slicer{
   for(const id of this.manual.keys())if(!next.has(id))this.manual.delete(id)
   if(!next.has(this.preferred))this.preferred=0
   this.active=list.find(a=>this.preferred===a.b.id)?.b??list.find(a=>this.manual.has(a.b.id))?.b??list[0]?.b
+  this.expandFollow()
+ }
+ private expandFollow(){
+  // Derive linked cuts afresh so switching back never leaves a stale cut.
+  this.cuts.clear()
+  for(const [id,level] of this.auto){
+   const manual=this.manual.get(id)
+   if(manual?.surface)continue
+   const b=this.sites.find(s=>s.id===id)!
+   if(!manual&&this.player&&undergroundOnly(b)&&this.player.y>=Math.max(...b.levels.map(l=>localLevel(l,this.player!).ceiling_y)))continue
+   this.cuts.set(id,manual?.level??level)
+  }
+  const site=this.active
+  if(!site)return
+  const active=site.levels.find(l=>l.ordinal===this.cuts.get(site.id))
+  for(const [id,l] of active?.paired??[])if(!this.manual.has(id))this.cuts.set(id,l)
  }
  choose(level:number){
   const site=this.active
   if(!site?.levels.some(l=>l.ordinal===level))return
   if(this.player)this.manual.set(site.id,{level,origin:{...this.player}})
   else return this.sync(site,level)
-  this.cuts.set(site.id,level)
+  this.expandFollow()
  }
  surface(){
   const b=this.active
   if(!b||!undergroundOnly(b))return
   if(this.player){
    this.manual.set(b.id,{level:b.levels.at(-1)!.ordinal,surface:true,origin:{...this.player}})
-   this.cuts.delete(b.id)
+   this.expandFollow()
   }else this.cuts.clear()
  }
  step(by:number){

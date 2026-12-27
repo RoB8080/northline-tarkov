@@ -94,7 +94,7 @@ def build(name,layer,d2=None):
             raise ValueError('DEM checksum')
     rocks=get('rock_metadata')
     structures=[[a['kind'],a['base_y_m'],a['top_y_m'],a['polygon'],a['id']] for a in get('structures')]
-    fences=[[a['tier']+'_wall',[[x,z,y,a['extrude_m']] for x,z,y,_ in a['profile_xzyh']],a['id']] for a in get('walls')]
+    fences=[[a['tier']+'_wall',[[x,z,y,a['extrude_m']] for x,z,y,_ in a['profile_xzyh']],a['id']]+([a['feature']] if a.get('feature') in ('rail','plinth') else []) for a in get('walls')]
     if name=='reserve' and ((len(floors),len(buildings))!=((64,40) if "building_sections" in paths else (28,8)) or len(rocks['instances'])!=182):
         raise ValueError('Incomplete Reserve v1 pack')
     pack=dict(terrain_dem=dem,rock_ids={a['id'] for a in rocks['instances']},
@@ -121,7 +121,9 @@ def build(name,layer,d2=None):
     if 'prop_metadata' in paths:
         pack['props'],pack['prop_bytes']=props(paths,get,structures,code)
     basement=get('underground')
-    if name=='reserve':pack['subsurface']=underground(basement,code)
+    if name=='reserve':
+        pack['subsurface']=underground(basement,code)
+        if 'underground_leaves' in pack:pack['subsurface']['leaves']=pack.pop('underground_leaves')
     else:
         pack['portals']=basement['portals']
         if not v2 and set(basement['floors'])!={a['path'] for a,_ in floors if a['floor']=='B1'}:raise ValueError('B1 mismatch')
@@ -212,6 +214,8 @@ def build(name,layer,d2=None):
                     continue
                 if v2:
                     wall_layer(group,feature)
+                    tag=shape.get('data-feature') or group.get('data-feature')
+                    if tag in ('rail','plinth'):feature['feature']=tag
                     fs.extend(sections.walls(a['path'],shape,feature))
                     continue
                 if idx+1<len(levels) and group.get('data-layer')=='full_wall':

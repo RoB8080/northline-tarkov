@@ -3,6 +3,7 @@ import {cameraAim,planeTarget,settleY} from './camera-plane.ts'
 import {pixelRatio} from './performance.ts'
 import {cutRegion,clipGroundStoreys} from './sections.ts'
 import {cutaway,cutGLSL} from './cutaway.ts'
+import {fadeBand,towerBases,softenSills} from './elevation-style.ts'
 import {bunkerMesh} from './reserve-detail.ts'
 import {terrainMesh,reliefFor,drapeShells} from './relief.ts'
 import {capBasementWalls,terrainPasses,storeyBatches,clusterIndex} from './terrain-passes.ts'
@@ -39,7 +40,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   ceilings.needsUpdate=true
   let limitKey=''
   const footprints=data.features.filter(f=>f.group.startsWith('Buildings/'))
-  const uniforms={...openings.uniforms,localClip:{value:new T.Vector2(0,0)},ceilings:{value:ceilings},footprint:{value:maskTexture},rect:{value:new T.Vector4()},cut:{value:new T.Vector4()},actor:{value:new T.Vector2()}}
+  const uniforms={...openings.uniforms,fadeHeight:{value:new T.Vector2()},localClip:{value:new T.Vector2(0,0)},ceilings:{value:ceilings},footprint:{value:maskTexture},rect:{value:new T.Vector4()},cut:{value:new T.Vector4()},actor:{value:new T.Vector2()}}
   const geo=new T.BufferGeometry()
 
   if(relief)binary=binary.slice(0)
@@ -86,6 +87,18 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     const end=data.terrain?.legacyEnd??ground
     drapeShells(positions,tags,ground,end,relief,surveyed,bases)
   }
+  const towers=towerBases(sites)
+  if(towers.size){
+    const base=new Float32Array(n).fill(1e6),tags=geo.getAttribute('info')
+    for(let i=ground;i<n;i+=3){
+      if(tags.getX(i)%1!==.5)continue
+      const y=towers.get(tags.getY(i))
+      if(y!=null)base.fill(y,i,i+3)
+    }
+    geo.setAttribute('towerBase',new T.BufferAttribute(base,1))
+  }
+  if(relief&&data.terrain?.wallRanges)softenSills(data.features,data.terrain.wallRanges,
+    geo.getAttribute('position').array as Float32Array,geo.getAttribute('tint').array as Float32Array)
   const coverage=new Uint8Array(n).fill(255)
   // Precompute the distance from a shaft's top to the cutaway wall cap.
   // Solid stairs are rendered once in the opaque pass.
@@ -111,8 +124,10 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     depthWrite:depth,depthTest:depth,
     side:T.DoubleSide,uniforms,transparent:depth&&!solid&&!wall,forceSinglePass:true,
     vertexShader:`uniform highp sampler2D ceilings;varying float limitY;varying vec3 surfacePoint;attribute float coverage;varying float opacity;attribute vec3 tint;attribute vec2 info;${wall?'flat ':''}varying vec3 col;varying vec4 p;
+    ${towers.size?'attribute float towerBase;varying float topBase;':''}
     attribute float trimHeight;uniform vec4 cut;uniform vec2 actor;
     void main(){
+      ${towers.size?'topBase=towerBase;':''}
       opacity=coverage;col=tint;p=vec4(position.xz,info);
       limitY=cut.x==3.?texelFetch(ceilings,ivec2(int(info.y+.5),0),0).r:99.;
       vec3 pos=position;
@@ -127,6 +142,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
       if(trimHeight>0.)gl_Position.z-=.000001*gl_Position.w;
     }`,
     fragmentShader:`${cutGLSL}
+    ${towers.size?'uniform vec2 fadeHeight;varying float topBase;':''}
     uniform vec2 localClip;varying float limitY;varying vec3 surfacePoint;varying float opacity;uniform vec4 cut;uniform vec2 actor;uniform sampler2D footprint;uniform vec4 rect;${wall?'flat ':''}varying vec3 col;varying vec4 p;
     void main(){
       float dist=distance(p.xy,actor);
@@ -147,6 +163,10 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
         if(opening(surfacePoint,false)>.5)discard;
       }
       float alpha=opacity;
+      ${towers.size?`if(surfacePoint.y>topBase+fadeHeight.x){
+        if(surfacePoint.y>=topBase+fadeHeight.y)discard;
+        alpha*=1.-smoothstep(fadeHeight.x,fadeHeight.y,surfacePoint.y-topBase);
+      }`:''}
       if(upper && cut.x>.5 && cut.x<1.5){
         if(dist<cut.w)discard;
         alpha*=smoothstep(cut.w,cut.w+3.,dist);
@@ -356,6 +376,9 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
   }
   const qa={
     limits,
+    faded(id:number,level:number,y:number){
+      return level%1===.5&&y>(towers.get(id)??Infinity)+uniforms.fadeHeight.value.y-1e-4
+    },
     clippedAt(p:T.Vector3,rock:boolean,depth=0){
       return uniforms.cut.value.z>0&&uniforms.cut.value.y<0&&openings.removed(-p.x,p.z,p.y,camera.position,rock,depth)
     },
@@ -401,6 +424,7 @@ export function board(canvas:HTMLCanvasElement,data:World,marks:Goal[],binary:Ar
     const track=s.following&&pose
     if(held&&(track||held.x!==v.x||held.z!==v.z||held.bid!==bid||held.mode!==mode||held.floor!==floor))held=undefined
     const {range,eye,y:targetY,wanted}=track?{...cameraAim(v,track.h,camera.fov),wanted:track.h}:freeAim(v,t)
+    if(towers.size)uniforms.fadeHeight.value.fromArray(fadeBand(range,v.pitch,camera.fov,s.exterior))
     lastTime=t
     pivotY=targetY
     if(targetY!==wanted)invalidate()

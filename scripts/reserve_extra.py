@@ -39,7 +39,32 @@ def props(paths,get,structures,key="reserve"):
         v=end
         i+=3*count
     if not rows or (v,i)!=(spec['vertex_count'],spec['index_count']) or len(rows)!=spec.get('instance_count',len(rows)):raise ValueError('Incomplete prop mesh')
-    return dict(vertices=v,indices=i,ranges=rows,colors=colors),data
+    meta=dict(vertices=v,indices=i,ranges=rows,colors=colors)
+    fields=('building_id','ordinal','bottom_y','top_y','is_cap')
+    def attachment(row):
+        out={k:row[k] for k in fields if row.get(k) is not None}
+        if 'ordinal' in out and (type(out['ordinal']) not in (int,float) or not out['ordinal']):
+            raise ValueError('Invalid prop level')
+        if 'bottom_y' in out and 'top_y' in out and not (-5000<out['bottom_y']<=out['top_y']<5000):
+            raise ValueError('Invalid prop elevation')
+        return out
+    instances=[]
+    for a in spec['instances']:
+        item=attachment(a)
+        parts=[]
+        stop=a['index_first']
+        for p in a.get('parts',[]):
+            extra=attachment(p)
+            if not extra:continue
+            start,n=p['index_first'],p['triangle_count']
+            if type(start)!=int or type(n)!=int or n<=0 or start%3 or start<stop or start+3*n>a['index_first']+3*a['triangle_count']:
+                raise ValueError('Invalid prop part span')
+            stop=start+3*n
+            parts.append(dict(extra,index_first=start,triangle_count=n,part=p.get('part')))
+        if parts:item['parts']=parts
+        if item:instances.append(dict(item,id=a['id']))
+    if instances:meta['instances']=instances
+    return meta,data
 
 def underground(u,key="reserve"):
     layers=[[s['id'],s['y_m'],s['floor'],s['full_wall'],s.get('low_wall',s.get('half_wall',[])),s.get('mid_wall',[])] for s in u['layers']]

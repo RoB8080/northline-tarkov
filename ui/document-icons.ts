@@ -1,3 +1,4 @@
+import {documentFit,documentTileSize} from './icon-layout'
 import {useEffect,useState} from 'react'
 import {desktop} from './wiki'
 import {mapSprite} from './sprites'
@@ -7,7 +8,7 @@ const loaded=new Map<string,{tile:HTMLCanvasElement;url:string}>()
 export const documentTile=(id?:string)=>id&&loaded.get(id)?.tile||mapSprite('loose')
 export const documentURL=(id:string)=>loaded.get(id)?.url||'./tarkov-icons/loose_loot.png'
 
-// Tight alpha crop, then a circular dilation at twice the map display resolution.
+// Tight alpha crop, then a circular dilation at three times the map display resolution.
 function outline(image:ImageBitmap){
  const src=document.createElement('canvas')
  src.width=image.width;src.height=image.height
@@ -22,21 +23,22 @@ function outline(image:ImageBitmap){
  }
  if(r<l||b<t||l===0&&t===0&&r===w-1&&b===h-1&&rgba[3]===255)throw Error()
  const tile=document.createElement('canvas')
- tile.width=tile.height=60
+ tile.width=tile.height=documentTileSize
  const ctx=tile.getContext('2d')!
- const sw=r-l+1,sh=b-t+1,k=48/Math.max(sw,sh)
- function draw(){ctx.drawImage(src,l,t,sw,sh,(60-sw*k)/2,(60-sh*k)/2,sw*k,sh*k)}
+ const sw=r-l+1,sh=b-t+1,fit=documentFit(sw,sh)
+ function draw(){ctx.drawImage(src,l,t,sw,sh,...fit)}
  ctx.imageSmoothingQuality='high'
  draw()
- const mask=ctx.getImageData(0,0,60,60).data
- const rim=ctx.createImageData(60,60)
- for(let y=0;y<60;y++)for(let x=0;x<60;x++){
-  const n=4*(60*y+x)
+ const size=documentTileSize
+ const mask=ctx.getImageData(0,0,size,size).data
+ const rim=ctx.createImageData(size,size)
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const n=4*(size*y+x)
   if(mask[n+3]<96)continue
   for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){
    const distance=Math.sqrt(dx*dx+dy*dy)
    if(distance>5)continue
-   const j=n+4*(dy*60+dx)
+   const j=n+4*(dy*size+dx)
    const tone=Math.round(29+226*Math.min(1,Math.max(0,3.8-distance)))
    const alpha=Math.round(255*Math.min(1,Math.max(0,5-distance)))
    if(alpha>rim.data[j+3]||tone>rim.data[j]){
