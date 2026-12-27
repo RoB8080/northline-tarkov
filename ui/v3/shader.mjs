@@ -220,7 +220,9 @@ void main(){
   float light=.53+.18*n.y+.59*direct*visibility(n);
   vec3 lit=albedo*light*mix(vec3(1.055,1.,.935),vec3(.97,1.,1.04),winter);
   #ifndef GROUND
-   if(!gl_FrontFacing)lit*=.72;
+   // Coplanar road tiles have identical paint but can disagree on winding.
+   // Their upward-facing side must not alternate between shell and cavity light.
+   if(!gl_FrontFacing&&!(pavement==1.&&face.y>.85))lit*=.72;
    if(selected&&role>.5){
     float edge=1.-smoothstep(.045,.066+min(.09,fwidth(wp.y)),abs(wp.y-ceiling));
     lit=mix(lit,albedo*.82,edge);
@@ -301,7 +303,7 @@ vec3 soilTint(vec2 p){
  context.renderOrder=1000
  context.visible=false
  const make=(defines,opts={})=>new T.ShaderMaterial({uniforms:u,defines,side:T.DoubleSide,vertexShader,fragmentShader,...opts})
- const solid=make({}),ground=make({GROUND:1})
+ const solid=make({}),ground=make({GROUND:1},{polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4})
  const facadeBase=make({FACADE:1}),idFacade=make({FACADE:1,PICK:1})
  const facade=make({FACADE:1,FADE_PASS:1},{transparent:true,depthWrite:false,depthTest:true,forceSinglePass:true})
  const plants=make({VEGETATION:1},{side:T.FrontSide})

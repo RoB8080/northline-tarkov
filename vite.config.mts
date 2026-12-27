@@ -15,11 +15,14 @@ export default defineConfig({define:{__PRODUCT_NAME__:JSON.stringify(app.product
   configureServer(server){
    mapHmr(server)
    const docs=new Set<string>(JSON.parse(readFileSync('overrides/document-ids.json','utf8')))
-   server.middlewares.use('/__dev/document-icon',async(req,res)=>{
+   const portraits=new Set('reshala glukhar killa tagilla shturman sanitar knight zryachiy kaban kollontay partisan'.split(' '))
+   for(const boss of [false,true])server.middlewares.use(boss?'/__dev/boss-portrait':'/__dev/document-icon',async(req,res)=>{
     const id=req.url?.slice(1)??''
-    if(req.method!=='GET'||!docs.has(id)){res.statusCode=404;res.end();return}
+    if(req.method!=='GET'||!(boss?portraits:docs).has(id)){res.statusCode=404;res.end();return}
     try{
-     const response=await fetch('https://assets.tarkov.dev/'+id+'-base-image.webp?v=1400',{redirect:'error',signal:AbortSignal.timeout(6000)})
+     const png=boss&&id!=='reshala'
+     const url=png?'https://tarkov.dev/images/bosses/'+id+'-portrait.png':'https://assets.tarkov.dev/'+id+(boss?'-portrait.webp':'-base-image.webp?v=1400')
+     const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(6000)})
      if(!response.ok||!response.body)throw Error()
      const bytes:Buffer[]=[]
      let size=0
@@ -32,8 +35,8 @@ export default defineConfig({define:{__PRODUCT_NAME__:JSON.stringify(app.product
       bytes.push(Buffer.from(part))
      }
      const body=Buffer.concat(bytes)
-     if(body.toString('ascii',0,4)!=='RIFF'||body.toString('ascii',8,12)!=='WEBP')throw Error()
-     res.setHeader('Content-Type','image/webp')
+     if(png?body.toString('ascii',1,4)!=='PNG':body.toString('ascii',0,4)!=='RIFF'||body.toString('ascii',8,12)!=='WEBP')throw Error()
+     res.setHeader('Content-Type',png?'image/png':'image/webp')
      res.setHeader('Cache-Control','no-store')
      res.end(body)
     }catch{res.statusCode=502;res.end()}

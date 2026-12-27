@@ -1,4 +1,5 @@
 // Offline projection of the verified bilingual snapshot. No remote images are fetched.
+import {groupDoors} from '../ui/door-keys.ts'
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -46,9 +47,25 @@ const items=Object.entries(index.byId).map(([id,[zh,en,sz,se,,w,h,,,,refs,book]]
  const label=t=>t?.[1]&&t[2]?[t[1],t[2]]:['其他','Other']
  return {id,name:[zh,en],short:[sz||zh,se||en],w,h,group:label(group),category:label(detail),...(id===icon?{}:{icon})}
 })
+// Resolve legacy translated labels with the verified lock position first.
+// A unique item name can identify points absent from the PvE snapshot.
+const worlds=Object.values(source('pve/maps').data.maps)
+const doors={}
+for(const {key} of read('maps/manifest.json').maps){
+ const pois=read('maps/'+key+'.json').pois.filter(p=>p.type==='lock')
+ const locks=worlds.find(w=>w.normalizedName===key)?.locks??[]
+ for(const p of pois){
+  const ids=new Set(locks.filter(({position:q})=>q&&Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<.08).map(l=>l.key))
+  if(ids.size===1)p.keyId??=[...ids][0]
+ }
+ for(const group of groupDoors(pois,items,false)){
+  if(!index.byId[group.id])continue
+  for(const {x,y,z} of group.doors)(doors[group.id]??=[]).push([key,x,y,z])
+ }
+}
 const {rows,stations}=hideout
 console.log('catalog',items.length,'spots',Object.keys(spots).length,'stations',Object.keys(stations).length)
-save('shared',{digest,items,spots,rows,stations})
+save('shared',{digest,items,spots,doors,rows,stations})
 for(const mode of ['pve','regular','pvp-season']){
  const {taskNames,rows}=source('index/'+mode+'/tasks')
  const prices=Object.fromEntries(Object.entries(source('index/'+mode+'/prices').byId).map(([k,[,avg,,, ,offer]])=>[k,[avg,offer?.[1]??null]]))

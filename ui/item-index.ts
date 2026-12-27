@@ -19,6 +19,7 @@ type Objective={id:string;optional:boolean}
 export type QuestRow={taskId:string;itemIds:string[];consumeCount:number;count:number;foundInRaid:boolean;find?:Objective;give?:Objective}
 type Station={normalizedName:string;names:Pair;levels:number[]}
 export type Catalog={
+ doors?:import('./door-keys.ts').DoorIndex
  items:Entry[];stations:Record<string,Station>;rows:[string,string,number,string,number,boolean][]
  spots:Record<string,[string,number][]>;prices:Record<string,[number|null,number|null]>
  quests:QuestRow[];taskNames:Record<string,Pair>;extra:Task[]

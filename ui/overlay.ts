@@ -1,3 +1,4 @@
+import {bossPortrait} from './boss-icons'
 import {pixelRatio} from './performance.ts'
 import {estimate,left,type Layer} from './btr'
 import {formatTime} from './raid-clock'
@@ -5,14 +6,14 @@ import type {LootLevels} from './loot-levels'
 import type {LootMotion,Chip} from './loot-motion'
 import {iconSize,documentBadge} from './icon-layout'
 import {documentTile} from './document-icons'
-import {mapSprite,spawnSprite} from './sprites'
+import {mapSprite,type SpawnIcon} from './sprites'
 import type {Badge} from './extracts'
 import {beacon,floorName} from './model'
 import {groups,type Match,type Cluster,type Needs} from './loot'
 import type {Actor} from './types'
 import type {board} from './scene'
 
-type Anchor={floor_label?:string;icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
+type Anchor={highlighted?:boolean;floor_label?:string;icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
 export type Hit={sx:number;sy:number;w:number;h:number;anchor?:Anchor;group?:Cluster;alpha?:number}
 export type Exclusion={left:number;right:number;top:number;bottom:number}
 type Engine=ReturnType<typeof board>
@@ -80,16 +81,16 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  }
  // Reserve task and exit boxes before allocating space for loot.
  function place(a:Anchor){
-  if(a.type!=='site'&&(a.floor??1)>0&&engine.groundCut(a.x,a.z))return
+  if(a.type!=='site'&&!(a.type==='lock'&&mode==='D'&&a.y!=null)&&(a.floor??1)>0&&engine.groundCut(a.x,a.z))return
   if(a.floor&&mode==='A'&&(a.type==='seasonal'?a.floor!==floor:a.floor>floor))return
   const task=a.type==='task'||a.type==='highlight'
   const level=a.floor??1
-  const [x,y]=project(a.x,a.station&&engine.native?engine.native.height(a.x,a.z)+.55:(a.type==='transit'||a.type==='seasonal')&&a.y!=null?a.y:task?beacon(level,range,engine.surfaceY(level,a.x,a.z,a.y??undefined)+.04).tip:engine.surfaceY(level,a.x,a.z,a.y??undefined)+.4,a.z)
+  const [x,y]=project(a.x,a.station&&engine.native?engine.native.height(a.x,a.z)+.55:(a.type==='transit'||a.type==='seasonal'||a.type==='lock')&&a.y!=null?a.y:task?beacon(level,range,engine.surfaceY(level,a.x,a.z,a.y??undefined)+.04).tip:engine.surfaceY(level,a.x,a.z,a.y??undefined)+.4,a.z)
   if(x<0||x>width||y<0||y>height)return
   if(task)a={...a,label:a.label+'   '+(a.floor_label??floorName(level))}
   const badge=a.type==='seasonal'&&documentBadge(a.matched)
-  const w=a.type==='seasonal'?(badge?badge.x+badge.w:iconSize/2+2):a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(ctx.measureText(a.label).width/2)+padX:12
-  const h=a.type==='seasonal'?12:a.type==='site'?10:a.badge||a.type==='transit'?15:12
+  const w=a.type==='spawn-boss'?15:a.type==='seasonal'?(badge?badge.x+badge.w:iconSize/2+2):a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(ctx.measureText(a.label).width/2)+padX:12
+  const h=a.type==='spawn-boss'?15:a.type==='seasonal'?12:a.type==='site'?10:a.badge||a.type==='transit'?15:12
   const sx=Math.round(x),sy=Math.round(y)-(task?h:0)
   for(const dy of task?labelOffsets:a.type==='seasonal'?(a.mixed&&loot.length?[34,-34,62,-62,90,-90,0]:[0,26,-26,52,-52,78,-78,104,-104]):(a.type==='extract'||a.type==='transit')?[0,-33,33,-66,66]:[0]){
    if(task&&(sy+dy<h||sy+dy>height-h))continue
@@ -115,8 +116,9 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   const active=btr.roads.some(leg=>leg.from===stop.id||leg.to===stop.id)
   place({...stop,station:stop.id,floor:1,type:'btr',label:'',title:stop.name+(active?'':'（其他线路）')})
  }
+ for(const a of anchors)if(a.type==='lock'&&a.highlighted)place(a)
  for(const a of anchors)if(a.type==='task'||a.type==='highlight'||a.type==='extract'||a.type==='transit'||a.type==='seasonal')place(a)
- for(const a of anchors)if(a.type==='lock'||a.type==='stairs'||a.type.startsWith('spawn-')||a.type==='mine')place(a)
+ for(const a of anchors)if((a.type==='lock'&&!a.highlighted)||a.type==='stairs'||a.type.startsWith('spawn-')||a.type==='mine')place(a)
  const start=performance.now()
  const {clusters,level,changed,rebuilt,revision}=levels.select(loot,range,height,mode,floor,player,radius)
  const clusterMs=performance.now()-start
@@ -165,9 +167,13 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   }
   if(type.startsWith('spawn-')){
    ctx.save();ctx.shadowBlur=4;ctx.shadowColor='#111519'
-   ctx.fillStyle=type==='spawn-boss'?'#fc856d':type==='spawn-pmc'?'#9fc883':'#ebb568'
-   ctx.beginPath();ctx.arc(sx,sy,10,0,2*Math.PI);ctx.fill()
-   icon(spawnSprite(type),sx-9,sy-9,18,18);ctx.restore();return
+   const portrait=type==='spawn-boss'&&bossPortrait(a?.icon)
+   if(portrait){
+    ctx.beginPath();ctx.arc(sx,sy,14,0,2*Math.PI);ctx.fillStyle='#fa9073';ctx.fill()
+    ctx.strokeStyle='#17191c';ctx.lineWidth=1.5;ctx.stroke()
+    ctx.shadowBlur=0;ctx.drawImage(portrait,sx-12,sy-12,24,24)
+   }else icon(mapSprite(type as SpawnIcon),sx-11,sy-11,22,22)
+   ctx.restore();return
   }
   const exit=type==='seasonal'?documentTile(a?.icon):type==='transit'?mapSprite('transit'):a?.badge&&mapSprite(a.badge)
   if(exit){
@@ -187,6 +193,10 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   }
   const tile=g?mapSprite(g.pinned?'pinned':g.needed?'needs':g.group):type==='lock'?mapSprite(type):null
   if(tile&&(!g||g.count===1)){
+   if(a?.highlighted){
+    ctx.save();ctx.beginPath();ctx.arc(sx,sy,13,0,Math.PI*2)
+    ctx.fillStyle='#161810dd';ctx.fill();ctx.strokeStyle='#f1ca80';ctx.lineWidth=1.6;ctx.stroke();ctx.restore()
+   }
    if(g?.pinned){ctx.save();ctx.shadowColor='#68ffce';ctx.shadowBlur=7}
    icon(tile,sx-iconSize/2,sy-iconSize/2,iconSize,iconSize)
    if(g?.pinned)ctx.restore()

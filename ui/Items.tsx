@@ -1,3 +1,4 @@
+import {LegendIcon} from './LegendIcon'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {Flame,Power,Fan,ShieldCheck,ShowerHead,Droplets,HeartPulse,Armchair,Radio,BookOpen,Lightbulb,Trophy,Wind,Sun,Beer,Bitcoin,TreePine,Dumbbell,BrickWall,Shirt,CircleDot} from 'lucide-react'
 import {ArrowUpRight,ArrowRight,Box,Boxes,Check,ChevronRight,ClipboardList,Coins,Component,Crosshair,FileText,KeyRound,Layers3,MapPinned,Minus,Plus,Package,PackageOpen,Pill,RotateCcw,Search,ShoppingBasket,Utensils,Wrench,X} from 'lucide-react'
@@ -8,7 +9,7 @@ import {modeName,type Game} from './profile'
 import {balance,compactCost,materialFit,containerRefs,itemSubtitle,materialLabel,listSlice,normalize,perSlot,photo,reference,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
 import './items.css'
 
-type Props={home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(apply:(levels:Record<string,number>)=>Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string)=>void}
+type Props={home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(apply:(levels:Record<string,number>)=>Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string,door?:boolean)=>void}
 type Tr=(zh:string,en:string)=>string
 const num=(n:number)=>n.toLocaleString('en-US')
 const cash=(n?:number|null)=>n!=null&&n>0?'₽ '+num(n):'—'
@@ -250,6 +251,9 @@ export function Items({data,game,home,tab,levels,save,hidden,tasks,log,get,names
 type Details=Pick<Props,'data'|'names'|'showTask'|'showMap'>&{item:Entry;b?:Balance;lang:0|1;t:Tr;adjust:(key:string)=>void}
 function Decision({data,item:i,b,lang,t,showTask,showMap,names,adjust}:Details){
  const sources=data.spots[i.id]??[]
+ const doors=new Map<string,number>()
+ for(const [map] of data.doors?.[i.id]??[])doors.set(map,(doors.get(map)??0)+1)
+ const mapName=(map:string)=>map==='factory'?t('工厂 / 日','Factory / Day'):map==='night-factory'?t('工厂 / 夜','Factory / Night'):uiText(names[map])
  const [avg,sell]=data.prices[i.id]??[]
  const refs=containerRefs(i)
  const subtitle=itemSubtitle(i,lang)
@@ -283,9 +287,15 @@ function Decision({data,item:i,b,lang,t,showTask,showMap,names,adjust}:Details){
    {!!b?.possible&&<footer>{t('多选任务可用任一候选交付，未计入必留数量。','Alternative items share one target and are excluded from the keep total.')}</footer>}
   </article>
   <article>
+   {doors.size>0&&<>
+    <h2><LegendIcon name="lock"/>{t('可开启的锁门','Doors unlocked')}</h2>
+    <div className="sourceGrid doorSources">{[...doors].map(([map,n])=><button key={map} data-door-map={map} onClick={()=>showMap(map,i.id,true)}>
+     <span>{mapName(map)}</span><b>×{n}</b><small>{t('定位 3D','3D map')}<ArrowUpRight/></small>
+    </button>)}</div>
+   </>}
    <h2><MapPinned/>{t('散落点分布','Loose loot')}<small>{sources.length} {t('张地图','maps')} / {num(sources.reduce((s,r)=>s+r[1],0))} {t('处候选','candidate locations')}</small></h2>
    {sources.length?<div className="sourceGrid">{sources.map(([map,n])=><button key={map} data-item-map={map} onClick={()=>showMap(map,i.id)}>
-    <span>{map==='factory'?t('工厂 / 日','Factory / Day'):map==='night-factory'?t('工厂 / 夜','Factory / Night'):uiText(names[map])}</span><b>{n}</b><small>{t('定位 3D','3D map')}<ArrowUpRight/></small></button>)}</div>:<p className="noSpots">{t('暂无已知散落点','No known loose locations')}</p>}
+    <span>{mapName(map)}</span><b>{n}</b><small>{t('定位 3D','3D map')}<ArrowUpRight/></small></button>)}</div>:<p className="noSpots">{t('暂无已知散落点','No known loose locations')}</p>}
    <footer><PackageOpen/>{t('常见容器参考','Typical containers')}{refs.map(pair=><span key={pair[1]}>{pair[lang]}</span>)}{refs.length?t('按类别推测','By category'):'—'}</footer>
   </article>
  </div>

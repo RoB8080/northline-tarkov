@@ -9,7 +9,7 @@ export interface ExitRecord{
 }
 export type Exit=ExitRecord&{label:string;feeName?:string;coop:boolean}
 export type ExitPOI=Position&{type:'extract';name:string;exits:Exit[]}
-export type POI=ExitPOI|{type:'lock'|'stairs';x:number;z:number;floor?:number;name:string}
+export type POI=ExitPOI|{type:'lock'|'stairs';keyId?:string;key?:string;y?:number;x:number;z:number;floor?:number;name:string}
 
 function describeExit(e:Exit){
  const costs=e.transferItem

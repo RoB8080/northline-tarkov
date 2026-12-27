@@ -1,3 +1,5 @@
+import {bossLabel,bossSlug,useBossIcons} from './boss-icons'
+import {doorLevel,type Door} from './door-keys'
 import {prepared} from './v3/runtime.mjs'
 import {undergroundOnly} from './sections'
 import {useWinter} from './Coating'
@@ -26,8 +28,8 @@ import {clamp,dampAngle} from './model'
 import {visibleTrail} from './trail'
 import type {Actor,Goal,Fix,Bundle,Result} from './types'
 
-export type View={cutRadius?:number;exterior?:number;replayCuts?:[number,number][];x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode:string;floor:number;trail:boolean;pois:string[]}
-type Props={mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
+export type View={door?:Door;cutRadius?:number;exterior?:number;replayCuts?:[number,number][];x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode:string;floor:number;trail:boolean;pois:string[]}
+type Props={locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
 const translations:Record<string,string>={Silos:'筒仓区','Blue Containers':'蓝色集装箱',Rafters:'高架走道',Maze:'迷宫','Big Red':'大红仓库',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'骷髅楼','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'要塞',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
 
 export function MapCanvas(props:Props){
@@ -64,7 +66,8 @@ export function MapCanvas(props:Props){
  function step(by:number){ctrl?.step(by);wake.current()}
  const pools=useMemo(()=>selectedPools(bundle.seasonal??[],view.pois),[bundle,view.pois])
  const iconVersion=useDocumentIcons([...new Set(pools.map(p=>p.icon))])
- useEffect(()=>{wake.current()},[iconVersion])
+ const bossVersion=useBossIcons(view.pois.includes('spawn-boss')?(bundle.bosses??[]).map(p=>bossSlug(p[3])||''):[])
+ useEffect(()=>{wake.current()},[iconVersion,bossVersion])
  const labels=useMemo(()=>{
   const tasks=goals.filter(g=>g.uid!==props.pin?.uid).map((g,i)=>{
    const idx=props.routing&&route?route.direct.legs.findIndex(l=>(route.stops[l.to] as Goal&Fix).uid===g.uid):i
@@ -78,11 +81,11 @@ export function MapCanvas(props:Props){
   })):[]
   const sites=bundle.data.labels.filter(l=>!l.size).map(({text,zh,position:[x,z]})=>({x,z,type:'site',floor:1,title:text,label:language==='en'?text:zh||translations[text]||text}))
   const play=prepared(binary)?.play
-  const spawn=play?.spawns.filter(p=>view.pois.includes(p.type)).map(p=>({...p,label:'',title:(p.type==='spawn-scav'?'Scav':'PMC')+(en?' spawn':' 出生点')}))??[]
-  if(view.pois.includes('spawn-boss'))for(const [x,y,z,name] of bundle.bosses??[])spawn.push({x,y,z,type:'spawn-boss',label:'',title:(en?'Boss spawn ':'首领出生点 ')+name})
+  const spawn:{x:number;y:number;z:number;type:string;title:string;label:string;icon?:string}[]=play?.spawns.filter(p=>view.pois.includes(p.type)).map(p=>({...p,label:'',title:(p.type==='spawn-scav'?'Scav':'PMC')+(en?' spawn':' 出生点')}))??[]
+  if(view.pois.includes('spawn-boss'))for(const [x,y,z,name] of bundle.bosses??[])spawn.push({x,y,z,type:'spawn-boss',icon:bossSlug(name),label:'',title:bossLabel(name,en)})
   const mines=view.pois.includes('hide-mine')?[]:play?.mines.map(([x,y,z])=>({x,y,z,type:'mine',title:en?'Directional mine':'定向雷',label:''}))??[]
-  return [...spawn,...mines,...(props.pin?[{...props.pin,type:'highlight',title:uiText(props.pin.place),label:taskName(props.pin.task,props.pin.name)}]:[]),...transits,...docs,...tasks,...mapLabels(bundle.pois,view.pois),...sites]
- },[binary,bundle,route,goals,props.pin,props.routing,view.pois,language,pools])
+  return [...spawn,...mines,...(props.pin?[{...props.pin,type:'highlight',title:uiText(props.pin.place),label:taskName(props.pin.task,props.pin.name)}]:[]),...transits,...docs,...tasks,...mapLabels([...props.locks,...bundle.pois.filter(p=>p.type!=='lock')],view.pois),...sites]
+ },[props.locks,binary,bundle,route,goals,props.pin,props.routing,view.pois,language,pools])
  const anchors=useRef(labels);anchors.current=labels
  useEffect(()=>{
   const raster=!prepared(binary)&&!!bundle.data.raster
@@ -93,6 +96,7 @@ export function MapCanvas(props:Props){
   const slicer=prior?restoreSlice(prior.slicer,engine.sites):new Slicer(engine.sites)
   state.current=slicer
   let lastRoom='',focusTimer=0,signature='',oldMode='',lastExterior=frame.current.view.exterior
+  let lastDoor:Door|undefined,doorCut:string|undefined
   let pause:typeof frame.current.view|undefined,restored:View['replayCuts']
   clickSite.current=(u,v,label)=>{
    if(frame.current.view.follow)return false
@@ -234,6 +238,12 @@ export function MapCanvas(props:Props){
      slicer.lock(engine.sites.find(s=>s.id===view.replayCuts?.[0]?.[0]))
      slicer.cuts=new Map(view.replayCuts)
     }
+    if(view.door&&lastDoor!==view.door){
+     lastDoor=view.door;pause=undefined;slicer.reset()
+     const dest=doorLevel(slicer,lastDoor)
+     doorCut=dest?dest.b.id+'/'+dest.ordinal:undefined
+     if(dest){slicer.lock(dest.b);slicer.sync(dest.b,dest.ordinal)}
+    }
     if(track&&player)slicer.follow(player,radius)
     else if(!pause)slicer.free(engine.freeAim(v,t/1000),t,groundView)
     if(slicer.pending)focusTimer=window.setTimeout(invalidate,Math.max(1,181-t+slicer.since))
@@ -247,7 +257,8 @@ export function MapCanvas(props:Props){
    // Reframe once on entry, never chase the pointer when the user pans.
    // A district's midpoint may fall far outside all surveyed chambers.
    const room=dynamic&&bid&&floor<0&&!track?bid+'/'+floor:''
-   if(room&&lastRoom!==room){
+   const aimedDoor=dynamic&&slicer.locked&&doorCut===bid+'/'+floor&&view.door&&view.x===view.door.x&&view.z===view.door.z?view.door:undefined
+   if(room&&lastRoom!==room&&!aimedDoor){
     const point=engine.native?.roomTarget(bid,floor,view.x,view.z,view.range)
     if(point&&(point[0]!==view.x||point[2]!==view.z)){
      v.x=point[0];v.z=point[2]
@@ -273,7 +284,7 @@ export function MapCanvas(props:Props){
    const loot=singleFloor?filtered:dynamic&&bid?localLoot:p.loot
    const labels=singleFloor?anchors.current.filter(a=>!('floor' in a)||a.floor===floor):dynamic&&bid?anchors.current.filter(allowed):anchors.current
    engine.setWinter(ice.current)
-   engine.draw({exterior:!!pause,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail)},t/1000,loot,p.btr,view.pois)
+   engine.draw({doorY:aimedDoor?.y,exterior:!!pause,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail)},t/1000,loot,p.btr,view.pois)
    if(dynamic&&[...slicer.cuts.values()].some(level=>level<0)){
     if(groundFilter?.input!==loot||groundFilter.signature!==sig){
      groundFilter={input:loot,signature:sig,visible:loot.filter(m=>m.floor<1||!engine.groundCut(m.x,m.z))}
@@ -281,11 +292,11 @@ export function MapCanvas(props:Props){
    }else groundFilter=undefined
    layout=paint(ctx,engine,labels,groundFilter?.visible??loot,player,mode,floor,radius,blocks,motion,t,reduced.matches,levels,v.range,p.btr,p.mini,ice.current)
    if(import.meta.env.DEV&&window.northlineProbe){
-    Object.assign(window.northlineProbe,{sceneId:engine.qa.camera.uuid,matrix:engine.qa.camera.matrixWorld.toArray(),aim:engine.qa.target.toArray(),cuts:[...slicer.cuts],locked:slicer.locked,resources:{...engine.renderer.info.memory},model:binary.byteLength})
+    Object.assign(window.northlineProbe,{sceneId:engine.qa.camera.uuid,clip:[engine.qa.camera.near,engine.qa.camera.far],matrix:engine.qa.camera.matrixWorld.toArray(),aim:engine.qa.target.toArray(),cuts:[...slicer.cuts],locked:slicer.locked,resources:{...engine.renderer.info.memory},model:binary.byteLength})
    }
    const result=layout.redraw(t)
    hits.current=result.hits
-   if(import.meta.env.DEV&&window.northlineProbe)Object.assign(window.northlineProbe,{seasonal:result.hits.filter(h=>h.anchor?.type==='seasonal').map(h=>[h.sx,h.sy,h.anchor?.title]),transits:result.hits.filter(h=>h.anchor?.type==='transit').map(h=>[h.sx,h.sy,h.anchor?.title])})
+   if(import.meta.env.DEV&&window.northlineProbe)Object.assign(window.northlineProbe,{bosses:result.hits.filter(h=>h.anchor?.type==='spawn-boss').length,locks:result.hits.filter(h=>h.anchor?.type==='lock').map(h=>h.anchor?.title),seasonal:result.hits.filter(h=>h.anchor?.type==='seasonal').map(h=>[h.sx,h.sy,h.anchor?.title]),transits:result.hits.filter(h=>h.anchor?.type==='transit').map(h=>[h.sx,h.sy,h.anchor?.title])})
    hover.current=null
    if(tip.current&&!tip.current.hidden){tip.current.hidden=true;c.style.cursor=''}
    if(window.northlineProbe)top.dataset.highlight=String(layout.focus)

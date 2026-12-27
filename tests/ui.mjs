@@ -222,7 +222,7 @@ try{
  const trail=(shown,n)=>waitFor('document.querySelector(".trailtools").dataset.visible==="'+shown+'" && document.querySelector(".trailtools").dataset.samples==="'+n+'"')
  const record=name=>run('Array.from(document.querySelectorAll(".record")).find(el=>el.firstElementChild.nextElementSibling.firstChild.textContent==="'+name+'").click()')
  // Sample actual, post-composition Canvas pixels rather than trusting the layer model.
- await waitFor('northlineProbe.exits?.some(e=>e.badge==="dual") && performance.getEntriesByType("resource").filter(e=>e.name.includes("/tarkov-icons/") && e.responseStatus===200).length===15')
+ await waitFor('northlineProbe.exits?.some(e=>e.badge==="dual") && performance.getEntriesByType("resource").filter(e=>e.name.includes("/tarkov-icons/") && e.responseStatus===200).length>=18')
  await delay(220)
  const exitPixels=(badge,match='')=>run(`(()=>{
    const mark=northlineProbe.exits.find(p=>p.badge==='${badge}'&&p.title.includes(${JSON.stringify(match)}))

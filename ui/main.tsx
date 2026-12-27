@@ -1,3 +1,5 @@
+import {DoorFilter} from './DoorFilter'
+import {type Selection,type Door,groupDoors,chosen,readKeys,saveKeys} from './door-keys'
 import {loadScene,prepared,sceneKey} from './v3/runtime.mjs'
 import {documentURL,useDocumentIcons} from './document-icons'
 import {historicalPoints,ordinaryCount,documentGroups,docKey} from './seasonal'
@@ -96,11 +98,10 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const [jump,journal]=useState<{id:string}>()
  const showIndex=page==='items'||page==='hideout'
  useEffect(()=>{
-  if(floating)return
   let current=true
   setUnavailable(false)
   // The three small mode packs share one decoded item list.
-  for(const mode of modes)if(!catalogs[mode]){
+  for(const mode of floating?[game]:modes)if(!catalogs[mode]){
    loadCatalog(mode).then(data=>{
     if(current)setCatalogs(prev=>({...prev,[mode]:data}))
    }).catch(()=>{if(current&&mode===game)setUnavailable(true)})
@@ -265,12 +266,12 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {!floating&&items&&<Items data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={home=>setPage(home?'hideout':'items')}
   levels={hideout} save={apply=>update(slot=>({...slot,hideout:apply(slot.hideout)}))}
   showTask={id=>{journal({id});setPage('tasks')}}
-  showMap={(map,item)=>{choose(map);focus({map,item});setPage('map')}}/>}
+  showMap={(map,item,door)=>{choose(map);focus(door?{map,door:item}:{map,item});setPage('map')}}/>}
  {showIndex&&!items&&<div className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading items…':'读取物品库…')}</div>}
  {!floating&&<Tasks key={game+side} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
  <main hidden={!mapVisible} className="atlas">
  {flash&&<div role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'#c7b289',borderRadius:5,fontSize:13}}>{flash}</div>}
- {pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage key={primaryMap(key)} hud={hud} side={side} sample={sample} pve={game==='pve'} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
+ {pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage items={items} key={primaryMap(key)} hud={hud} side={side} sample={sample} pve={game==='pve'} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
   toggle={()=>{listen(!live);setFix(undefined);note(live?'':'等待坐标')}}
   apply={async()=>{
    if(game!=='pve')return
@@ -284,8 +285,8 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  </main></>
 }
 
-type MapTarget={map:string;uid?:string;item?:string}
-type Props={side:Side;pve:boolean;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;apply:()=>void;live:boolean;toggle:()=>void;fix?:Position}
+type MapTarget={map:string;uid?:string;item?:string;door?:string}
+type Props={items?:Catalog;side:Side;pve:boolean;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;apply:()=>void;live:boolean;toggle:()=>void;fix?:Position}
 import {WikiGuide} from './WikiGuide'
 function DocumentFilters({points,pois,toggle}:{points:NonNullable<Bundle['seasonal']>;pois:string[];toggle:(key:string)=>void}){
  const en=useLocale()==='en'
@@ -306,7 +307,7 @@ function DocumentFilters({points,pois,toggle}:{points:NonNullable<Bundle['season
   </div>)}
  </div>
 }
-function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,get,change,log,state,setState,open,hidden,apply,live,toggle,fix}:Props){
+function MapPage({items,side,sample,pve,hud,clock,target,session,pack,entries,tasks,get,change,log,state,setState,open,hidden,apply,live,toggle,fix}:Props){
  const {mini}=hud
  const mirror=useMirror()
  const {bundle,binary}=pack,{data,marks}=bundle,key=data.key
@@ -334,6 +335,26 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  const sides=useMemo(()=>(['pmc','scav','shared','unknown'] as const).map(key=>({
   key,count:exits.filter(p=>p.exits?.some(e=>(e.faction||'unknown')===key)).length
  })).filter(s=>s.key!=='unknown'||s.count),[exits])
+ const english=locale()==='en'
+ const groups=useMemo(()=>groupDoors(bundle.pois,items?.items??[],english,items?.doors,key),[bundle,items,english,key])
+ const [filter,setFilter]=useState(()=>({map:key,keys:readKeys(key),expanded:false}))
+ if(filter.map!==key)setFilter({map:key,keys:readKeys(key),expanded:false})
+ const doorKeys=mirror?(mirror.doorKeys??null):filter.keys
+ const locks=useMemo(()=>{
+  const target=view.door
+  const selected=groups.flatMap(g=>chosen(doorKeys,g.id)?g.doors.map(p=>{
+   const located=target?.x===p.x&&target?.z===p.z&&target?.y===p.y
+   return {...p,name:g.title,highlighted:doorKeys!==null||located,located}
+  }):[])
+  return selected.sort((a,b)=>Number(b.located)-Number(a.located))
+ },[groups,doorKeys,view.door])
+ function selectKeys(keys:Selection,p?:Door){
+  saveKeys(key,keys)
+  setFilter({map:key,keys,expanded:true})
+  if(p)focusPin(undefined)
+  setView(v=>({...v,door:undefined,pois:v.pois.includes('lock')?v.pois:[...v.pois,'lock'],
+   ...(p?{door:{...p},x:p.x,z:p.z,range:34,pitch:60,follow:false,mode:'D',floor:0,replayCuts:undefined}:{})}))
+ }
  const showPoi=(k:string)=>setView(v=>({...v,pois:v.pois.includes(k)?v.pois.filter(p=>p!==k):[...v.pois,k]}))
  const [localRouting,plan]=useState(false)
  const routing=!data.raster&&(mirror?.routing??localRouting)
@@ -346,7 +367,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  const actor=useMemo(()=>pos?{...observation(geo,pos),...(native&&Number.isFinite(pos.y)?{h:pos.y}:{})}:null,[geo,pos,native])
  // Keep the full-size camera untouched while a known player is framed in the radar.
  const {camera,cut,zoom,dock}=hud.state
- useEffect(()=>{publish({map:key,side,state,log,clock,sample,live,filter:loot.filter,pois:view.pois,trail:view.trail,routing,pin})},[key,side,state,log,clock,sample,live,loot.filter,view.pois,view.trail,routing,pin])
+ useEffect(()=>{publish({map:key,doorKeys,side,state,log,clock,sample,live,filter:loot.filter,pois:view.pois,trail:view.trail,routing,pin})},[doorKeys,key,side,state,log,clock,sample,live,loot.filter,view.pois,view.trail,routing,pin])
  const radar=useMemo(()=>{
    const shared=mirror?{...view,pois:mirror.pois,trail:mirror.trail}:view
    return mini?{...shared,...radarCamera({camera,cut,zoom,dock},home,actor)}:shared
@@ -388,6 +409,14 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
  const point=(p:Position)=>{focusPin('uid' in p?p as Goal:undefined);update({x:p.x,z:p.z,range:85,follow:false,mode:'A',floor:p.floor||0})}
  useEffect(()=>{
   if(target?.map!==key)return
+  if(target.door){
+   const group=groups.find(g=>g.id===target.door)
+   if(!group||lastLookup.current===target)return
+   lastLookup.current=target
+   if(!layers)togglePanel('layers')
+   selectKeys([group.id],group.doors[0])
+   return
+  }
   const item=target.item
   if(item){
    if(lastLookup.current===target)return
@@ -399,14 +428,13 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
   }
   const p=marks.find(g=>g.uid===target.uid)
   if(p)point(p)
- },[target,key,marks])
- const english=locale()==='en'
+ },[target,key,marks,groups])
  const skip=(uid:string)=>setState(s=>({...s,skip:s.skip.includes(uid)?s.skip.filter(x=>x!==uid):[...s.skip,uid]}))
  const turn=leg?.edges.find(e=>e.kind==='bridge'||e.kind==='stairs')
  return <>
  <div className="viewport">
  {routing&&next&&leg&&<div className="miniGoal"><strong>{uiText(next.name)}</strong><b>{Math.round(leg.meters)} m</b></div>}
- <MapCanvas mini={mini} btr={btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={loot.matches} required={loot.required} {...{routing,bundle,binary,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history,hidden}}/>
+ <MapCanvas locks={locks} mini={mini} btr={btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={loot.matches} required={loot.required} {...{routing,bundle,binary,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history,hidden}}/>
  <div className="mapRegion"><Region current={key} entries={entries} en={english} open={open}/>
  {hud.state.enabled&&<button className="radarBadge" aria-label={english?'Minimap on':'小地图已开启'} title={english?'Minimap on':'小地图已开启'} onClick={()=>togglePanel('radar')}><RadarIcon/></button>}
  {!goalCount&&<Button id="map-tasks" title={uiText("任务标记")} aria-expanded={panel==='tasks'} onClick={()=>togglePanel('tasks')}><Flag/></Button>}</div>
@@ -464,15 +492,14 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
   </Button>)}
   <Button id="exit-transit" aria-pressed={view.pois.includes('transit')} onClick={()=>showPoi('transit')}><LegendIcon name="transit"/>{english?'Transit':'转移'} <small>{bundle.transits?.length??0}</small></Button></div>
  </div>
- <div className="layerGroup">
- <div className="row poi"><Button aria-pressed={view.pois.includes('lock')} onClick={()=>showPoi('lock')}><LegendIcon name="lock"/>{uiText('锁门')}</Button></div>
- </div>
+ <DoorFilter key={key+(target?.door??'')} groups={groups} keys={doorKeys} en={english} on={view.pois.includes('lock')} toggle={()=>showPoi('lock')}
+  expanded={filter.expanded} expand={()=>setFilter({...filter,expanded:!filter.expanded})} select={selectKeys}/>
  {native&&<>
  <div className="layerGroup v3Controls">
  <h3>{english?'Spawns':'出生点'}</h3>
- <div className="row poi">{['pmc','scav','boss'].map(k=>{
-  const id='spawn-'+k,count=k==='boss'?bundle.bosses?.length:native.play.spawns.filter(s=>s.type===id).length
-  return <Button key={id} id={id} disabled={!count} aria-pressed={view.pois.includes(id)} onClick={()=>showPoi(id)}>{k==='pmc'?'PMC':k==='boss'?'Boss':'Scav'} <small>{count??0}</small></Button>
+ <div className="row poi spawnOptions">{(['pmc','scav','boss'] as const).map(k=>{
+  const id=('spawn-'+k) as import('./sprites').SpawnIcon,count=k==='boss'?bundle.bosses?.length:native.play.spawns.filter(s=>s.type===id).length
+  return <Button key={id} id={id} disabled={!count} aria-pressed={view.pois.includes(id)} onClick={()=>showPoi(id)}><LegendIcon name={id}/>{k==='pmc'?'PMC':k==='boss'?'Boss':'Scav'} <small>{count??0}</small></Button>
  })}</div></div>
  <div className="layerGroup v3Controls">
  <h3>{english?'Danger zones':'危险区'}</h3>
@@ -481,7 +508,7 @@ function MapPage({side,sample,pve,hud,clock,target,session,pack,entries,tasks,ge
   const count=native.play.hazards.filter(h=>h.group===(mine?'Minefield':'SniperFiringZone')).length+(mine?native.play.mines.length:0)
   return <Button key={k} id={'risk-'+k} disabled={!count} aria-pressed={!!count&&!view.pois.includes(id)} onClick={()=>showPoi(id)}><i className={k}/>{mine?(english?'Mines':'地雷'):(english?'Snipers':'狙击区')} <small>{count}</small></Button>
  })}</div></div>
- <div className="layerGroup v3Controls"><div className="row poi">
+ <div className="layerGroup v3Controls"><h3>{english?'Display':'视图显示'}</h3><div className="row poi">
  {!!native.plants.length&&<Button id="vegetation" aria-pressed={view.pois.includes('vegetation')} onClick={()=>showPoi('vegetation')}>{english?'Vegetation':'植被'} <kbd>V</kbd></Button>}
  <Button id="wall-reveal" aria-pressed={!view.pois.includes('no-peel')} onClick={()=>showPoi('no-peel')}>{english?'Lower front walls':'前景墙让位'}</Button>
  </div></div></>}

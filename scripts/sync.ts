@@ -119,7 +119,7 @@ export function compile(key:string,input:Input,world:Region,cat:Catalog,points:A
  updateNavigation(key,cfg,data)
  const graph=network(data,geo,cfg)
  cfg.raster=raster(graph.outside.cost)
- const locks=(world.locks||[]).filter(l=>l.key&&l.position).map(l=>({...l.position,key:cat.itemNames[l.key]||'锁房'}))
+ const locks=(world.locks||[]).filter(l=>l.key&&l.position).map(l=>({...l.position,keyId:l.key,key:cat.itemNames[l.key]||'锁房'}))
  const marks=markers({locks,points},geo).map(p=>({...p,uid:[p.task,p.x,p.y,p.z].join('/')}))
  const spawn=world.spawns[overrides.spawn??-1]||world.spawns.find(s=>(s.sides.includes('pmc')||s.sides.includes('all'))&&s.categories.includes('player'))
  if(!spawn)throw Error('No spawn')

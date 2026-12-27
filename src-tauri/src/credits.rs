@@ -88,10 +88,25 @@ fn allowed_document(id: &str) -> bool {
 #[tauri::command]
 pub async fn document_icon(id: String) -> Result<tauri::ipc::Response, ()> {
     if !allowed_document(&id) { return Err(()); }
+    fetch_icon(format!("https://assets.tarkov.dev/{id}-base-image.webp?v=1400"), false).await
+}
+
+#[tauri::command]
+pub async fn boss_portrait(slug: String) -> Result<tauri::ipc::Response, ()> {
+    match slug.as_str() {
+        "reshala" => fetch_icon("https://assets.tarkov.dev/reshala-portrait.webp".into(), false).await,
+        "glukhar" | "killa" | "tagilla" | "shturman" | "sanitar" | "knight" |
+        "zryachiy" | "kaban" | "kollontay" | "partisan" =>
+            fetch_icon(format!("https://tarkov.dev/images/bosses/{slug}-portrait.png"), true).await,
+        _ => Err(()),
+    }
+}
+
+async fn fetch_icon(url: String, png: bool) -> Result<tauri::ipc::Response, ()> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(6))
         .redirect(reqwest::redirect::Policy::none()).build().map_err(|_| ())?;
-    let mut res = client.get(format!("https://assets.tarkov.dev/{id}-base-image.webp?v=1400"))
+    let mut res = client.get(url)
         .send().await.map_err(|_| ())?;
     if res.status() != reqwest::StatusCode::OK { return Err(()); }
     let mut bytes = Vec::new();
@@ -99,7 +114,9 @@ pub async fn document_icon(id: String) -> Result<tauri::ipc::Response, ()> {
         if bytes.len() + chunk.len() > 131072 { return Err(()); }
         bytes.extend_from_slice(&chunk);
     }
-    if !bytes.starts_with(b"RIFF") || bytes.get(8..12) != Some(b"WEBP") { return Err(()); }
+    if png {
+        if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") { return Err(()); }
+    } else if !bytes.starts_with(b"RIFF") || bytes.get(8..12) != Some(b"WEBP") { return Err(()); }
     Ok(tauri::ipc::Response::new(bytes))
 }
 

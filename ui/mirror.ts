@@ -3,7 +3,7 @@ import type {Clock} from './raid-clock'
 import type {Position,State,Log,Goal} from './types'
 import type {Filter} from './loot'
 import type {Side} from './profile'
-type Frame={map:string;state:State;log:Log;side:Side;clock:Clock|null;origin:number;sample?:{raid:string;point:Position;capturedAt?:number};live:boolean;filter:Filter;pois:string[];trail:boolean;routing:boolean;pin?:Goal}
+type Frame={doorKeys:import('./door-keys').Selection;map:string;state:State;log:Log;side:Side;clock:Clock|null;origin:number;sample?:{raid:string;point:Position;capturedAt?:number};live:boolean;filter:Filter;pois:string[];trail:boolean;routing:boolean;pin?:Goal}
 type Core={invoke:(name:string,args:object)=>Promise<unknown>;Channel:new()=>{onmessage:(f:Frame)=>void}}
 const host=window as Window&{__NORTHLINE_MINIMAP__?:boolean;__TAURI__?:{core:Core}}
 export const floating=!!host.__NORTHLINE_MINIMAP__

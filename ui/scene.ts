@@ -1,3 +1,4 @@
+import {surveyDepth} from './depth.ts'
 import {nativeScene,prepared} from './v3/runtime.mjs'
 import {snow,winterBuilding,frost} from './snow.ts'
 import {uniqueEdges,anchoredRoads} from './btr'
@@ -477,14 +478,15 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
     // Reproject the optical centre, never translate the eye by the floor delta.
     const track=s.following&&pose
     if(held&&(track||held.x!==v.x||held.z!==v.z||held.bid!==bid||held.mode!==mode||held.floor!==floor))held=undefined
-    const basement=native&&chosen&&floor<0?localLevel(chosen,v).floor_y:undefined
-    const {range,eye,y:targetY,wanted}=track?{...cameraAim(v,track.h,camera.fov),wanted:track.h}:basement!=null?{...cameraAim(v,basement,camera.fov),wanted:basement}:freeAim(v,t)
+    const focusY=s.doorY??(native&&chosen&&floor<0?localLevel(chosen,v).floor_y:undefined)
+    const {range,eye,y:targetY,wanted}=track?{...cameraAim(v,track.h,camera.fov),wanted:track.h}:focusY!=null?{...cameraAim(v,focusY,camera.fov),wanted:focusY}:freeAim(v,t)
     if(towers.size)uniforms.fadeHeight.value.fromArray(fadeBand(range,v.pitch,camera.fov,s.exterior))
     lastTime=t
     pivotY=targetY
     if(targetY!==wanted)invalidate()
-    camera.near=native?Math.max(.08,range*.003):Math.max(2,range*.1)
-    camera.far=range+3200
+    const clip=native?surveyDepth(range,v.x,v.z,data.bounds):null
+    camera.near=clip?.near??Math.max(2,range*.1)
+    camera.far=clip?.far??(range+3200)
     camera.position.set(-eye.x,eye.y,eye.z)
     const aimY=held?.aim??(chosen?localLevel(chosen,v).floor_y:floor===1?targetY:surfaceY(floor,v.x,v.z))
     direction.set(-v.x,targetY,v.z).sub(camera.position)
