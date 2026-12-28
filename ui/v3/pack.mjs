@@ -46,7 +46,7 @@ async function binary(entry,metadata,signal){
  }
 }
 
-export async function unpack(buffer,key,signal,owned=false){
+export async function unpack(buffer,key,signal,owned=false,report){
  signal?.throwIfAborted()
  const bytes=new Uint8Array(buffer),end=bytes.indexOf(10)
  if(end<0||end>8192)throw Error('Invalid scene header')
@@ -65,11 +65,19 @@ export async function unpack(buffer,key,signal,owned=false){
  }
  if(start!==bytes.length)throw Error('Unexpected scene bytes')
  if(owned)buffer.transfer?.(0)
+ let verified=0
+ const total=index.reduce((n,row)=>n+row[3],0)
+ function accept(name,data){
+  signal?.throwIfAborted()
+  files.set(name,data)
+  verified+=data.byteLength
+  report?.('decode',verified,total)
+ }
  const other=Array.from(entries.keys()).filter(n=>!layouts.has(n)&&![...layouts.values()].includes(n))
  async function read(name){
   if(!entries.has(name))throw Error('Missing '+name)
   const data=await expand(entries.get(name))
-  files.set(name,data)
+  accept(name,data)
   return data
  }
  async function model([name,info]){
@@ -77,7 +85,7 @@ export async function unpack(buffer,key,signal,owned=false){
   const metadata=read(info).then(json)
   const [data,meta]=await Promise.all([binary(entries.get(name),metadata,signal),metadata])
   if(name==='v3.bin')files.meta=meta
-  files.set(name,data)
+  accept(name,data)
  }
  await Promise.all([...Array.from(layouts,model),...other.map(read)])
  return Object.assign(files,{revision})
@@ -87,11 +95,14 @@ export const prepared=buffer=>packs.get(buffer)
 export function retire(buffer){
  if(packs.delete(buffer))buffer.transfer?.(0)
 }
-export async function loadScene(key,signal){
+export async function loadScene(key,signal,report){
  const r=await fetch('./maps/'+key+'-v3.bin',{cache:'no-store',signal})
  if(r.status===404||r.headers.get('Content-Type')?.includes('text/html'))return null
  if(!r.ok)throw Error('Scene read failed '+key)
- const files=await unpack(await r.arrayBuffer(),key,signal,true)
+ const archive=await r.arrayBuffer()
+ signal?.throwIfAborted()
+ report?.('decode')
+ const files=await unpack(archive,key,signal,true,report)
  signal?.throwIfAborted()
  const asset=async(name,binary)=>{
   const data=files.get(name)
@@ -101,6 +112,7 @@ export async function loadScene(key,signal){
  }
  const bin=files.get('v3.bin'),raw=files.get('v3_meta.json'),meta=files.meta
  if(meta.map!==key||bin.byteLength!==meta.stats.bin_bytes||meta.stats.instances!==meta.instances.length)throw Error('Scene mismatch')
+ report?.('assemble')
  const {primary:buildings,byId}=buildingIndex(meta.buildings)
  const title={icebreaker:['破冰船','Icebreaker'],terminal:['码头','Terminal'],labyrinth:['迷宫','Labyrinth']}[key]
  if(title&&buildings.length===1) [buildings[0].name,buildings[0].en]=title
@@ -115,16 +127,19 @@ export async function loadScene(key,signal){
  signal?.throwIfAborted()
  files.delete('v3_meta.json')
  raw.transfer?.(0)
- const landReady=terrain(asset)
+ let finished=0,total=1
+ const complete=()=>{if(!signal?.aborted)report?.('assemble',++finished,total)}
+ const landReady=terrain(asset).then(land=>{complete();return land})
  const model=bindOverhead(base,buildings)
  const sites=sectionSites(buildings)
  const plan=planModel(model,bin,buildings)
+ total+=plan.chunks.length+plan.facades.length
  const jobs=typeof Worker==='function'?meshJobs():null
  // Geometry preparation overlaps DEM decode and texture creation. If the
  // worker cannot start (e.g. an older webview), assemble missing chunks locally.
  const stop=()=>jobs?.close()
  signal?.addEventListener('abort',stop,{once:true})
- const batches=jobs?bakeChunks(plan,jobs).catch(()=>{}).finally(()=>jobs.close()):null
+ const batches=jobs?bakeChunks(plan,jobs,complete).catch(()=>{}).finally(()=>jobs.close()):null
  const [land]=await Promise.all([landReady,batches]).finally(()=>{
   signal?.removeEventListener('abort',stop)
   stop()

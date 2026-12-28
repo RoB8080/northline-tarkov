@@ -25,13 +25,14 @@ import {paint,describe,type Hit,type Exclusion} from './overlay'
 import type {Match,Needs} from './loot'
 import {panelKey,mapKey,advance,shift,northBearing,dragYaw} from './controls'
 import {board} from './scene'
+import {afterDraw,type MapLoad} from './map-load'
 import {lines} from './ribbon'
 import {clamp,dampAngle} from './model'
 import {visibleTrail} from './trail'
 import type {Actor,Goal,Fix,Bundle,Result} from './types'
 
 export type View={door?:Door;cutRadius?:number;exterior?:number;replayCuts?:[number,number][];x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode:string;floor:number;trail:boolean;pois:string[]}
-type Props={quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
+type Props={load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
 const translations:Record<string,string>={Silos:'筒仓区','Blue Containers':'蓝色集装箱',Rafters:'高架走道',Maze:'迷宫','Big Red':'大红仓库',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'骷髅楼','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'要塞',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
 
 function buildingTitle(site:{name:string;en:string},en:boolean){
@@ -115,7 +116,15 @@ export function MapCanvas(props:Props){
   let lastFloor=0,lastLoot:Match[]|undefined,filtered:Match[]=[]
   const prior=swap.current
   swap.current=null
-  const c=canvas.current!,engine=board(c,bundle.data,bundle.marks,binary,invalidate,props.mini,prior?.renderer)
+  const c=canvas.current!
+  let engine:ReturnType<typeof board>
+  try{engine=board(c,bundle.data,bundle.marks,binary,invalidate,props.mini,prior?.renderer)}
+  catch(error){
+   if(props.load?.snapshot().status!=='busy')throw error
+   props.load.fail()
+   return
+  }
+  let cancelPresentation:(()=>void)|undefined
   const slicer=prior?restoreSlice(prior.slicer,engine.sites):new Slicer(engine.sites)
   state.current=slicer
   let navStatus='',lastRoom='',focusTimer=0,signature='',oldMode='',lastExterior=frame.current.view.exterior
@@ -152,7 +161,14 @@ export function MapCanvas(props:Props){
   let btrTimer=0
   let cachedLoot:typeof props.loot|undefined,localLoot:typeof props.loot=[],previousCut=''
   let dirty=true,layout:ReturnType<typeof paint>|undefined
-  const frames=demandFrames(tick,()=>!!frame.current.view.follow&&!!frame.current.actor&&!keys.size&&!drag.current&&!Object.keys(gesture.current).length)
+  const frames=demandFrames(t=>{
+   const loading=frame.current.load
+   if(loading?.snapshot().status==='error')return
+   try{tick(t)}catch(error){
+    if(loading?.snapshot().status!=='busy')throw error
+    loading.fail()
+   }
+  },()=>!!frame.current.view.follow&&!!frame.current.actor&&!keys.size&&!drag.current&&!Object.keys(gesture.current).length)
   const schedule=frames.request
   function invalidate(){dirty=true;schedule()}
   reduced.addEventListener('change',invalidate)
@@ -313,6 +329,9 @@ export function MapCanvas(props:Props){
    const labels=singleFloor?anchors.current.filter(a=>!('floor' in a)||a.floor===floor):dynamic&&bid?anchors.current.filter(allowed):anchors.current
    engine.setWinter(ice.current)
    engine.draw({doorY:aimedDoor?.y,exterior:!!pause,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail)},t/1000,loot,p.btr,view.pois)
+   if(!cancelPresentation&&p.load?.snapshot().status==='busy'){
+    cancelPresentation=afterDraw(engine.renderer.getContext() as WebGL2RenderingContext,p.load)
+   }
    const nav=engine.native?.navStatus??'off'
    if(nav!==navStatus){navStatus=nav;p.onNavStatus(nav)}
    if(dynamic&&[...slicer.cuts.values()].some(level=>level<0)){
@@ -369,6 +388,7 @@ export function MapCanvas(props:Props){
   changes.observe(viewport,{childList:true})
   observePanels();invalidate()
   return ()=>{
+   cancelPresentation?.()
    const keep=frame.current.binary!==binary&&frame.current.bundle.data.key===bundle.data.key&&props.mini===frame.current.mini
    if(keep)swap.current={pose:cameraFrame(v,engine.pivot()),slicer,paused:!!pause,aim:engine.qa.target.y,renderer:engine.renderer}
    clearTimeout(focusTimer);state.current=null
@@ -381,7 +401,8 @@ export function MapCanvas(props:Props){
   }
  },[binary,props.mini])
  useEffect(()=>{
-  const engine=currentBoard.current!
+  const engine=currentBoard.current
+  if(!engine)return
   if(engine.qa.data!==bundle.data){
    engine.qa.data=bundle.data
    engine.updateMarks(bundle.marks)

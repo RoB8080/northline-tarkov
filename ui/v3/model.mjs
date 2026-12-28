@@ -518,12 +518,13 @@ function completeSection(packets){
  }
  return {planes:facadePlanes(lines),proxy,bytes}
 }
-export function bakeChunks(plan,jobs){
+export function bakeChunks(plan,jobs,complete){
  const batches=[...plan.chunks,...plan.facades]
  const cost=rows=>rows.reduce((n,r)=>n+r.g.attributes.position.count,0)
  for(const rows of batches)rows.size=cost(rows)
  return Promise.all(batches.sort((a,b)=>b.size-a.size).map(async rows=>{
   rows.packet=await jobs.run(rows)
+  complete?.()
  }))
 }
 

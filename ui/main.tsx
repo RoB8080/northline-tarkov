@@ -34,7 +34,9 @@ import {Map as MapIcon,Settings,UserRound,NotebookTabs,RadarIcon,Truck,Layers3,S
 import {Button} from './components/ui/button'
 import {Switch} from '@base-ui/react/switch'
 import {Tasks} from './Tasks'
-import {Region} from './Region'
+import {Region,regionName} from './Region'
+import {mapLoad,type MapLoad} from './map-load'
+import {MapLoading} from './MapLoading'
 import {primaryMap,mapModes} from './map-modes'
 import {Coating} from './Coating'
 import {MapCanvas,type View} from './MapCanvas'
@@ -58,7 +60,7 @@ async function file<T>(key:string,signal?:AbortSignal):Promise<T>{
 }
 type Shell={core:{invoke:<T>(cmd:string,p?:object)=>Promise<T>}}
 const shell=(window as Window&{__TAURI__?:Shell}).__TAURI__
-type Pack={bundle:Bundle;binary:ArrayBuffer;revision:number}
+type Pack={load?:MapLoad;bundle:Bundle;binary:ArrayBuffer;revision:number}
 type Initial={entries:MapEntry[];tasks:Task[];initial:Log}
 declare const __PRODUCT_NAME__:string
 function App(props:Initial){
@@ -133,7 +135,9 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   }finally{if(token===request.current)scanning.current=false}
  }
  const sync:Sync=shell&&!floating?()=>readLogs(true):undefined
- const [pack,setPack]=useState<Pack>(),[error,fail]=useState('')
+ const [pack,setPack]=useState<Pack>()
+ const [loader,setLoader]=useState<MapLoad>()
+ const [retry,reload]=useState(0)
  const [listening,listen]=useState(locationDefault(!!shell)),[pointSample,setFix]=useState<{raid:string;point:Position;capturedAt?:number}>()
  const live=mirror?.live??listening,sample=mirror?.sample??pointSample
  const [target,focus]=useState<MapTarget>()
@@ -180,12 +184,13 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   return ()=>{stopped=true;clearInterval(timer)}
  },[live,session])
  useEffect(()=>{
-  if(!sceneEnabled){setPack(undefined);return}
+  if(!sceneEnabled){setPack(undefined);setLoader(undefined);return}
   let controller:AbortController|undefined
   let revision=0,timer=0,loaded=false
   const geometry=primaryMap(key),nativeKey=sceneKey(geometry)
   const existing=pack&&pack.binary.byteLength&&primaryMap(pack.bundle.data.key)===geometry?pack:undefined
-  fail('');if(!existing)setPack(undefined);notify('')
+  if(!existing)setPack(undefined)
+  setLoader(undefined);notify('')
   const show=(text:string)=>{
    clearTimeout(timer);notify(text);timer=window.setTimeout(()=>notify(''),1500)
   }
@@ -194,6 +199,8 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
    controller?.abort()
    controller=new AbortController()
    const {signal}=controller
+   const progress=!floating&&(refresh||!existing)?mapLoad(key):undefined
+   setLoader(progress)
    try{
     const manifest=refresh?await file<{maps:(MapEntry&{vertexCount:number})[]}>('manifest'):undefined
     const entry=manifest?.maps.find(m=>m.key===key)
@@ -202,17 +209,27 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
     const reuse=!refresh&&existing
     const geometryBytes=async()=>{
      if(reuse)return reuse.binary
-     const fresh=nativeKey&&await loadScene(nativeKey,signal)
+     const fresh=nativeKey&&await loadScene(nativeKey,signal,progress?.report)
      if(fresh)return fresh
      if((entry??entries.find(m=>m.key===key))?.nativeOnly)throw Error(locale()==='en'?'Native map package missing':'原生地图包缺失')
      return fetch('./maps/'+geometry+'.bin',{cache:'no-store',signal}).then(async r=>{
      if(!r.ok)throw Error('白模未生成')
      const bytes=await r.arrayBuffer(),magic=new Uint8Array(bytes,0,2)
+     progress?.report('decode')
      if(magic[0]!==31||magic[1]!==139)return bytes
      return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
     })
     }
-    const [bundle,binary,transit,bosses]=await Promise.all([file<Bundle>(key,signal),geometryBytes(),file<TransitPack>('transit'),file<Record<string,Record<string,[number,number,number,string][]>>>('boss-spawns')])
+    let received=0
+    const readPart=async<T,>(name:string)=>{
+     const data=await file<T>(name,signal)
+     progress?.report('read',++received,4)
+     return data
+    }
+    const [bundle,binary,transit,bosses]=await Promise.all([
+     readPart<Bundle>(key),geometryBytes(),readPart<TransitPack>('transit'),
+     readPart<Record<string,Record<string,[number,number,number,string][]>>>('boss-spawns')
+    ])
     bundle.bosses=bosses[game]?.[key]??[]
     bundle.transits=transitsFor(transit,key)
     bundle.seasonal??=historicalPoints(key)
@@ -226,16 +243,20 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
     // The native renderer uses its own terrain. Legacy relief is needed
     // by the fallback renderer and by routing only.
     if(!prepared(binary)&&reliefKey(key)){
+     progress?.report('assemble')
      const relief=reuse?reuse.bundle.data.relief:await loadRelief(key)
      if(id!==revision)return
      if(relief){reliefFor(relief);bundle.data.relief=relief}
     }
-    loaded=true;fail('');setPack({bundle,binary,revision:id})
+    progress?.report('upload')
+    loaded=true;setPack({bundle,binary,revision:id,load:progress})
     if(refresh)show(locale()==='en'?'Map updated':'地图已更新')
-   }catch(e){
+   }catch{
     if(id!==revision)return
+    controller.abort()
+    if(loaded||existing)setLoader(undefined)
     if(!loaded&&existing){choose(existing.bundle.data.key);note(uiText('地图版本不一致'))}
-    else if(!loaded)fail(String(e))
+    else if(!loaded)progress?.fail()
     else show(locale()==='en'?'Map update failed':'地图更新失败')
    }
   }
@@ -254,7 +275,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
    revision++;controller?.abort();clearTimeout(start);clearTimeout(timer);window.removeEventListener('keydown',shortcut,true)
    if(import.meta.hot)import.meta.hot.off('northline:maps-updated',changed)
   }
- },[key,game,sceneEnabled])
+ },[key,game,sceneEnabled,retry])
  const get=(id:string):Status=>log.done.includes(id)?'done':state.tasks[id]??(log.active.includes(id)?'active':'pending')
  const change=(id:string,s:Status)=>setState(prev=>({...prev,tasks:{...prev.tasks,[id]:s},skip:prev.skip.filter(k=>!k.startsWith(id+'/'))}))
  function open(k:string,uid=''){focus(uid?{map:k,uid}:undefined);choose(k);setPage('map')}
@@ -303,7 +324,11 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {flash&&<div role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'#c7b289',borderRadius:5,fontSize:13}}>{flash}</div>}
  {sceneEnabled&&pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={primaryMap(key)} hud={hud} side={side} sample={sample} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
   toggle={()=>{listen(!live);setFix(undefined);note(live?'':'等待坐标')}}
-/> : <div className="pad">{uiText(error||'载入地形…')}</div>}
+/> : sceneEnabled&&<div className="viewport">
+  {!floating&&<div className="mapRegion"><Region current={key} entries={entries} en={language==='en'} open={open}/></div>}
+ </div>}
+ {loader?.key===key&&<MapLoading key={loader.started} load={loader} title={regionName(entries,key,language==='en')} en={language==='en'}
+   retry={()=>{setPack(undefined);reload(n=>n+1)}}/>}
  </main></>
 }
 
@@ -459,7 +484,7 @@ function MapPage({quests,items,side,sample,sync,hud,clock,target,session,pack,en
  return <>
  <div className="viewport">
  {routing&&next&&leg&&<div className="miniGoal"><strong>{uiText(next.name)}</strong><b>{Math.round(leg.meters)} m</b></div>}
- <MapCanvas quests={quests} onNavStatus={setNavStatus} locks={locks} mini={mini} btr={btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={loot.matches} required={loot.required} {...{routing,bundle,binary,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history,hidden}}/>
+ <MapCanvas load={pack.load} quests={quests} onNavStatus={setNavStatus} locks={locks} mini={mini} btr={btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={loot.matches} required={loot.required} {...{routing,bundle,binary,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history,hidden}}/>
  <div className="mapRegion"><Region current={key} entries={entries} en={english} open={open}/>
  {hud.state.enabled&&<button className="radarBadge" aria-label={english?'Minimap on':'小地图已开启'} title={english?'Minimap on':'小地图已开启'} onClick={()=>togglePanel('radar')}><RadarIcon/></button>}
  {!goalCount&&<Button id="map-tasks" title={uiText("任务标记")} aria-expanded={panel==='tasks'} onClick={()=>togglePanel('tasks')}><Flag/></Button>}</div>

@@ -7,6 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {mapLoad,afterDraw} from '../ui/map-load.ts'
 import {unpack} from '../ui/v3/pack.mjs'
 import {cutHeights,buildingIndex,levelTarget,has} from '../ui/v3/focus.mjs'
 import {playLayers,sceneKey,sectionSites,exteriorRing} from '../ui/v3/play.mjs'
@@ -454,4 +455,60 @@ test('worker material slots preserve IDs across the unsigned short boundary',()=
   assert.deepEqual([...packet.slot],[slot,slot,slot])
   assert.equal(packet.slot.BYTES_PER_ELEMENT,slot===65535?2:4)
  }
+})
+
+test('load progress follows verified members and never regresses on late reads',async()=>{
+ const load=mapLoad('labyrinth'), steps=[]
+ const off=load.subscribe(()=>steps.push(load.snapshot()))
+ load.report('read',1,4)
+ assert.equal(load.snapshot().percent,4)
+ const events=[]
+ await unpack(read('labyrinth-v3.bin'),'labyrinth',undefined,false,(...args)=>{
+  events.push(args)
+  load.report(...args)
+ })
+ assert.equal(events.length,13)
+ assert.equal(events.at(-1)[1],events.at(-1)[2])
+ assert.equal(load.snapshot().percent,51)
+ load.report('assemble',1,2)
+ load.report('read',4,4)
+ assert.deepEqual(load.snapshot(),{stage:'assemble',percent:69,status:'busy'})
+ assert.ok(steps.every((v,i)=>!i||v.percent>=steps[i-1].percent))
+ off()
+ load.fail()
+ load.finish()
+ assert.equal(load.snapshot().status,'error')
+ assert.equal(steps.at(-1).status,'busy')
+})
+
+test('first frame waits for the GPU, cleans up on cancellation and reports fence errors',t=>{
+ let frame=0,deleted=0,result=1
+ const callbacks=new Map()
+ const gl={SYNC_GPU_COMMANDS_COMPLETE:0,TIMEOUT_EXPIRED:1,WAIT_FAILED:2,
+  fenceSync:()=>({}),isContextLost:()=>false,deleteSync(){deleted++},
+  clientWaitSync(_f,flags,timeout){assert.equal(flags,0);assert.equal(timeout,0);return result}}
+ const next=()=>{const fn=callbacks.get(frame);callbacks.delete(frame);fn()}
+ const {requestAnimationFrame,cancelAnimationFrame}=globalThis
+ t.after(()=>{
+  if(requestAnimationFrame)globalThis.requestAnimationFrame=requestAnimationFrame
+  else delete globalThis.requestAnimationFrame
+  if(cancelAnimationFrame)globalThis.cancelAnimationFrame=cancelAnimationFrame
+  else delete globalThis.cancelAnimationFrame
+ })
+ globalThis.requestAnimationFrame=fn=>{callbacks.set(++frame,fn);return frame}
+ globalThis.cancelAnimationFrame=id=>callbacks.delete(id)
+ const load=mapLoad('customs'),cancel=afterDraw(gl,load)
+ next()
+ assert.equal(load.snapshot().percent,99)
+ result=3;next();cancel()
+ assert.equal(load.snapshot().percent,100)
+ assert.equal(deleted,1)
+ const pending=mapLoad('reserve')
+ afterDraw(gl,pending)()
+ assert.equal(pending.snapshot().status,'busy')
+ assert.equal(callbacks.size,0)
+ const failed=mapLoad('terminal')
+ result=2;afterDraw(gl,failed);next()
+ assert.equal(failed.snapshot().status,'error')
+ assert.equal(deleted,3)
 })

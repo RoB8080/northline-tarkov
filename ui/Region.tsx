@@ -4,15 +4,18 @@ import {primaryMap,mapModes,primaryEntries,modeLabel} from './map-modes'
 import type {MapEntry} from './types'
 import {uiText} from './i18n'
 
+export function regionName(entries:MapEntry[],key:string,en:boolean){
+ const id=primaryMap(key)
+ if(id==='factory')return en?'Factory':'工厂'
+ if(id==='end-of-the-line'&&en)return 'End of the Line'
+ return uiText(entries.find(m=>m.key===id)?.name??id)
+}
+
 export function Region({current,entries,en,open}:{current:string;entries:MapEntry[];en:boolean;open:(k:string)=>void}){
  const [show,toggle]=useState(false)
  const trigger=useRef<HTMLButtonElement>(null)
  const base=primaryMap(current),modes=mapModes(base),maps=primaryEntries(entries)
- function title(id:string){
-  if(id==='factory')return en?'Factory':'工厂'
-  if(id==='end-of-the-line'&&en)return 'End of the Line'
-  return uiText(maps.find(m=>m.key===id)?.name??id)
- }
+ const title=(id:string)=>regionName(maps,id,en)
  function close(){toggle(false);trigger.current?.focus()}
  return <>
  <div className="regionPicker" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))toggle(false)}}
