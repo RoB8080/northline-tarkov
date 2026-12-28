@@ -26,6 +26,9 @@ export function shift(yaw:number,pitch:number,right:number,up:number){
  // Game X is mirrored into Three's world. Project the camera basis onto XZ.
  return {x:c*right+s*forward,z:-s*right+c*forward}
 }
+export function hasMotion(keys:ReadonlySet<string>){
+ return keys.has('q')!==keys.has('e')||keys.has('a')!==keys.has('d')||keys.has('w')!==keys.has('s')
+}
 export function advance(p:Pose,held:ReadonlySet<string>,dt:number){
  const axis=(a:string,b:string)=>Number(held.has(a))-Number(held.has(b))
  const turn=axis('e','q')*dt*100*Math.PI/180

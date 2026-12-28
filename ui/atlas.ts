@@ -18,7 +18,7 @@ export function selected(marks:Goal[],log:Log,state:State){
  const completed=new Set(log.objectives)
  return marks.filter(p=>!log.done.includes(p.task)&&!state.skip.includes(p.uid)&&
   (state.tasks[p.task]??(log.active.includes(p.task)?'active':'pending'))==='active'&&
-  p.objectives.some(id=>!completed.has(id)))
+  p.objectives.some(id=>!completed.has(id)&&!completed.has(p.task+':'+id)))
 }
 const reverse=(edges:Edge[])=>edges.slice().reverse().map(e=>({...e,line:e.line.slice().reverse()}))
 const meters=(edges:Edge[])=>edges.reduce((s,e)=>s+e.line.slice(1).reduce((l,b,i)=>{

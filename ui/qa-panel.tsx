@@ -1,3 +1,5 @@
+import {spawnLevel} from './sections'
+import {across,levelTag} from './marker-level'
 import {openFeedback} from './feedback'
 import {names} from './map-names'
 import {useLocale} from './Language'
@@ -131,11 +133,19 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
   ...(open&&!temporary?(draft?[...saved.filter(p=>p.id!==draft.id),draft]:saved):[])
  ]
  useLayoutEffect(()=>{
+  const positions=shown.map(a=>spawnLevel(engine.sites,a.world))
   qa.onFrame=()=>{
    if(!pins.current)return
    shown.forEach(({scene:s},i)=>{
     const el=pins.current!.children[i] as HTMLElement
     const [x,y]=engine.project(-s.x,s.y,s.z)
+    const pos=positions[i],f=qa.frame
+    const ghost=across(pos,f?.cuts,f?.mode==='A'?f.floor:undefined)
+    const tag=ghost?engine.sites.find(b=>b.id===pos.bid)?.levels.find(l=>l.ordinal===pos.floor)?.label??levelTag(pos.floor):''
+    if(el.dataset.level!==tag){
+     el.dataset.level=tag
+     el.title=uiText(shown[i].tag)+' '+shown[i].note+(tag?(en?' / Click to view ':' / 点击切换至 ')+tag:'')
+    }
     el.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-100%)'
    })
   }
@@ -203,7 +213,13 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
  }
  return <>
  {createPortal(<button className="qa-toggle" title={pinLabel} aria-label={pinLabel} aria-pressed={open} onClick={()=>open?close():toggle(true)}><MapPin/>{en?'Pins':'标点'}</button>,tool)}
- <div className="qa-pins" ref={pins}>{shown.map(a=><button key={(a.color?'t':'p')+a.id} style={a.color?{backgroundColor:a.color,color:'#141618',borderColor:'#141618'}:undefined} title={uiText(a.tag)+' '+a.note} onClick={()=>{if(draft)return;if(a.color){toggle(true);switchTab(true);tint(a.color as TempPin['color']);edit(a)}else jump(a)}} aria-current={a.id===(draft?.id??focus)}>#{a.id}</button>)}</div>
+ <div className="qa-pins" ref={pins}>{shown.map(a=><button key={(a.color?'t':'p')+a.id} style={a.color?{backgroundColor:a.color,color:'#141618',borderColor:'#141618'}:undefined} title={uiText(a.tag)+' '+a.note} onClick={()=>{if(draft)return
+  const pos=spawnLevel(engine.sites,a.world),f=qa.frame
+  if(pos.bid&&across(pos,f?.cuts,f?.mode==='A'?f.floor:undefined)){
+   update({x:a.world.x,z:a.world.z,range:54,mode:'D',floor:0,follow:false,replayCuts:[[pos.bid,pos.floor]],door:undefined});return
+  }
+  if(!pos.bid&&[...f?.cuts?.values()??[]].some(n=>n<0))update({mode:'D',floor:0,exterior:performance.now(),replayCuts:undefined,follow:false})
+  if(a.color){toggle(true);switchTab(true);tint(a.color as TempPin['color']);edit(a)}else jump(a)}} aria-current={a.id===(draft?.id??focus)}><span>#{a.id}</span></button>)}</div>
  {open&&<>
  <section className="qa-box" onKeyDown={e=>e.stopPropagation()}>
  <div className="qa-line"><b>{temporary?(en?'Temporary pins':'临时标点'):uiText("地图标记")}</b><small>{uiText(names[mapId]??mapId)}　/　{rows.length}</small><button aria-label={uiText("关闭标记")} onClick={close}><X/></button></div>

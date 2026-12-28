@@ -113,3 +113,53 @@ test('popover stays between floor controls and dock at screen edges',()=>{
   }
  }
 })
+
+import {forceRows,forceOf} from '../ui/hostiles.ts'
+import {hasMotion} from '../ui/controls.ts'
+import {shortPress,across,levelTag,shorten} from '../ui/marker-level.ts'
+test('spawn registry counts physical candidates per faction, including shared and seasonal locations',()=>{
+ const data=JSON.parse(readFileSync('maps/boss-spawns.json'))
+ const counts=(map,mode='regular')=>forceRows(data[mode][map],mode).counts
+ assert.equal(counts('reserve').raider,12)
+ assert.equal(counts('the-lab').raider,42)
+ assert.equal(counts('lighthouse').rogue,6)
+ assert.equal(counts('icebreaker').rogue,12)
+ assert.equal(counts('terminal').black,33)
+ assert.equal(counts('icebreaker').black,9)
+ assert.equal(counts('terminal').af,20)
+ assert.equal(counts('shoreline').af,6)
+ for(const [map,n] of Object.entries({customs:15,woods:12,shoreline:17}))assert.equal(counts(map).cultist,n)
+ for(const [map,n] of Object.entries({customs:37,interchange:24,lighthouse:60,shoreline:49,'streets-of-tarkov':78,woods:48,'ground-zero-21':64})){
+  assert.equal(counts(map,'pvp-season').untar,n)
+  assert.equal(counts(map,'pve').untar,0)
+ }
+ const qrf=forceRows(data['pvp-season']['ground-zero-21'],'pvp-season')
+ assert.equal(qrf.groups.filter(({byType:m})=>m.has('cultist')&&m.has('untar')).length,64)
+ assert.equal(forceOf('scav','regular'),undefined)
+ assert.equal(forceOf('bossUnknown','pve'),undefined)
+})
+test('objective toggle isolates tasks with shared IDs and undo never changes the whole quest',()=>{
+ const log={active:['a','b'],done:[],objectives:[]}
+ const goals=['a','b'].map(task=>({uid:task,task,objectives:['same']}))
+ const old={tasks:{},skip:[],checked:['legacy']}
+ const next=toggleObjective(old,log,'same','a')
+ assert.deepEqual(next.checked,['legacy','a:same'])
+ assert.deepEqual(selected(goals,effectiveLog(log,next.checked),next),[goals[1]])
+ assert.deepEqual(toggleObjective(next,log,'same','a'),old)
+ assert.deepEqual(toggleObjective(next,log,'legacy','a').checked,['a:same'])
+ assert.deepEqual(next.tasks,{})
+})
+test('strict right click threshold, shortened label, indoor floor selection and cancelled key axes',()=>{
+ assert.equal(shortPress(3.999,0),true)
+ assert.equal(shortPress(4,0),false)
+ assert.equal(shortPress(3,3),false)
+ assert.equal(shorten('0123456789',s=>s.length*12),'0123456…')
+ assert.equal(levelTag(-4),'B4')
+ const cuts=new Map([[1,-4],[2,1]])
+ assert.equal(across({bid:1,floor:-4},cuts),false)
+ assert.equal(across({bid:2,floor:2},cuts),true)
+ assert.equal(across({bid:2,floor:1},undefined),true)
+ assert.equal(across({floor:1},undefined),false)
+ for(const keys of ['qe','ad','ws','qeadws',''])assert.equal(hasMotion(new Set(keys)),false)
+ assert.equal(hasMotion(new Set('qew')),true)
+})

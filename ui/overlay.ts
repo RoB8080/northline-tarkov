@@ -1,3 +1,4 @@
+import {across,levelTag,shorten,type Emphasis} from './marker-level'
 import {bossPortrait} from './boss-icons'
 import {pixelRatio} from './performance.ts'
 import {estimate,left,type Layer} from './btr'
@@ -6,15 +7,15 @@ import type {LootLevels} from './loot-levels'
 import type {LootMotion,Chip} from './loot-motion'
 import {iconSize,documentBadge} from './icon-layout'
 import {documentTile} from './document-icons'
-import {mapSprite,type SpawnIcon} from './sprites'
+import {mapSprite} from './sprites'
 import type {Badge} from './extracts'
-import {beacon,floorName} from './model'
+import {beacon} from './model'
 import {groups,type Match,type Cluster,type Needs} from './loot'
 import type {Actor} from './types'
 import type {board} from './scene'
 
-type Anchor={uid?:string;bid?:number;highlighted?:boolean;floor_label?:string;icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
-export type Hit={sx:number;sy:number;w:number;h:number;anchor?:Anchor;group?:Cluster;alpha?:number}
+type Anchor={total?:number;tint?:string;uid?:string;bid?:number;highlighted?:boolean;floor_label?:string;icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
+export type Hit={ghost?:boolean;tag?:string;sx:number;sy:number;w:number;h:number;anchor?:Anchor;group?:Cluster;alpha?:number}
 export type Exclusion={left:number;right:number;top:number;bottom:number}
 type Engine=ReturnType<typeof board>
 // Choose the nearest free vertical slot before displacing a label a full row.
@@ -56,7 +57,7 @@ export function describe(hit:Hit,required:Needs,en=false){
   (list.length&&(c.group==='loose'||names.size>1)?'\n'+list.slice(0,limit).join('、')+(list.length>limit?' 等 '+list.length+' 种':''):'')
 }
 
-export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[],loot:Match[],player:Actor|null,mode:string,floor:number,radius:number,blocks:Exclusion[],motion:LootMotion,t:number,reduce:boolean,levels:LootLevels,range:number,btr?:Layer,mini=false,winter=false){
+export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[],loot:Match[],player:Actor|null,mode:string,floor:number,radius:number,blocks:Exclusion[],motion:LootMotion,t:number,reduce:boolean,levels:LootLevels,range:number,btr?:Layer,mini=false,winter=false,cuts?:ReadonlyMap<number,number>,fx?:Emphasis){
  const {size:{x:width,y:height},project}=engine
  const ratio=pixelRatio(devicePixelRatio,mini),canvas=ctx.canvas
  if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
@@ -77,12 +78,10 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   if(sx<w||sy<h||sx>width-w||sy>height-h)return true
   for(const b of blocks)if(sx+w>b.left-3&&sx-w<b.right+3&&sy+h>b.top-3&&sy-h<b.bottom+3)return true
   if(actor&&Math.abs(sx-actor[0])<w+14&&Math.abs(sy-actor[1])<h+14)return true
-  return hits.some(t=>(t.alpha??1)>.5&&Math.abs(t.sx-sx)<w+t.w+2&&Math.abs(t.sy-sy)<h+t.h+2)
+  return hits.some(t=>(t.alpha??1)>.5&&Math.abs(t.sx-sx)<w+t.w+2&&Math.abs(t.sy-sy)<h+t.h+(t.anchor?.uid?12:2))
  }
  // Reserve task and exit boxes before allocating space for loot.
  function place(a:Anchor){
-  if(a.type!=='site'&&!(a.type==='lock'&&mode==='D'&&a.y!=null)&&(a.floor??1)>0&&engine.groundCut(a.x,a.z))return
-  if(a.floor&&mode==='A'&&(a.type==='seasonal'||a.type.startsWith('spawn-')?a.floor!==floor:a.floor>floor))return
   const task=a.type==='task'||a.type==='highlight'
   const level=a.floor??1
   // Label placement may be suppressed by a nearby label. The 3D ring stays clickable.
@@ -93,10 +92,10 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   }
   const [x,y]=project(a.x,a.station&&engine.native?engine.native.height(a.x,a.z)+.55:(a.type==='transit'||a.type==='seasonal'||a.type==='lock')&&a.y!=null?a.y:marker?marker.tip:engine.surfaceY(level,a.x,a.z,a.y??undefined)+.4,a.z)
   if(x<0||x>width||y<0||y>height)return
-  if(task)a={...a,label:a.label+'   '+(a.floor_label??floorName(level))}
+  if(task)a={...a,label:shorten(a.label,s=>ctx.measureText(s).width)}
   const badge=a.type==='seasonal'&&documentBadge(a.matched)
   const w=a.type==='spawn-boss'?15:a.type==='seasonal'?(badge?badge.x+badge.w:iconSize/2+2):a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(ctx.measureText(a.label).width/2)+padX:12
-  const h=a.type==='spawn-boss'?15:a.type==='seasonal'?12:a.type==='site'?10:a.badge||a.type==='transit'?15:12
+  const h=task?11:a.type==='spawn-boss'?15:a.type==='seasonal'?12:a.type==='site'?10:a.badge||a.type==='transit'?15:12
   const sx=Math.round(x),sy=Math.round(y)-(task?h:0)
   for(const dy of task?labelOffsets:a.type==='seasonal'?(a.mixed&&loot.length?[34,-34,62,-62,90,-90,0]:[0,26,-26,52,-52,78,-78,104,-104]):(a.type==='extract'||a.type==='transit')?[0,-33,33,-66,66]:[0]){
    if(task&&(sy+dy<h||sy+dy>height-h))continue
@@ -126,7 +125,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  for(const a of anchors)if(a.type==='task'||a.type==='highlight'||a.type==='extract'||a.type==='transit'||a.type==='seasonal')place(a)
  for(const a of anchors)if((a.type==='lock'&&!a.highlighted)||a.type==='stairs'||a.type.startsWith('spawn-')||a.type==='mine')place(a)
  const start=performance.now()
- const {clusters,level,changed,rebuilt,revision}=levels.select(loot,range,height,mode,floor,player,radius)
+ const {clusters,level,changed,rebuilt,revision}=levels.select(loot,range,height,"D",floor,player,radius)
  const clusterMs=performance.now()-start
  ctx.save()
  ctx.font=countFont;ctx.textAlign='left'
@@ -158,14 +157,27 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  ctx.restore()
  for(const a of anchors)if(a.type==='site')place(a)
  const focus=hits.some(m=>m.anchor?.type==='highlight')
- const fixed=hits.filter(m=>m.anchor)
+ const source=(h:Hit)=>h.anchor??h.group?.points[0]
+ const order=(h:Hit)=>{
+  const a=h.anchor
+  if(h.ghost)return 0
+  return a?.uid?5:a?.badge||a?.station||a?.type==='seasonal'||a?.type==='transit'?4:a?.tint?3:2
+ }
+ const floors=new Map(engine.sites.map(s=>[s.id,s.levels]))
+ for(const h of [...hits,...rings]){
+  const p=source(h)
+  h.ghost=across(p,cuts,mode==='A'?floor:undefined)
+  if(p?.bid&&p.floor)h.tag=floors.get(p.bid)?.find(l=>l.ordinal===p.floor)?.label||levelTag(p.floor)
+ }
+ const fixed=hits.filter(m=>m.anchor).sort((a,b)=>order(a)-order(b))
+
  motion.layout(hits.filter((m):m is Chip=>!!m.group),t,reduce||rebuilt,changed)
  function icon(tile:HTMLCanvasElement,x:number,y:number,w:number,h:number){
   if(!winter)return ctx.drawImage(tile,x,y,w,h)
   ctx.save();ctx.shadowColor='rgba(12,15,20,0.90)';ctx.shadowBlur=3*ratio
   ctx.drawImage(tile,x,y,w,h);ctx.restore()
  }
- function draw({sx,sy,w,h,anchor:a,group:g}:Hit){
+ function body({sx,sy,w,h,anchor:a,group:g}:Hit){
   const type=a?.type||g!.group,pin=type==='highlight',site=type==='site'
   if(type==='mine'){
    ctx.save();ctx.fillStyle='#ff503a';ctx.strokeStyle='#101518';ctx.lineWidth=2
@@ -173,12 +185,13 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   }
   if(type.startsWith('spawn-')){
    ctx.save();ctx.shadowBlur=4;ctx.shadowColor='#111519'
+   if(a?.tint){ctx.strokeStyle=a.tint;ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,13,0,Math.PI*2);ctx.stroke()}
    const portrait=type==='spawn-boss'&&bossPortrait(a?.icon)
    if(portrait){
     ctx.beginPath();ctx.arc(sx,sy,14,0,2*Math.PI);ctx.fillStyle='#fa9073';ctx.fill()
     ctx.strokeStyle='#17191c';ctx.lineWidth=1.5;ctx.stroke()
     ctx.shadowBlur=0;ctx.drawImage(portrait,sx-12,sy-12,24,24)
-   }else icon(mapSprite(type as SpawnIcon),sx-11,sy-11,22,22)
+   }else icon(mapSprite(type==='spawn-scav'||type==='spawn-pmc'?type:'spawn-boss'),sx-11,sy-11,22,22)
    ctx.restore();return
   }
   const exit=type==='seasonal'?documentTile(a?.icon):type==='transit'?mapSprite('transit'):a?.badge&&mapSprite(a.badge)
@@ -234,6 +247,45 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  // Reuse the projected layout on tween-only frames. No DOM measurements,
  // terrain redraw or projection work is required once the camera stops.
  function redraw(now:number){
+  let animating=false
+  function draw(hit:Hit){
+   const {sx,sy,w,h,anchor:a}=hit,p=source(hit)
+   const hover=!!fx?.hover&&fx.hover===(a??hit.group)
+   const u=hover&&!reduce?Math.min(1,Math.max(0,(now-fx!.since)/120)):1
+   if(hover&&u<1)animating=true
+   const pulse=fx?.pulse
+   const elapsed=pulse&&p?.x===pulse.x&&p.z===pulse.z&&!reduce?now-pulse.t:Infinity
+   ctx.save()
+   if(hit.ghost){
+    const scale=.88+(hover ? .10*u : 0)
+    ctx.translate(sx,sy);ctx.scale(scale,scale);ctx.translate(-sx,-sy)
+    ctx.globalAlpha*=.45+(hover ? .4*u : 0)
+    ctx.filter='saturate(.35)'
+    ctx.shadowColor='#0e101273';ctx.shadowBlur=2
+   }else if(elapsed<160)ctx.globalAlpha*=.45+.55*Math.max(0,elapsed/160)
+   body(hit);ctx.restore()
+   if(a?.total&&a.total>1){
+    ctx.save();ctx.fillStyle='#141618';ctx.strokeStyle='#d4af6a';ctx.font='700 10px monospace'
+    ctx.beginPath();ctx.roundRect(sx+w-6,sy-h-8,22,14,4);ctx.fill();ctx.stroke()
+    ctx.fillStyle='#d4af6a';ctx.fillText('+'+(a.total-1),sx+w+5,sy-h-1);ctx.restore()
+   }
+   if(p?.bid&&p.floor&&(hit.ghost||a?.uid)){
+    const tag=hit.tag??levelTag(p.floor)
+    ctx.save();ctx.font='700 9px monospace';ctx.textAlign='center';ctx.textBaseline='middle'
+    const bw=Math.max(18,Math.ceil(ctx.measureText(tag).width)+6)
+    const stacked=a?.type==='seasonal'&&(a.matched??0)>1
+    const x=Math.round(sx+w+2-bw)+.5,y=Math.round(sy+h-12+(a?.uid?8:stacked?14:0))+.5
+    ctx.globalAlpha*=hit.ghost&&!hover ? .88 : 1
+    ctx.fillStyle='#141618e6';ctx.strokeStyle=hover||!hit.ghost?'#D4AF6A':'#94a3b86b';ctx.lineWidth=1
+    ctx.beginPath();ctx.roundRect(x,y,bw,14,3);ctx.fill();ctx.stroke()
+    ctx.fillStyle='#DCE1E7';ctx.fillText(tag,x+bw/2,y+7.5);ctx.restore()
+   }
+   if(elapsed>=0&&elapsed<450){
+    animating=true;ctx.save();ctx.globalAlpha=1-elapsed/450
+    ctx.strokeStyle='#d4af6a';ctx.beginPath();ctx.arc(sx,sy,14+elapsed/20,0,2*Math.PI);ctx.stroke();ctx.restore()
+   }
+  }
+
   const {poses,moving,splits,merges,pulses}=motion.sample(now)
   const interactive=fixed.slice()
   ctx.clearRect(0,0,width,height)
@@ -242,6 +294,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u??x,end);ctx.stroke()
    if(u!=null){ctx.beginPath();ctx.arc(u,end,3,0,2*Math.PI);ctx.stroke()}
   }
+  for(const m of fixed)if(m.ghost)draw(m)
   for(const {chip,x,y,opacity,scale,ghost} of poses){
    const fade=(chip.alpha??1)*opacity
    if(fade<=0)continue
@@ -259,14 +312,14 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   const upcoming=new Set(state?[...state.eta.keys()].slice(0,3):[])
   const vehicle=state&&!(mode==='A'&&floor<1)?project(state.x,engine.surfaceY(1,state.x,state.z)+.28,state.z):null
   for(const hit of fixed){
-   if(hit.anchor?.type==='task'||hit.anchor?.type==='highlight')continue
+   if(hit.ghost||hit.anchor?.type==='task'||hit.anchor?.type==='highlight')continue
    const id=hit.anchor?.station
    if(!btr||!id){draw(hit);continue}
    const {sx,sy}=hit
    const eta=state?.eta.get(id)
-   const active=btr.roads.some(leg=>leg.from===id||leg.to===id)
+
    ctx.save()
-   if(!active&&id!==btr.selected)ctx.globalAlpha=.58
+
    const near=vehicle&&Math.abs(vehicle[0]-sx)<49&&Math.abs(vehicle[1]-sy)<22
    const showEta=eta!==undefined&&upcoming.has(id)&&!near
    const x=sx
@@ -292,7 +345,18 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
     ctx.restore()
    }
   }
-  for(const hit of fixed)if(hit.anchor?.type==='task'||hit.anchor?.type==='highlight')draw(hit)
+  for(const hit of fixed)if(!hit.ghost&&(hit.anchor?.type==='task'||hit.anchor?.type==='highlight'))draw(hit)
+  if(fx?.leaving?.length&&!reduce){
+   const fade=Math.max(0,1-(now-(fx.exit??0))/140)
+   if(fade>0){
+    animating=true
+    for(const m of fx.leaving){
+     ctx.save();ctx.globalAlpha=fade
+     ctx.translate(m.sx,m.sy);ctx.scale(.85+.15*fade,.85+.15*fade);ctx.translate(-m.sx,-m.sy)
+     draw(m);ctx.restore()
+    }
+   }else fx.leaving=[]
+  }
   if(actor&&ahead){
    ctx.save()
    ctx.translate(actor[0],actor[1])
@@ -302,8 +366,8 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   }
   const nextBtr=state&&btr?.clock?.paused===undefined&&left(btr?.clock??null,now)>0?
    (state.waiting||reduce?1000:33):0
-  interactive.push(...rings)
-  return {hits:interactive,moving,splits,merges,pulses,nextBtr}
+  interactive.sort((a,b)=>order(b)-order(a));interactive.push(...rings)
+  return {hits:interactive,moving:moving||animating,splits,merges,pulses,nextBtr}
  }
  return {redraw,focus,points,clusters:clusters.length,clusterMs,level,revision}
 }

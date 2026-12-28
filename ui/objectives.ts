@@ -2,7 +2,7 @@ import type {Goal,Log,State,Task} from './types.ts'
 import descriptions from './objective-text.json' with {type:'json'}
 
 export type Objective=Task['goals'][number]
-export type ObjectiveControls={verified:Log;toggleGoal:(id:string)=>void}
+export type ObjectiveControls={verified:Log;toggleGoal:(id:string,task:string)=>void}
 export function description(id:string,en:boolean){
  return (descriptions as Record<string,string[]>)[id]?.[en?1:0]
 }
@@ -11,11 +11,14 @@ export function materials(g:Objective,en:boolean,translate:(v:string)=>string){
  return g.items.map((name,i)=>description(g.itemIds[i]+' Name',en)??translate(name))
 }
 
-export function toggleObjective(state:State,verified:Log,id:string){
+export function toggleObjective(state:State,verified:Log,id:string,task?:string){
  if(verified.objectives.includes(id))return state
  const checked=state.checked??[]
- return {...state,checked:checked.includes(id)?checked.filter(v=>v!==id):[...checked,id]}
+ const key=task?task+':'+id:id
+ return {...state,checked:checked.includes(id)||checked.includes(key)?checked.filter(v=>v!==id&&v!==key):[...checked,key]}
 }
+export const goalDone=(log:Log,task:string,id:string)=>log.objectives.includes(id)||log.objectives.includes(task+':'+id)
+export const outstanding=(log:Log,p:Goal)=>!p.objectives.length||p.objectives.some(id=>!goalDone(log,p.task,id))
 export function effectiveLog(log:Log,checked?:string[]){
  return checked?.length?{...log,objectives:[...new Set([...log.objectives,...checked])]}:log
 }

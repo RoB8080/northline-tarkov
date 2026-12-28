@@ -5,13 +5,16 @@ import {desktop} from './wiki'
 const portraits:Record<string,string>={
  bossTagilla:'tagilla',bossBully:'reshala',bossKojaniy:'shturman',bossKnight:'knight',
  bossZryachiy:'zryachiy',bossSanitar:'sanitar',bossGluhar:'glukhar',bossKilla:'killa',
- bossBoar:'kaban',bossKolontay:'kollontay',bossPovadyr:'partisan'
+ bossBoar:'kaban',bossKolontay:'kollontay',bossPartisan:'partisan'
 }
 export const bossSlug=(name:string)=>Object.hasOwn(portraits,name)?portraits[name]:undefined
-const names:Record<string,string>={bossKnight:'Knight',followerBigPipe:'Big Pipe',followerBirdEye:'Birdeye'}
+const names:Record<string,string>={bossWedge:'The Wedge',bossWedgeLab:'The Wedge (Labs)',bossTagillaAgro:'Tagilla',bossPovadyr:'Povodyr',bossKnight:'Knight',followerBigPipe:'Big Pipe',followerBirdEye:'Birdeye'}
 export function bossLabel(name:string,en:boolean){
+ if(name==='followerPovadyr')return en?'Povodyr guard':'Povodyr 护卫'
  const labels=name.split(' / ').map(id=>{
+  if(id==='followerPovadyr')return en?'Povodyr guard':'Povodyr 护卫'
   const slug=bossSlug(id)
+  if(id==='bossBullyBlackDiv')return en?'Black Division leader':'黑狐首领'
   return names[id]??(slug?slug[0].toUpperCase()+slug.slice(1):id)
  })
  return [en?'Boss spawn':'首领出生点',labels.join(' / ')].join(' ').trim()

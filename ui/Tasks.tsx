@@ -1,3 +1,4 @@
+import {goalDone} from './objectives'
 import {taskPlace} from './places'
 import {locale as placeLocale} from './i18n'
 import {description,materials,type ObjectiveControls} from './objectives'
@@ -161,14 +162,14 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  <WikiGuide link={t.wikiLink}/>
  <div className="cols">
  <div><h2><Crosshair/>{uiText("任务目标")} <small>{t.goals.length}</small></h2>
- {t.goals.map((g,i)=><div className="objective" key={g.id}>
- <b>{String(i+1).padStart(2,'0')}</b><div>
+ {t.goals.map(g=><div className="objective" key={g.id}>
+ <input className="objectiveCheck" type="checkbox" aria-label={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} checked={goalDone(log,t.id,g.id)||locked&&!g.optional} disabled={locked||props.verified.objectives.includes(g.id)} onChange={()=>props.toggleGoal(g.id,t.id)}/><div>
  <strong>{description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} {uiText(g.optional?'（可选）':'')}</strong>
  {g.maps.length>0&&<p>{uiText(g.maps.map(label).join('、'))}</p>}
  {g.items.length>0&&<p>{uiText(g.items.length===1?materials(g,locale()==='en',uiText)[0]:'可用 '+g.items.length+' 种物品')}</p>}
  {g.fir===true&&<em>{uiText("FIR 局内拾取")}</em>}
  {g.fir===false&&<small>{uiText("无需 FIR")}</small>}
- </div><span>{g.count?'× '+g.count:''}<input className="objectiveCheck" type="checkbox" aria-label={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} checked={log.objectives.includes(g.id)||locked&&!g.optional} disabled={locked||props.verified.objectives.includes(g.id)} onChange={()=>props.toggleGoal(g.id)}/></span>
+ </div><span>{g.count?'× '+g.count:''}</span>
  </div>)}
  {t.goals.some(g=>g.items.length)&&<h2><PackageOpen/>{uiText("物品需求")}</h2>}
  {t.goals.filter(g=>g.items.length).map(g=><div key={g.id} className="material"><div><strong>{uiText(action[g.type])} {g.count||1} {uiText("件")}</strong>{g.fir&&<em>FIR</em>}</div>

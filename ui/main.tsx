@@ -1,3 +1,4 @@
+import {forceKeys,forceRows,factions} from './hostiles'
 import {taskPlace} from './places'
 import {locale as placeLocale} from './i18n'
 import {Presence,tabIndicator,nlToast} from './motion'
@@ -37,7 +38,7 @@ import {loadIcons} from './sprites'
 import {LegendIcon} from './LegendIcon'
 import {LootFilters,useLoot} from './LootFilters'
 import type {Journal} from './TaskPeek'
-import {effectiveLog,toggleObjective} from './objectives'
+import {effectiveLog,toggleObjective,outstanding} from './objectives'
 import {useState,useEffect,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Map as MapIcon,Settings,UserRound,NotebookTabs,RadarIcon,Truck,Layers3,Search,ScanLine,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
@@ -119,7 +120,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const request=useRef(0),scanning=useRef(false)
  const state=mirror?.state??localState,verified=mirror?.log??currentLog(scan,game)
  const log=useMemo(()=>effectiveLog(verified,state.checked),[verified,state.checked])
- const toggleGoal=(id:string)=>setState(prev=>toggleObjective(prev,verified,id))
+ const toggleGoal=(id:string,task:string)=>setState(prev=>toggleObjective(prev,verified,id,task))
  const info=useMemo(()=>identity(catalog,log,profile.side),[catalog,log,profile.side])
  const side=mirror?.side??info.side
  const [catalogs,setCatalogs]=useState<Partial<Record<Game,Catalog>>>({})
@@ -395,6 +396,7 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
  const replay=book.replay
  const mirror=useMirror()
  const {bundle,binary}=pack,{data,marks}=bundle,key=data.key
+ const forces=useMemo(()=>forceRows(bundle.bosses??[],quests.game).counts,[bundle,quests.game])
  const network=bundle.btr
  const native=prepared(binary)
  const btr=useBtr(network,clock?.raidMapId===key?clock:null)
@@ -449,7 +451,7 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
  const routing=!noGraph&&!data.raster&&(mirror?.routing??localRouting)
  const [localPin,focusPin]=useState<Goal>()
  useEffect(()=>{focusPin(!replay&&back.current?.map===key?back.current.pin:undefined)},[key])
- const pin=mirror?mirror.map===key?mirror.pin:undefined:localPin
+ const pin=mirror?mirror.map===key?mirror.pin:undefined:localPin&&outstanding(log,localPin)?localPin:undefined
  const [search,query]=useState(''),[all,browse]=useState(false),[expand,reveal]=useState('')
  const pos=fix
  const geo=useMemo(()=>model(data),[data])
@@ -616,12 +618,16 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
   <strong>{english?'Doors':'门体标注'}</strong>
   {Object.entries(finishes).map(([id,[zh,en,color]])=><span key={id}><i style={{background:color}}/>{english?en:zh}</span>)}
  </button></div>
- <div className="layerGroup v3Controls">
- <h3>{english?'Spawns':'出生点'}</h3>
- <div className="row poi spawnOptions">{(['pmc','scav','boss'] as const).map(k=>{
-  const id=('spawn-'+k) as import('./sprites').SpawnIcon,count=k==='boss'?bundle.bosses?.length:native.play.spawns.filter(s=>s.type===id).length
-  return <Button key={id} id={id} disabled={!count} aria-pressed={view.pois.includes(id)} onClick={()=>showPoi(id)}><LegendIcon name={id}/>{k==='pmc'?'PMC':k==='boss'?'Boss':'Scav'} <small>{count??0}</small></Button>
- })}</div></div>
+ {!!native.play.spawns.length&&<div className="layerGroup v3Controls"><h3>{english?"Player Spawns":"玩家出生"}</h3>
+ <div className="row poi spawnOptions">{(["spawn-pmc","spawn-scav"] as const).map(id=>{
+ const count=native.play.spawns.filter(p=>p.type===id).length
+ return count?<Button key={id} id={id} aria-pressed={view.pois.includes(id)} onClick={()=>showPoi(id)}><LegendIcon name={id}/>{id==="spawn-pmc"?"PMC":english?"Player Scav":"玩家 Scav"} <small>{count}</small></Button>:null
+ })}</div></div>}
+ {forceKeys.some(k=>forces[k])&&<div className="layerGroup v3Controls"><h3>{english?"Hostile Forces":"敌对势力"}</h3>
+ <div className="row poi spawnOptions">{forceKeys.filter(k=>forces[k]).map(k=>{
+ const id="spawn-"+k
+ return <Button key={id} id={id} style={{"--tint":factions[k][2]} as React.CSSProperties} aria-pressed={view.pois.includes(id)} onClick={()=>showPoi(id)}>{factions[k][english?1:0]} <small>{forces[k]}</small></Button>
+ })}</div></div>}
  <div className="layerGroup v3Controls">
  <h3>{english?'Danger zones':'危险区'}</h3>
  <div className="row poi">{['mine','sniper'].map(k=>{
@@ -648,12 +654,12 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
  <label className="search"><Search/><input placeholder={uiText('搜索本图 '+local.length+' 个任务')} value={search} onChange={e=>query(e.target.value)}/><Button aria-pressed={all} onClick={()=>browse(!all)}>{uiText(all?'收起':'全部')}</Button></label>
  <div className="missionlist scroll">
  {filtered.map(t=>{
-  const points=marks.filter(p=>p.task===t.id),on=get(t.id)==='active',locked=log.done.includes(t.id)
+  const points=marks.filter(p=>p.task===t.id&&outstanding(log,p)),on=get(t.id)==='active',locked=log.done.includes(t.id)
   return <div key={t.id}>
    <div className="mission"><Button className="tick" data-id={t.id} disabled={locked} title={uiText(locked?'日志已完成':'切换进行中')} aria-pressed={on} onClick={()=>change(t.id,on?'pending':'active')}>{on||locked?<Check/>:null}</Button>
    <Button className="taskname" onClick={()=>reveal(t.id===expand?'':t.id)}><span className="questTitle" title={t.name}>{t.name}</span><small>{uiText(locked?'已完成':points.length?points.length+' 点':'无坐标')}</small><ChevronRight/></Button></div>
    {expand===t.id&&<div className="sub">{points.length?points.map((p,i)=><div className="row" key={p.uid}><Button title={uiText(p.keys.join("、")||p.nearby.join("、"))} onClick={()=>point(p)}>{i+1}　{uiText(goalLocation({...p,place:taskPlace(p,placeLocale()==='en')}))} {uiText(p.candidate?'候选':'')}</Button>
-   <Button disabled={locked||p.objectives.every(id=>log.objectives.includes(id))} onClick={()=>skip(p.uid)}>{uiText(state.skip.includes(p.uid)?'恢复':'跳过')}</Button></div>):uiText('无坐标')}</div>}
+   <Button disabled={locked||!outstanding(log,p)} onClick={()=>skip(p.uid)}>{uiText(state.skip.includes(p.uid)?'恢复':'跳过')}</Button></div>):uiText('无坐标')}</div>}
    </div>})}
  {!filtered.length&&<p>{uiText("无匹配任务")}</p>}</div>
 

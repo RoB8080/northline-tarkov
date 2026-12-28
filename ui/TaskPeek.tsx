@@ -1,3 +1,4 @@
+import {goalDone} from './objectives'
 import {taskPlace} from './places'
 import {locale as placeLocale} from './i18n'
 import {useExiting} from './motion'
@@ -38,7 +39,7 @@ export function TaskPeek({quests:q,placement,close,locate,anchor}:{
     if(item.classList.contains('localFloors'))left=item.offsetLeft+item.offsetWidth+12
     else right=Math.min(right,item.offsetLeft-12)
    }
-   const width=Math.min(354,right-left)
+   const width=Math.min(320,right-left)
    if(width<=0)return
    if(el.style.width!==width+'px')el.style.width=width+'px'
    const p=cardPosition(x,y,half,width,el.offsetHeight,left,right,viewport.clientHeight-72)
@@ -61,9 +62,9 @@ export function TaskPeek({quests:q,placement,close,locate,anchor}:{
  const additional=task?[...new Set([...task.keys.flatMap(k=>k.items),...rest.flatMap(g=>g.keys)])].filter(k=>!keys.includes(k)):[]
  const locked=!!task&&q.verified.done.includes(task.id)
  function row(g:Objective){
-  const checked=q.log.objectives.includes(g.id)||locked&&!g.optional
+  const checked=goalDone(q.log,point.task,g.id)||locked&&!g.optional
   return <div key={g.id} className="peekRow">
-   <label><input type="checkbox" className="objectiveCheck" checked={checked} disabled={locked||q.verified.objectives.includes(g.id)} onChange={()=>q.toggleGoal(g.id)}/>
+   <label><input type="checkbox" className="objectiveCheck" checked={checked} disabled={locked||q.verified.objectives.includes(g.id)} onChange={()=>q.toggleGoal(g.id,point.task)}/>
     <span>{description(g.id,en)??uiText(g.type)}{g.optional&&(en?' (optional)':'（可选）')}</span></label>
    {!!g.items.length&&<p>{g.fir?'FIR / ':''}{g.count||1} × {materials(g,en,uiText).join(en?' / ':'、')}</p>}
   </div>

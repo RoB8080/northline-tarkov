@@ -14,7 +14,7 @@ function parents(nodes:Cluster[],radius:number){
  const strata=new Map<string,Map<number,Cluster[]>>()
  const next:Cluster[]=[]
  for(const node of nodes){
-  const layer=node.group+'/'+node.floor+(node.pinned?'/pin':'')
+  const layer=node.group+'/'+node.points[0].bid+'/'+node.floor+(node.pinned?'/pin':'')
   let bins=strata.get(layer)
   if(!bins){bins=new Map();strata.set(layer,bins)}
   const ix=Math.floor(node.x/radius),iz=Math.floor(node.z/radius)

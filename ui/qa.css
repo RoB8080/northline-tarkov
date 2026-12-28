@@ -39,3 +39,8 @@
 .qa-pins button[style*="background-color"]:after{background:#e4d2ab;box-shadow:0 0 0 3px #12141666}
 
 .qa-actions.pinModes{margin:8px 0}
+
+.qa-pins button[data-level]:not([data-level=""]){background:transparent!important;border-color:transparent!important;box-shadow:none}
+.qa-pins button[data-level]:not([data-level=""]) span{display:block;margin:-3px -7px;padding:3px 7px;background:#181b1f;color:#eee;opacity:.45;transform:scale(.88);border-radius:4px;transition:opacity .12s,transform .12s}
+.qa-pins button[data-level]:not([data-level=""]):hover span{opacity:.85;transform:scale(.98)}
+.qa-pins button[data-level]:not([data-level=""]):after{content:attr(data-level);left:auto;top:auto;right:-2px;bottom:-2px;transform:none;background:#141618e6;opacity:.88;box-shadow:none;color:#dce1e7;height:14px;width:auto;min-width:18px;border:1px solid #94a3b86b;border-radius:3px;font:700 9px/13px monospace}

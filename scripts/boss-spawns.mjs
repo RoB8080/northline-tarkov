@@ -1,3 +1,4 @@
+import {forceOf} from '../ui/hostiles.ts'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
@@ -12,7 +13,7 @@ for(const mode of ['regular','pve','pvp-season']){
  for(const {normalizedName,bosses} of Object.values(JSON.parse(data).data.maps)){
   const points=new Map()
   for(const b of bosses){
-   if(!/^boss/i.test(b.mob)||!(b.spawnChance>0))continue
+   if(!forceOf(b.mob,mode)||!(b.spawnChance>0))continue
    for(const loc of b.spawnLocations??[])for(const {x,y,z} of loc.positions??[]){
     if(![x,y,z].every(Number.isFinite))continue
     const key=[x,y,z].join('/')

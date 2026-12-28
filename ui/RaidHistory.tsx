@@ -61,7 +61,7 @@ export function useRecords(mode:Game,clock:Clock|null,sample:{raid:string;point:
   }
   for(const task of tasks){
    const id=task.id,completed=done.has(id)&&!session.done.has(id)
-   const linked=task.goals.some(g=>checked.has(g.id)&&!session.checked.has(g.id))
+   const linked=task.goals.some(g=>[g.id,task.id+':'+g.id].some(key=>checked.has(key)&&!session.checked.has(key)))
    if(completed&&!r.done.includes(id))r.done.push(id)
    if((completed||linked)&&!r.tasks.includes(id))r.tasks.push(id)
   }
