@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod desktop;
+mod feedback;
 mod pin_export;
 mod packs;
 #[cfg_attr(not(any(test,feature="custom-protocol")),allow(dead_code))]

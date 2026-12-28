@@ -1,3 +1,4 @@
+import {registerScene} from './feedback'
 import {Presence} from './motion'
 import {TaskPeek,type Journal,type Placement,type MoveCard} from './TaskPeek'
 import {atPoint} from './objectives'
@@ -166,6 +167,7 @@ export function MapCanvas(props:Props){
    return !!b
   }
   currentBoard.current=engine
+  const unregisterFeedback=registerScene(()=>frame.current.hidden||frame.current.mini||!engine.qa.frame?undefined:{canvas:c,engine})
   const top=layer.current!,ctx=top.getContext('2d')!
   const v={...frame.current.view}
   if(prior){
@@ -439,6 +441,7 @@ export function MapCanvas(props:Props){
    const keep=frame.current.binary!==binary&&frame.current.bundle.data.key===bundle.data.key&&props.mini===frame.current.mini
    if(keep)swap.current={pose:cameraFrame(v,engine.pivot()),slicer,paused:!!pause,aim:engine.qa.target.y,renderer:engine.renderer}
    clearTimeout(focusTimer);state.current=null
+   unregisterFeedback()
    currentBoard.current=null
    motion.clear();reduced.removeEventListener('change',invalidate)
    window.removeEventListener('keydown',press);window.removeEventListener('keyup',release)

@@ -45,6 +45,7 @@ import {ensurePack} from './packs'
 import {MapLoading} from './MapLoading'
 import {primaryMap,mapModes} from './map-modes'
 import {Coating} from './Coating'
+import {Feedback} from './FeedbackDialog'
 import {MapCanvas,type View} from './MapCanvas'
 import {selected} from './atlas'
 import {appendTrail,observation} from './trail'
@@ -325,6 +326,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
    <div className="headerGroup" role="group" aria-label={uiText('PMC 阵营')}>
     {(['BEAR','USEC'] as const).map(f=><button key={f} data-side={f} aria-pressed={side===f} onClick={()=>config({...profile,side:f})}>{f}</button>)}
    </div>
+   <Feedback core={shell?.core} game={game} en={language==='en'} map={key} name={regionName(entries,key,language==='en')} visible={mapVisible} issue={loader?.snapshot().issue}/>
    <button id="settings-tab" aria-label={uiText('设置')} title={uiText('设置')} aria-pressed={page==='settings'} onClick={()=>setPage('settings')}><Settings/></button>
   </>}
   {(saveFailed||!replay&&message&&mapVisible)&&<span role="status" className="mapNotice">{saveFailed?(language==='en'?'Progress could not be saved':'进度未能保存'):uiText(message)}</span>}

@@ -15,6 +15,7 @@ pub fn open_credit(window: tauri::WebviewWindow, id: String) -> Result<(), Strin
     }
     let url = match id.strip_prefix("wiki:") {
         Some(slug) if valid_slug(slug) => wiki_url(slug)?,
+        _ if id.starts_with("issue:") => crate::feedback::issue_link(&id[6..]).ok_or("invalid")?,
         _ if id=="recovery" => crate::packs::recovery().ok_or("offline")?,
         _ => credit_url(&id).ok_or("未知来源")?.to_string(),
     };

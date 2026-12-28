@@ -1,3 +1,4 @@
+import {openFeedback} from './feedback'
 import {names} from './map-names'
 import {useLocale} from './Language'
 import {panelKey} from './controls'
@@ -5,7 +6,7 @@ import {uiText} from './i18n'
 import {useState,useLayoutEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {createPortal} from 'react-dom'
-import {MapPin,Trash2,Pencil,Download,Upload,Copy,X} from 'lucide-react'
+import {MessageSquarePlus,MapPin,Trash2,Pencil,Download,Upload,Copy,X} from 'lucide-react'
 import {pick,screenshot,type Board} from './qa-pick'
 import {mergePins,tags,imageName,type Pin} from './qa-data'
 import type {View} from './MapCanvas'
@@ -211,11 +212,12 @@ function Panel({c,engine,tool,update}:Params){
  <div className="qa-pos">#{draft.id}　{!temporary&&draft.kind}　{[draft.world.x,draft.world.y,draft.world.z].map(n=>n.toFixed(2)).join(' / ')}</div>
  {temporary?<div className="pinColors">{colors.map((value,i)=><button type="button" key={value} aria-label={(en?['Gold','Mint','Blue','Red']:['金色','薄荷绿','蓝色','红色'])[i]} style={{backgroundColor:value}} aria-pressed={color===value} onClick={()=>tint(value)}/>)}</div>:<div className="qa-tags">{tags.map(tag=><button key={tag} type="button" aria-pressed={tag===draft.tag} onClick={()=>edit({...draft,tag})}>{uiText(tag)}</button>)}</div>}
  <input autoFocus onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();void save()}}} placeholder={uiText("备注")} maxLength={240} value={draft.note} onChange={e=>edit({...draft,note:e.target.value})}/>
- <div className="qa-actions"><button type="button" onClick={()=>edit(undefined)}>{uiText("取消")}</button><button className="qa-gold" disabled={busy}>{temporary?(en?'Save pin':'保存标点'):uiText('保存标记')}</button></div>
+ <div className={temporary?'qa-actions pinReportActions':'qa-actions'}>{temporary&&<button type="button" className="reportSpot" onClick={()=>openFeedback(draft)}>{en?'Report spot':'反馈此点位'}</button>}<button type="button" onClick={()=>edit(undefined)}>{uiText("取消")}</button><button className="qa-gold" disabled={busy}>{temporary?(en?'Save pin':'保存标点'):uiText('保存标记')}</button></div>
  </form>:<>
  <div className="qa-helper"><kbd>Shift</kbd> {uiText("+ 左键添加")}{rows.length>0&&<button disabled={busy} onClick={()=>temporary||confirm?remove(rows):clear(true)}>{uiText(confirm?'确认清空':'清空')}</button>}</div>
  <div className="qa-list">{rows.map(a=><div className="qa-row" style={temporary?{'--pin':(a as TempPin).color} as React.CSSProperties:undefined} key={a.id} aria-current={focus===a.id}>
  <button title={uiText("返回标记机位")} onClick={()=>jump(a)}><b>#{a.id}</b><span>{temporary?(a.note.trim()||uiText(a.tag)):<>{uiText(a.tag)}<small>{a.note||a.layer}</small></>}</span></button>
+ {temporary&&<button className="reportPin" aria-label={en?'Report spot':'反馈此点位'} title={en?'Report spot':'反馈此点位'} onClick={()=>openFeedback(a)}><MessageSquarePlus/></button>}
  <button title={uiText("编辑备注")} disabled={busy} onClick={()=>{clear(false);if(temporary)tint((a as TempPin).color);edit(a)}}><Pencil/></button>
  <button title={uiText("删除标记")} disabled={busy} onClick={()=>remove([a])}><Trash2/></button></div>)}</div>
  {!temporary&&<>

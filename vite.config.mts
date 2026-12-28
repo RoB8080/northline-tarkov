@@ -23,7 +23,17 @@ import {progress} from './scripts/sync.ts'
 import {raidReader} from './scripts/raid-log.ts'
 const app=JSON.parse(readFileSync('src-tauri/tauri.conf.json','utf8'))
 const minutes=JSON.parse(readFileSync('maps/raid-minutes.json','utf8'))
-export default defineConfig({define:{__PRODUCT_NAME__:JSON.stringify(app.productName),__APP_VERSION__:JSON.stringify(app.version),__RAID_MINUTES__:JSON.stringify(minutes)},base:'./',server:{host:'127.0.0.1',watch:{ignored:['**/maps/**','**/.qa-annotations/**','**/.local/**','**/preview/**','**/sources/**','**/src-tauri/**']},fs:{deny:['**/.qa-annotations/**','**/.env*','**/.git/**','**/.local/**','**/sources/**','**/preview/**','**/src-tauri/**','**/tests/**','**/scripts/**','**/*.{pem,crt,key,log}']}},
+function feedbackURL(){
+ if(['1','true','yes'].includes(process.env.NORTHLINE_OFFLINE||''))return ''
+ const cdn=process.env.NORTHLINE_CDN_BASE?.replace(/\/+$/,'')
+ try{
+  const url=new URL(process.env.NORTHLINE_FEEDBACK_ENDPOINT??(cdn?cdn+'/api/feedback':''))
+  if(url.username||url.password||url.hash||url.search||!url.pathname.endsWith('/api/feedback'))return ''
+  if(['127.0.0.1','localhost','[::1]'].includes(url.hostname)&&['http:','https:'].includes(url.protocol))return url.href
+  return url.protocol==='https:'&&url.hostname.includes('.')&&!/placeholder|^your[.-]|(^|\.)example\.(com|net|org)$|\.(test|example|invalid|local)$/.test(url.hostname)?url.href:''
+ }catch{return ''}
+}
+export default defineConfig({define:{__ISSUES__:JSON.stringify(app.plugins.updater.endpoints[0].split("/releases/")[0]+"/issues/"),__FEEDBACK__:JSON.stringify(feedbackURL()),__PRODUCT_NAME__:JSON.stringify(app.productName),__APP_VERSION__:JSON.stringify(app.version),__RAID_MINUTES__:JSON.stringify(minutes)},base:'./',server:{host:'127.0.0.1',watch:{ignored:['**/maps/**','**/.qa-annotations/**','**/.local/**','**/preview/**','**/sources/**','**/src-tauri/**']},fs:{deny:['**/.qa-annotations/**','**/.env*','**/.git/**','**/.local/**','**/sources/**','**/preview/**','**/src-tauri/**','**/tests/**','**/scripts/**','**/*.{pem,crt,key,log}']}},
  plugins:[tailwind(),{
   name:'local-atlas',
   transformIndexHtml(html){return html.replace(/<title>.*?<\/title>/,()=>'<title>'+app.productName+'</title>')},

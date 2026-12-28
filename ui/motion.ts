@@ -60,6 +60,11 @@ export function nlToast(text:string,tone:Tone='info',duration=3200){
  toast.className='nl-toast'
  toast.textContent=text
  toast.dataset.tone=tone
+ if(document.querySelector('dialog:modal')&&typeof stack.showPopover==='function'){
+  stack.popover='manual'
+  if(stack.matches(':popover-open'))stack.hidePopover()
+  stack.showPopover()
+ }
  stack.append(toast)
  let timer=window.setTimeout(()=>{
   toast.inert=true
@@ -69,6 +74,10 @@ export function nlToast(text:string,tone:Tone='info',duration=3200){
   clearTimeout(timer)
   queue.delete(toast)
   toast.remove()
+  if(!queue.size&&stack?.popover==='manual'){
+   stack.hidePopover()
+   stack.removeAttribute('popover')
+  }
  }
  queue.set(toast,remove)
 }

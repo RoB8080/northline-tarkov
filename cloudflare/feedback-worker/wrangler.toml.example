@@ -1,0 +1,23 @@
+name = "northline-feedback"
+main = "worker.mjs"
+compatibility_date = "2026-04-01"
+workers_dev = false
+preview_urls = false
+
+[vars]
+GITHUB_REPOSITORY = "OWNER/REPOSITORY"
+ALLOWED_ORIGINS = "http://tauri.localhost"
+HOURLY_LIMIT = "5"
+
+[[durable_objects.bindings]]
+name = "LIMITS"
+class_name = "FeedbackLimit"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["FeedbackLimit"]
+
+# Optional. Add SCREENSHOT_BASE under [vars] before enabling the binding.
+# [[r2_buckets]]
+# binding = "SCREENSHOTS"
+# bucket_name = "northline-feedback"

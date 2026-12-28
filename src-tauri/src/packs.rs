@@ -86,7 +86,7 @@ fn valid(root: &Path, f: &FileSpec) -> bool {
     lookup(root.to_owned(), &f.name)
         .is_some_and(|b| b.len() as u64 == f.bytes && digest(&b) == f.sha256)
 }
-fn base(raw: &str) -> Option<String> {
+pub(crate) fn base(raw: &str) -> Option<String> {
     let u = reqwest::Url::parse(raw.trim()).ok()?;
     let host = u.host_str()?;
     let loopback = matches!(host, "localhost" | "127.0.0.1" | "[::1]");
@@ -190,7 +190,7 @@ static LOCKS: LazyLock<BTreeMap<String, tokio::sync::Mutex<()>>> = LazyLock::new
         .map(|id| (id.clone(), tokio::sync::Mutex::new(())))
         .collect()
 });
-fn client() -> Result<reqwest::Client> {
+pub(crate) fn client() -> Result<reqwest::Client> {
     #[allow(deprecated)]
     if rustls::crypto::CryptoProvider::get_default().is_none() {
         let _ = rustls::crypto::ring::default_provider().install_default();

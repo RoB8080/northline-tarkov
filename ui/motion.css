@@ -96,3 +96,5 @@ dialog:not([open])::backdrop{opacity:0;transition-duration:var(--nl-exit);transi
   transition-delay:0ms!important;animation-delay:0ms!important;animation-iteration-count:1!important
  }
 }
+
+#nl-toasts[popover]{top:auto;right:auto;margin:0;padding:0;background:transparent;border:0;overflow:visible}

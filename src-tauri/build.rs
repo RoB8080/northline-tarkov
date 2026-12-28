@@ -1,5 +1,6 @@
 fn main() {
     println!("cargo:rerun-if-env-changed=NORTHLINE_SLIM_DIST");
+    println!("cargo:rerun-if-env-changed=NORTHLINE_FEEDBACK_ENDPOINT");
     println!("cargo:rerun-if-env-changed=NORTHLINE_CDN_BASE");
     if cfg!(feature = "slim-maps") {
         let root = std::path::PathBuf::from(

@@ -1,6 +1,7 @@
-import {uiText} from './i18n'
+import {openFeedback} from './feedback'
+import {locale,uiText} from './i18n'
 import {useEffect,useRef,useState} from 'react'
-import {Download,RefreshCw} from 'lucide-react'
+import {Download,RefreshCw,MessageSquarePlus} from 'lucide-react'
 import {Button} from './components/ui/button'
 
 type Progress={bytes?:number;total?:number;verifying?:boolean}
@@ -68,8 +69,8 @@ export function VersionPanel({updates:u}:{updates:Updates}){
  return <div className="versionPanel">
   <div><h2>{uiText("应用版本与更新")}</h2><div className="versionLine" role="status">
     <b>v{info.version}{(ready||downloading)&&' → v'+latest}</b>{uiText(status)}</div></div>
-  <Button id="check-update" disabled={!info.configured||downloading||phase==='checking'||phase==='finished'}
-    onClick={ready?u.install:u.check}>{ready||downloading?<Download/>:<RefreshCw/>}{uiText(ready?'立即更新':downloading?'更新中':'检查更新')}</Button>
+  <div className="versionActions"><Button id="check-update" disabled={!info.configured||downloading||phase==='checking'||phase==='finished'}
+    onClick={ready?u.install:u.check}>{ready||downloading?<Download/>:<RefreshCw/>}{uiText(ready?'立即更新':downloading?'更新中':'检查更新')}</Button><button className="settingsFeedback" onClick={()=>openFeedback()}><MessageSquarePlus/>{locale()==='en'?'Send feedback':'问题反馈'}</button></div>
   <div className="credits">
    <span>{uiText("数据与底图致谢")}</span>
    <a href="https://tarkov.dev" target="_blank" rel="noopener noreferrer"
