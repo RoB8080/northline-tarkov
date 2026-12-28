@@ -79,3 +79,7 @@ Copyright (c) 2026 Northline contributors。游戏名称和商标归各自权利
 使用 Node.js 24 或更新版本。先运行 `npm ci`，再运行 `npm run dev -- --port 5179`。Web 预览支持地图和任务界面，原生窗口、全局快捷键和本地目录探测需在 Windows 桌面版验证。
 
 `public/logo.svg` 是品牌图标源文件。运行 `npm run icons` 可重新生成网页与桌面图标。构建与发布配置见 [Windows 发布说明](RELEASE.md)。
+
+## 支持 Northline / Support Northline
+
+Northline 永久免费开源，所有功能免费使用。[爱发电支持](https://afdian.com/a/rob8080) 完全自愿，无自动续费，仅用于补贴开发与域名开销。

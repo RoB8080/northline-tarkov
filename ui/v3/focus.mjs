@@ -45,7 +45,7 @@ export function prepare(b){
  if(!box.every(Number.isFinite)||!b.building_id||!b.floor_y.length||[b.ordinals,b.labels,b.floor_cut_y].some(a=>a.length!==b.floor_y.length))throw Error('楼层表无效 '+b.key)
  const [x,z,X,Z]=box
  const below=b.kind?.startsWith("underground")||b.ordinals.every(n=>n<0)
- const levels=b.floor_y.map((y,i)=>({y,...cutHeights(y,b.floor_y[i+1],b.floor_cut_y[i],b.ceiling_y?.[i],below,b.low_cut_y?.[i]),label:below&&b.floor_y.length>1?y.toFixed(1)+' m':below?'B1':b.labels[i],source:b.labels[i],ord:b.ordinals[i]}))
+ const levels=b.floor_y.map((y,i)=>({y,...cutHeights(y,b.floor_y[i+1],b.floor_cut_y[i],b.ceiling_y?.[i],below,b.low_cut_y?.[i]),label:below?'B'+(b.floor_y.length-i):b.labels[i],source:b.labels[i],ord:b.ordinals[i]}))
  for(const [i,l] of levels.entries()){
   const footprint=b.level_footprints?.[i]
   if(!footprint?.length)continue

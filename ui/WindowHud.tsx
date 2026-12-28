@@ -10,7 +10,7 @@ type Mode='normal'|'mini'|'edit'|'hidden'
 type Config=Radar&{enabled:boolean;automatic:boolean;monitor:string;opacity:[number,number];keys:[string,string,string,string];screenshot:string}
 type State=Config&{mode:Mode;shown?:boolean;error?:string;captured?:string}
 type Core={invoke:<T>(cmd:string,args?:object)=>Promise<T>;Channel?:new()=>{onmessage:(value:State)=>void}}
-const keyActions=['游戏截图','显示或隐藏小地图','锁定或解锁小地图','放大小地图','缩小小地图']
+const keyActions=['显示或隐藏小地图','锁定或解锁小地图','放大小地图','缩小小地图']
 const defaults:Config={enabled:false,automatic:true,monitor:'',keys:['Alt+M','Alt+L','Alt+Equal','Alt+Minus'],opacity:[82,94],screenshot:'PrintScreen',camera:'north',dock:'left',zoom:150,cut:'C'}
 export function useOverlay(core?:Core){
  const [state,set]=useState<State>(()=>{
@@ -57,11 +57,11 @@ export function useOverlay(core?:Core){
  }
  function record(active:boolean){void core?.invoke("overlay_record",{active}).catch(e=>note(String(e)))}
  async function save(config:Config,snap=false){
-  const chords=[config.screenshot,...config.keys].filter(Boolean)
+  const chords=config.keys.filter(Boolean)
   const dupe=chords.findIndex((key,i)=>chords.findIndex(k=>k.toLowerCase()===key.toLowerCase())!==i)
   if(dupe!==-1)throw Error(keyLabel(chords[dupe])+' 快捷键重复')
   if(!core){localStorage.setItem('northline.radar',JSON.stringify(config));set({...config,mode:'normal'});return}
-  await core.invoke('overlay_config',{...config,snap})
+  await core.invoke('overlay_config',{...config,screenshot:'',snap})
  }
  return {state,mini,mode,drag,save,record,message,note}
 }
@@ -122,12 +122,11 @@ export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false
   const take=(value:string)=>{
    if(!value||done)return
    stop()
-   if(index>0&&!value.includes('+')){mark(index);show('请加上 Ctrl、Alt、Shift 或 Win，以免占用单键');return}
-   const other=[draft.screenshot,...draft.keys].findIndex((v,i)=>i!==index&&v.toLowerCase()===value.toLowerCase())
+   if(!value.includes('+')){mark(index);show('请加上 Ctrl、Alt、Shift 或 Win，以免占用单键');return}
+   const other=draft.keys.findIndex((v,i)=>i!==index&&v.toLowerCase()===value.toLowerCase())
    if(other!==-1){mark(index);show(keyLabel(value)+' 已绑定「'+keyActions[other]+'」');return}
-   if(index===0){commit({...draft,screenshot:value});return}
    const keys:Config['keys']=[...draft.keys]
-   keys[index-1]=value
+   keys[index]=value
    commit({...draft,keys})
   }
   const key=(e:KeyboardEvent)=>{
@@ -155,9 +154,8 @@ export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false
  },[armed,state])
  function clear(index:number){
   arm(null);show('')
-  if(!index){commit({...draft,screenshot:''});return}
   const keys:Config['keys']=[...draft.keys]
-  keys[index-1]=''
+  keys[index]=''
   commit({...draft,keys})
  }
  return <section className={'hudOptions '+(controls?'radarOptions':windowOnly?'windowRules':'keyBindings')}>
@@ -183,12 +181,12 @@ export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false
   {feedback&&<p role="alert">{feedback}</p>}</>:<>
   <h2>{uiText("快捷键")}</h2>
   <article>{keyActions.map((label,i)=>{
-   const value=i?draft.keys[i-1]:draft.screenshot
+   const value=draft.keys[i]
    return <div className="binding" key={label}><span>{uiText(label)}</span>
    <Button aria-label={uiText('录制'+label)} data-record={i} aria-invalid={conflict===i} aria-pressed={armed===i} onClick={()=>{mark(null);show('');arm(armed===i?null:i)}}>{uiText(armed===i?'请按键…':keyLabel(value)||'未绑定')}</Button>
    <Button data-clear={i} disabled={!value} aria-label={uiText('清除'+label)} title={uiText("清除绑定")} onClick={()=>clear(i)}><X size={15}/></Button></div>
   })}</article>
   <footer><p role="alert">{feedback||state.error}</p>
-  <Button id="hud-reset" onClick={()=>{arm(null);commit({...draft,keys:defaults.keys,screenshot:defaults.screenshot})}}>{uiText("恢复默认键位")}</Button></footer></>}
+  <Button id="hud-reset" onClick={()=>{arm(null);commit({...draft,keys:defaults.keys})}}>{uiText("恢复默认键位")}</Button></footer></>}
  </section>
 }

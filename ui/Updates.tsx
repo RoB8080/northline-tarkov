@@ -50,7 +50,7 @@ export function useUpdates(core?:Core){
   finally{busy.current=false}
  }
  const [linkError,setLinkError]=useState('')
- async function openCredit(id:'data'|'license'){
+ async function openCredit(id:'data'|'license'|'afdian'|'coffee'|'kofi'){
   setLinkError('')
   try{await core?.invoke('open_credit',{id})}
   catch{setLinkError('无法打开默认浏览器')}

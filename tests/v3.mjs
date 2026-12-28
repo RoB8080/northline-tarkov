@@ -71,6 +71,12 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
   assert.equal(mask.length,new Set(mask).size)
   assert.ok(mask.every(i=>Number.isInteger(i)&&meta.instances[i]))
   const index=buildingIndex(meta.buildings)
+  const floorSites=sectionSites(index.primary)
+  assert.ok(floorSites.some(s=>s.levels.some(l=>l.ordinal===1)),id+' has a 1F view')
+  for(const s of floorSites)for(const l of s.levels){
+   assert.doesNotMatch(l.label,/-?\d+(?:\.\d+)?\s*m$/i)
+   if(index.byId.get(s.id)?.below)assert.equal(l.label,'B'+(-l.ordinal))
+  }
   if(id==='reserve'){
    const b=index.byId.get(41),l=b.levels[0]
    const [x,y,z]=levelTarget(b,l,[-17.9,l.y,-6.4],63)

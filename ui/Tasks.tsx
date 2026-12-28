@@ -179,7 +179,7 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  <Button onClick={()=>open(k)}>{uiText(label(k))} <small>{k.toUpperCase()}</small><ChevronRight/></Button>
  {spots[k]?.map(p=><Button key={p.uid} className="spot" onClick={()=>open(k,p.uid)}>
  <Crosshair/><span>{uiText(p.place)}　{uiText(floorName(p.floor))} {uiText(p.candidate?'候选点':'')}
- <small>X {p.x.toFixed(1)}　Y {p.y.toFixed(1)}　Z {p.z.toFixed(1)}</small></span><ArrowRight/></Button>)}
+ <small>X {p.x.toFixed(1)}　Z {p.z.toFixed(1)}</small></span><ArrowRight/></Button>)}
  </div>)}
  {keys.length>0&&<h2><KeyRound/>{uiText("钥匙要求")}</h2>}
  {keys.map(k=><div className="keyitem" key={k}><KeyRound/>{uiText(k)}</div>)}

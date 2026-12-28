@@ -147,7 +147,7 @@ header .mapNotice{position:absolute;top:70px;left:50%;transform:translateX(-50%)
 #paths .pathValue{grid-column:1/-1;display:block;white-space:pre-line;color:#c7bfaf;font:13px/1.5 var(--mono);overflow-wrap:anywhere;border:1px solid #413f36;padding:9px 12px;background:#101112}
 #paths.settingsPage .directories section{grid-template-columns:auto auto minmax(0,1fr);gap:11px}
 #paths.settingsPage .keyBindings{display:flex;flex-direction:column}
-#paths.settingsPage .keyBindings article{flex:1;grid-template-rows:repeat(5,1fr);gap:0;margin:0}
+#paths.settingsPage .keyBindings article{flex:1;grid-template-rows:repeat(4,1fr);gap:0;margin:0}
 .binding{display:flex;align-items:center;gap:10px;border-top:1px solid #383833;min-height:66px}
 .binding>span{margin-right:auto;font-size:14px}
 #paths.settingsPage .binding button[data-record]{font:600 14px var(--mono);min-width:118px;height:38px;border:1px solid #736244;border-bottom-width:3px;border-radius:6px;background:#292720;color:#f2d8a6;padding:4px 10px}
@@ -190,3 +190,14 @@ header .mapNotice{position:absolute;top:70px;left:50%;transform:translateX(-50%)
 .credits a{color:#d9bf8e;white-space:nowrap;text-decoration:none;text-underline-offset:3px}
 .credits a:hover,.credits a:focus-visible{color:#ffe4af;text-decoration:underline}
 .credits [role=alert]{color:#ffb79c}
+
+#paths .settingsRight{width:auto;border:0;background:none;display:flex;flex-direction:column;min-width:0;gap:18px}
+#paths .settingsRight .keyBindings{flex:1}
+#paths .supportPanel{background:#171819;border:1px solid #3c3b35;border-top:2px solid #8c7752;padding:18px 26px;display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#paths .supportPanel h2{margin:0;font-size:16px}
+#paths .supportPanel div{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+#paths .supportPanel a{display:inline-flex;align-items:center;gap:6px;padding:0 12px;height:34px;background:#28241d;border:1px solid #756142;border-radius:5px;color:#e4c58a;font-size:13px;text-decoration:none}
+#paths .supportPanel a:hover{border-color:#d4af6a;background:#373023}
+#paths .supportPanel p{flex-basis:100%;margin:0;color:#afb0ad;line-height:1.6;font-size:13px}
+
+@media(max-height:820px){#paths.settingsPage .directories section{margin:8px 0 14px;padding-top:12px}#paths.settingsPage .settingsRight,#paths.settingsPage .settingsLeft{gap:14px}}

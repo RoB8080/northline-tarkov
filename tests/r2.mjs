@@ -153,6 +153,8 @@ test('recovery page is standalone, escapes notes, and only uses a configured Git
  assert.equal(mirror(l),'https://github.com/example/project/releases/download/cdn-'+l.release+'/Northline-maps.zip')
  const html=recovery(l,first,true)
  assert.ok(html.includes(mirror(l)))
+ assert.match(html,/class="support"[^>]+afdian[.]com[/]a[/][^"]+"><svg/)
+ assert.ok(html.includes('爱发电支持')&&html.includes('Support on Afdian'))
  assert.ok(html.includes(first.exe.path)&&html.includes(l.maps.factory.path))
  assert.ok(html.includes('已复制')&&html.includes('Copied'))
  assert.doesNotMatch(html,/<script[^>]+src|@import|<link |<script>alert|\u00b7/i)

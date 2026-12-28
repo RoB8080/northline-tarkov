@@ -8,6 +8,20 @@ fn credit_url(id: &str) -> Option<&'static str> {
     }
 }
 
+fn support_url(id: &str) -> Option<String> {
+    let prefix = match id {
+        "afdian" => "https://afdian.com/a/",
+        "coffee" => "https://www.buymeacoffee.com/",
+        "kofi" => "https://ko-fi.com/",
+        _ => return None,
+    };
+    let config: serde_json::Value = serde_json::from_str(include_str!("../../support.json")).ok()?;
+    let url = config[id].as_str()?;
+    let slug = url.strip_prefix(prefix)?;
+    (!slug.is_empty() && slug.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-')))
+        .then(|| url.to_string())
+}
+
 #[tauri::command]
 pub fn open_credit(window: tauri::WebviewWindow, id: String) -> Result<(), String> {
     if window.label() != "main" {
@@ -17,7 +31,7 @@ pub fn open_credit(window: tauri::WebviewWindow, id: String) -> Result<(), Strin
         Some(slug) if valid_slug(slug) => wiki_url(slug)?,
         _ if id.starts_with("issue:") => crate::feedback::issue_link(&id[6..]).ok_or("invalid")?,
         _ if id=="recovery" => crate::packs::recovery().ok_or("offline")?,
-        _ => credit_url(&id).ok_or("未知来源")?.to_string(),
+        _ => credit_url(&id).map(String::from).or_else(|| support_url(&id)).ok_or("未知来源")?,
     };
     let target: Vec<u16> = url.encode_utf16().chain([0]).collect();
     // Only fixed HTTPS destinations; no user-controlled URI, arguments or shell commands.
@@ -33,6 +47,8 @@ pub fn open_credit(window: tauri::WebviewWindow, id: String) -> Result<(), Strin
 
 #[test]
 fn only_open_known_credits() {
+    assert!(support_url("afdian").unwrap().starts_with("https://afdian.com/a/"));
+    assert!(support_url("afdian/..").is_none());
     assert_eq!(credit_url("data"), Some("https://tarkov.dev"));
     assert_eq!(credit_url("license"), Some("https://creativecommons.org/licenses/by-nc-sa/4.0/"));
     for id in ["", "file:///x", "data/other", "https://example.com"] {

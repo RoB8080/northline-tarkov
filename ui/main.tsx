@@ -528,7 +528,7 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
  return <>
  <div className="viewport">
  {!replay&&routing&&next&&leg&&<div className="miniGoal"><strong>{uiText(next.name)}</strong><b>{Math.round(leg.meters)} m</b></div>}
- <MapCanvas keyNames={keyNames} load={pack.load} quests={quests} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} {...{bundle,binary,hidden}} {...(replay?{
+ <MapCanvas globalCut={globalCut} keyNames={keyNames} load={pack.load} quests={quests} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} {...{bundle,binary,hidden}} {...(replay?{
   routing:false,view:replayView??overview,update:(q:Partial<View>)=>pan(v=>({...v??overview,...q})),goals:archived,actor:samples.at(-1)??null,history:samples
  }:{routing,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history})}/>
  {replay?<ReplayBar raid={replay} tasks={tasks} exit={()=>book.play(undefined)} step={step} seek={seek}/>:<>
@@ -551,10 +551,10 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
  <Button id="map-help" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls  ?':'地图操作  ?'} aria-expanded={panel==='help'} onClick={()=>togglePanel('help')}>?</Button>
  </div>
  <Presence exit={130}>{panel==='help'&&<MapHelp hasBtr={!!network} close={()=>togglePanel('help')}
-  screenshot={hud.state.screenshot} altReserved={!!shell&&hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>}</Presence>
+  altReserved={!!shell&&hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>}</Presence>
  <Presence exit={120}>{pin&&<div className="inspect"><Button onClick={()=>focusPin(undefined)} aria-label={uiText("关闭目标详情")}>×</Button><small>{uiText(goalLocation(pin))}{uiText(pin.candidate?'　候选':'')}</small><h2>{uiText(pin.name)}</h2>
  {pin.keys.length||pin.nearby.length?<p>{uiText(pin.keys.length?'需要 '+pin.keys.join('、'):'附近锁房 '+pin.nearby.join('、'))}</p>:null}
- <small>X {pin.x.toFixed(1)}　Y {pin.y.toFixed(1)}　Z {pin.z.toFixed(1)}</small>{!mini&&<WikiGuide key={pin.task} link={tasks.find(t=>t.id===pin.task)?.wikiLink}/>}</div>}</Presence>
+ <small>X {pin.x.toFixed(1)}　Z {pin.z.toFixed(1)}</small>{!mini&&<WikiGuide key={pin.task} link={tasks.find(t=>t.id===pin.task)?.wikiLink}/>}</div>}</Presence>
  {routing?<div className="navbox">
  <div className="flex items-center gap-2"><Route/> <small>{uiText("下一目标　 /")}　 {goals.length} {uiText("个位置")}</small><strong id="distance">{busy?'…':leg?Math.round(leg.meters)+' m':'—'}</strong></div>
  <h2>{uiText(warning||(!pos?'等待位置':next?.name||(busy?'计算中':goals.length?'暂无可达目标':'未选择任务')))}</h2>
@@ -601,7 +601,7 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
  {native&&<>
  <div className="layerGroup v3Controls">
  <button className="doorLegend" id="door-frames" aria-pressed={!view.pois.includes('hide-doors')} onClick={()=>showPoi('hide-doors')}>
-  <strong>{english?'Doors on cut floors':'剖切层门体'}</strong>
+  <strong>{english?'Doors':'门体标注'}</strong>
   {Object.entries(finishes).map(([id,[zh,en,color]])=><span key={id}><i style={{background:color}}/>{english?en:zh}</span>)}
  </button></div>
  <div className="layerGroup v3Controls">

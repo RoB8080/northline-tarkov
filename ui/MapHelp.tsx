@@ -1,7 +1,6 @@
 import {useExiting} from './motion'
 import {useEffect,useState} from 'react'
 import {useLocale} from './Language'
-import {keyLabel} from './radar'
 import {panelKey} from './controls'
 import {dismissHelp,helpInitiallyOpen,loadDock,saveDock,toggleDock,type Dock} from './map-preferences'
 import './map-help.css'
@@ -70,7 +69,7 @@ export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
 }
 
 type Row=[string[],string]
-export function MapHelp({close,screenshot,altReserved,hasBtr}:{hasBtr:boolean;close:()=>void;screenshot:string;altReserved:boolean}){
+export function MapHelp({close,altReserved,hasBtr}:{hasBtr:boolean;close:()=>void;altReserved:boolean}){
  const en=useLocale()==='en'
  const left=en?'LMB':'左键',wheel=en?'Scroll':'滚轮'
  const rows:Row[]=[
@@ -86,14 +85,14 @@ export function MapHelp({close,screenshot,altReserved,hasBtr}:{hasBtr:boolean;cl
   [['Esc'],en?'Unlock / Close':'解锁 / 关闭'],
   [altReserved?[en?'Pins button':'标记按钮']:['Alt','M'],en?'Toggle pins':'开关标记'],
   [['Shift',left],en?'Place pin':'放置标记'],
-  [[en?'Screenshot key':'游戏截图键'],en?'Locate in raid':'局内定位']
+  [[en?'Screenshot key':'游戏截图键'],en?'Locate (Borderless)':'无边框局内定位']
  ]
  const title=en?'Map controls':'地图操作'
  return <div id="map-guide" inert={useExiting()} role="region" aria-label={title}>
    <div className="guideTitle">{title}<button type="button" aria-label={en?'Close':'关闭'} onClick={()=>{close();document.getElementById('map-help')?.focus()}}>×</button></div>
    {rows.map(([keys,label],i)=><div className="guideRow" key={i}>
-    <span>{keys.map((k,j)=>k==='/'?<small key={k}>/</small>:<kbd key={j} title={i===rows.length-1&&screenshot?keyLabel(screenshot):undefined}>{k}</kbd>)}</span>
-    <span>{label}{i===rows.length-1&&<small>{en?'Borderless':'无边框窗口'}</small>}</span>
+    <span>{keys.map((k,j)=>k==='/'?<small key={k}>/</small>:<kbd key={j} title={i===rows.length-1?(en?'Press the in-game screenshot key (default PrintScreen) to locate automatically.':'在游戏内按截图键（默认 PrintScreen）即可自动定位。'):undefined}>{k}</kbd>)}</span>
+    <span>{label}{i===rows.length-1&&<small>{en?'Default PrintScreen':'默认 PrintScreen'}</small>}</span>
    </div>)}
  </div>
 }

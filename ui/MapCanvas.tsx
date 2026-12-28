@@ -36,7 +36,7 @@ import {visibleTrail} from './trail'
 import type {Actor,Goal,Fix,Bundle,Result} from './types'
 
 export type View={door?:Door;cutRadius?:number;exterior?:number;replayCuts?:[number,number][];x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode:string;floor:number;trail:boolean;pois:string[]}
-type Props={keyNames:ReadonlyMap<string,string>;replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
+type Props={globalCut:(floor:number)=>void;keyNames:ReadonlyMap<string,string>;replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
 const translations:Record<string,string>={Silos:'筒仓区','Blue Containers':'蓝色集装箱',Rafters:'高架走道',Maze:'迷宫','Big Red':'大红仓库',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'骷髅楼','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'要塞',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
 
 function buildingTitle(site:{name:string;en:string},en:boolean){
@@ -106,6 +106,7 @@ export function MapCanvas(props:Props){
  },[props.replay])
  const swap=useRef<{pose:ReturnType<typeof cameraFrame>;slicer:Slicer;paused:boolean;aim:number;renderer:ReturnType<typeof board>['renderer']}|null>(null)
  const clickSite=useRef((_u:number,_v:number,_label?:{x:number;z:number}):boolean=>false)
+ const [hasGround,setGround]=useState(false)
  const [panel,setPanel]=useState('')
  const ctrl=state.current,site=ctrl?.active,en=language==='en'
  function restore(){ctrl?.reset();wake.current()}
@@ -150,6 +151,7 @@ export function MapCanvas(props:Props){
   let cancelPresentation:(()=>void)|undefined
   const slicer=prior?restoreSlice(prior.slicer,engine.sites):new Slicer(engine.sites)
   state.current=slicer
+  setGround(engine.sites.some(b=>b.levels.some(l=>l.ordinal===1)))
   let navStatus='',lastRoom='',focusTimer=0,signature='',oldMode='',lastExterior=frame.current.view.exterior
   let lastDoor:Door|undefined,doorCut:string|undefined
   let pause:typeof frame.current.view|undefined,restored:View['replayCuts']
@@ -598,7 +600,12 @@ export function MapCanvas(props:Props){
     <path d="M9 0 17 16 9 12 1 16Z" fill="currentColor"/><path d="M9 26 16 17 9 14 2 17Z" fill="#827967"/>
    </svg></span>
  </button></div>}
- {!props.mini&&panel&&site&&ctrl&&bundle.data.key!=='the-labyrinth'&&<div className="localFloors" data-deck={!!deckTitle(bundle.data.key,1,en)} data-count={ctrl.cuts.size}>
+ {!props.mini&&!props.replay&&!view.follow&&hasGround&&(!panel||!site)&&<div className="localFloors" data-global="true">
+  <strong>{en?'Map view':'全图视角'}</strong>
+  <div><button aria-pressed={view.mode==='A'&&view.floor===1} onClick={()=>props.globalCut(1)}>{en?'All 1F':'全图 1F'}</button>
+   <button aria-pressed={view.mode==='D'} onClick={()=>props.globalCut(0)}>{en?'Exterior':'全景'}</button></div>
+ </div>}
+ {!props.mini&&panel&&site&&ctrl&&<div className="localFloors" data-deck={!!deckTitle(bundle.data.key,1,en)} data-count={ctrl.cuts.size}>
   {view.follow&&ctrl.auto.size>1?<label className="buildingPicker">
    <span>{buildingTitle(site,en)}</span><ChevronDown size={13} aria-hidden="true"/>
    <select aria-label={en?'Building':'建筑'} value={site.id} onChange={e=>{ctrl.preferred=Number(e.target.value);wake.current()}}>{ctrl.sites.filter(s=>ctrl.auto.has(s.id)).map(s=><option value={s.id} key={s.id}>{buildingTitle(s,en)}</option>)}</select>
@@ -608,8 +615,8 @@ export function MapCanvas(props:Props){
    :ctrl.locked?<><LockKeyhole size={11} aria-hidden="true"/>{en?'Locked':'已锁定'}</>:(en?'Focus':'聚焦')}</small>
   {!view.follow&&ctrl.linkedCount>1&&<small>{en?`Linked (${ctrl.linkedCount})`:`联动 ${ctrl.linkedCount} 栋`}</small>}
   {!view.follow&&site.levels.some(l=>l.subsurface&&l.ordinal<ctrl.cuts.get(site.id)!)&&<small>{en?'Linked underground':'联动地下通道'}</small>}
-  <div>{undergroundOnly(site)&&<button aria-pressed={!ctrl.cuts.has(site.id)} onClick={()=>{ctrl.surface();wake.current()}}>{en?'Surface':'地面'}</button>}{site.levels.slice().reverse().map(l=><button key={l.ordinal} aria-pressed={ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>{ctrl.choose(l.ordinal);wake.current()}}>{l.subsurface?'B'+(-l.ordinal):l.ordinal===1.5?(en?'M':'夹层'):l.label}{deckTitle(bundle.data.key,l.ordinal,en)&&<span>{deckTitle(bundle.data.key,l.ordinal,en)}</span>}</button>)}</div>
-  {view.follow?ctrl.manual.size>0&&<button onClick={restore}>{en?'Resume auto':'恢复自动'}</button>:<button onClick={()=>{if(ctrl.locked)props.update({exterior:performance.now()});ctrl.lock(ctrl.locked?undefined:site);wake.current()}}>{ctrl.locked?(en?'Unlock':'解锁'):(en?'Lock':'锁定')}</button>}
+  <div>{undergroundOnly(site)&&<button aria-pressed={!ctrl.cuts.has(site.id)} onClick={()=>{ctrl.surface();wake.current()}}>{en?'Surface':'地面'}</button>}{site.levels.slice().reverse().map(l=><button key={l.ordinal} aria-pressed={ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>{if(!view.follow&&site.levels.length===1)ctrl.lock(site);ctrl.choose(l.ordinal);wake.current()}}>{l.subsurface?'B'+(-l.ordinal):l.ordinal===1.5?(en?'M':'夹层'):l.label}{deckTitle(bundle.data.key,l.ordinal,en)&&<span>{deckTitle(bundle.data.key,l.ordinal,en)}</span>}</button>)}</div>
+  {!view.follow&&site.levels.length===1&&!undergroundOnly(site)?<button onClick={()=>{ctrl.reset();props.globalCut(0);wake.current()}}>{ctrl.locked?(en?'Unlock':'解锁'):(en?'Exterior':'全景')}</button>:view.follow?ctrl.manual.size>0&&<button onClick={restore}>{en?'Resume auto':'恢复自动'}</button>:<button onClick={()=>{if(ctrl.locked)props.update({exterior:performance.now()});ctrl.lock(ctrl.locked?undefined:site);wake.current()}}>{ctrl.locked?(en?'Unlock':'解锁'):(en?'Lock':'锁定')}</button>}
  </div>}
  <Presence exit={120}>{!props.replay&&peek&&!props.hidden&&!props.mini&&<TaskPeek quests={props.quests} placement={peek} anchor={anchor}
   close={()=>inspect(undefined)} locate={p=>{

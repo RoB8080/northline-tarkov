@@ -1,3 +1,4 @@
+import {supportLinks,bolt} from '../ui/support-links.ts'
 import {readFileSync} from 'node:fs'
 const labels={
  customs:['海关','Customs'],factory:['工厂','Factory'],ground_zero:['中心区','Ground Zero'],interchange:['立交桥','Interchange'],
@@ -47,6 +48,7 @@ code{font-size:13px;word-break:break-all;color:#c9cbd0}.hash button,.row nav,foo
 .entry small{margin-left:auto;white-space:nowrap;font-size:12px}.entry button,.entry .btn{padding:5px 8px;font-size:12px}.entry button{font-family:monospace}
 @media(max-width:880px){details code{display:block;font-size:12px;word-break:normal;overflow-wrap:anywhere}.grid{grid-template-columns:1fr}.entry{font-size:12px}section{padding:16px}.row nav{margin-left:0}nav,.row,header{gap:8px}.hash{align-items:start}h1{font-size:21px}h2{font-size:17px}button,.btn{padding:6px 8px;font-size:12px}.entry button{font-size:11px}.primary{padding:9px 12px}header strong{font-size:12px}header small{font-size:8px}svg{width:32px}header{padding:12px 0}code{font-size:12px}}
 @media(prefers-reduced-motion:no-preference){button,.btn{transition:transform .14s cubic-bezier(.22,1,.36,1)}}
+footer .support{display:inline-flex;align-items:center;gap:5px;color:#dec18a}footer .support svg{width:16px;height:16px}
 </style><main><header>${logo}<strong>NORTHLINE<small>FIELD OPERATIONS</small></strong><nav><button id="lang">中 / EN</button><a class="btn" href="${github}">GitHub Releases</a></nav></header>
 <section class="hero"><div class="row"><h1>Northline Desktop</h1><b class="tag">${shortVersion(latest.release)}</b>${escape(latest.date||'')}　Windows 10/11 x64</div>
 <div class="row actions"><a class="btn primary" href="${url(latest.exe)}" download>${t('下载桌面版','Download desktop')}　${mb(latest.exe)}</a><a class="btn" href="${url(latest.zip)}" download>${t('便携 ZIP','Portable ZIP')}　${mb(latest.zip)}</a></div>
@@ -58,7 +60,7 @@ ${previous?copy(previous.exe):''}
 <section><div class="row"><h2>${t('离线地图包','Offline map packs')}</h2><nav><a href="packs/manifest.json">manifest.json</a><a href="SHA256SUMS">SHA256SUMS</a><a class="btn" href="${remote&&mirror(latest)||url(latest.all)}" download>${t('全部地图','All maps')}　${mb(latest.all)}</a></nav></div>
 <p>${t('设置 → 地图数据包 → 导入本地包，直接选择 ZIP。','Settings → Map packages → Import. Select the ZIP directly.')}</p>
 <div class="grid">${Object.entries(latest.maps).map(([id,a])=>`<div class="entry"><strong>${t(...(labels[id]||[id,id]))}</strong><small>${mb(a)}</small>${copy(a,true)}<a class="btn" href="${url(a)}" download>${t('下载','Download')}</a></div>`).join('')}</div></section>
-<footer>${t('请将下载文件的 SHA-256 与清单核对。','Verify downloaded files against SHA256SUMS.')}<a href="${github}">GitHub Releases ↗</a></footer></main>
+<footer>${t('请将下载文件的 SHA-256 与清单核对。','Verify downloaded files against SHA256SUMS.')}${supportLinks.map(({id,href,zh,en})=>'<a class="support" rel="noreferrer" href="'+href+'">'+(id==='afdian'?'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="'+bolt+'"/></svg>':'')+t(zh,en)+'</a>').join('')}<a href="${github}">GitHub Releases ↗</a></footer></main>
 <script>
 const lang=document.getElementById('lang')
 lang.onclick=()=>document.documentElement.lang=document.documentElement.lang==='en'?'zh-CN':'en'

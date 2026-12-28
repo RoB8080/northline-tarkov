@@ -1,5 +1,5 @@
 import {MapPackages,type ManagerProps} from './MapPackages'
-import {Coating} from './Coating'
+import {supportLinks,bolt} from './support-links'
 import {locale,uiText} from './i18n'
 import {VersionPanel,type Updates} from './Updates'
 import {OverlaySettings,type Hud} from './WindowHud'
@@ -36,7 +36,7 @@ export function Paths({invoke,reset,hud,updates,...manager}:ManagerProps&{update
   finally{wait(false)}
  }
  return <main className="consolePage scroll"><div className="accountGrid settingsPage" id="paths">
-   <div className="settingsLeft"><Coating settings/><div className="directories"><h2>{uiText("游戏目录")}</h2>
+   <div className="settingsLeft"><div className="directories"><h2>{uiText("游戏目录")}</h2>
    {(['logs','screens'] as const).map(field=>{
     const infoNow=info||empty
     const logs=field==='logs',manual=logs?infoNow.manualLogs:infoNow.manualScreens,ready=logs?infoNow.logsReady:infoNow.screensReady
@@ -52,6 +52,13 @@ export function Paths({invoke,reset,hud,updates,...manager}:ManagerProps&{update
    })}
    <p role="status">{uiText(error||(busy?'读取中…':''))}</p></div>
    <OverlaySettings hud={hud} windowOnly monitors={screens} closeOption={invoke&&<div>{locale()==='en'?'Minimize to tray on close':'关闭主窗时最小化到托盘'}<Button id="close-tray" aria-label={locale()==='en'?'Minimize to tray on close':'关闭主窗时最小化到托盘'} disabled={busy||tray===undefined} aria-pressed={!!tray} onClick={toggleTray}>{uiText(tray?'已开启':'已关闭')}</Button></div>}/><MapPackages {...manager}/><VersionPanel updates={updates}/></div>
-   <OverlaySettings hud={hud}/>
+   <aside className="settingsRight"><OverlaySettings hud={hud}/>
+    {supportLinks.length>0&&<div className="supportPanel">
+     <h2>{locale()==='en'?'Support Northline':'支持 Northline'}</h2>
+     <div>{supportLinks.map(({id,href,en,zh})=><a key={id} href={href} target="_blank" rel="noopener noreferrer" onClick={e=>{if(updates.openCredit){e.preventDefault();void updates.openCredit(id)}}}>
+      {id==='afdian'&&<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d={bolt}/></svg>}{locale()==='en'?en:zh}</a>)}</div>
+     <p>{locale()==='en'?'Northline stays free and open source. All features are free. Optional one-time donations help cover development and domain costs.':'Northline 永久免费开源，所有功能免费使用。赞助完全自愿，无自动续费，仅用于补贴开发与域名开销。'}</p>
+    </div>}
+   </aside>
   </div></main>
 }

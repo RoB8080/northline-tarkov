@@ -19,12 +19,8 @@ function set(value:boolean){
  try{localStorage.setItem(key,value?'winter':'summer')}catch{}
  for(const fn of changes)fn()
 }
-export function Coating({settings=false}){
+export function Coating(){
  const ice=useWinter(),en=useLocale()==='en'
  const title=ice?(en?'Summer':'夏季涂装'):(en?'Winter snow':'冬季雪景')
- if(settings)return <div className="coatSetting">{en?'Map palette':'地图涂装'}<span>
-  <Button aria-pressed={!ice} onClick={()=>set(false)}>{en?'Summer':'夏季'}</Button>
-  <Button aria-pressed={ice} onClick={()=>set(true)}>{en?'Winter':'冬季'}</Button>
- </span></div>
  return <Button id="map-coating" title={title} aria-label={title} aria-pressed={ice} onClick={()=>set(!ice)}>{ice?<Snowflake/>:<Sun/>}</Button>
 }
