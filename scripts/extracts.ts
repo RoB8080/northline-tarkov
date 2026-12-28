@@ -1,3 +1,4 @@
+import {exitName} from '../ui/places.ts'
 import type {ExitRecord,Exit,ExitPOI} from '../ui/extracts.ts'
 
 const nicknames:Record<string,string>={
@@ -18,7 +19,7 @@ function canonical(key:string,name:string){
 function label(key:string,record:ExitRecord,names:Record<string,string>):Exit{
  const n=canonical(key,record.name)
  const coop=n.split('_').includes('coop')||n==='exfil_scavcooperation'||(key==='woods'&&n==='factory gate')
- return {...record,label:n==='auto'&&key!=='customs'?'车辆撤离':nicknames[n]||n.replaceAll('_',' '),coop,
+ return {...record,label:exitName(key,record.name)??(n==='auto'&&key!=='customs'?'车辆撤离':nicknames[n]||n.replaceAll('_',' ')),coop,
   ...(record.transferItem?{feeName:names[record.transferItem.item]}:{})}
 }
 

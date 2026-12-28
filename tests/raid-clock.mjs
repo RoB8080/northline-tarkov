@@ -269,3 +269,27 @@ test('trader names stay in the original language across task snapshots',()=>{
  const names=new Set(JSON.parse(readFileSync('maps/tasks.json','utf8')).map(t=>t.trader))
  assert.deepEqual(names,new Set(['Therapist','Prapor','Skier','Mechanic','Peacekeeper','Jaeger','Ref','Fence','Ragman','Lightkeeper','BTR Driver']))
 })
+
+import {timeline,chains} from '../ui/raid-record.ts'
+test('hosting, measured preparation and explicit transfers stay within their save',()=>{
+ const events=[row(-96000,'mode','Pve'),row(-93000,'matching'),row(-90000,'scene','customs_preset.bundle'),
+  row(-83000,'matched'),row(-81000,'online'),row(0,'start','88.17'),row(100000,'end'),
+  row(120000,'transit'),row(121000,'scene','factory4_day'),row(122000,'online'),row(130000,'start'),row(150000,'end'),
+  row(170000,'matched'),row(180000,'scene','woods'),row(181000,'local'),row(200000,'start','81')]
+ const records=[...timeline(events,'pve',epoch+220000).values()]
+ const [first,next,last]=records
+ assert.equal(first.prepare,88170);assert.equal(first.wait,10000);assert.equal(first.host,'online')
+ assert.equal(first.duration,100000);assert.equal(first.complete,true);assert.equal(next.previous,first.id)
+ assert.equal(last.wait,undefined);assert.equal(last.complete,false);assert.equal(last.host,'local')
+ assert.deepEqual(chains(records).map(g=>g.map(r=>r.map)),[['customs','factory'],['woods']])
+ assert.equal(timeline(events,'regular',epoch+220000).size,0)
+ assert.equal(timeline(events,'pvp-season',epoch+220000).size,0)
+ assert.equal(pairRaid(events.slice(0,7),{customs:30},epoch+110000,'pve'),null)
+})
+test('log adapter emits numbers and enums only',()=>{
+ const parse=(msg,ch='application')=>clockRow(local(epoch)+'|v|Info|'+ch+'|'+msg,ch)?.slice(1)
+ assert.deepEqual(parse('TRACE-NetworkGameCreate private RaidMode: Online'),['online',''])
+ assert.deepEqual(parse('GameStarted:68.65(11) real:88.17(12.04) diff:19.51'),['start','88.17'])
+ assert.deepEqual(parse('Matching with group id private'),['matching',''])
+ assert.deepEqual(parse('WebSocketSharp userMatchOver private','backend'),['end',''])
+})

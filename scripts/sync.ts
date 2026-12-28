@@ -2,6 +2,7 @@ import {primaryMap} from '../ui/map-modes.ts'
 import eol from '../overrides/end-of-the-line.public.json' with {type:'json'}
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {compileBtr,type Station} from './btr.ts'
+import {exitName} from '../ui/places.ts'
 import {compileExits} from './extracts.ts'
 import type {ExitRecord,POI} from '../ui/extracts.ts'
 import {compileLoot,type LootSource,type ContainerNames} from './loot.ts'
@@ -174,7 +175,8 @@ function indoor(key:string){
   const t=triggers.find(t=>t.kind==='exit'&&t.enabled&&t.trigger&&t.scope!=='non_trigger'&&
    Math.hypot(t.center_xyz[0]-e.position.x,t.center_xyz[1]-e.position.y,t.center_xyz[2]-e.position.z)<.25)
   const position=t?{...locate(e.position),x:t.center_xyz[0],y:t.center_xyz[1],z:t.center_xyz[2],floor:t.ordinal}:locate(e.position)
-  return {...position,type:'extract',name:e.name,exits:[{...e,position,coop:false}]}
+  const label=exitName(key,e.name)??e.label
+  return {...position,type:'extract',name:label,exits:[{...e,label,position,coop:false}]}
  })
  const pois=[...exits,...eol.locks.map(l=>({...l,...locate(l.position),type:'lock'}))]
  const marks=eol.links.map(({zone,task,name,objective})=>{

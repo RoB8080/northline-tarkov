@@ -1,0 +1,3895 @@
+{
+ "scene_to_map_id": {
+  "customs": "customs",
+  "end_of_line": "end-of-the-line",
+  "factory": "factory",
+  "ground_zero": "ground-zero",
+  "interchange": "interchange",
+  "labs": "the-lab",
+  "lighthouse": "lighthouse",
+  "reserve": "reserve",
+  "shoreline": "shoreline",
+  "streets": "streets-of-tarkov",
+  "woods": "woods",
+  "icebreaker": "icebreaker",
+  "terminal": "terminal",
+  "labyrinth": "the-labyrinth"
+ },
+ "maps": {
+  "customs": {
+   "by_id": {
+    "1": {
+     "zh": "三层宿舍",
+     "en": "Three-Story Dorms"
+    },
+    "2": {
+     "zh": "二层宿舍",
+     "en": "Two-Story Dorms"
+    },
+    "3": {
+     "zh": "堡垒",
+     "en": "Fortress"
+    },
+    "4": {
+     "zh": "新加油站",
+     "en": "New Gas Station"
+    },
+    "5": {
+     "zh": "大红仓",
+     "en": "Big Red"
+    },
+    "6": {
+     "zh": "医疗站",
+     "en": "Crackhouse (Abandoned Lab)"
+    },
+    "7": {
+     "zh": "发电站",
+     "en": "Power Station"
+    },
+    "8": {
+     "zh": "化工厂（开关仓）",
+     "en": "Chemical Plant (Switch Warehouse)"
+    },
+    "9": {
+     "zh": "处理厂南楼",
+     "en": "Treatment Plant South"
+    },
+    "10": {
+     "zh": "处理厂北楼",
+     "en": "Treatment Plant North"
+    },
+    "11": {
+     "zh": "骷髅楼",
+     "en": "Construction Skeleton"
+    },
+    "12": {
+     "zh": "泵站",
+     "en": "Pump Station"
+    },
+    "13": {
+     "zh": "老加油站",
+     "en": "Old Gas Station"
+    },
+    "14": {
+     "zh": "ZB-1011 地堡",
+     "en": "ZB-1011 Bunker"
+    },
+    "15": {
+     "zh": "ZB-1012 地堡",
+     "en": "ZB-1012 Bunker"
+    },
+    "16": {
+     "zh": "大桥小卖部",
+     "en": "Bridge Kiosk"
+    },
+    "17": {
+     "zh": "处理厂蒸馏塔底座",
+     "en": "Treatment Plant Column Base"
+    },
+    "18": {
+     "zh": "二层宿舍",
+     "en": "Two-Story Dorms"
+    },
+    "19": {
+     "zh": "宿舍小卖部",
+     "en": "Dorms Kiosk"
+    },
+    "20": {
+     "zh": "泵站北油罐区",
+     "en": "Pump Station North Tanks"
+    },
+    "21": {
+     "zh": "泵站南油罐区",
+     "en": "Pump Station South Tanks"
+    },
+    "22": {
+     "zh": "十字路口东北车库",
+     "en": "Crossroads NE Garages"
+    },
+    "23": {
+     "zh": "大红仓西南车库",
+     "en": "Big Red SW Garages"
+    },
+    "24": {
+     "zh": "车库区西排南段",
+     "en": "Storage West Row South"
+    },
+    "25": {
+     "zh": "车库区东排中段",
+     "en": "Storage East Row Center"
+    },
+    "26": {
+     "zh": "车库区东排南段",
+     "en": "Storage East Row South"
+    },
+    "27": {
+     "zh": "车库区西排中段",
+     "en": "Storage West Row Center"
+    },
+    "28": {
+     "zh": "大红仓西北车库",
+     "en": "Big Red NW Garages"
+    },
+    "29": {
+     "zh": "拖车公园西侧车库",
+     "en": "Trailer Park West Garages"
+    },
+    "30": {
+     "zh": "大红仓西侧车库",
+     "en": "Big Red West Garages"
+    },
+    "31": {
+     "zh": "大红仓西侧北车库",
+     "en": "Big Red West Row North"
+    },
+    "32": {
+     "zh": "十字路口北排车库",
+     "en": "Crossroads North Garages"
+    },
+    "33": {
+     "zh": "车库区西排北段",
+     "en": "Storage West Row North"
+    },
+    "34": {
+     "zh": "拖车公园南排车库",
+     "en": "Trailer Park South Garages"
+    },
+    "35": {
+     "zh": "十字路口西北车库",
+     "en": "Crossroads NW Garages"
+    },
+    "36": {
+     "zh": "17号仓库",
+     "en": "Warehouse 17"
+    },
+    "37": {
+     "zh": "17号仓库西翼",
+     "en": "Warehouse 17 West Wing"
+    },
+    "38": {
+     "zh": "17号仓库北隔间",
+     "en": "Warehouse 17 North Bay"
+    },
+    "39": {
+     "zh": "17号仓库东侧破墙",
+     "en": "Warehouse 17 East Breach"
+    },
+    "40": {
+     "zh": "17号仓库南翼",
+     "en": "Warehouse 17 South Wing"
+    },
+    "41": {
+     "zh": "17号仓库南拱门",
+     "en": "Warehouse 17 South Arch"
+    },
+    "42": {
+     "zh": "17号仓库南翼",
+     "en": "Warehouse 17 South Wing"
+    },
+    "43": {
+     "zh": "大红仓北岗亭",
+     "en": "Big Red North Booth"
+    },
+    "44": {
+     "zh": "老加油站前坪",
+     "en": "Old Gas Forecourt"
+    },
+    "45": {
+     "zh": "医疗楼外门旁车库",
+     "en": "Med Gate Garages"
+    },
+    "46": {
+     "zh": "老加油站油罐车",
+     "en": "Old Gas Tanker"
+    },
+    "47": {
+     "zh": "检查站岗亭",
+     "en": "Checkpoint Guardhouse"
+    },
+    "48": {
+     "zh": "发电站南维修间",
+     "en": "Power Station Repair Bay"
+    },
+    "49": {
+     "zh": "维修间西侧小屋",
+     "en": "Repair Bay West Annex"
+    },
+    "50": {
+     "zh": "化工厂东仓",
+     "en": "Chemical Plant East Warehouse"
+    },
+    "51": {
+     "zh": "河边老工地",
+     "en": "Riverside Construction"
+    },
+    "52": {
+     "zh": "泵站西厂房",
+     "en": "Pump Station West Workshop"
+    },
+    "53": {
+     "zh": "USEC 仓库",
+     "en": "USEC Warehouse"
+    },
+    "54": {
+     "zh": "大红仓南岗亭",
+     "en": "Big Red South Booth"
+    },
+    "55": {
+     "zh": "ZB-1012 旁车间",
+     "en": "ZB-1012 Workshop"
+    },
+    "56": {
+     "zh": "军事检查站岗亭",
+     "en": "Military Checkpoint Booth"
+    },
+    "57": {
+     "zh": "17号仓库内间",
+     "en": "Warehouse 17 Inner Bay"
+    },
+    "58": {
+     "zh": "17号仓库西门",
+     "en": "Warehouse 17 West Entrance"
+    },
+    "59": {
+     "zh": "17号仓库西北角",
+     "en": "Warehouse 17 NW Corner"
+    },
+    "60": {
+     "zh": "17号仓库东隔间",
+     "en": "Warehouse 17 East Bay"
+    },
+    "61": {
+     "zh": "17号仓库西南角",
+     "en": "Warehouse 17 SW Corner"
+    },
+    "62": {
+     "zh": "17号仓库西门南侧",
+     "en": "Warehouse 17 West Gate South"
+    },
+    "63": {
+     "zh": "17号仓库中间隔间",
+     "en": "Warehouse 17 Center Bay"
+    },
+    "64": {
+     "zh": "17号仓库南隔间",
+     "en": "Warehouse 17 South Bay"
+    },
+    "65": {
+     "zh": "拖车公园西帐篷",
+     "en": "Trailer Park West Tent"
+    },
+    "66": {
+     "zh": "拖车公园北帐篷",
+     "en": "Trailer Park North Tent"
+    },
+    "67": {
+     "zh": "拖车公园迷彩网",
+     "en": "Trailer Park Camo Net"
+    },
+    "68": {
+     "zh": "河边路障南沙袋",
+     "en": "River Roadblock South Sandbags"
+    },
+    "69": {
+     "zh": "河边路障北沙袋",
+     "en": "River Roadblock North Sandbags"
+    },
+    "70": {
+     "zh": "新加油站东北电塔",
+     "en": "New Gas NE Pylon"
+    },
+    "71": {
+     "zh": "河边路障迷彩网",
+     "en": "River Roadblock Camo Net"
+    },
+    "72": {
+     "zh": "铁路旁北迷彩网",
+     "en": "Railway North Camo Net"
+    },
+    "73": {
+     "zh": "铁路旁东迷彩网",
+     "en": "Railway East Camo Net"
+    },
+    "74": {
+     "zh": "十字路口迷彩网",
+     "en": "Crossroads Camo Net"
+    },
+    "75": {
+     "zh": "十字路口装甲车",
+     "en": "Crossroads APC"
+    },
+    "76": {
+     "zh": "十字路口装甲卡车",
+     "en": "Crossroads Armored Truck"
+    },
+    "77": {
+     "zh": "十字路口指挥帐篷",
+     "en": "Crossroads HQ Tent"
+    }
+   },
+   "legacy_task_places": {
+    "597a0f5686f774273b74f676/480.77/3.29/-76.69": {
+     "zh": "ZB-1012 旁车间",
+     "en": "ZB-1012 Workshop"
+    },
+    "597a160786f77477531d39d2/480.77/3.29/-76.69": {
+     "zh": "ZB-1012 旁车间",
+     "en": "ZB-1012 Workshop"
+    },
+    "597a171586f77405ba6887d3/480.77/3.29/-76.69": {
+     "zh": "ZB-1012 旁车间",
+     "en": "ZB-1012 Workshop"
+    },
+    "665eec4a4dfc83b0ed0a9dca/11.71/-0.72/35.59": {
+     "zh": "大桥小卖部",
+     "en": "Bridge Kiosk"
+    },
+    "66d9cbb67b491f9d5304f6e6/568.4/8.03/-58.33": {
+     "zh": "USEC 仓库",
+     "en": "USEC Warehouse"
+    },
+    "66d9cbb67b491f9d5304f6e6/568.47/7.62/-80.72": {
+     "zh": "USEC 仓库",
+     "en": "USEC Warehouse"
+    },
+    "684009026ceedc792c09b2a7/582.0181/3.949/5.894165": {
+     "zh": "军事检查站岗亭",
+     "en": "Military Checkpoint Booth"
+    },
+    "684009026ceedc792c09b2a7/584.28/0.94/5.02": {
+     "zh": "军事检查站岗亭",
+     "en": "Military Checkpoint Booth"
+    },
+    "673f4e956f1b89c7bc0f56ef/573.08/1.99/-89.95": {
+     "zh": "USEC 仓库",
+     "en": "USEC Warehouse"
+    },
+    "673f4e956f1b89c7bc0f56ef/113.24/2.49/-94.7": {
+     "zh": "发电站南维修间",
+     "en": "Power Station Repair Bay"
+    },
+    "673f4e956f1b89c7bc0f56ef/-254.82/1.55/-91.26": {
+     "zh": "大红仓西侧北车库",
+     "en": "Big Red West Row North"
+    },
+    "675c03d1f7da9792a405549a/60.26/5.26/-65.58": {
+     "zh": "17号仓库南翼",
+     "en": "Warehouse 17 South Wing"
+    },
+    "675c03d1f7da9792a405549a/66.58/9.54/-60.27": {
+     "zh": "17号仓库",
+     "en": "Warehouse 17"
+    },
+    "675c03d1f7da9792a405549a/65.16/1.95/-47.69": {
+     "zh": "17号仓库",
+     "en": "Warehouse 17"
+    },
+    "675c03d1f7da9792a405549a/60.26/5.26/-66.22": {
+     "zh": "17号仓库南翼",
+     "en": "Warehouse 17 South Wing"
+    },
+    "675c03d1f7da9792a405549a/65.1/1.95/-47.69": {
+     "zh": "17号仓库",
+     "en": "Warehouse 17"
+    },
+    "675c1570526ff496850895d9/-318.4618/1.1559999/-175.95013": {
+     "zh": "拖车公园西侧车库",
+     "en": "Trailer Park West Garages"
+    },
+    "675c3582f6ddc329a90f9c6d/50.02237/5.24/-57.845093": {
+     "zh": "17号仓库东隔间",
+     "en": "Warehouse 17 East Bay"
+    },
+    "675c3582f6ddc329a90f9c6d/46.575928/5.278/-57.778732": {
+     "zh": "17号仓库东隔间",
+     "en": "Warehouse 17 East Bay"
+    },
+    "675c3582f6ddc329a90f9c6d/46.778778/4.462/-58.13228": {
+     "zh": "17号仓库东隔间",
+     "en": "Warehouse 17 East Bay"
+    },
+    "675c3582f6ddc329a90f9c6d/44.590317/4.4372/-58.400833": {
+     "zh": "17号仓库东隔间",
+     "en": "Warehouse 17 East Bay"
+    }
+   },
+   "by_name": {
+    "ex_customs_pmc_gasstation": {
+     "zh": "老加油站",
+     "en": "Old Gas Station"
+    },
+    "ex_customs_scav_gasstation": {
+     "zh": "老加油站铁路门",
+     "en": "Old Gas Station"
+    },
+    "ex_customs_pmc_rail_milbase": {
+     "zh": "通往储备站的铁路",
+     "en": "Railroad to Reserve"
+    },
+    "ex_customs_scav_rail_milbase": {
+     "zh": "通往储备站的铁路",
+     "en": "Railroad to Reserve"
+    },
+    "ex_customs_pmc_crossroads": {
+     "zh": "十字路口（联合国检查站）",
+     "en": "UN Checkpoint"
+    },
+    "ex_customs_scav_crossroads": {
+     "zh": "十字路口",
+     "en": "Crossroads"
+    },
+    "ex_customs_scav_admin": {
+     "zh": "行政区大门",
+     "en": "Administration Gate"
+    },
+    "Old Road Gate": {
+     "zh": "老路大门",
+     "en": "Old Road Gate"
+    },
+    "RUAF Roadblock": {
+     "zh": "俄军路障",
+     "en": "RUAF Roadblock"
+    },
+    "RUAF Roadblock_scav": {
+     "zh": "俄军路障",
+     "en": "RUAF Roadblock"
+    },
+    "Sniper Roadblock": {
+     "zh": "狙击手路障",
+     "en": "Sniper Roadblock"
+    },
+    "Factory Shacks": {
+     "zh": "工厂棚屋",
+     "en": "Factory Shacks"
+    },
+    "Warehouse 4": {
+     "zh": "4号仓库",
+     "en": "Warehouse 4"
+    },
+    "ex_customs_coop_boiler": {
+     "zh": "地下室锅炉房（合作撤离）",
+     "en": "Boiler Room Basement (Co-op)"
+    },
+    "ex_customs_pmc_flare": {
+     "zh": "铁路通道（信号弹）",
+     "en": "Railroad Passage (Flare)"
+    },
+    "ex_customs_scav_rail_port": {
+     "zh": "通往港口的铁路",
+     "en": "Railroad to Port"
+    },
+    "ex_customs_scav_medgate": {
+     "zh": "医疗楼外大门",
+     "en": "Gate Near Medblock"
+    },
+    "ex_customs_pmc_zb1013": {
+     "zh": "ZB-1013",
+     "en": "ZB-1013"
+    },
+    "ex_customs_pmc_zb1011": {
+     "zh": "ZB-1011",
+     "en": "ZB-1011"
+    },
+    "ex_customs_scav_zb1011": {
+     "zh": "ZB-1011",
+     "en": "ZB-1011"
+    },
+    "ex_customs_scav_rail_tarkov": {
+     "zh": "通往塔科夫的铁路",
+     "en": "Railroad to Tarkov"
+    },
+    "ex_customs_scav_milbase_cp": {
+     "zh": "Scav 检查站",
+     "en": "Reserve Checkpoint"
+    },
+    "ex_customs_pmc_trailerpark": {
+     "zh": "拖车公园",
+     "en": "Trailer Park"
+    },
+    "ex_customs_scav_trailerpark": {
+     "zh": "拖车公园",
+     "en": "Trailer Park"
+    },
+    "ex_customs_pmc_auto": {
+     "zh": "宿舍黑车",
+     "en": "Dorms V-Ex"
+    },
+    "Beyond Fuel Tank": {
+     "zh": "石间小道",
+     "en": "Passage Between Rocks"
+    },
+    "ex_customs_secret_voron_boat": {
+     "zh": "走私者的船",
+     "en": "Smugglers' Boat"
+    },
+    "ex_customs_secret_voron_bunker": {
+     "zh": "走私者地堡 (ZB-1012)",
+     "en": "Smugglers' Bunker (ZB-1012)"
+    }
+   }
+  },
+  "end-of-the-line": {
+   "by_id": {
+    "1": {
+     "zh": "终点站地下站台与隧道",
+     "en": "Underground Depot and Tracks"
+    },
+    "2": {
+     "zh": "终点站上层设施",
+     "en": "Upper Facility"
+    }
+   },
+   "legacy_task_places": {},
+   "by_name": {
+    "eol_water_exit": {
+     "zh": "水淹地下室",
+     "en": "Flooded Basement"
+    },
+    "secret_note_povod": {
+     "zh": "向导小径",
+     "en": "Povodyr's Path"
+    }
+   }
+  },
+  "factory": {
+   "by_id": {
+    "1": {
+     "zh": "工厂",
+     "en": "Factory"
+    }
+   },
+   "legacy_task_places": {},
+   "by_name": {
+    "Gate m": {
+     "zh": "医疗帐篷大门",
+     "en": "Med Tent Gate"
+    },
+    "Cellars": {
+     "zh": "地下室",
+     "en": "Cellars"
+    },
+    "Gate 3": {
+     "zh": "3号门",
+     "en": "Gate 3"
+    },
+    "factory_secret_ark": {
+     "zh": "走私者小道",
+     "en": "Smugglers' Passage"
+    },
+    "Gate_o": {
+     "zh": "庭院大门",
+     "en": "Courtyard Gate"
+    },
+    "Camera Bunker Door": {
+     "zh": "监控地堡大门",
+     "en": "Camera Bunker Door"
+    },
+    "Gate 2": {
+     "zh": "2号门",
+     "en": "Gate 2"
+    },
+    "Office Window": {
+     "zh": "办公室窗户",
+     "en": "Office Window"
+    },
+    "Gate 0": {
+     "zh": "0号门",
+     "en": "Gate 0"
+    }
+   }
+  },
+  "ground-zero": {
+   "by_id": {
+    "1": {
+     "zh": "帝国大厦",
+     "en": "Empire Tower"
+    },
+    "2": {
+     "zh": "首都投资大厦",
+     "en": "Capital Insight"
+    },
+    "3": {
+     "zh": "融合大厦",
+     "en": "Fusion Tower"
+    },
+    "4": {
+     "zh": "基什佩尔斯基办公楼",
+     "en": "Kyshperski Office"
+    },
+    "5": {
+     "zh": "天际大厦",
+     "en": "SkySide"
+    },
+    "6": {
+     "zh": "泰拉集团大楼",
+     "en": "TerraGroup HQ"
+    },
+    "7": {
+     "zh": "中谷大厦",
+     "en": "Nakatani Tower"
+    },
+    "8": {
+     "zh": "天际大厦地下车库",
+     "en": "SkySide Underground Garage"
+    },
+    "9": {
+     "zh": "天际大厦地下车库",
+     "en": "SkySide Underground Garage"
+    },
+    "10": {
+     "zh": "帝国大厦旗杆区",
+     "en": "Empire Flags"
+    },
+    "11": {
+     "zh": "办公楼外梯",
+     "en": "Office Exterior Stairs"
+    },
+    "12": {
+     "zh": "帝国大厦楼梯间",
+     "en": "Empire Stairwell"
+    },
+    "13": {
+     "zh": "融合大厦围栏",
+     "en": "Fusion Fence"
+    },
+    "14": {
+     "zh": "暗道旁问讯亭",
+     "en": "Hidden Passage Kiosk"
+    },
+    "15": {
+     "zh": "塔科夫塔楼售楼处",
+     "en": "TarTowers Sales Office"
+    },
+    "16": {
+     "zh": "暗道旁长廊",
+     "en": "Hidden Passage Gallery"
+    },
+    "17": {
+     "zh": "信号弹路口内院",
+     "en": "Flare Zone Courtyard"
+    },
+    "18": {
+     "zh": "天际大厦设备通道",
+     "en": "SkySide Service Passage"
+    },
+    "19": {
+     "zh": "融合大厦街边咖啡馆",
+     "en": "Fusion Street Café"
+    },
+    "20": {
+     "zh": "资本大厦门前问讯亭",
+     "en": "Capital Entrance Kiosk"
+    },
+    "21": {
+     "zh": "汽车展厅",
+     "en": "Car Showroom"
+    },
+    "22": {
+     "zh": "中谷大厦问讯亭",
+     "en": "Nakatani Kiosk"
+    },
+    "23": {
+     "zh": "资本大厦广场问讯亭",
+     "en": "Capital Plaza Kiosk"
+    },
+    "24": {
+     "zh": "首都投资大厦",
+     "en": "Capital Insight"
+    },
+    "25": {
+     "zh": "警察封锁线掩体",
+     "en": "Police Cordon Cover"
+    },
+    "26": {
+     "zh": "帝国大厦问讯亭",
+     "en": "Empire Kiosk"
+    },
+    "27": {
+     "zh": "泰拉集团停车场",
+     "en": "TerraGroup Parking"
+    },
+    "28": {
+     "zh": "泰拉集团车库门",
+     "en": "TerraGroup Garage Entrance"
+    },
+    "29": {
+     "zh": "喷泉问讯亭",
+     "en": "Fountain Kiosk"
+    },
+    "30": {
+     "zh": "喷泉咖啡馆",
+     "en": "Fountain Café"
+    },
+    "31": {
+     "zh": "泰拉集团车库通道",
+     "en": "TerraGroup Parking Passage"
+    },
+    "32": {
+     "zh": "融合大厦",
+     "en": "Fusion Tower"
+    },
+    "33": {
+     "zh": "融合大厦",
+     "en": "Fusion Tower"
+    },
+    "34": {
+     "zh": "首都投资大厦",
+     "en": "Capital Insight"
+    },
+    "35": {
+     "zh": "泰拉集团办公翼",
+     "en": "TerraGroup Office Wing"
+    },
+    "36": {
+     "zh": "泰拉集团连廊",
+     "en": "TerraGroup Corridor"
+    },
+    "37": {
+     "zh": "地下通道与停车场",
+     "en": "Underground Access and Parking"
+    }
+   },
+   "legacy_task_places": {
+    "657315df034d76585f032e01/101.04/34.16/276.36": {
+     "zh": "首都投资大厦",
+     "en": "Capital Insight"
+    },
+    "657315e4a6af4ab4b50f3459/-21.01/24.23/-25.1": {
+     "zh": "泰拉集团车库门",
+     "en": "TerraGroup Garage Entrance"
+    }
+   },
+   "by_name": {
+    "Nakatani_stairs_free_exit": {
+     "zh": "中谷地下楼梯",
+     "en": "Nakatani Basement Stairs"
+    },
+    "Scav_coop_exit": {
+     "zh": "Scav检查站（合作撤离点）",
+     "en": "Scav Checkpoint (Co-op)"
+    },
+    "groundzero_secret_adaptation": {
+     "zh": "塔科夫塔楼售楼处",
+     "en": "Tartowers Sales Office"
+    },
+    "Sniper_exit": {
+     "zh": "米拉大街（信号弹）",
+     "en": "Mira Ave (Flare)"
+    },
+    "Unity_free_exit": {
+     "zh": "紧急情况部检查站",
+     "en": "Emercom Checkpoint"
+    },
+    "Sandbox_VExit": {
+     "zh": "警察封锁线黑车",
+     "en": "Police Cordon V-Ex"
+    }
+   }
+  },
+  "interchange": {
+   "by_id": {
+    "1": {
+     "zh": "中心商场",
+     "en": "ULTRA Mall"
+    },
+    "2": {
+     "zh": "发电站",
+     "en": "Power Station"
+    },
+    "3": {
+     "zh": "铁路双板房（靠商场）",
+     "en": "Railway Cabins – Mall Side"
+    },
+    "4": {
+     "zh": "铁路双板房（靠铁轨）",
+     "en": "Railway Cabins – Track Side"
+    },
+    "5": {
+     "zh": "发电站电杆区",
+     "en": "Power Station Masts"
+    },
+    "6": {
+     "zh": "正门沙袋掩体",
+     "en": "Mall Entrance Sandbags"
+    },
+    "7": {
+     "zh": "正门检查站外帐篷",
+     "en": "Mall Checkpoint Outer Tent"
+    },
+    "8": {
+     "zh": "正门外南围栏",
+     "en": "Mall Front South Fence"
+    },
+    "9": {
+     "zh": "欧利外围医疗棚",
+     "en": "OLI Medical Shelter"
+    },
+    "10": {
+     "zh": "正门沙袋掩体",
+     "en": "Mall Entrance Sandbags"
+    },
+    "11": {
+     "zh": "欧利外围营房",
+     "en": "OLI Camp Shelter"
+    },
+    "12": {
+     "zh": "正门公路北侧掩体",
+     "en": "Mall Road North Cover"
+    },
+    "13": {
+     "zh": "正门检查站内帐篷",
+     "en": "Mall Checkpoint Inner Tent"
+    },
+    "14": {
+     "zh": "正门隔音墙",
+     "en": "Mall Sound Barrier"
+    },
+    "15": {
+     "zh": "正门外中段围栏",
+     "en": "Mall Front Central Fence"
+    },
+    "16": {
+     "zh": "正门集装箱吊车",
+     "en": "Mall Container Handler"
+    },
+    "17": {
+     "zh": "高尚后场集装箱",
+     "en": "Goshan Rear Container"
+    },
+    "18": {
+     "zh": "发电站配电房",
+     "en": "Power Station Electrical Hut"
+    },
+    "19": {
+     "zh": "正门外北围栏",
+     "en": "Mall Front North Fence"
+    },
+    "20": {
+     "zh": "发电站东北开关组",
+     "en": "Power Yard NE Switches"
+    },
+    "21": {
+     "zh": "发电站北排基座",
+     "en": "Power Yard North Pad"
+    },
+    "22": {
+     "zh": "发电站门边北变压器",
+     "en": "Power Entrance North Transformer"
+    },
+    "23": {
+     "zh": "发电站门边基座",
+     "en": "Power Entrance Pad"
+    },
+    "24": {
+     "zh": "发电站门边南变压器",
+     "en": "Power Entrance South Transformer"
+    },
+    "25": {
+     "zh": "发电站东排开关组",
+     "en": "Power Yard East Switches"
+    },
+    "26": {
+     "zh": "发电站中排东开关",
+     "en": "Power Yard Middle East Switch"
+    },
+    "27": {
+     "zh": "发电站中排西开关",
+     "en": "Power Yard Middle West Switch"
+    },
+    "28": {
+     "zh": "发电站西南变压器",
+     "en": "Power Yard SW Transformer"
+    },
+    "29": {
+     "zh": "发电站南排西开关",
+     "en": "Power Yard South West Switch"
+    },
+    "30": {
+     "zh": "发电站南排东开关",
+     "en": "Power Yard South East Switch"
+    },
+    "31": {
+     "zh": "发电站中部变压器",
+     "en": "Power Yard Central Transformer"
+    },
+    "32": {
+     "zh": "发电站南排基座",
+     "en": "Power Yard South Pad"
+    },
+    "33": {
+     "zh": "发电站西排开关",
+     "en": "Power Yard West Switch"
+    },
+    "34": {
+     "zh": "发电站中排西基座",
+     "en": "Power Yard Middle West Pad"
+    },
+    "35": {
+     "zh": "发电站中排东变压器",
+     "en": "Power Yard Middle East Transformer"
+    },
+    "36": {
+     "zh": "发电站中排东基座",
+     "en": "Power Yard Middle East Pad"
+    },
+    "37": {
+     "zh": "发电站南排变压器",
+     "en": "Power Yard South Transformer"
+    },
+    "38": {
+     "zh": "发电站东南基座",
+     "en": "Power Yard SE Pad"
+    },
+    "39": {
+     "zh": "发电站东侧独立开关",
+     "en": "Power Yard East Single Switch"
+    },
+    "40": {
+     "zh": "发电站中北开关排",
+     "en": "Power Yard North Central Bank"
+    },
+    "41": {
+     "zh": "发电站北侧内开关排",
+     "en": "Power Yard North Inner Bank"
+    },
+    "42": {
+     "zh": "发电站北侧外开关排",
+     "en": "Power Yard North Outer Bank"
+    },
+    "43": {
+     "zh": "发电站北侧中开关排",
+     "en": "Power Yard North Middle Bank"
+    },
+    "44": {
+     "zh": "发电站厂房旁开关排",
+     "en": "Power Plant Switch Bank"
+    },
+    "45": {
+     "zh": "发电站厂房旁变压器",
+     "en": "Power Plant Transformer"
+    },
+    "46": {
+     "zh": "发电站厂房旁配电排",
+     "en": "Power Plant Distribution Bank"
+    },
+    "47": {
+     "zh": "发电站东墙开关排",
+     "en": "Power Yard East Fence Bank"
+    },
+    "48": {
+     "zh": "发电站东北角开关",
+     "en": "Power Yard NE Corner Switch"
+    },
+    "49": {
+     "zh": "高尚后场货箱",
+     "en": "Goshan Rear Cargo"
+    },
+    "50": {
+     "zh": "发电站北墙变压器",
+     "en": "Power Yard North Fence Transformer"
+    },
+    "51": {
+     "zh": "宜家外围小棚",
+     "en": "IDEA Outer Shelter"
+    },
+    "52": {
+     "zh": "紧急情况部板房",
+     "en": "EMERCOM Cabin"
+    },
+    "53": {
+     "zh": "正门公路外板房",
+     "en": "Mall Road Outer Cabin"
+    },
+    "54": {
+     "zh": "正门公路内侧路障",
+     "en": "Mall Road Inner Barrier"
+    },
+    "55": {
+     "zh": "发电站南板房",
+     "en": "Power Station South Cabin"
+    },
+    "56": {
+     "zh": "商场正门停车亭",
+     "en": "Mall Front Parking Booth"
+    },
+    "57": {
+     "zh": "宜家广告牌",
+     "en": "IDEA Billboard"
+    },
+    "58": {
+     "zh": "公路营地中间板房",
+     "en": "Highway Camp Central Cabin"
+    },
+    "59": {
+     "zh": "公路营地长集装箱",
+     "en": "Highway Camp Long Container"
+    },
+    "60": {
+     "zh": "公路营地边屋",
+     "en": "Highway Camp Outer Cabin"
+    },
+    "61": {
+     "zh": "公路营地北集装箱",
+     "en": "Highway Camp North Container"
+    },
+    "62": {
+     "zh": "公路营地南集装箱",
+     "en": "Highway Camp South Container"
+    },
+    "63": {
+     "zh": "公路营地边屋",
+     "en": "Highway Camp Outer Cabin"
+    },
+    "64": {
+     "zh": "公路营地北板房",
+     "en": "Highway Camp North Cabin"
+    },
+    "65": {
+     "zh": "公路营地北棚",
+     "en": "Highway Camp North Shelter"
+    },
+    "66": {
+     "zh": "公路营地中棚",
+     "en": "Highway Camp Central Shelter"
+    },
+    "67": {
+     "zh": "公路营地南棚",
+     "en": "Highway Camp South Shelter"
+    },
+    "68": {
+     "zh": "公路营地南板房",
+     "en": "Highway Camp South Cabin"
+    },
+    "69": {
+     "zh": "公路营地凉亭",
+     "en": "Highway Camp Gazebo"
+    },
+    "70": {
+     "zh": "紧急情况部医疗帐篷",
+     "en": "EMERCOM Medical Tent"
+    },
+    "71": {
+     "zh": "铁路检查站帐篷",
+     "en": "Railway Checkpoint Tent"
+    },
+    "72": {
+     "zh": "正门检查站外帐篷",
+     "en": "Mall Checkpoint Outer Tent"
+    },
+    "73": {
+     "zh": "公路检查站内帐篷",
+     "en": "Highway Checkpoint Inner Tent"
+    },
+    "74": {
+     "zh": "公路检查站外帐篷",
+     "en": "Highway Checkpoint Outer Tent"
+    },
+    "75": {
+     "zh": "公路检查站南帐篷",
+     "en": "Highway Checkpoint South Tent"
+    },
+    "76": {
+     "zh": "正门检查站内帐篷",
+     "en": "Mall Checkpoint Inner Tent"
+    },
+    "77": {
+     "zh": "欧利停车场帐篷",
+     "en": "OLI Parking Tent"
+    },
+    "78": {
+     "zh": "公路检查站迷彩网",
+     "en": "Highway Checkpoint Camo Net"
+    },
+    "79": {
+     "zh": "紧急情况部指挥帐篷",
+     "en": "EMERCOM HQ Tent"
+    },
+    "80": {
+     "zh": "欧利店内帐篷",
+     "en": "OLI Indoor Tent"
+    }
+   },
+   "legacy_task_places": {},
+   "by_name": {
+    "ex_interchange_pmc_railway": {
+     "zh": "铁路撤离点",
+     "en": "Railway Exfil"
+    },
+    "ex_interchange_scav_railway": {
+     "zh": "铁路撤离点",
+     "en": "Railway Exfil"
+    },
+    "ex_interchange_pmc_saferoom": {
+     "zh": "安全屋",
+     "en": "Saferoom Exfil"
+    },
+    "ex_interchange_pmc_emercom": {
+     "zh": "紧急情况部（联合国检查站）",
+     "en": "UN Checkpoint"
+    },
+    "ex_interchange_scav_emercom": {
+     "zh": "紧急情况部检查站",
+     "en": "Emercom Checkpoint"
+    },
+    "ex_interchange_coop_basement": {
+     "zh": "Scav 营地（合作撤离点）",
+     "en": "Scav Camp (Co-Op)"
+    },
+    "ex_interchange_pmc_sniper": {
+     "zh": "河畔之路（信号弹）",
+     "en": "Path to River (Flare)"
+    },
+    "ex_interchange_pmc_auto": {
+     "zh": "发电站黑车",
+     "en": "Power Station V-Ex"
+    },
+    "Hole Exfill": {
+     "zh": "围栏破洞",
+     "en": "Hole in the Fence"
+    }
+   }
+  },
+  "the-lab": {
+   "by_id": {
+    "1": {
+     "zh": "实验室",
+     "en": "The Lab"
+    }
+   },
+   "legacy_task_places": {},
+   "by_name": {
+    "lab_Hangar_Gate": {
+     "zh": "机库大门",
+     "en": "Hangar Gate"
+    },
+    "lab_Elevator_Med": {
+     "zh": "医疗区电梯",
+     "en": "Medical Block Elevator"
+    },
+    "lab_Vent": {
+     "zh": "通风管道",
+     "en": "Ventilation Shaft"
+    },
+    "lab_Elevator_Cargo": {
+     "zh": "货运电梯",
+     "en": "Cargo Elevator"
+    },
+    "lab_Elevator_Main": {
+     "zh": "主电梯",
+     "en": "Main Elevator"
+    },
+    "lab_Parking_Gate": {
+     "zh": "停车场大门",
+     "en": "Parking Gate"
+    },
+    "lab_Under_Storage_Collector": {
+     "zh": "下水道",
+     "en": "Sewage Conduit"
+    }
+   }
+  },
+  "lighthouse": {
+   "by_id": {
+    "1": {
+     "zh": "水处理厂一号楼",
+     "en": "Water Treatment Plant 1"
+    },
+    "2": {
+     "zh": "水处理厂二号楼",
+     "en": "Water Treatment Plant 2"
+    },
+    "3": {
+     "zh": "水处理厂三号楼",
+     "en": "Water Treatment Plant 3"
+    },
+    "4": {
+     "zh": "灯塔",
+     "en": "Lighthouse"
+    },
+    "5": {
+     "zh": "灯塔岛雷达站",
+     "en": "Radar Station"
+    },
+    "6": {
+     "zh": "雷达站车库",
+     "en": "Radar Garage"
+    },
+    "7": {
+     "zh": "灯塔岛宿舍",
+     "en": "Island Residence"
+    },
+    "8": {
+     "zh": "大豪宅",
+     "en": "Chalet"
+    },
+    "9": {
+     "zh": "度假酒店",
+     "en": "Resort"
+    },
+    "10": {
+     "zh": "别墅车库",
+     "en": "Villa Garage"
+    },
+    "11": {
+     "zh": "渔村渔屋",
+     "en": "Fisherman’s House"
+    },
+    "12": {
+     "zh": "村庄山边小屋",
+     "en": "Hillside House"
+    },
+    "13": {
+     "zh": "村庄林边屋",
+     "en": "Forest Edge House"
+    },
+    "14": {
+     "zh": "村庄上屋",
+     "en": "Upper Village House"
+    },
+    "15": {
+     "zh": "村庄红砖房",
+     "en": "Brick House"
+    },
+    "16": {
+     "zh": "公路隧道",
+     "en": "Road Tunnel"
+    },
+    "17": {
+     "zh": "火车站货运车间",
+     "en": "Rail Depot"
+    },
+    "18": {
+     "zh": "水处理厂靠桥曝气池",
+     "en": "Water Plant Bridge Basin"
+    },
+    "19": {
+     "zh": "水处理厂内曝气池",
+     "en": "Water Plant Inner Basin"
+    },
+    "20": {
+     "zh": "沼泽村南屋",
+     "en": "Swamp Village South Hut"
+    },
+    "21": {
+     "zh": "游艇码头南屋",
+     "en": "Marina South House"
+    },
+    "22": {
+     "zh": "游艇码头北屋",
+     "en": "Marina North House"
+    },
+    "23": {
+     "zh": "沼泽村北屋",
+     "en": "Swamp Village North Hut"
+    },
+    "24": {
+     "zh": "游艇码头凉亭",
+     "en": "Marina Gazebo"
+    },
+    "25": {
+     "zh": "渔村小屋",
+     "en": "Fishing Village Hut"
+    },
+    "26": {
+     "zh": "沼泽村棚屋",
+     "en": "Swamp Village Shed"
+    },
+    "27": {
+     "zh": "沼泽村谷仓",
+     "en": "Swamp Village Barn"
+    },
+    "28": {
+     "zh": "沼泽村谷仓",
+     "en": "Swamp Village Barn"
+    },
+    "29": {
+     "zh": "一号楼南侧外棚",
+     "en": "Plant 1 Outer Shelter"
+    },
+    "30": {
+     "zh": "一号楼南侧内棚",
+     "en": "Plant 1 Inner Shelter"
+    },
+    "31": {
+     "zh": "水处理厂沉砂池",
+     "en": "Sand Traps"
+    },
+    "32": {
+     "zh": "水处理厂中央棚",
+     "en": "Water Plant Central Shelter"
+    },
+    "33": {
+     "zh": "灯塔岛厨房楼",
+     "en": "Island Kitchen"
+    },
+    "34": {
+     "zh": "灯塔岛厨房边棚",
+     "en": "Island Kitchen Shed"
+    },
+    "35": {
+     "zh": "灯塔岛岗亭",
+     "en": "Island Checkpoint"
+    },
+    "36": {
+     "zh": "灯塔岛会议室旁库房",
+     "en": "Island Meeting Room Storage"
+    },
+    "37": {
+     "zh": "一号楼门前掩体",
+     "en": "Plant 1 Front Cover"
+    },
+    "38": {
+     "zh": "三号楼南侧哨位",
+     "en": "Plant 3 South Post"
+    },
+    "39": {
+     "zh": "一号楼旁哨位",
+     "en": "Plant 1 Post"
+    },
+    "40": {
+     "zh": "三号楼旁哨位",
+     "en": "Plant 3 Post"
+    },
+    "41": {
+     "zh": "灯塔岛杂物棚",
+     "en": "Island Storage Shed"
+    },
+    "42": {
+     "zh": "灯塔岛变电房",
+     "en": "Island Substation"
+    },
+    "43": {
+     "zh": "灯塔岛车库",
+     "en": "Island Garage"
+    },
+    "44": {
+     "zh": "海边公路挖掘机",
+     "en": "Coastal Road Excavator"
+    },
+    "45": {
+     "zh": "海边公路发电机",
+     "en": "Coastal Road Generator"
+    },
+    "46": {
+     "zh": "二号楼前水池",
+     "en": "Plant 2 Front Basin"
+    },
+    "47": {
+     "zh": "一号楼旁水池",
+     "en": "Plant 1 Basin"
+    },
+    "48": {
+     "zh": "一号楼旁池边平台",
+     "en": "Plant 1 Basin Platform"
+    },
+    "49": {
+     "zh": "河口大桥西哨位",
+     "en": "River Bridge West Post"
+    },
+    "50": {
+     "zh": "三号楼旁泵房",
+     "en": "Plant 3 Pipe Station"
+    },
+    "51": {
+     "zh": "河口大桥东集装箱",
+     "en": "River Bridge East Container"
+    },
+    "52": {
+     "zh": "二号楼西集装箱",
+     "en": "Plant 2 West Container"
+    },
+    "53": {
+     "zh": "河口大桥西集装箱",
+     "en": "River Bridge West Container"
+    },
+    "54": {
+     "zh": "二号楼东集装箱",
+     "en": "Plant 2 East Container"
+    },
+    "55": {
+     "zh": "村口公交站",
+     "en": "Village Bus Stop"
+    },
+    "56": {
+     "zh": "村口兵营（Leon 藏身处）",
+     "en": "Village Barracks (Leon’s Hideout)"
+    },
+    "57": {
+     "zh": "村口便利店",
+     "en": "Village Store"
+    },
+    "58": {
+     "zh": "公路隧道口",
+     "en": "Road Tunnel Portal"
+    },
+    "59": {
+     "zh": "隧道值班室",
+     "en": "Tunnel Service Room"
+    },
+    "60": {
+     "zh": "村口谷仓",
+     "en": "Village Barn"
+    },
+    "61": {
+     "zh": "水处理厂入口板房",
+     "en": "Water Plant Entrance Cabin"
+    },
+    "62": {
+     "zh": "二三号楼间哨塔",
+     "en": "Plant 2–3 Watchtower"
+    },
+    "63": {
+     "zh": "河口大桥哨塔",
+     "en": "River Bridge Watchtower"
+    },
+    "64": {
+     "zh": "货运车间北集装箱",
+     "en": "Depot North Container"
+    },
+    "65": {
+     "zh": "二号楼后集装箱",
+     "en": "Plant 2 Rear Container"
+    },
+    "66": {
+     "zh": "火车站集装箱堆场",
+     "en": "Train Yard Container Stack"
+    },
+    "67": {
+     "zh": "火车站东北集装箱",
+     "en": "Train Yard NE Container"
+    },
+    "68": {
+     "zh": "山边小屋院门",
+     "en": "Hillside Gate"
+    },
+    "69": {
+     "zh": "山边小屋谷仓",
+     "en": "Hillside Barn"
+    },
+    "70": {
+     "zh": "红砖房旁木屋",
+     "en": "Brick House Cabin"
+    },
+    "71": {
+     "zh": "火车站北端集装箱",
+     "en": "Train Yard North End Container"
+    },
+    "72": {
+     "zh": "火车站中排集装箱",
+     "en": "Train Yard Middle Container"
+    },
+    "73": {
+     "zh": "货运车间东集装箱",
+     "en": "Depot East Container"
+    },
+    "74": {
+     "zh": "货运车间北排内箱",
+     "en": "Depot North Inner Container"
+    },
+    "75": {
+     "zh": "货运车间北排外箱",
+     "en": "Depot North Outer Container"
+    },
+    "76": {
+     "zh": "红砖房凉亭",
+     "en": "Brick House Gazebo"
+    },
+    "77": {
+     "zh": "林边屋北棚",
+     "en": "Forest Edge North Shed"
+    },
+    "78": {
+     "zh": "林边屋南棚",
+     "en": "Forest Edge South Shed"
+    },
+    "79": {
+     "zh": "火车站北货棚",
+     "en": "Train Yard North Shed"
+    },
+    "80": {
+     "zh": "火车站中货棚",
+     "en": "Train Yard Middle Shed"
+    },
+    "81": {
+     "zh": "火车站南货棚",
+     "en": "Train Yard South Shed"
+    },
+    "82": {
+     "zh": "雷达站车库外场",
+     "en": "Radar Garage Grounds"
+    },
+    "83": {
+     "zh": "别墅车库",
+     "en": "Villa Garage"
+    },
+    "84": {
+     "zh": "度假酒店厨房（冷库）",
+     "en": "Resort Kitchen (Cold Room)"
+    },
+    "85": {
+     "zh": "度假酒店凉亭",
+     "en": "Resort Gazebo"
+    },
+    "86": {
+     "zh": "灯塔",
+     "en": "Lighthouse"
+    },
+    "87": {
+     "zh": "大豪宅网球场",
+     "en": "Chalet Tennis Court"
+    },
+    "88": {
+     "zh": "大豪宅球场露台",
+     "en": "Chalet Courtside Terrace"
+    },
+    "89": {
+     "zh": "大豪宅主楼露台",
+     "en": "Chalet Main Terrace"
+    },
+    "90": {
+     "zh": "大豪宅院子",
+     "en": "Chalet Grounds"
+    },
+    "91": {
+     "zh": "大豪宅滑雪小屋",
+     "en": "Chalet Ski Hut"
+    },
+    "92": {
+     "zh": "村口联合国岗哨",
+     "en": "Village UN Post"
+    },
+    "93": {
+     "zh": "村口北帐篷",
+     "en": "Village North Tent"
+    },
+    "94": {
+     "zh": "村口南帐篷",
+     "en": "Village South Tent"
+    },
+    "95": {
+     "zh": "沼泽村迷彩网",
+     "en": "Swamp Village Camo Net"
+    },
+    "96": {
+     "zh": "火车站外迷彩网",
+     "en": "Depot Outer Camo Net"
+    },
+    "97": {
+     "zh": "隧道外南迷彩网",
+     "en": "Tunnel South Camo Net"
+    },
+    "98": {
+     "zh": "隧道外北迷彩网",
+     "en": "Tunnel North Camo Net"
+    },
+    "99": {
+     "zh": "隧道口路边迷彩网",
+     "en": "Tunnel Road Camo Net"
+    },
+    "100": {
+     "zh": "货运车间路边迷彩网",
+     "en": "Depot Road Camo Net"
+    },
+    "101": {
+     "zh": "隧道口迷彩网",
+     "en": "Tunnel Portal Camo Net"
+    },
+    "102": {
+     "zh": "隧道外装甲车",
+     "en": "Tunnel APC"
+    },
+    "103": {
+     "zh": "货运车间南迷彩网",
+     "en": "Depot South Camo Net"
+    },
+    "104": {
+     "zh": "火车站指挥帐篷",
+     "en": "Depot HQ Tent"
+    },
+    "105": {
+     "zh": "水处理厂变电站（符号房）",
+     "en": "Water Plant Substation (Marked Room)"
+    }
+   },
+   "legacy_task_places": {
+    "6179afd0bca27a099552e040/-70.36/26.78/132.23": {
+     "zh": "大豪宅网球场",
+     "en": "Chalet Tennis Court"
+    },
+    "6179ac7511973d018217d0b9/-95.95/2.4/-553.35": {
+     "zh": "水处理厂内曝气池",
+     "en": "Water Plant Inner Basin"
+    },
+    "6179ac7511973d018217d0b9/-96.49/2.37/-552.59": {
+     "zh": "水处理厂内曝气池",
+     "en": "Water Plant Inner Basin"
+    },
+    "5c0bbaa886f7746941031d82/-62.24/29.37/132.98": {
+     "zh": "大豪宅网球场",
+     "en": "Chalet Tennis Court"
+    },
+    "5c0d0f1886f77457b8210226/-119.22/13.01/-841.13": {
+     "zh": "火车站集装箱堆场",
+     "en": "Train Yard Container Stack"
+    },
+    "6179ad56c760af5ad2053587/139.195068/3.26197624/-129.871185": {
+     "zh": "游艇码头南屋",
+     "en": "Marina South House"
+    },
+    "626bd75b05f287031503c7f6/-119.22/13.01/-841.13": {
+     "zh": "火车站集装箱堆场",
+     "en": "Train Yard Container Stack"
+    },
+    "63966fccac6f8f3c677b9d89/32.03167/4.912996/-454.48978": {
+     "zh": "河口大桥西集装箱",
+     "en": "River Bridge West Container"
+    }
+   },
+   "by_name": {
+    "EXFIL_Train": {
+     "zh": "装甲列车",
+     "en": "Armored Train"
+    },
+    "Coastal_South_Road": {
+     "zh": "南部大路",
+     "en": "Southern Road"
+    },
+    "Scav_Coastal_South": {
+     "zh": "南部大路塌方处",
+     "en": "Southern Road Landslide"
+    },
+    "Shorl_free": {
+     "zh": "通往海岸线的路",
+     "en": "Path to Shoreline"
+    },
+    "Shorl_free_scav": {
+     "zh": "通往海岸线的路",
+     "en": "Path to Shoreline"
+    },
+    "Alpinist_light": {
+     "zh": "山间小路",
+     "en": "Mountain Pass"
+    },
+    "lighthouse_secret_minefield": {
+     "zh": "湖边小径",
+     "en": "Passage by the Lake"
+    },
+    "Nothern_Checkpoint": {
+     "zh": "北部检查站",
+     "en": "UN Checkpoint North"
+    },
+    "Scav_Underboat_Hideout": {
+     "zh": "浮动码头下方的藏身处",
+     "en": "Hideout Under the Landing Stage"
+    },
+    "Scav_Hideout_at_the_grotto": {
+     "zh": "洞穴Scav藏身处",
+     "en": "Scav Hideout at the Grotto"
+    },
+    "Scav_Industrial_zone": {
+     "zh": "厂区大门",
+     "en": "Industrial Zone Gates"
+    },
+    "tunnel_shared": {
+     "zh": "侧边隧道（合作）",
+     "en": "Side Tunnel (Co-Op)"
+    }
+   }
+  },
+  "reserve": {
+   "by_id": {
+    "1": {
+     "zh": "黑兵",
+     "en": "Black Pawn"
+    },
+    "2": {
+     "zh": "白兵",
+     "en": "White Pawn"
+    },
+    "3": {
+     "zh": "黑马楼",
+     "en": "Black Knight"
+    },
+    "4": {
+     "zh": "白马楼",
+     "en": "White Knight"
+    },
+    "5": {
+     "zh": "黑主教",
+     "en": "Black Bishop"
+    },
+    "6": {
+     "zh": "白主教",
+     "en": "White Bishop"
+    },
+    "7": {
+     "zh": "白国王",
+     "en": "White King"
+    },
+    "8": {
+     "zh": "穹顶雷达站",
+     "en": "Dome Radar Station"
+    },
+    "9": {
+     "zh": "坦克房（RB-ST）",
+     "en": "Tank Hangar (RB-ST)"
+    },
+    "10": {
+     "zh": "黑主教楼前长椅区",
+     "en": "Black Bishop Benches"
+    },
+    "11": {
+     "zh": "食堂外场",
+     "en": "Canteen Yard"
+    },
+    "12": {
+     "zh": "火车站后营房（西侧）",
+     "en": "Rail Yard Barracks West"
+    },
+    "13": {
+     "zh": "火车站后营房（符号房）",
+     "en": "Rail Yard Barracks (Marked Room)"
+    },
+    "14": {
+     "zh": "主检查站",
+     "en": "Main Checkpoint"
+    },
+    "15": {
+     "zh": "食堂",
+     "en": "Canteen"
+    },
+    "16": {
+     "zh": "K 楼东南货堆",
+     "en": "K Warehouses – SE Stacks"
+    },
+    "17": {
+     "zh": "K 楼南排货堆",
+     "en": "K Warehouses – South Stacks"
+    },
+    "18": {
+     "zh": "K 楼西南木料堆",
+     "en": "K Warehouses – SW Timber"
+    },
+    "19": {
+     "zh": "K 楼西北管材堆",
+     "en": "K Warehouses – NW Pipes"
+    },
+    "20": {
+     "zh": "K 楼西侧货堆",
+     "en": "K Warehouses – West Stacks"
+    },
+    "21": {
+     "zh": "K 楼北排货堆",
+     "en": "K Warehouses – North Stacks"
+    },
+    "22": {
+     "zh": "K 楼东侧货堆",
+     "en": "K Warehouses – East Stacks"
+    },
+    "23": {
+     "zh": "K 楼西侧集装箱",
+     "en": "K Warehouses – West Container"
+    },
+    "24": {
+     "zh": "穹顶地下入口",
+     "en": "Dome Bunker Entrance"
+    },
+    "25": {
+     "zh": "穹顶北岗亭",
+     "en": "Dome North Guardhouse"
+    },
+    "26": {
+     "zh": "穹顶南岗亭（RB-KPRL）",
+     "en": "Dome South Guardhouse (RB-KPRL)"
+    },
+    "27": {
+     "zh": "穹顶入口配电房",
+     "en": "Dome Entrance Transformer Room"
+    },
+    "28": {
+     "zh": "密闭门地堡机库",
+     "en": "Hermetic Bunker Hangar"
+    },
+    "29": {
+     "zh": "K 楼西北仓",
+     "en": "K Warehouses – NW Shed"
+    },
+    "30": {
+     "zh": "K 楼东南仓",
+     "en": "K Warehouses – SE Shed"
+    },
+    "31": {
+     "zh": "西侧防空阵地哨塔",
+     "en": "West AA Watchtower"
+    },
+    "32": {
+     "zh": "主检查站哨塔",
+     "en": "Main Checkpoint Watchtower"
+    },
+    "33": {
+     "zh": "加热管道旁哨塔",
+     "en": "Heating Pipe Watchtower"
+    },
+    "34": {
+     "zh": "东侧防空阵地哨塔",
+     "en": "East AA Watchtower"
+    },
+    "35": {
+     "zh": "K 楼西排中间破仓",
+     "en": "K Warehouses – West Middle Ruin"
+    },
+    "36": {
+     "zh": "K 楼东北破仓",
+     "en": "K Warehouses – NE Ruin"
+    },
+    "37": {
+     "zh": "K 楼西南破仓",
+     "en": "K Warehouses – SW Ruin"
+    },
+    "38": {
+     "zh": "K 楼东排中间破仓",
+     "en": "K Warehouses – East Middle Ruin"
+    },
+    "39": {
+     "zh": "火车站",
+     "en": "Train Station"
+    },
+    "40": {
+     "zh": "维修库",
+     "en": "Repair Shop"
+    },
+    "41": {
+     "zh": "防空阵地地堡",
+     "en": "AA Bunkers"
+    },
+    "42": {
+     "zh": "地堡控制室",
+     "en": "Command Bunker"
+    },
+    "43": {
+     "zh": "D-2 通道",
+     "en": "D-2 Tunnels"
+    },
+    "44": {
+     "zh": "地下四仓",
+     "en": "Underground Storage Bunkers"
+    }
+   },
+   "legacy_task_places": {
+    "6086c852c945025d41566124/103.38/-4.63/63.87": {
+     "zh": "坦克房（RB-ST）",
+     "en": "Tank Hangar (RB-ST)"
+    },
+    "6086c852c945025d41566124/101.73/-5.59/64.44": {
+     "zh": "坦克房（RB-ST）",
+     "en": "Tank Hangar (RB-ST)"
+    },
+    "6089732b59b92115597ad789/99.78601/-6.725/59.1600342": {
+     "zh": "坦克房（RB-ST）",
+     "en": "Tank Hangar (RB-ST)"
+    },
+    "684009026ceedc792c09b2a7/40.606384/-4.2792/-125.85956": {
+     "zh": "K 楼东南仓",
+     "en": "K Warehouses – SE Shed"
+    },
+    "684009026ceedc792c09b2a7/55.599854/-4.0034003/-116.45944": {
+     "zh": "K 楼东排中间破仓",
+     "en": "K Warehouses – East Middle Ruin"
+    },
+    "684009026ceedc792c09b2a7/62.03839/-4.2307005/-108.80054": {
+     "zh": "K 楼东排中间破仓",
+     "en": "K Warehouses – East Middle Ruin"
+    },
+    "684009026ceedc792c09b2a7/45.47/2.14/-117.47": {
+     "zh": "K 楼仓区上方",
+     "en": "Above K Warehouses"
+    },
+    "63966fccac6f8f3c677b9d89/102.242981/-6.813/65.56604": {
+     "zh": "坦克房（RB-ST）",
+     "en": "Tank Hangar (RB-ST)"
+    },
+    "63966fccac6f8f3c677b9d89/101.73/-5.59/64.44": {
+     "zh": "坦克房（RB-ST）",
+     "en": "Tank Hangar (RB-ST)"
+    },
+    "66ab970848ddbe9d4a0c49a8/51.75/-0.06/-181.55": {
+     "zh": "密闭门地堡上方",
+     "en": "Above Hermetic Bunker"
+    },
+    "673f4e956f1b89c7bc0f56ef/100.4/-6.31/27.71": {
+     "zh": "坦克房（RB-ST）",
+     "en": "Tank Hangar (RB-ST)"
+    },
+    "673f5a4976553f78350bdac1/100.4/-6.31/27.71": {
+     "zh": "坦克房（RB-ST）",
+     "en": "Tank Hangar (RB-ST)"
+    }
+   },
+   "by_name": {
+    "EXFIL_Train": {
+     "zh": "装甲列车",
+     "en": "Armored Train"
+    },
+    "Exit2": {
+     "zh": "加热管道",
+     "en": "Heating Pipe"
+    },
+    "reserve_secret_minefield": {
+     "zh": "通往森林的路（雷区）",
+     "en": "Exit to Woods"
+    },
+    "Exit1": {
+     "zh": "山边围墙缺口",
+     "en": "Hole in the Wall by the Mountains"
+    },
+    "Alpinist": {
+     "zh": "悬崖速降",
+     "en": "Cliff Descent"
+    },
+    "EXFIL_vent": {
+     "zh": "下水道井盖",
+     "en": "Sewer Manhole"
+    },
+    "EXFIL_Bunker_D2": {
+     "zh": "D-2",
+     "en": "D-2"
+    },
+    "Exit4": {
+     "zh": "检查站围墙",
+     "en": "Checkpoint Fence"
+    },
+    "EXFIL_Bunker": {
+     "zh": "地堡密闭门",
+     "en": "Bunker Hermetic Door"
+    },
+    "EXFIL_ScavCooperation": {
+     "zh": "Scav 之地（合作）",
+     "en": "Scav Lands (Co-Op)"
+    },
+    "Exit3": {
+     "zh": "库房密闭门",
+     "en": "Depot Hermetic Door"
+    }
+   }
+  },
+  "shoreline": {
+   "by_id": {
+    "1": {
+     "zh": "疗养院东楼",
+     "en": "East Wing"
+    },
+    "2": {
+     "zh": "疗养院西楼",
+     "en": "West Wing"
+    },
+    "3": {
+     "zh": "疗养院行政楼",
+     "en": "Admin Building"
+    },
+    "4": {
+     "zh": "气象站",
+     "en": "Weather Station"
+    },
+    "5": {
+     "zh": "水电站",
+     "en": "Hydro Station"
+    },
+    "6": {
+     "zh": "码头办公楼",
+     "en": "Pier Office"
+    },
+    "7": {
+     "zh": "别墅锁房",
+     "en": "Locked Cottage"
+    },
+    "8": {
+     "zh": "别墅开门房",
+     "en": "Open Cottage"
+    },
+    "9": {
+     "zh": "码头栈桥",
+     "en": "Pier"
+    },
+    "10": {
+     "zh": "拾荒岛木料棚",
+     "en": "Scav Island Timber Shed"
+    },
+    "11": {
+     "zh": "拾荒岛谷仓",
+     "en": "Scav Island Barn"
+    },
+    "12": {
+     "zh": "拾荒岛驳船",
+     "en": "Scav Island Barge"
+    },
+    "13": {
+     "zh": "拾荒岛驳船",
+     "en": "Scav Island Barge"
+    },
+    "14": {
+     "zh": "拾荒岛主屋",
+     "en": "Scav Island House"
+    },
+    "15": {
+     "zh": "拾荒岛杂物间",
+     "en": "Scav Island Storage"
+    },
+    "16": {
+     "zh": "码头灯塔",
+     "en": "Pier Lighthouse"
+    },
+    "17": {
+     "zh": "村庄东街木屋",
+     "en": "Village East Street Hut"
+    },
+    "18": {
+     "zh": "东街院门",
+     "en": "East Street Gate"
+    },
+    "19": {
+     "zh": "东街木屋边棚",
+     "en": "East Street Lean-to"
+    },
+    "20": {
+     "zh": "东街南谷仓",
+     "en": "East Street South Barn"
+    },
+    "21": {
+     "zh": "东街北排棚",
+     "en": "East Street North Shed"
+    },
+    "22": {
+     "zh": "别墅路南木屋",
+     "en": "Cottage Road South Hut"
+    },
+    "23": {
+     "zh": "别墅路北木屋",
+     "en": "Cottage Road North Hut"
+    },
+    "24": {
+     "zh": "别墅路北院门",
+     "en": "Cottage Road North Gate"
+    },
+    "25": {
+     "zh": "村庄东街主屋",
+     "en": "East Street House"
+    },
+    "26": {
+     "zh": "别墅路南谷仓",
+     "en": "Cottage Road South Barn"
+    },
+    "27": {
+     "zh": "东街主屋后棚",
+     "en": "East Street Rear Barn"
+    },
+    "28": {
+     "zh": "东街南院门",
+     "en": "East Street South Gate"
+    },
+    "29": {
+     "zh": "东街院内仓房",
+     "en": "East Street Yard Barn"
+    },
+    "30": {
+     "zh": "东街路边棚",
+     "en": "East Street Road Shed"
+    },
+    "31": {
+     "zh": "别墅路南院仓房",
+     "en": "Cottage Road South Yard Barn"
+    },
+    "32": {
+     "zh": "东街南屋",
+     "en": "East Street South House"
+    },
+    "33": {
+     "zh": "别墅路北院仓房",
+     "en": "Cottage Road North Barn"
+    },
+    "34": {
+     "zh": "东街南院仓房",
+     "en": "East Street South Yard Barn"
+    },
+    "35": {
+     "zh": "别墅路柴棚",
+     "en": "Cottage Road Woodshed"
+    },
+    "36": {
+     "zh": "别墅路木料棚",
+     "en": "Cottage Road Lumber Shed"
+    },
+    "37": {
+     "zh": "别墅路南院民房",
+     "en": "Cottage Road South House"
+    },
+    "38": {
+     "zh": "东街中段民房",
+     "en": "East Street Middle House"
+    },
+    "39": {
+     "zh": "别墅路北院民房",
+     "en": "Cottage Road North House"
+    },
+    "40": {
+     "zh": "海边加油站",
+     "en": "Gas Station"
+    },
+    "41": {
+     "zh": "村庄西街南木屋",
+     "en": "Village West Street South Hut"
+    },
+    "42": {
+     "zh": "西街路边棚",
+     "en": "West Street Road Shed"
+    },
+    "43": {
+     "zh": "西街南院小棚",
+     "en": "West Street South Yard Shed"
+    },
+    "44": {
+     "zh": "西街南排棚",
+     "en": "West Street South Lean-to"
+    },
+    "45": {
+     "zh": "村庄商店北棚",
+     "en": "Village Store North Shed"
+    },
+    "46": {
+     "zh": "村庄商店后屋",
+     "en": "Village Store Rear House"
+    },
+    "47": {
+     "zh": "西街北屋",
+     "en": "West Street North House"
+    },
+    "48": {
+     "zh": "西街北院棚",
+     "en": "West Street North Yard Shed"
+    },
+    "49": {
+     "zh": "西街北屋后棚",
+     "en": "West Street Rear Shed"
+    },
+    "50": {
+     "zh": "西街西侧小棚",
+     "en": "West Street Outer Shed"
+    },
+    "51": {
+     "zh": "商店旁小棚",
+     "en": "Store Side Shed"
+    },
+    "52": {
+     "zh": "商店北谷仓",
+     "en": "Store North Barn"
+    },
+    "53": {
+     "zh": "商店旁谷仓",
+     "en": "Store Side Barn"
+    },
+    "54": {
+     "zh": "村庄商店",
+     "en": "Village Store"
+    },
+    "55": {
+     "zh": "商店北院民房",
+     "en": "Store North Yard House"
+    },
+    "56": {
+     "zh": "村庄中间大屋",
+     "en": "Village Central House"
+    },
+    "57": {
+     "zh": "村庄南排东屋",
+     "en": "Village South Row East"
+    },
+    "58": {
+     "zh": "村庄南排西屋",
+     "en": "Village South Row West"
+    },
+    "59": {
+     "zh": "西街中段民房",
+     "en": "West Street Middle House"
+    },
+    "60": {
+     "zh": "铁路桥东哨塔",
+     "en": "Rail Bridge East Watchtower"
+    },
+    "61": {
+     "zh": "铁路桥西哨塔",
+     "en": "Rail Bridge West Watchtower"
+    },
+    "62": {
+     "zh": "海关公路哨塔",
+     "en": "Customs Road Watchtower"
+    },
+    "63": {
+     "zh": "别墅北院门",
+     "en": "Cottage North Gate"
+    },
+    "64": {
+     "zh": "别墅北仓房",
+     "en": "Cottage North Barn"
+    },
+    "65": {
+     "zh": "别墅凉亭",
+     "en": "Cottage Gazebo"
+    },
+    "66": {
+     "zh": "别墅路口小屋",
+     "en": "Cottage Junction Hut"
+    },
+    "67": {
+     "zh": "水电站北侧东配电房",
+     "en": "Hydro NE Substation"
+    },
+    "68": {
+     "zh": "水电站线杆区",
+     "en": "Hydro Power Poles"
+    },
+    "69": {
+     "zh": "水电站北侧西配电房",
+     "en": "Hydro NW Substation"
+    },
+    "70": {
+     "zh": "走私小径南棚",
+     "en": "Smugglers’ Trail South Shelter"
+    },
+    "71": {
+     "zh": "走私小径集装箱",
+     "en": "Smugglers’ Trail Container"
+    },
+    "72": {
+     "zh": "走私小径北仓房",
+     "en": "Smugglers’ Trail North Barn"
+    },
+    "73": {
+     "zh": "气象站山脚棚",
+     "en": "Weather Hill Shelter"
+    },
+    "74": {
+     "zh": "走私小径板房",
+     "en": "Smugglers’ Trail Cabin"
+    },
+    "75": {
+     "zh": "疗养院西南营地机房",
+     "en": "Resort SW Camp Utility Room"
+    },
+    "76": {
+     "zh": "疗养院西南营地货棚",
+     "en": "Resort SW Camp Storage"
+    },
+    "77": {
+     "zh": "走私小径变电房",
+     "en": "Smugglers’ Trail Substation"
+    },
+    "78": {
+     "zh": "东楼后山凉亭",
+     "en": "East Wing Hillside Gazebo"
+    },
+    "79": {
+     "zh": "气象塔",
+     "en": "Weather Tower"
+    },
+    "80": {
+     "zh": "西楼后山凉亭",
+     "en": "West Wing Hillside Gazebo"
+    },
+    "81": {
+     "zh": "西楼配电房",
+     "en": "West Wing Transformer Hut"
+    },
+    "82": {
+     "zh": "疗养院正门小屋",
+     "en": "Resort Entrance Hut"
+    },
+    "83": {
+     "zh": "东楼前围栏",
+     "en": "East Wing Front Fence"
+    },
+    "84": {
+     "zh": "西楼后花园北亭",
+     "en": "West Garden North Gazebo"
+    },
+    "85": {
+     "zh": "西楼后花园南亭",
+     "en": "West Garden South Gazebo"
+    },
+    "86": {
+     "zh": "东楼后花园凉亭",
+     "en": "East Garden Gazebo"
+    },
+    "87": {
+     "zh": "西楼外侧凉亭",
+     "en": "West Wing Outer Gazebo"
+    },
+    "88": {
+     "zh": "疗养院连廊",
+     "en": "Resort Skybridge"
+    },
+    "89": {
+     "zh": "后山山沟掩体",
+     "en": "Hillside Ravine Cover"
+    },
+    "90": {
+     "zh": "后山迷彩网",
+     "en": "Hillside Camo Net"
+    },
+    "91": {
+     "zh": "后山营地棚",
+     "en": "Hillside Camp Shelter"
+    },
+    "92": {
+     "zh": "走私小径东南篷",
+     "en": "Trail SE Canopy"
+    },
+    "93": {
+     "zh": "走私小径东北棚",
+     "en": "Trail NE Shelter"
+    },
+    "94": {
+     "zh": "走私小径西北棚",
+     "en": "Trail NW Shelter"
+    },
+    "95": {
+     "zh": "走私小径西南篷",
+     "en": "Trail SW Canopy"
+    },
+    "96": {
+     "zh": "临时检查站指挥帐篷",
+     "en": "CCP HQ Tent"
+    },
+    "97": {
+     "zh": "走私小径南营地",
+     "en": "Trail South Camp"
+    },
+    "98": {
+     "zh": "走私小径集装箱岗亭",
+     "en": "Trail Container Post"
+    },
+    "99": {
+     "zh": "气象塔旁棚",
+     "en": "Weather Tower Shelter"
+    },
+    "100": {
+     "zh": "临时检查站狙击帐篷",
+     "en": "CCP Sniper Tent"
+    },
+    "101": {
+     "zh": "走私小径狙击帐篷",
+     "en": "Trail Sniper Tent"
+    },
+    "102": {
+     "zh": "西南营地木掩体",
+     "en": "SW Camp Timber Cover"
+    },
+    "103": {
+     "zh": "西南营地联合国帐篷",
+     "en": "SW Camp UN Tent"
+    },
+    "104": {
+     "zh": "水电站南侧线杆",
+     "en": "Hydro South Poles"
+    },
+    "105": {
+     "zh": "水电站南迷彩网",
+     "en": "Hydro South Camo Net"
+    },
+    "106": {
+     "zh": "水电站北迷彩网",
+     "en": "Hydro North Camo Net"
+    },
+    "107": {
+     "zh": "西南营地围栏",
+     "en": "SW Camp Fence"
+    },
+    "108": {
+     "zh": "西南营地医疗帐篷",
+     "en": "SW Camp Medical Tent"
+    },
+    "109": {
+     "zh": "东楼花园充气医疗帐篷",
+     "en": "East Garden Inflatable Medical Tent"
+    },
+    "110": {
+     "zh": "西楼花园联合国帐篷",
+     "en": "West Garden UN Tent"
+    },
+    "111": {
+     "zh": "东楼花园西帐篷",
+     "en": "East Garden West UN Tent"
+    },
+    "112": {
+     "zh": "东楼花园东帐篷",
+     "en": "East Garden East UN Tent"
+    },
+    "113": {
+     "zh": "东楼花园北帐篷",
+     "en": "East Garden North UN Tent"
+    },
+    "114": {
+     "zh": "东楼花园东迷彩网",
+     "en": "East Garden East Camo Net"
+    },
+    "115": {
+     "zh": "东楼花园南迷彩网",
+     "en": "East Garden South Camo Net"
+    },
+    "116": {
+     "zh": "东楼花园西迷彩网",
+     "en": "East Garden West Camo Net"
+    },
+    "117": {
+     "zh": "西楼花园围挡",
+     "en": "West Garden Screen"
+    },
+    "118": {
+     "zh": "东楼花园桌棚",
+     "en": "East Garden Table Shelter"
+    },
+    "119": {
+     "zh": "东楼花园外医疗帐篷",
+     "en": "East Garden Outer Medical Tent"
+    },
+    "120": {
+     "zh": "东楼花园中央篷",
+     "en": "East Garden Central Canopy"
+    },
+    "121": {
+     "zh": "东楼花园南篷",
+     "en": "East Garden South Canopy"
+    },
+    "122": {
+     "zh": "西楼花园内医疗帐篷",
+     "en": "West Garden Inner Medical Tent"
+    },
+    "123": {
+     "zh": "西楼花园外医疗帐篷",
+     "en": "West Garden Outer Medical Tent"
+    },
+    "124": {
+     "zh": "东楼花园内医疗帐篷",
+     "en": "East Garden Inner Medical Tent"
+    },
+    "125": {
+     "zh": "海关公路路障",
+     "en": "Customs Road Barrier"
+    }
+   },
+   "legacy_task_places": {
+    "666314bd920800278d0f6748/-459.34/-47.6/566.96": {
+     "zh": "码头灯塔上层",
+     "en": "Pier Lighthouse Upper Level"
+    },
+    "666314bf1cd52e3d040a2e78/207.40076/-48.321987/100.21301": {
+     "zh": "别墅路口小屋",
+     "en": "Cottage Junction Hut"
+    },
+    "666314bf1cd52e3d040a2e78/200.07935/-48.323788/101.413025": {
+     "zh": "别墅路口小屋",
+     "en": "Cottage Junction Hut"
+    },
+    "666314bf1cd52e3d040a2e78/198.78613/-47.53198/99.03204": {
+     "zh": "别墅路口小屋",
+     "en": "Cottage Junction Hut"
+    },
+    "666314c3acf8442f8b0531a3/-459.72/-47.77/564.83": {
+     "zh": "码头灯塔上层",
+     "en": "Pier Lighthouse Upper Level"
+    },
+    "66d9cbb67b491f9d5304f6e6/326.86/-54.2/129.38": {
+     "zh": "东街中段民房",
+     "en": "East Street Middle House"
+    },
+    "5a27b7d686f77460d847e6a6/-153.08/-17.05/-280.18": {
+     "zh": "后山营地棚",
+     "en": "Hillside Camp Shelter"
+    },
+    "5eda19f0edce541157209cee/-306.2/-60.86/494.1": {
+     "zh": "码头栈桥",
+     "en": "Pier"
+    },
+    "5edabd13218d181e29451442/-305.38/-60.86/492.2": {
+     "zh": "码头栈桥",
+     "en": "Pier"
+    }
+   },
+   "by_name": {
+    "RedRebel_alp": {
+     "zh": "攀岩者之路",
+     "en": "Climber's Trail"
+    },
+    "Adm Basement": {
+     "zh": "行政楼地下室",
+     "en": "Admin Basement"
+    },
+    "Tunnel": {
+     "zh": "隧道",
+     "en": "Tunnel"
+    },
+    "Rock Passage": {
+     "zh": "岩石通道",
+     "en": "Rock Passage"
+    },
+    "Lighthouse": {
+     "zh": "灯塔",
+     "en": "Lighthouse"
+    },
+    "Smugglers_Trail_coop": {
+     "zh": "走私者之路（合作撤离点）",
+     "en": "Smugglers' Path (Co-op)"
+    },
+    "Svetliy Dead End": {
+     "zh": "村庄死胡同",
+     "en": "Svetliy Dead End"
+    },
+    "Lighthouse_pass": {
+     "zh": "通往灯塔的路",
+     "en": "Path to Lighthouse"
+    },
+    "Wrecked Road": {
+     "zh": "被毁的道路",
+     "en": "Ruined Road"
+    },
+    "CCP Temporary": {
+     "zh": "临时指挥所",
+     "en": "CCP Temporary"
+    },
+    "Scav Road to Customs": {
+     "zh": "通往海关的路",
+     "en": "Road to Customs"
+    },
+    "RWing Gym Entrance": {
+     "zh": "东楼健身房入口",
+     "en": "East Wing Gym Entrance"
+    },
+    "Road to Customs": {
+     "zh": "通往海关的路（联合国检查站）",
+     "en": "UN Checkpoint"
+    },
+    "Road_at_railbridge": {
+     "zh": "铁路桥",
+     "en": "Railway Bridge"
+    },
+    "Ruined House Fence": {
+     "zh": "毁坏的房屋围栏",
+     "en": "Ruined House Fence"
+    },
+    "Pier Boat": {
+     "zh": "码头小船",
+     "en": "Pier Boat"
+    },
+    "shoreline_secret_heartbeat": {
+     "zh": "山边地堡",
+     "en": "Mountain Bunker"
+    },
+    "Shorl_V-Ex": {
+     "zh": "北部黑车",
+     "en": "Road to North V-Ex"
+    },
+    "Alpinist": {
+     "zh": "悬崖速降",
+     "en": "Cliff Descent"
+    }
+   }
+  },
+  "streets-of-tarkov": {
+   "by_id": {
+    "1": {
+     "zh": "莱克萨斯车行",
+     "en": "LexOs"
+    },
+    "2": {
+     "zh": "切卡纳亚15号",
+     "en": "Chekannaya 15"
+    },
+    "3": {
+     "zh": "松木酒店",
+     "en": "Pinewood Hotel"
+    },
+    "4": {
+     "zh": "康科迪亚",
+     "en": "Concordia"
+    },
+    "5": {
+     "zh": "30号学校",
+     "en": "School No. 30"
+    },
+    "6": {
+     "zh": "医疗楼（4A）",
+     "en": "Medical Center 4A"
+    },
+    "7": {
+     "zh": "诊所（5B）",
+     "en": "Clinic 5B"
+    },
+    "8": {
+     "zh": "邮局",
+     "en": "Post Office"
+    },
+    "9": {
+     "zh": "药房",
+     "en": "Pharmacy"
+    },
+    "10": {
+     "zh": "联合信贷银行",
+     "en": "UnityCredit Bank"
+    },
+    "11": {
+     "zh": "滨海大道52号（银行）",
+     "en": "Primorsky 52 (Bank)"
+    },
+    "12": {
+     "zh": "克里莫夫商场",
+     "en": "Klimov Mall"
+    },
+    "13": {
+     "zh": "克里莫夫16A",
+     "en": "Klimov 16A"
+    },
+    "14": {
+     "zh": "外贸办公楼",
+     "en": "Transtechexport"
+    },
+    "15": {
+     "zh": "克里莫夫14A",
+     "en": "Klimov 14A"
+    },
+    "16": {
+     "zh": "克里莫夫12号",
+     "en": "Klimov 12"
+    },
+    "17": {
+     "zh": "克里莫夫12号木廊",
+     "en": "Klimov 12 Veranda"
+    },
+    "18": {
+     "zh": "堪察加街3号",
+     "en": "Kamchatskaya 3"
+    },
+    "19": {
+     "zh": "克里莫夫14A后院",
+     "en": "Klimov 14A Courtyard"
+    },
+    "20": {
+     "zh": "地下商场",
+     "en": "Underpass"
+    },
+    "21": {
+     "zh": "展览馆展厅",
+     "en": "Expo Pavilion"
+    },
+    "22": {
+     "zh": "展览馆展厅",
+     "en": "Expo Pavilion"
+    },
+    "23": {
+     "zh": "克里莫夫18号",
+     "en": "Klimov 18"
+    },
+    "24": {
+     "zh": "马列维奇街1号",
+     "en": "Malevich 1"
+    },
+    "25": {
+     "zh": "克里莫夫18号街角楼",
+     "en": "Klimov 18 Corner"
+    },
+    "26": {
+     "zh": "展览馆侧厅",
+     "en": "Expo Side Pavilion"
+    },
+    "27": {
+     "zh": "展览馆办公室",
+     "en": "Expo Office"
+    },
+    "28": {
+     "zh": "克里莫夫街变电房",
+     "en": "Klimov Transformer Hut"
+    },
+    "29": {
+     "zh": "红衣主教公寓",
+     "en": "Cardinal Apartments"
+    },
+    "30": {
+     "zh": "克里莫夫16号院墙",
+     "en": "Klimov 16 Courtyard Wall"
+    },
+    "31": {
+     "zh": "蛇街2号",
+     "en": "Zmeisky 2"
+    },
+    "32": {
+     "zh": "克里莫夫16号",
+     "en": "Klimov 16"
+    },
+    "33": {
+     "zh": "医疗楼（4A）",
+     "en": "Medical Center 4A"
+    },
+    "34": {
+     "zh": "滨海大道44号",
+     "en": "Primorsky 44"
+    },
+    "35": {
+     "zh": "克里莫夫18号侧楼",
+     "en": "Klimov 18 Annex"
+    },
+    "36": {
+     "zh": "30号学校",
+     "en": "School No. 30"
+    },
+    "37": {
+     "zh": "普希金广场",
+     "en": "Pushkin Square"
+    },
+    "38": {
+     "zh": "联合信贷银行街边楼",
+     "en": "UnityCredit Street Wing"
+    },
+    "39": {
+     "zh": "蛇街8号楼梯间",
+     "en": "Zmeisky 8 Stairwell"
+    },
+    "40": {
+     "zh": "废弃工厂符号房",
+     "en": "Abandoned Factory Marked Room"
+    },
+    "41": {
+     "zh": "蛇街8号",
+     "en": "Zmeisky 8"
+    },
+    "42": {
+     "zh": "邮局后院",
+     "en": "Post Office Yard"
+    },
+    "43": {
+     "zh": "外贸楼外台阶",
+     "en": "Transtechexport Steps"
+    },
+    "44": {
+     "zh": "蛇街3号侧楼",
+     "en": "Zmeisky 3 Annex"
+    },
+    "45": {
+     "zh": "蛇街4号",
+     "en": "Zmeisky 4"
+    },
+    "46": {
+     "zh": "滨海大道44号正楼",
+     "en": "Primorsky 44 Main Wing"
+    },
+    "47": {
+     "zh": "滨海大道44号门厅",
+     "en": "Primorsky 44 Entrance"
+    },
+    "48": {
+     "zh": "滨海大道44号侧楼",
+     "en": "Primorsky 44 Annex"
+    },
+    "49": {
+     "zh": "克里莫夫商场侧楼",
+     "en": "Klimov Mall Wing"
+    },
+    "50": {
+     "zh": "蛇街5号门房",
+     "en": "Zmeisky 5 Gatehouse"
+    },
+    "51": {
+     "zh": "蛇街4号内院",
+     "en": "Zmeisky 4 Courtyard"
+    },
+    "52": {
+     "zh": "档案室（滨海大道3A）",
+     "en": "Archives (Primorsky 3A)"
+    },
+    "53": {
+     "zh": "药房后变电房",
+     "en": "Pharmacy Transformer Hut"
+    },
+    "54": {
+     "zh": "松木酒店",
+     "en": "Pinewood Hotel"
+    },
+    "55": {
+     "zh": "药房后车库",
+     "en": "Pharmacy Garage"
+    },
+    "56": {
+     "zh": "克里莫夫24号北楼",
+     "en": "Klimov 24 North Wing"
+    },
+    "57": {
+     "zh": "松木酒店变电房",
+     "en": "Pinewood Substation"
+    },
+    "58": {
+     "zh": "松木酒店临街楼",
+     "en": "Pinewood Street Wing"
+    },
+    "59": {
+     "zh": "蛇街5号公寓入口",
+     "en": "Zmeisky 5 Entrance"
+    },
+    "60": {
+     "zh": "克里莫夫24号南楼",
+     "en": "Klimov 24 South Wing"
+    },
+    "61": {
+     "zh": "克里莫夫商场停车亭",
+     "en": "Klimov Parking Booth"
+    },
+    "62": {
+     "zh": "切卡纳亚街围栏",
+     "en": "Chekannaya Fence"
+    },
+    "63": {
+     "zh": "积水隧道旁车库",
+     "en": "Flooded Tunnel Garage"
+    },
+    "64": {
+     "zh": "滨海大道50号商铺",
+     "en": "Primorsky 50 Shop"
+    },
+    "65": {
+     "zh": "滨海大道51号厂区",
+     "en": "Primorsky 51 Factory Block"
+    },
+    "66": {
+     "zh": "滨海大道51号临街楼",
+     "en": "Primorsky 51 Street Wing"
+    },
+    "67": {
+     "zh": "上花园街3号",
+     "en": "Verkhnyaya Sadovaya 3"
+    },
+    "68": {
+     "zh": "马列维奇街5号",
+     "en": "Malevich 5"
+    },
+    "69": {
+     "zh": "马列维奇街5号",
+     "en": "Malevich 5"
+    },
+    "70": {
+     "zh": "马列维奇街1号侧楼",
+     "en": "Malevich 1 Annex"
+    },
+    "71": {
+     "zh": "尼基茨卡娅街10A",
+     "en": "Nikitskaya 10A"
+    },
+    "72": {
+     "zh": "上花园街3号侧楼",
+     "en": "Verkhnyaya Sadovaya 3 Annex"
+    },
+    "73": {
+     "zh": "内务部学院",
+     "en": "MVD Academy"
+    },
+    "74": {
+     "zh": "上花园街1号",
+     "en": "Verkhnyaya Sadovaya 1"
+    },
+    "75": {
+     "zh": "电影院",
+     "en": "Rodina Cinema"
+    },
+    "76": {
+     "zh": "电影院南走廊",
+     "en": "Cinema South Hallway"
+    },
+    "77": {
+     "zh": "马列维奇街2号南楼",
+     "en": "Malevich 2 South"
+    },
+    "78": {
+     "zh": "马列维奇街2号北楼",
+     "en": "Malevich 2 North"
+    },
+    "79": {
+     "zh": "尼基茨卡娅街2号",
+     "en": "Nikitskaya 2"
+    },
+    "80": {
+     "zh": "马列维奇街5号",
+     "en": "Malevich 5"
+    },
+    "81": {
+     "zh": "滨海大道49号",
+     "en": "Primorsky 49"
+    },
+    "82": {
+     "zh": "废弃工厂四号车间",
+     "en": "Factory Workshop 4"
+    },
+    "83": {
+     "zh": "金融办公室",
+     "en": "Financial Office"
+    },
+    "84": {
+     "zh": "金融办公室小房间",
+     "en": "Financial Office Side Room"
+    },
+    "85": {
+     "zh": "金融办公室",
+     "en": "Financial Office"
+    },
+    "86": {
+     "zh": "滨海大道45号",
+     "en": "Primorsky 45"
+    },
+    "87": {
+     "zh": "车行南围栏",
+     "en": "LexOs South Fence"
+    },
+    "88": {
+     "zh": "Aspect 办公室",
+     "en": "Aspect Office"
+    },
+    "89": {
+     "zh": "外贸楼变电房",
+     "en": "Transtechexport Substation"
+    },
+    "90": {
+     "zh": "废弃工厂五号车间",
+     "en": "Factory Workshop 5"
+    },
+    "91": {
+     "zh": "克里莫夫14A侧楼",
+     "en": "Klimov 14A Annex"
+    },
+    "92": {
+     "zh": "切卡纳亚13号",
+     "en": "Chekannaya 13"
+    },
+    "93": {
+     "zh": "尼基茨卡娅街8号临街楼",
+     "en": "Nikitskaya 8 Street Wing"
+    },
+    "94": {
+     "zh": "尼基茨卡娅街1号西楼",
+     "en": "Nikitskaya 1 West"
+    },
+    "95": {
+     "zh": "Terrakot 公寓",
+     "en": "Terrakot"
+    },
+    "96": {
+     "zh": "Terrakot 侧楼",
+     "en": "Terrakot Annex"
+    },
+    "97": {
+     "zh": "红衣主教四号楼",
+     "en": "Cardinal Block 4"
+    },
+    "98": {
+     "zh": "红衣主教四号楼公寓",
+     "en": "Cardinal 4 Apartment"
+    },
+    "99": {
+     "zh": "滨海大道51号南楼",
+     "en": "Primorsky 51 South Wing"
+    },
+    "100": {
+     "zh": "滨海大道51号大厅",
+     "en": "Primorsky 51 Hall"
+    },
+    "101": {
+     "zh": "滨海大道51号门房",
+     "en": "Primorsky 51 Gatehouse"
+    },
+    "102": {
+     "zh": "废弃工厂南院",
+     "en": "Factory South Yard"
+    },
+    "103": {
+     "zh": "废弃工厂一号车间",
+     "en": "Factory Workshop 1"
+    },
+    "104": {
+     "zh": "尼基茨卡娅街1号东楼",
+     "en": "Nikitskaya 1 East"
+    },
+    "105": {
+     "zh": "滨海大道51号配电房",
+     "en": "Primorsky 51 Substation"
+    },
+    "106": {
+     "zh": "斯帕超市（Sparja）",
+     "en": "Sparja Supermarket"
+    },
+    "107": {
+     "zh": "康科迪亚旁旋转门",
+     "en": "Concordia Revolving Door"
+    },
+    "108": {
+     "zh": "康科迪亚旁街角楼",
+     "en": "Terrakot Corner Block"
+    },
+    "109": {
+     "zh": "斯帕超市后院",
+     "en": "Sparja Courtyard"
+    },
+    "110": {
+     "zh": "康科迪亚工地",
+     "en": "Concordia Construction"
+    },
+    "111": {
+     "zh": "蛇街5号侧楼",
+     "en": "Zmeisky 5 Annex"
+    },
+    "112": {
+     "zh": "电影院放映厅",
+     "en": "Cinema Auditorium"
+    },
+    "113": {
+     "zh": "普希金广场花坛",
+     "en": "Pushkin Square Planters"
+    },
+    "114": {
+     "zh": "废弃工厂五号车间",
+     "en": "Factory Workshop 5"
+    },
+    "115": {
+     "zh": "车行南集装箱",
+     "en": "LexOs South Container"
+    },
+    "116": {
+     "zh": "尼基茨卡娅街8号",
+     "en": "Nikitskaya 8"
+    },
+    "117": {
+     "zh": "列宁街78号",
+     "en": "Lenina 78"
+    },
+    "118": {
+     "zh": "蛇街8号侧楼",
+     "en": "Zmeisky 8 Annex"
+    },
+    "119": {
+     "zh": "电影院大堂",
+     "en": "Cinema Lobby"
+    },
+    "120": {
+     "zh": "电影院北走廊",
+     "en": "Cinema North Hallway"
+    },
+    "121": {
+     "zh": "蛇街5号",
+     "en": "Zmeisky 5"
+    },
+    "122": {
+     "zh": "药房拱门",
+     "en": "Pharmacy Arch"
+    },
+    "123": {
+     "zh": "蛇街1号",
+     "en": "Zmeisky 1"
+    }
+   },
+   "legacy_task_places": {
+    "639135d89444fb141f4e6eea/80.18001/3.9165/143.7027": {
+     "zh": "档案室（滨海大道3A）",
+     "en": "Archives (Primorsky 3A)"
+    },
+    "64f5aac4b63b74469b6c14c2/246.25/-0.33/52.42": {
+     "zh": "克里莫夫12号",
+     "en": "Klimov 12"
+    },
+    "64f5aac4b63b74469b6c14c2/249.29099/-0.5653/57.7654": {
+     "zh": "克里莫夫12号",
+     "en": "Klimov 12"
+    },
+    "64f5aac4b63b74469b6c14c2/245.60138/-0.32450008/57.9813": {
+     "zh": "克里莫夫12号",
+     "en": "Klimov 12"
+    },
+    "64f5aac4b63b74469b6c14c2/247.16199/-0.47999954/51.082": {
+     "zh": "克里莫夫12号",
+     "en": "Klimov 12"
+    },
+    "64f5aac4b63b74469b6c14c2/245.89398/-0.6870003/55.196": {
+     "zh": "克里莫夫12号",
+     "en": "Klimov 12"
+    },
+    "638fcd23dc65553116701d33/-177.12001/6.1466/227.1259": {
+     "zh": "金融办公室",
+     "en": "Financial Office"
+    },
+    "639136fa9444fb141f4e6eee/-70.079/5.7520537/69.437": {
+     "zh": "松木酒店",
+     "en": "Pinewood Hotel"
+    },
+    "63913715f8e5dd32bf4e3aaa/157.36/5.1/314.25": {
+     "zh": "斯帕超市（Sparja）",
+     "en": "Sparja Supermarket"
+    },
+    "666314c5a9290f9e0806cca5/246.69151/-0.07700001/47.761": {
+     "zh": "克里莫夫12号",
+     "en": "Klimov 12"
+    },
+    "666314c5a9290f9e0806cca5/243.3352/-3.6153/52.953503": {
+     "zh": "克里莫夫12号",
+     "en": "Klimov 12"
+    },
+    "666314c5a9290f9e0806cca5/248.3334/-3.6317/55.362602": {
+     "zh": "克里莫夫12号",
+     "en": "Klimov 12"
+    },
+    "666314c5a9290f9e0806cca5/248.9992/-3.6352/53.766003": {
+     "zh": "克里莫夫12号",
+     "en": "Klimov 12"
+    },
+    "666314c5a9290f9e0806cca5/245.67201/-3.622/50.760002": {
+     "zh": "克里莫夫12号",
+     "en": "Klimov 12"
+    },
+    "666314c5a9290f9e0806cca5/247.70201/-0.403/58.834": {
+     "zh": "克里莫夫12号",
+     "en": "Klimov 12"
+    },
+    "666314c5a9290f9e0806cca5/242.953/-0.7722/55.2452": {
+     "zh": "克里莫夫12号",
+     "en": "Klimov 12"
+    },
+    "63a511ea30d85e10e375b045/-204.67/3.26/242.99": {
+     "zh": "马列维奇街2号北楼",
+     "en": "Malevich 2 North"
+    },
+    "6391372c8ba6894d155e77d7/-130.8/9.49/269.74": {
+     "zh": "废弃工厂符号房",
+     "en": "Abandoned Factory Marked Room"
+    },
+    "66d9cbb67b491f9d5304f6e6/-263.27/-2.03/206.44": {
+     "zh": "马列维奇街1号",
+     "en": "Malevich 1"
+    },
+    "64e7b9a4aac4cd0a726562cb/-180.4/16.5/399.5": {
+     "zh": "电影院放映厅",
+     "en": "Cinema Auditorium"
+    },
+    "63a88045abf76d719f42d715/-204.31/4.3/181.22": {
+     "zh": "尼基茨卡娅街1号东楼",
+     "en": "Nikitskaya 1 East"
+    },
+    "63a88045abf76d719f42d715/153.69/4.68/299.04": {
+     "zh": "斯帕超市（Sparja）",
+     "en": "Sparja Supermarket"
+    },
+    "64f731ab83cfca080a361e42/-44.62/4.19/336.07": {
+     "zh": "滨海大道51号南楼",
+     "en": "Primorsky 51 South Wing"
+    },
+    "6572e876dc0d635f633a5714/8.29/-2.76/5.15": {
+     "zh": "地下商场",
+     "en": "Underpass"
+    },
+    "6572e876dc0d635f633a5714/0.45/-2.74/-18.79": {
+     "zh": "地下商场",
+     "en": "Underpass"
+    },
+    "65733403eefc2c312a759ddb/164.36/1.72/148.11": {
+     "zh": "蛇街4号内院",
+     "en": "Zmeisky 4 Courtyard"
+    },
+    "65733403eefc2c312a759ddb/164.25/1.72/167.29": {
+     "zh": "蛇街4号内院",
+     "en": "Zmeisky 4 Courtyard"
+    },
+    "6573387d0b26ed4fde798de3/-44.62/4.19/336.07": {
+     "zh": "滨海大道51号南楼",
+     "en": "Primorsky 51 South Wing"
+    }
+   },
+   "by_name": {
+    "E5": {
+     "zh": "倒塌的吊车",
+     "en": "Collapsed Crane"
+    },
+    "E4": {
+     "zh": "坠机现场",
+     "en": "Crash Site"
+    },
+    "E3": {
+     "zh": "受损的房屋",
+     "en": "Damaged House"
+    },
+    "scav_e7": {
+     "zh": "红衣主教公寓停车场",
+     "en": "Cardinal Parking"
+    },
+    "scav_e2": {
+     "zh": "墓穴入口",
+     "en": "Entrance to Catacombs"
+    },
+    "Exit_E10_coop": {
+     "zh": "松木酒店地下室（合作）",
+     "en": "Pinewood Basement (Co-Op)"
+    },
+    "scav_e8": {
+     "zh": "克里莫夫商场",
+     "en": "Klimov Shopping Mall Exfil"
+    },
+    "E1": {
+     "zh": "公寓电梯",
+     "en": "Stylobate Building Elevator"
+    },
+    "E9_sniper": {
+     "zh": "克里莫夫大街（信号弹）",
+     "en": "Klimov Street (Flare)"
+    },
+    "scav_e5": {
+     "zh": "堪察加街拱门",
+     "en": "Near Kamchatskaya Arch"
+    },
+    "E8_yard": {
+     "zh": "院子",
+     "en": "Courtyard"
+    },
+    "scav_e3": {
+     "zh": "通风管道",
+     "en": "Ventilation Shaft"
+    },
+    "E7": {
+     "zh": "展览馆检查站",
+     "en": "UN Expo Checkpoint"
+    },
+    "streets_secret_onyx": {
+     "zh": "走私者地下室入口",
+     "en": "Smugglers' Basement"
+    },
+    "E2": {
+     "zh": "污水河",
+     "en": "Sewer River"
+    },
+    "E6": {
+     "zh": "Scav检查站",
+     "en": "Scav Checkpoint"
+    },
+    "E7_car": {
+     "zh": "滨海大道黑车",
+     "en": "Primorsky Ave Taxi V-Ex"
+    },
+    "scav_e4": {
+     "zh": "下水道井盖",
+     "en": "Sewer Manhole"
+    },
+    "scav_e6": {
+     "zh": "地下室入口",
+     "en": "Basement Entrance"
+    }
+   }
+  },
+  "woods": {
+   "by_id": {
+    "1": {
+     "zh": "老伐木场废屋",
+     "en": "Old Sawmill Abandoned House"
+    },
+    "2": {
+     "zh": "老伐木场谷仓",
+     "en": "Old Sawmill Barn"
+    },
+    "3": {
+     "zh": "伐木场南板房",
+     "en": "Sawmill South Cabin"
+    },
+    "4": {
+     "zh": "伐木场北板房",
+     "en": "Sawmill North Cabin"
+    },
+    "5": {
+     "zh": "水淹村板房",
+     "en": "Sunken Village Cabin"
+    },
+    "6": {
+     "zh": "铁路仓库锅炉房",
+     "en": "Depot Boiler House"
+    },
+    "7": {
+     "zh": "老火车站",
+     "en": "Old Station"
+    },
+    "8": {
+     "zh": "无线电塔小屋",
+     "en": "Radio Tower Cabin"
+    },
+    "9": {
+     "zh": "湖边码头小屋",
+     "en": "Pier Cabin"
+    },
+    "10": {
+     "zh": "伐木场三小屋南屋",
+     "en": "Sawmill Cabins South"
+    },
+    "11": {
+     "zh": "伐木场三小屋中屋",
+     "en": "Sawmill Cabins Center"
+    },
+    "12": {
+     "zh": "伐木场三小屋北屋",
+     "en": "Sawmill Cabins North"
+    },
+    "13": {
+     "zh": "车撤村北小屋",
+     "en": "Village North Cabin"
+    },
+    "14": {
+     "zh": "车撤村中间小屋",
+     "en": "Village Central Cabin"
+    },
+    "15": {
+     "zh": "水淹村教堂",
+     "en": "Sunken Village Church"
+    },
+    "16": {
+     "zh": "伐木场哨塔",
+     "en": "Sawmill Scav Tower"
+    },
+    "17": {
+     "zh": "坠机点猎塔",
+     "en": "Crash Site Hunting Stand"
+    },
+    "18": {
+     "zh": "铁路仓库车库",
+     "en": "Depot Garage"
+    },
+    "19": {
+     "zh": "山间地堡",
+     "en": "Mountain Cache"
+    },
+    "20": {
+     "zh": "铁路仓库北棚",
+     "en": "Depot North Pavilion"
+    },
+    "21": {
+     "zh": "铁路仓库南棚",
+     "en": "Depot South Pavilion"
+    },
+    "22": {
+     "zh": "车撤村凉棚",
+     "en": "Village Pavilion"
+    },
+    "23": {
+     "zh": "山顶地堡",
+     "en": "Mountain Bunker"
+    },
+    "24": {
+     "zh": "俄军路障哨塔",
+     "en": "RUAF Watchtower"
+    },
+    "25": {
+     "zh": "医疗营地南哨塔",
+     "en": "Medical Camp South Tower"
+    },
+    "26": {
+     "zh": "医疗营地北哨塔",
+     "en": "Medical Camp North Tower"
+    },
+    "27": {
+     "zh": "联合国路障哨塔",
+     "en": "UN Roadblock Tower"
+    },
+    "28": {
+     "zh": "USEC 营地南迷彩网",
+     "en": "USEC South Camo Net"
+    },
+    "29": {
+     "zh": "医疗营地北掩体",
+     "en": "Medical Camp North Cover"
+    },
+    "30": {
+     "zh": "医疗营地门口迷彩网",
+     "en": "Medical Camp Gate Net"
+    },
+    "31": {
+     "zh": "联合国路障沙袋",
+     "en": "UN Roadblock Sandbags"
+    },
+    "32": {
+     "zh": "医疗营地北迷彩网",
+     "en": "Medical Camp North Net"
+    },
+    "33": {
+     "zh": "USEC 营地北迷彩网",
+     "en": "USEC North Camo Net"
+    },
+    "34": {
+     "zh": "ZB-014 北迷彩网",
+     "en": "ZB-014 North Net"
+    },
+    "35": {
+     "zh": "铁路仓库迷彩网",
+     "en": "Depot Camo Net"
+    },
+    "36": {
+     "zh": "Scav 小屋",
+     "en": "Scav House"
+    },
+    "37": {
+     "zh": "伐木场主厂房",
+     "en": "Sawmill"
+    },
+    "38": {
+     "zh": "Scav 地堡",
+     "en": "Scav Bunker"
+    },
+    "39": {
+     "zh": "USEC 营地狙击帐篷",
+     "en": "USEC Sniper Tent"
+    },
+    "40": {
+     "zh": "医疗营地狙击帐篷",
+     "en": "Medical Camp Sniper Tent"
+    },
+    "41": {
+     "zh": "水淹村东木屋",
+     "en": "Sunken Village East Hut"
+    },
+    "42": {
+     "zh": "水淹村西北木屋",
+     "en": "Sunken Village NW Hut"
+    },
+    "43": {
+     "zh": "水淹村东南木屋",
+     "en": "Sunken Village SE Hut"
+    },
+    "44": {
+     "zh": "水淹村东北木屋",
+     "en": "Sunken Village NE Hut"
+    },
+    "45": {
+     "zh": "水淹村北木屋",
+     "en": "Sunken Village North Hut"
+    },
+    "46": {
+     "zh": "水淹村教堂旁木屋",
+     "en": "Sunken Church Hut"
+    },
+    "47": {
+     "zh": "USEC 营地北帐篷",
+     "en": "USEC North Tent"
+    },
+    "48": {
+     "zh": "USEC 营地南帐篷",
+     "en": "USEC South Tent"
+    },
+    "49": {
+     "zh": "医疗营地南帐篷",
+     "en": "Medical Camp South Tent"
+    },
+    "50": {
+     "zh": "车撤桥头帐篷",
+     "en": "Bridge Tent"
+    },
+    "51": {
+     "zh": "伐木场北木棚",
+     "en": "Sawmill North Lumber Shed"
+    },
+    "52": {
+     "zh": "伐木场南木棚",
+     "en": "Sawmill South Lumber Shed"
+    },
+    "53": {
+     "zh": "铁路仓库东变电房",
+     "en": "Depot East Substation"
+    },
+    "54": {
+     "zh": "铁路仓库西变电房",
+     "en": "Depot West Substation"
+    },
+    "55": {
+     "zh": "铁路仓库北变电房",
+     "en": "Depot North Substation"
+    },
+    "56": {
+     "zh": "铁路仓库主楼",
+     "en": "Rail Depot"
+    },
+    "57": {
+     "zh": "水淹村东谷仓",
+     "en": "Sunken East Barn"
+    },
+    "58": {
+     "zh": "车撤村南谷仓",
+     "en": "Village South Barn"
+    },
+    "59": {
+     "zh": "水淹村北仓房",
+     "en": "Sunken North Barn"
+    },
+    "60": {
+     "zh": "水淹村东小棚",
+     "en": "Sunken East Shed"
+    },
+    "61": {
+     "zh": "车撤村西小棚",
+     "en": "Village West Shed"
+    },
+    "62": {
+     "zh": "车撤村南小棚",
+     "en": "Village South Shed"
+    },
+    "63": {
+     "zh": "车撤村西谷仓",
+     "en": "Village West Barn"
+    },
+    "64": {
+     "zh": "水淹村西谷仓",
+     "en": "Sunken West Barn"
+    },
+    "65": {
+     "zh": "车撤村东谷仓",
+     "en": "Village East Barn"
+    },
+    "66": {
+     "zh": "车撤村车库",
+     "en": "Village Garage"
+    },
+    "67": {
+     "zh": "车撤村西屋",
+     "en": "Village West House"
+    },
+    "68": {
+     "zh": "车撤村锁房（Shatun）",
+     "en": "Shatun’s Hideout"
+    },
+    "69": {
+     "zh": "车撤村南屋",
+     "en": "Village South House"
+    },
+    "70": {
+     "zh": "车撤村西木屋",
+     "en": "Village West Hut"
+    },
+    "71": {
+     "zh": "车撤村东木屋",
+     "en": "Village East Hut"
+    },
+    "72": {
+     "zh": "ZB-014 地堡",
+     "en": "ZB-014 Bunker"
+    },
+    "73": {
+     "zh": "ZB-016 地堡",
+     "en": "ZB-016 Bunker"
+    },
+    "74": {
+     "zh": "ZB-014 入口",
+     "en": "ZB-014 Entrance"
+    },
+    "75": {
+     "zh": "伐木场路边棚",
+     "en": "Sawmill Road Shelter"
+    },
+    "76": {
+     "zh": "医疗营地南棚",
+     "en": "Medical Camp South Shelter"
+    },
+    "77": {
+     "zh": "医疗营地板房",
+     "en": "Medical Camp Cabin"
+    },
+    "78": {
+     "zh": "医疗营地东南集装箱",
+     "en": "Medical Camp SE Container"
+    },
+    "79": {
+     "zh": "医疗营地东南集装箱",
+     "en": "Medical Camp SE Container"
+    },
+    "80": {
+     "zh": "医疗营地东北集装箱",
+     "en": "Medical Camp NE Container"
+    },
+    "81": {
+     "zh": "联合国路障南集装箱",
+     "en": "UN South Container"
+    },
+    "82": {
+     "zh": "联合国路障北集装箱",
+     "en": "UN North Container"
+    },
+    "83": {
+     "zh": "联合国路障西侧路边棚",
+     "en": "UN West Road Shelter"
+    },
+    "84": {
+     "zh": "医疗营地西集装箱",
+     "en": "Medical Camp West Container"
+    },
+    "85": {
+     "zh": "医疗营地长集装箱",
+     "en": "Medical Camp Long Container"
+    },
+    "86": {
+     "zh": "ZB-016 入口",
+     "en": "ZB-016 Entrance"
+    },
+    "87": {
+     "zh": "水淹村南木屋",
+     "en": "Sunken South Hut"
+    },
+    "88": {
+     "zh": "山间地堡侧间",
+     "en": "Mountain Cache Side Room"
+    },
+    "89": {
+     "zh": "车撤村北棚",
+     "en": "Village North Shelter"
+    },
+    "90": {
+     "zh": "Scav 地堡入口",
+     "en": "Scav Bunker Entrance"
+    },
+    "91": {
+     "zh": "山顶地堡北路障",
+     "en": "Mountain Bunker North Barrier"
+    },
+    "92": {
+     "zh": "车撤村路口中哨位",
+     "en": "Village Junction Middle Post"
+    },
+    "93": {
+     "zh": "车撤村路口西哨位",
+     "en": "Village Junction West Post"
+    },
+    "94": {
+     "zh": "车撤村路口东哨位",
+     "en": "Village Junction East Post"
+    },
+    "95": {
+     "zh": "车撤村北货堆",
+     "en": "Village North Stacks"
+    },
+    "96": {
+     "zh": "车撤桥南狙击帐篷",
+     "en": "Bridge South Sniper Tent"
+    },
+    "97": {
+     "zh": "车撤村北充气帐篷",
+     "en": "Village North Inflatable Tent"
+    },
+    "98": {
+     "zh": "无线电塔医疗帐篷",
+     "en": "Radio Tower Medical Tent"
+    },
+    "99": {
+     "zh": "医疗营地北坡掩体",
+     "en": "Medical Camp Hill Cover"
+    },
+    "100": {
+     "zh": "医疗营地北坡沙袋",
+     "en": "Medical Camp Hill Sandbags"
+    },
+    "101": {
+     "zh": "联合国路障北帐篷",
+     "en": "UN North Tent"
+    },
+    "102": {
+     "zh": "车撤村西侧南帐篷",
+     "en": "Village SW Tent"
+    },
+    "103": {
+     "zh": "联合国路障南帐篷",
+     "en": "UN South Tent"
+    },
+    "104": {
+     "zh": "无线电塔西帐篷",
+     "en": "Radio Tower West UN Tent"
+    },
+    "105": {
+     "zh": "无线电塔东帐篷",
+     "en": "Radio Tower East UN Tent"
+    },
+    "106": {
+     "zh": "车撤村西侧北帐篷",
+     "en": "Village NW Tent"
+    },
+    "107": {
+     "zh": "车撤村北迷彩网",
+     "en": "Village North Camo Net"
+    },
+    "108": {
+     "zh": "联合国路障迷彩网",
+     "en": "UN Roadblock Camo Net"
+    },
+    "109": {
+     "zh": "车撤村东迷彩网",
+     "en": "Village East Camo Net"
+    },
+    "110": {
+     "zh": "车撤村西迷彩网",
+     "en": "Village West Camo Net"
+    },
+    "111": {
+     "zh": "无线电塔北迷彩网",
+     "en": "Radio North Net"
+    },
+    "112": {
+     "zh": "无线电塔西迷彩网",
+     "en": "Radio West Net"
+    },
+    "113": {
+     "zh": "无线电塔南迷彩网",
+     "en": "Radio South Net"
+    },
+    "114": {
+     "zh": "车撤桥头路障",
+     "en": "Bridge Barrier"
+    },
+    "115": {
+     "zh": "北部联合国路障迷彩网",
+     "en": "Northern UN Net"
+    },
+    "116": {
+     "zh": "车撤村路口迷彩网",
+     "en": "Village Junction Camo Net"
+    },
+    "117": {
+     "zh": "车撤桥头迷彩网",
+     "en": "Bridge Camo Net"
+    },
+    "118": {
+     "zh": "北部联合国路障岗哨",
+     "en": "Northern UN Post"
+    },
+    "119": {
+     "zh": "联合国路障西集装箱",
+     "en": "UN West Container"
+    }
+   },
+   "legacy_task_places": {},
+   "by_name": {
+    "ZB-016": {
+     "zh": "ZB-016",
+     "en": "ZB-016"
+    },
+    "UN Roadblock": {
+     "zh": "南部联合国路障",
+     "en": "UN Roadblock South"
+    },
+    "Old Station": {
+     "zh": "旧火车站",
+     "en": "Old Railway Depot"
+    },
+    "Scav House": {
+     "zh": "Scav小屋",
+     "en": "Scav House"
+    },
+    "West Border": {
+     "zh": "东部岩石",
+     "en": "Eastern Rocks"
+    },
+    "Mountain Stash": {
+     "zh": "山间仓库",
+     "en": "Mountain Stash"
+    },
+    "wood_sniper_exit": {
+     "zh": "输电通道（信号弹）",
+     "en": "Power Line Passage (Flare)"
+    },
+    "Outskirts": {
+     "zh": "郊区",
+     "en": "Outskirts"
+    },
+    "East Gate": {
+     "zh": "Scav地堡",
+     "en": "Scav Bunker"
+    },
+    "RUAF Roadblock": {
+     "zh": "俄军路障",
+     "en": "RUAF Roadblock"
+    },
+    "RUAF Gate": {
+     "zh": "俄军大门",
+     "en": "RUAF Gate"
+    },
+    "ZB-014": {
+     "zh": "ZB-014",
+     "en": "ZB-014"
+    },
+    "Dead Man's Place": {
+     "zh": "亡者之所",
+     "en": "Dead Man's Place"
+    },
+    "Factory Gate": {
+     "zh": "友谊之桥（合作撤离）",
+     "en": "Friendship Bridge (Co-Op)"
+    },
+    "The Boat": {
+     "zh": "小船",
+     "en": "Boat"
+    },
+    "woods_secret_minefield": {
+     "zh": "前往塔科夫的铁路桥",
+     "en": "Railway Bridge to Tarkov"
+    },
+    "un-sec": {
+     "zh": "北部联合国路障",
+     "en": "UN Roadblock North"
+    },
+    "South V-Ex": {
+     "zh": "大桥黑车",
+     "en": "Bridge V-Ex"
+    }
+   }
+  },
+  "icebreaker": {
+   "by_id": {
+    "1": {
+     "zh": "破冰船（Boreas）",
+     "en": "Boreas Icebreaker"
+    }
+   },
+   "legacy_task_places": {},
+   "by_name": {
+    "Heli": {
+     "zh": "直升机撤离",
+     "en": "Helicopter"
+    }
+   }
+  },
+  "terminal": {
+   "by_id": {
+    "1": {
+     "zh": "码头行政楼",
+     "en": "Port Administration"
+    },
+    "2": {
+     "zh": "客运楼",
+     "en": "Passenger Terminal"
+    },
+    "3": {
+     "zh": "老行政楼",
+     "en": "Old Administration Building"
+    },
+    "4": {
+     "zh": "海关岗亭",
+     "en": "Customs Guardhouse"
+    }
+   },
+   "legacy_task_places": {},
+   "by_name": {}
+  },
+  "the-labyrinth": {
+   "by_id": {
+    "1": {
+     "zh": "迷宫",
+     "en": "The Labyrinth"
+    }
+   },
+   "legacy_task_places": {},
+   "by_name": {
+    "labir_exit": {
+     "zh": "向上通路",
+     "en": "The Way Up"
+    },
+    "labyrinth_secret_tagilla_key": {
+     "zh": "阿里阿德涅之线",
+     "en": "Ariadne's Path"
+    }
+   }
+  }
+ }
+}

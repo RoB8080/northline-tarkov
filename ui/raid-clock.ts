@@ -1,6 +1,6 @@
 import type {Game} from './profile.ts'
 // The first column is the host's local clock. GameTimer fields are UTC.
-export type ClockRow=[stamp:string,kind:'mode'|'scene'|'start'|'timer'|'end'|'list'|'profile',value:string]
+export type ClockRow=[stamp:string,kind:'mode'|'scene'|'start'|'timer'|'end'|'list'|'profile'|'matching'|'matched'|'transit'|'online'|'local',value:string]
 export type Durations=Record<string,number>
 export type Sample={id:string;raidMapId:string;duration:number;source:'escape'|'session'|'atlas';remaining:number}
 const limit=6*3600_000
@@ -11,7 +11,7 @@ function date(parts:number[],utc:boolean){
  if(new Date(t).getUTCDate()!==d)return NaN
  return utc?t:new Date(y,m-1,d,h,min,s,ms).getTime()
 }
-function local(stamp:string){
+export function local(stamp:string){
  const m=/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d{3})$/.exec(stamp)
  return m?date(m.slice(1).map(Number),false):NaN
 }
@@ -33,7 +33,7 @@ export function timerValues(value:string){
  if(session>=0&&session<=limit)return {duration:session,source:'session' as const}
 }
 
-const alias:Record<string,string>={city:'streets-of-tarkov',rezerv_base:'reserve',shopping_mall:'interchange',
+export const alias:Record<string,string>={city:'streets-of-tarkov',rezerv_base:'reserve',shopping_mall:'interchange',
  factory4_day:'factory',factory4_night:'night-factory',factory_day:'factory',factory_event:'factory',factory_night:'night-factory',bigmap:'customs',
  laboratory:'the-lab',laboratory_event:'the-lab',laboratory_dark:'the-lab-dark',sandbox:'ground-zero',
  sandbox_high:'ground-zero-21',sandbox_start:'ground-zero-tutorial',labyrinth:'the-labyrinth',end_of_line:'end-of-the-line'}

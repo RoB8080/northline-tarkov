@@ -30,7 +30,7 @@ export function sectionSites(buildings){
    }
   })
   const rings=b.footprint.flat()
-  return {id:b.id,key:b.key,name:b.name,en:b.en??(/^mesh_block_\d+$/.test(b.key)?'Building '+b.id:/^[\x20-\x7e]+$/.test(b.name)?b.name:b.key.startsWith('auto_')?'Building '+b.id:b.key.replaceAll('_',' ')),
+  return {id:b.id,key:b.key,name:b.name,en:b.en??(b.below?'Underground':'Interior'),
    rings,bounds:b.box,levels,terrainCut:levels.some(l=>l.ordinal<0)?b.footprint:undefined}
  }))
 }

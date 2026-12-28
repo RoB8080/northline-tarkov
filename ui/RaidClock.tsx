@@ -20,6 +20,7 @@ export interface GlobalRaidState{
 }
 const RaidState=createContext<GlobalRaidState|null>(null)
 // Most consumers only need a new deadline on entry, calibration or exit.
+export const RaidEvents=createContext<ClockRow[]>([])
 const Deadline=createContext<Clock|null>(null)
 export const useRaidClock=()=>useContext(Deadline)
 export function useRaid(){
@@ -28,6 +29,7 @@ export function useRaid(){
  return state
 }
 export function RaidProvider({shell,game,children}:{shell?:Shell;game:Game;children:ReactNode}){
+ const [events,receive]=useState<ClockRow[]>([])
  const [clock,set]=useState<Clock|null>(null)
  const [now,tick]=useState(()=>performance.now())
  const [offline,fail]=useState(false)
@@ -38,6 +40,7 @@ export function RaidProvider({shell,game,children}:{shell?:Shell;game:Game;child
   set(null)
   if(shell){
    const stream=desktopFeed(shell.core,rows=>{
+    receive(prev=>JSON.stringify(prev)===JSON.stringify(rows)?prev:rows)
     const sample=pairRaid(rows,__RAID_MINUTES__,Date.now(),game)
     const at=performance.now()
     set(last=>synchronize(last,sample,at))
@@ -82,7 +85,7 @@ export function RaidProvider({shell,game,children}:{shell?:Shell;game:Game;child
  },[clock])
  const state:GlobalRaidState={inRaid:!!clock,raidMapId:clock?.raidMapId??null,
   remainingSeconds:clock?secondsLeft(clock,now):0,clock,offline,set}
- return <Deadline.Provider value={clock}><RaidState.Provider value={state}>{children}</RaidState.Provider></Deadline.Provider>
+ return <RaidEvents.Provider value={events}><Deadline.Provider value={clock}><RaidState.Provider value={state}>{children}</RaidState.Provider></Deadline.Provider></RaidEvents.Provider>
 }
 
 export function RaidClock({names,go}:{names:Record<string,string>;go?:(key:string)=>void}){

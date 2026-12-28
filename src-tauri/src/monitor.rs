@@ -177,7 +177,15 @@ fn clock_row(line: &str) -> Option<ClockRow> {
     let ts = parts.next()?;
     let channel = parts.nth(2)?;
     let msg = parts.next()?;
+    // Emit only typed facts, never the group ID, network address or payload.
     let (kind, value) = match channel {
+        "application" if msg.starts_with("Matching with group id") => ("matching", ""),
+        "application" if msg.starts_with("MatchingCompleted") => ("matched", ""),
+        "application" if msg.starts_with("Transit reconnect") => ("transit", ""),
+        "application" if msg.starts_with("TRACE-NetworkGameCreate") && msg.contains("RaidMode: Online") => ("online", ""),
+        "application" | "network" if msg.starts_with("Disconnected") => ("end", ""),
+        "backend" if msg.contains("userMatchOver") => ("end", ""),
+        "backend" if msg.starts_with("<--- Response HTTPS") && msg.contains("/client/match/local/start") => ("local", ""),
         "output" => {
             let fields = msg.strip_prefix("GameTimer ")?;
             if fields.len() > 320 { return None; }
@@ -191,7 +199,9 @@ fn clock_row(line: &str) -> Option<ClockRow> {
                 if !name.ends_with(".bundle") && region(name).is_none() { return None; }
                 ("scene", name)
             } else if msg.starts_with("GameStarted:") {
-                ("start", "")
+                let real = msg.split_once("real:").and_then(|(_, tail)| tail.split(['(', ' ']).next())
+                    .filter(|s| s.parse::<f64>().is_ok_and(|v| (0.0..21600.0).contains(&v))).unwrap_or("");
+                ("start", real)
             } else if msg.starts_with("PrepareSelectedProfileLocally") {
                 ("profile", "")
             } else { return None; }
@@ -574,4 +584,22 @@ fn timer_events_are_isolated() {
     assert!(clock_row(&format!("{prefix}output|application|GameStarted:5")).is_none());
     assert_eq!(clock_row(&format!("{prefix}application|GameStarted:5")).unwrap().1, "start");
     assert_eq!(clock_row(&format!("{prefix}backend|<--- Response HTTPS /client/match/local/end")).unwrap().2, "");
+}
+
+#[test]
+fn raid_metadata_is_allowlisted() {
+    let row = |msg: &str| clock_row(&format!("2026-12-28 01:12:10.200|1|Info|{msg}")).unwrap();
+    for (msg, kind) in [
+        ("application|TRACE-NetworkGameCreate server=private RaidMode: Online","online"),
+        ("application|Matching with group id private","matching"),
+        ("application|MatchingCompleted real:8.81","matched"),
+        ("application|Transit reconnect location:bigmap","transit"),
+        ("backend|<--- Response HTTPS /client/match/local/start","local"),
+        ("backend|WebSocketSharp userMatchOver private","end"),
+        ("application|Disconnected private","end")
+    ] {
+        let (_, tag, value) = row(msg);
+        assert_eq!((tag,value.as_str()),(kind,""));
+    }
+    assert_eq!(row("application|GameStarted:68.65(11) real:88.17(12.04) diff:19.51").2,"88.17");
 }

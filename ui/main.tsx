@@ -1,3 +1,5 @@
+import {taskPlace} from './places'
+import {locale as placeLocale} from './i18n'
 import {Presence,tabIndicator,nlToast} from './motion'
 import {DoorFilter} from './DoorFilter'
 import {finishes} from './v3/door-frames.mjs'
@@ -11,7 +13,8 @@ import {applyMapCopy} from './map-copy'
 import {createPortal} from 'react-dom'
 import './atlas-controls.css'
 import {ChevronDown,History} from 'lucide-react'
-import {Archive,ReplayBar,useRecords,type Records} from './RaidHistory'
+import {Raids} from './Raids'
+import {ReplayBar,useRecords,type Records} from './RaidHistory'
 import {MapHelp,useMapPanel} from './MapHelp'
 import {loadMapPrefs,saveCut,saveLayers} from './map-preferences'
 import {Stash} from './Stash'
@@ -321,9 +324,9 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   </span>
   <small>FIELD OPERATIONS</small>
  </div>
- {!floating&&<nav ref={tabIndicator}>{['map','tasks','stash','items','hideout','profile'].map((k,i)=>{
-  const Icon=[MapIcon,NotebookTabs,Boxes,Package,House,UserRound][i]
-  return <Button key={k} id={k+'-tab'} aria-pressed={page===k} onClick={()=>setPage(k)}><Icon/>{(language==='en'?['Tactical Map','Tasks','Stash','Items','Hideout','Profile']:['战术地图','任务','仓库','物品','藏身处','角色'])[i]}</Button>
+ {!floating&&<nav ref={tabIndicator}>{['map','raids','tasks','stash','items','hideout','profile'].map((k,i)=>{
+  const Icon=[MapIcon,History,NotebookTabs,Boxes,Package,House,UserRound][i]
+  return <Button key={k} id={k+'-tab'} aria-pressed={page===k} onClick={()=>setPage(k)}><Icon/>{(language==='en'?['Map','Raids','Tasks','Stash','Items','Hideout','Profile']:['战术地图','战局','任务','仓库','物品','藏身处','角色'])[i]}</Button>
  })}</nav>}
  <div className="right">
   {hud.mini&&!clock&&<span className="raidClock idleTimer">--:--</span>}
@@ -350,9 +353,10 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   showMap={(map,item,door)=>{choose(map);focus(door?{map,door:item}:{map,item});setPage('map')}}/>}
  {showIndex&&!items&&<div className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading items…':'读取物品库…')}</div>}
  {!floating&&<Tasks verified={verified} toggleGoal={toggleGoal} back={jump?.fromMap?()=>setPage('map'):undefined} key={game+side} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
+ {!floating&&<Raids key={game} book={book} tasks={tasks} visible={page==='raids'} enter={(r,focusPoint)=>{book.play({...r,focusPoint});setPage('map')}}/>}
  <main hidden={!mapVisible} className="atlas">
  {flash&&<div role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'#c7b289',borderRadius:5,fontSize:13}}>{flash}</div>}
- {sceneEnabled&&pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage back={back} book={book} quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={primaryMap(key)} hud={hud} side={side} sample={sample} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
+ {sceneEnabled&&pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage exit={()=>{book.play(undefined);setPage('raids')}} back={back} book={book} quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={primaryMap(key)} hud={hud} side={side} sample={sample} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
   toggle={()=>{listen(!live);setFix(undefined);note(live?'':'等待坐标')}}
 /> : sceneEnabled&&<div className="viewport">
   {!floating&&<div className="mapRegion"><Region current={key} entries={entries} en={language==='en'} open={open}/></div>}
@@ -365,7 +369,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
 
 type MapTarget={map:string;uid?:string;item?:string;door?:string}
 type ReturnView={map:string;view:View;routing:boolean;pin?:Goal}
-type Props={book:Records;back:{current:ReturnView|undefined};quests:Journal;items?:Catalog;side:Side;sync:Sync;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;live:boolean;toggle:()=>void;fix?:Position}
+type Props={exit:()=>void;book:Records;back:{current:ReturnView|undefined};quests:Journal;items?:Catalog;side:Side;sync:Sync;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;live:boolean;toggle:()=>void;fix?:Position}
 import {WikiGuide} from './WikiGuide'
 function DocumentFilters({points,pois,toggle}:{points:NonNullable<Bundle['seasonal']>;pois:string[];toggle:(key:string)=>void}){
  const en=useLocale()==='en'
@@ -386,7 +390,7 @@ function DocumentFilters({points,pois,toggle}:{points:NonNullable<Bundle['season
   </div>)}
  </div>
 }
-function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,session,pack,entries,tasks,get,change,log,state,setState,open,hidden,live,toggle,fix}:Props){
+function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,target,session,pack,entries,tasks,get,change,log,state,setState,open,hidden,live,toggle,fix}:Props){
  const {mini}=hud
  const replay=book.replay
  const mirror=useMirror()
@@ -521,13 +525,15 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
  const skip=(uid:string)=>setState(s=>({...s,skip:s.skip.includes(uid)?s.skip.filter(x=>x!==uid):[...s.skip,uid]}))
  const [cursor,seek]=useState<number>()
  const [replayView,pan]=useState<View>()
+ useEffect(()=>{if(!replay)back.current={map:key,view,routing,pin}},[view,routing,pin,replay,key])
  const step=Math.min(cursor??Infinity,replay?.points.length??0)
  const samples=useMemo(()=>replay?.points.slice(0,step).map(([x,y,z])=>({...observation(geo,{x,y,z}),h:y}))??[],[geo,replay,step])
  const archived=useMemo(()=>replay?marks.filter(g=>replay.goals.includes(g.uid)):[],[marks,replay])
  useEffect(()=>{
-  if(!replay){back.current=undefined;seek(undefined);pan(undefined)}
+  if(!replay){seek(undefined);pan(undefined)}
   else{
-   const exit=(e:KeyboardEvent)=>{if(e.key==='Escape')book.play(undefined)}
+   if(replay.focusPoint)pan({...overview,x:replay.focusPoint.x,z:replay.focusPoint.z,range:44,pitch:65,follow:false})
+   const exit=(e:KeyboardEvent)=>{if(e.key==='Escape')leave()}
    window.addEventListener('keydown',exit)
    return ()=>window.removeEventListener('keydown',exit)
   }
@@ -545,25 +551,23 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
  </div>} globalCut={globalCut} keyNames={keyNames} load={pack.load} quests={quests} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} {...{bundle,binary,hidden}} {...(replay?{
   routing:false,view:replayView??overview,update:(q:Partial<View>)=>pan(v=>({...v??overview,...q})),goals:archived,actor:samples.at(-1)??null,history:samples
  }:{routing,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history})}/>
- {replay?<ReplayBar raid={replay} tasks={tasks} exit={()=>book.play(undefined)} step={step} seek={seek}/>:<>
- <Presence exit={150}>{panel==='archive'&&<Archive book={book} close={()=>togglePanel('archive')} enter={raid=>{back.current={map:key,view,routing,pin};togglePanel('archive');book.play(raid)}}/>}</Presence>
+ {replay?<ReplayBar raid={replay} tasks={tasks} exit={leave} step={step} seek={seek}/>:<>
  <div className="mapRegion"><Region current={key} entries={entries} en={english} open={open}/>
  </div>
  <div className="tool" role="group" aria-label={english?'Map tools':'地图工具'}>
  <Button id="dock" title={uiText("图层筛选")+'  ]'} aria-expanded={layers} onClick={()=>togglePanel('layers')}><Layers3/>{english?'Layers':'图层'}</Button>
  <span className="pinSlot" data-reserved={!!shell&&hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>
- <Button id="raid-history" title={english?'Raid history':'战局历史'} aria-label={english?'Raid history':'战局历史'} aria-expanded={panel==='archive'} onClick={()=>togglePanel('archive')}><History/>{english?'History':'历史'}</Button>
 </div>
  {routeSlot&&createPortal(<Button disabled={noGraph||!!data.raster} title={uiText(noGraph?"此地图暂无路线数据":data.raster?"瓦片底图缺少可通行边界":routing?'收起路线':'规划路线')} id="plan" onClick={()=>plan(!routing)} aria-pressed={routing}><Route/>{routing?(english?'Close route':'收起路线'):(english?'Plan route':'规划路线')}</Button>,routeSlot)}
  <Presence exit={130}>{panel==='help'&&<MapHelp hasBtr={!!network} close={()=>togglePanel('help')}
   altReserved={hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>}</Presence>
- <Presence exit={120}>{pin&&<div className="inspect"><Button onClick={()=>focusPin(undefined)} aria-label={uiText("关闭目标详情")}>×</Button><small>{uiText(goalLocation(pin))}{uiText(pin.candidate?'　候选':'')}</small><h2>{uiText(pin.name)}</h2>
+ <Presence exit={120}>{pin&&<div className="inspect"><Button onClick={()=>focusPin(undefined)} aria-label={uiText("关闭目标详情")}>×</Button><small>{uiText(goalLocation({...pin,place:taskPlace(pin,placeLocale()==='en')}))}{uiText(pin.candidate?'　候选':'')}</small><h2>{uiText(pin.name)}</h2>
  {pin.keys.length||pin.nearby.length?<p>{uiText(pin.keys.length?'需要 '+pin.keys.join('、'):'附近锁房 '+pin.nearby.join('、'))}</p>:null}
  <small>X {pin.x.toFixed(1)}　Z {pin.z.toFixed(1)}</small>{!mini&&<WikiGuide key={pin.task} link={tasks.find(t=>t.id===pin.task)?.wikiLink}/>}</div>}</Presence>
  {routing?<div className="navbox">
  <div className="flex items-center gap-2"><Route/> <small>{uiText("下一目标　 /")}　 {goals.length} {uiText("个位置")}</small><strong id="distance">{busy?'…':leg?Math.round(leg.meters)+' m':'—'}</strong></div>
  <h2>{uiText(warning||(!pos?'等待位置':next?.name||(busy?'计算中':goals.length?'暂无可达目标':'未选择任务')))}</h2>
- <p>{uiText(next&&goalLocation(next))}{next?.approachFloor?(english?' / Perimeter only':' / 仅引导至楼外'):''}　{uiText(turn?.kind==='bridge'?'经海关大桥':turn?'经楼梯换层':'')}</p>
+ <p>{uiText(next&&goalLocation({...next,place:taskPlace(next,placeLocale()==='en')}))}{next?.approachFloor?(english?' / Perimeter only':' / 仅引导至楼外'):''}　{uiText(turn?.kind==='bridge'?'经海关大桥':turn?'经楼梯换层':'')}</p>
  {pos&&<div className="metrics">{uiText("全程")} {Math.round(route?.direct.meters||0)} m <small>{uiText(route&&!route.exact?'近似排序 ':'')}{uiText(busy?'更新中':route?.blocked.length?'部分未连通':'')}</small></div>}
  </div>:null}
  <Button id="map-tasks" className="questSummary" title={uiText("任务标记")} aria-expanded={tasksOpen} onClick={()=>togglePanel('tasks')}>
@@ -648,7 +652,7 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
   return <div key={t.id}>
    <div className="mission"><Button className="tick" data-id={t.id} disabled={locked} title={uiText(locked?'日志已完成':'切换进行中')} aria-pressed={on} onClick={()=>change(t.id,on?'pending':'active')}>{on||locked?<Check/>:null}</Button>
    <Button className="taskname" onClick={()=>reveal(t.id===expand?'':t.id)}><span className="questTitle" title={t.name}>{t.name}</span><small>{uiText(locked?'已完成':points.length?points.length+' 点':'无坐标')}</small><ChevronRight/></Button></div>
-   {expand===t.id&&<div className="sub">{points.length?points.map((p,i)=><div className="row" key={p.uid}><Button title={uiText(p.keys.join("、")||p.nearby.join("、"))} onClick={()=>point(p)}>{i+1}　{uiText(goalLocation(p))} {uiText(p.candidate?'候选':'')}</Button>
+   {expand===t.id&&<div className="sub">{points.length?points.map((p,i)=><div className="row" key={p.uid}><Button title={uiText(p.keys.join("、")||p.nearby.join("、"))} onClick={()=>point(p)}>{i+1}　{uiText(goalLocation({...p,place:taskPlace(p,placeLocale()==='en')}))} {uiText(p.candidate?'候选':'')}</Button>
    <Button disabled={locked||p.objectives.every(id=>log.objectives.includes(id))} onClick={()=>skip(p.uid)}>{uiText(state.skip.includes(p.uid)?'恢复':'跳过')}</Button></div>):uiText('无坐标')}</div>}
    </div>})}
  {!filtered.length&&<p>{uiText("无匹配任务")}</p>}</div>

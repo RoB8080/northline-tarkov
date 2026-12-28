@@ -1,3 +1,5 @@
+import {taskPlace} from './places'
+import {locale as placeLocale} from './i18n'
 import {registerScene} from './feedback'
 import {Presence} from './motion'
 import {TaskPeek,type Journal,type Placement,type MoveCard} from './TaskPeek'
@@ -40,8 +42,7 @@ type Props={routeSlot:(el:HTMLDivElement|null)=>void;cameraControls:React.ReactN
 const translations:Record<string,string>={Silos:'筒仓区','Blue Containers':'蓝色集装箱',Rafters:'高架走道',Maze:'迷宫','Big Red':'大红仓库',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'骷髅楼','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'要塞',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
 
 function buildingTitle(site:{name:string;en:string},en:boolean){
- if(!en)return translations[site.name]??site.name
- return site.name==='地下指挥部'?'Command Bunker':site.en.replace(/^[a-z]/,c=>c.toUpperCase())
+ return en?site.en:site.name
 }
 
 export function MapCanvas(props:Props){
@@ -118,7 +119,7 @@ export function MapCanvas(props:Props){
  const labels=useMemo(()=>{
   const tasks=goals.filter(g=>g.uid!==props.pin?.uid).map((g,i)=>{
    const idx=props.routing&&route?route.direct.legs.findIndex(l=>(route.stops[l.to] as Goal&Fix).uid===g.uid):i
-   return {...g,type:'task',label:(props.routing?(idx<0?'!':String(idx+1).padStart(2,'0'))+'  ':'')+taskName(g.task,g.name)+(g.candidate?' ?':''),title:uiText(g.place)+' / '+taskName(g.task,g.name)+(g.candidate?' (候选位置)':'')}
+   return {...g,type:'task',label:(props.routing?(idx<0?'!':String(idx+1).padStart(2,'0'))+'  ':'')+taskName(g.task,g.name)+(g.candidate?' ?':''),title:uiText(taskPlace(g,placeLocale()==='en'))+' / '+taskName(g.task,g.name)+(g.candidate?' (候选位置)':'')}
   }).sort((a,b)=>a.label.localeCompare(b.label))
   const docs=pools.map(p=>({
    x:p.x,y:p.y,z:p.z,bid:p.bid,floor:p.floor,icon:p.icon,matched:p.matched,mixed:'mixed' in p&&p.mixed,type:'seasonal',label:'',title:seasonalTitle(p,language==='en')
@@ -132,7 +133,7 @@ export function MapCanvas(props:Props){
   if(view.pois.includes('spawn-boss'))for(const [x,y,z,name] of bundle.bosses??[])spawn.push({x,y,z,type:'spawn-boss',icon:bossSlug(name),label:'',title:bossLabel(name,en)})
   const mines=view.pois.includes('hide-mine')?[]:play?.mines.map(([x,y,z])=>({x,y,z,type:'mine',title:en?'Directional mine':'定向雷',label:''}))??[]
   const points=spawn.map(p=>({...p,...spawnLevel(native?.sites??[],p)}))
-  return [...points,...mines,...(props.pin?[{...props.pin,type:'highlight',title:uiText(props.pin.place),label:taskName(props.pin.task,props.pin.name)}]:[]),...transits,...docs,...tasks,...mapLabels([...props.locks,...bundle.pois.filter(p=>p.type!=='lock')],view.pois),...sites]
+  return [...points,...mines,...(props.pin?[{...props.pin,type:'highlight',title:uiText(taskPlace(props.pin,placeLocale()==='en')),label:taskName(props.pin.task,props.pin.name)}]:[]),...transits,...docs,...tasks,...mapLabels([...props.locks,...bundle.pois.filter(p=>p.type!=='lock')],view.pois,bundle.data.key,en),...sites]
  },[props.locks,binary,bundle,route,goals,props.pin,props.routing,view.pois,language,pools])
  const anchors=useRef(labels);anchors.current=labels
  useEffect(()=>{

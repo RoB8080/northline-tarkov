@@ -1,3 +1,5 @@
+import {taskPlace} from './places'
+import {locale as placeLocale} from './i18n'
 import {useExiting} from './motion'
 import {useLayoutEffect,useRef,useState,type MutableRefObject} from 'react'
 import {ArrowRight,ChevronDown,Crosshair,KeyRound,X} from 'lucide-react'
@@ -77,7 +79,7 @@ export function TaskPeek({quests:q,placement,close,locate,anchor}:{
    <button aria-label={en?'Close':'关闭'} className="peekClose" onClick={close}><X size={17}/></button>
   </div>
   <div className="peekBody scroll">
-   {task?<><button className="peekLocate" onClick={()=>locate(point)}><Crosshair size={15}/>{uiText(point.place)}　{uiText(point.floor_label||floorName(point.floor))}
+   {task?<><button className="peekLocate" onClick={()=>locate(point)}><Crosshair size={15}/>{uiText(taskPlace(point,placeLocale()==='en'))}　{uiText(point.floor_label||floorName(point.floor))}
     <span>{en?'Focus':'定位'}</span></button>
     {here.map(row)}{keyList(keys)}
     {(rest.length>0||additional.length>0)&&<><button className="peekMore" aria-expanded={more} onClick={()=>expand(!more)}>
@@ -85,7 +87,7 @@ export function TaskPeek({quests:q,placement,close,locate,anchor}:{
      {more&&<>{rest.map(row)}{keyList(additional)}</>}</>}
    </>:points.map((g,i)=><button className="peekChoice" key={g.uid} onClick={()=>choose(i)}>
     <strong>{q.tasks.find(t=>t.id===g.task)?.name??uiText(g.name)}</strong>
-    <small>{description(g.objectives[0],en)??uiText(g.place)}</small>
+    <small>{description(g.objectives[0],en)??uiText(taskPlace(g,placeLocale()==='en'))}</small>
    </button>)}
   </div>
   {task&&<div className="peekActions">

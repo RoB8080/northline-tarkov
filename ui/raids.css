@@ -1,0 +1,55 @@
+
+.raidsPage{flex-direction:column;background:#0e1012;color:#dddeda;line-height:1.45;font-size:13px;font-variant-numeric:tabular-nums;padding:16px 20px;gap:14px}
+.raidsPage[hidden]{display:none}
+.raidsPage small,.raidReport section,.raidBlank,.raidTimeline span{color:#9da3a6;font-size:12px}
+.raidsPage :is(h1,h2,strong,b){color:#ebeae4;letter-spacing:0}
+.raidsPage h2{font-size:14px;display:flex;align-items:center;margin:0;gap:8px}
+.raidsPage h2 svg{color:#d4af6a;width:16px}
+.raidsPage button{border-radius:5px;font-size:13px;white-space:nowrap}
+.raidFilters,.raidReport section,.raidHead,.raidTimeline button{background:#16191c;border:1px solid #2a2e33;border-radius:7px}
+.raidFilters,.raidHead,.raidOutcome,.raidTransit,.raidSeg,.raidTimeline span,.raidPlay,.raidDelete{display:flex;align-items:center;gap:12px}
+.raidFilters{padding:8px 14px;height:52px;gap:16px}
+.raidFilters select{width:160px;height:32px;background:#101214;border-radius:4px;border-color:#373c40}
+.raidFilters small,.raidOutcome .raidSeg,.raidDelete{margin-left:auto}
+.raidFilters b{font-size:15px;margin-left:5px}
+.raidSeg{padding:2px;gap:2px;border:1px solid #32363a;background:#101214;border-radius:6px}
+.raidSeg button,.saveNow,.raidDelete{height:26px;padding:0 11px;color:#aeb3b6;border:1px solid transparent}
+.raidSeg button[aria-pressed=true],.raidsPage .saveNow{border-color:#78613d;color:#e3c68b;background:#332b1e}
+.raidSeg [data-result=alive][aria-pressed=true]{color:#9ccfa5;background:#203426;border-color:#496a51}
+.raidSeg [data-result=dead][aria-pressed=true]{color:#eb9791;background:#392422;border-color:#794339}
+.raidColumns{display:grid;grid-template-columns:360px minmax(0,1fr);gap:16px;min-height:0;flex:1}
+.raidBlank{margin:auto;text-align:center;display:grid;justify-items:center;gap:12px}
+.raidTimeline button{width:100%;padding:12px 16px;margin-bottom:8px;border-left:3px solid #3a4047;display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}
+.raidTimeline [data-result=alive]{border-left-color:#6fa876}
+.raidTimeline [data-result=dead]{border-left-color:#d4625a}
+.raidTimeline button[aria-pressed=true]{background:#24231f;box-shadow:inset 0 0 0 1px #897046}
+.raidTimeline button:hover{background:#212427}
+.raidTimeline strong{overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.raidTimeline span{gap:7px}
+.raidTimeline span b,.raidTimeline span:nth-child(2) em{margin-left:auto}
+.raidTimeline span b{font:500 14px var(--mono);color:#d8c6a4}
+.raidTimeline em{font-style:normal}
+.raidTimeline svg{width:13px;height:13px;margin-left:7px}
+.raidTimeline [data-result=alive] span:last-child em,.raidLists b{color:#8abc91}
+.raidTimeline [data-result=dead] span:last-child em,.raidDelete:hover{color:#df7971}
+.raidReport{display:flex;flex-direction:column;gap:10px;min-width:0;animation:raidIn 180ms var(--nl-ease-out)}
+.raidReport section,.raidHead{padding:14px 20px}
+.raidReport h1{font-size:22px;font-weight:600;line-height:1.4}
+.raidHead{padding-block:16px;background:linear-gradient(105deg,#202326,#16191c)}
+.raidReport .raidPlay{background:#d4af6a;color:#17191b;padding:0 17px;height:36px;font-weight:600;gap:8px}
+.raidTimes{display:grid;grid-template-columns:repeat(4,1fr);margin-top:14px}
+.raidTimes div+div{border-left:1px solid #32363a;padding-left:22px}
+.raidTimes strong{display:block;font:500 19px var(--mono);margin-top:4px}
+.raidWarn{margin:12px 0 0;background:#d99b4e0e;padding:7px 12px;color:#dba965;border-left:2px solid #d99b4e}
+.raidTransit{flex-wrap:wrap}
+.raidTransit button{color:#d8bb81;padding:3px 7px}
+.raidTransit button[aria-pressed=true]{background:#d4af6a17}
+.raidLists{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.raidLists section{min-height:106px;overflow-wrap:anywhere}
+.raidLists :is(div,button){display:block;text-align:left;font-size:13px;color:#e0e1da;padding:3px 0;white-space:normal;overflow-wrap:anywhere}
+.raidLists button:hover,.raidTransit button:hover{color:#efcb86}
+.raidLists h2,.raidReport section:has(textarea) h2{margin-bottom:10px}
+.raidReport textarea{display:block;padding:10px 12px;background:#101214;color:#e3e4df;border:1px solid #363b40;width:100%;border-radius:4px;height:68px;resize:vertical;font-size:13px}
+@keyframes raidIn{from{opacity:0;transform:translateY(4px)}}
+@media(max-width:1330px){.raidFilters{gap:10px}.raidSeg button{padding:0 9px}header.flex:has(.raidClock) nav button{padding-inline:6px;min-width:60px;gap:4px}}
+@media(prefers-reduced-motion:reduce){.raidReport{animation:none}}

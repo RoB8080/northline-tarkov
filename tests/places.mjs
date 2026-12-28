@@ -1,0 +1,38 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import catalog from '../ui/place-names.json' with {type:'json'}
+import {taskPlace,exitName} from '../ui/places.ts'
+import {activeExits} from '../ui/extracts.ts'
+import {compileExits} from '../scripts/extracts.ts'
+test('all scene labels, legacy places and existing extraction records are bilingual',()=>{
+ let sites=0,points=0,entries=0,legacy=0
+ for(const [key,m] of Object.entries(catalog.maps)){
+  const data=JSON.parse(readFileSync('maps/'+key+'.json','utf8'))
+  for(const v of Object.values(m.by_id)){
+   sites++
+   assert.ok(v.zh&&v.en&&!/建筑\s*\d|Building\s*\d|·/.test(v.zh+v.en),JSON.stringify(v))
+  }
+  for(const [uid,v] of Object.entries(m.legacy_task_places)){
+   legacy++
+   const item=data.marks.find(p=>p.uid===uid)
+   assert.ok(item)
+   assert.equal(taskPlace(item,true),v.en);assert.equal(taskPlace(item,false),v.zh)
+  }
+  for(const p of data.pois.filter(p=>p.type==='extract')){
+   points++
+   for(const e of p.exits){
+    entries++
+    for(const en of [true,false]){
+     const label=exitName(key,e.name,en)
+     assert.ok(label&&activeExits(p,[e.faction||'unknown'],key,en).title.includes(label))
+    }
+    assert.equal(compileExits(key,[e],{})[0].name,exitName(key,e.name))
+   }
+  }
+ }
+ assert.deepEqual([sites,legacy,points,entries],[720,80,134,146])
+ assert.equal(exitName('streets-of-tarkov','E5'),'倒塌的吊车')
+ assert.equal(exitName('streets-of-tarkov','scav_e5'),'堪察加街拱门')
+ assert.deepEqual([1,2,3,4].map(i=>exitName('reserve','Exit'+i)),['山边围墙缺口','加热管道','库房密闭门','检查站围墙'])
+})

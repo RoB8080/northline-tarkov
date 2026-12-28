@@ -1,6 +1,7 @@
-import {useExiting} from './motion'
-import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {History,Play,Pause,Trash2,Check,ChevronRight,X} from 'lucide-react'
+import {RaidEvents} from './RaidClock'
+import {timeline} from './raid-record'
+import {useContext,useMemo,useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {History,Play,Pause,Check,X} from 'lucide-react'
 import {type Game,modeName} from './profile'
 import type {Clock} from './raid-clock'
 import type {Position,Result,Goal,State,Log,Task} from './types'
@@ -12,13 +13,26 @@ import {begin,observePoint,persist,readRaids,recordPlan,snapshot,type Raid} from
 import './raid-history.css'
 
 export function useRecords(mode:Game,clock:Clock|null,sample:{raid:string;point:Position}|undefined,log:Log,state:State,tasks:Task[]){
+ const events=useContext(RaidEvents)
+ const facts=useMemo(()=>timeline(events,mode),[events,mode])
  const active=useRef<{raid:Raid;done:Set<string>;checked:Set<string>;synced:boolean}|null>(null)
  const [revision,refresh]=useState(0),[error,fail]=useState(false)
- const [replay,play]=useState<Raid>()
+ const [replay,play]=useState<(Raid&{focusPoint?:Raid['pins'][number]['world']})>()
+ const edit=(r:Raid,patch:Pick<Partial<Raid>,'result'|'note'>)=>{
+  try{
+   const latest=readRaids(localStorage,r.mode).find(x=>x.id===r.id)
+   if(!latest)return
+   persist(localStorage,r.mode,r.id,{...latest,...patch})
+   refresh(n=>n+1)
+  }catch{fail(true)}
+ }
  const [saved,stamp]=useState('')
  function write(r:Raid,remove=false){
   try{
-   persist(localStorage,r.mode,r.id,remove?undefined:snapshot(r,Date.now(),temporaryPins(r.map)))
+   const fact=facts.get(r.id),prev=readRaids(localStorage,r.mode).find(x=>x.id===r.id)
+   const end=fact?.complete?fact.end:Date.now()
+   const saved=snapshot(r,end,temporaryPins(r.map))
+   persist(localStorage,r.mode,r.id,remove?undefined:{...saved,complete:!!fact?.complete,note:prev?.note,result:prev?.result})
    refresh(n=>n+1);fail(false);stamp(remove?'':r.id)
   }catch{fail(true)}
  }
@@ -37,6 +51,8 @@ export function useRecords(mode:Game,clock:Clock|null,sample:{raid:string;point:
   const synced=!!log.at||log.status==='ok'
   const session=active.current??={raid:readRaids(localStorage,mode).find(row=>row.id===clock.id&&row.map===clock.raidMapId)??begin(clock.id,clock.raidMapId,mode,Date.now()),done:new Set(done),checked:new Set(checked),synced}
   const r=session.raid
+  const fact=facts.get(r.id)
+  if(fact)Object.assign(r,{host:fact.host,wait:fact.wait,prepare:fact.prepare,previous:fact.previous})
   if(sample?.raid===r.id)observePoint(r,sample.point,Date.now())
   if(!session.synced&&synced){
    for(const id of log.done)session.done.add(id)
@@ -49,32 +65,17 @@ export function useRecords(mode:Game,clock:Clock|null,sample:{raid:string;point:
    if(completed&&!r.done.includes(id))r.done.push(id)
    if((completed||linked)&&!r.tasks.includes(id))r.tasks.push(id)
   }
- },[mode,clock,sample,log,state,tasks])
+ },[mode,clock,sample,log,state,tasks,facts])
  const plan=(map:string,goals:Goal[],route?:Result)=>{
   const r=active.current?.raid
   if(r?.map===map)recordPlan(r,goals,route)
  }
- return {mode,revision,error,saved,clock,play,replay:replay?.mode===mode?replay:undefined,plan,
+ return {mode,edit,revision,error,saved,clock,play,replay:replay?.mode===mode?replay:undefined,plan,
   archive:()=>{if(active.current)write(active.current.raid)},remove:(r:Raid)=>write(r,true)}
 }
 export type Records=ReturnType<typeof useRecords>
 const date=(n:number)=>new Date(n).toLocaleString('sv-SE',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
 const duration=(n:number)=>[Math.floor(n/60000),Math.floor(n/1000)%60].map(x=>String(x).padStart(2,'0')).join(':')
-export function Archive({book,close,enter}:{book:Records;close:()=>void;enter:(r:Raid)=>void}){
- const en=useLocale()==='en'
- const rows=readRaids(localStorage,book.mode)
- const [confirm,ask]=useState('')
- return <section className="mapDock archive scroll" inert={useExiting()}>
-  <h2><History size={16}/>{en?'Raid history':'战局历史'}<small>{modeName(book.mode,en)}</small><button aria-label={en?'Close':'关闭'} onClick={close}><X size={15}/></button></h2>
-  {book.clock&&<button className="saveRaid" onClick={book.archive}>{book.saved===book.clock.id?(en?'Saved / Update':'已存档 / 更新'):(en?'Archive this raid':'存档本局')}</button>}
-  {book.error&&<p role="alert">{en?'Storage unavailable':'保存失败，请检查存储空间'}</p>}
-  {!rows.length&&<p>{en?'No raids recorded':'暂无战局记录'}</p>}
-  {rows.map(r=><div className="raidRow" key={r.id}>
-   <button onClick={()=>enter(r)}><span><b>{uiText(names[r.map])}</b><small>{date(r.start)} / {duration(r.duration)}</small></span><ChevronRight size={15}/></button>
-   <button aria-label={en?'Delete':'删除'} onClick={()=>{if(confirm===r.id){book.remove(r);ask('')}else ask(r.id)}}>{confirm===r.id?(en?'Confirm':'确认'):<Trash2 size={14}/>}</button>
-  </div>)}
- </section>
-}
 export function ReplayBar({raid:r,tasks,exit,step,seek}:{raid:Raid;tasks:Task[];exit:()=>void;step:number;seek:(n:number)=>void}){
  const en=useLocale()==='en',[playing,run]=useState(false)
  const count=r.points.length
@@ -85,7 +86,7 @@ export function ReplayBar({raid:r,tasks,exit,step,seek}:{raid:Raid;tasks:Task[];
   return ()=>clearTimeout(timer)
  },[playing,step,count])
  return <>
- <div className="replayBar"><span><History size={15}/>{en?'Raid replay':'战局回放中'}</span><button onClick={exit}>{en?'Exit replay':'退出回放'} <X size={14}/></button></div>
+ <div className="replayBar"><span><History size={15}/>{en?'Raid replay':'战局回放中'}</span><button onClick={exit}>{en?'Back to Raids':'返回战局'} <X size={14}/></button></div>
  <section className="mapDock archive scroll">
   <h2>{uiText(names[r.map])}<small>{modeName(r.mode,en)}</small></h2>
   <p>{date(r.start)} – {date(r.end).slice(-5)} / {duration(r.duration)}</p>
