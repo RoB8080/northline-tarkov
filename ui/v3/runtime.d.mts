@@ -3,7 +3,8 @@ import type {Frame} from '../ribbon'
 import type {Site} from '../sections'
 export type Spawn={type:string;x:number;y:number;z:number}
 export function sceneKey(key:string):string|null
-export function loadScene(key:string):Promise<ArrayBuffer|null>
+export function loadScene(key:string,signal?:AbortSignal):Promise<ArrayBuffer|null>
+export function retire(binary:ArrayBuffer):void
 export function prepared(binary:ArrayBuffer):{sites:Site[];plants:unknown[];play:{spawns:Spawn[];mines:[number,number,number][];hazards:{group:string}[]}}|undefined
 export function nativeScene(binary:ArrayBuffer,renderer:T.WebGLRenderer,overlay:T.Scene,invalidate:()=>void):{
  readonly sectionPending:boolean

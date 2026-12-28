@@ -2,7 +2,7 @@ import {accessShader} from './access.mjs'
 import * as T from 'three'
 const vertexShader=`
 #ifdef FACADE
- attribute vec4 upper; varying vec4 tower;
+ varying vec4 tower;
 #endif
 varying float pavement;
 varying vec3 wp,shade,wn;
@@ -12,14 +12,27 @@ varying float owner,role,originY,partFloor;
  #ifdef VEGETATION
   attribute float tone;
   varying float crown;
+  attribute vec3 paint;
  #else
-  attribute vec4 tag;attribute float roadway;
+  attribute float roadway;
+  #ifdef USE_INSTANCING
+   attribute vec4 tag;
+   attribute vec3 paint;
+  #else
+   attribute float materialSlot;
+   uniform highp sampler2D objectData;
+   vec4 readSlot(int n){return texelFetch(objectData,ivec2(n%1024,n/1024),0);}
+  #endif
  #endif
- attribute vec3 paint;
 #endif
 void main(){
- #ifdef FACADE
-  tower=upper;
+ #if !defined(GROUND) && !defined(VEGETATION) && !defined(USE_INSTANCING)
+  int offset=int(materialSlot)*3;
+  vec4 tag=readSlot(offset);
+  vec3 paint=readSlot(offset+1).rgb;
+  #ifdef FACADE
+   tower=readSlot(offset+2);
+  #endif
  #endif
  pavement=0.;vec4 p=vec4(position,1.);
  vec3 n=normal;
@@ -304,7 +317,7 @@ export function shaders(){
  let shadow=target(),spare
  const u=Object.fromEntries(Object.entries({house:0,viewFloor:0,cutY:999,baseY:0,winter:0,globalBelow:0,below:0,peel:1,rear:new T.Vector4(0,1,0,0),lowY:.68,detailY:999,
   ice:new T.Color('#2C4454'),deckColor:new T.Color('#a09788'),frost:new T.Color('#384A4B'),eye:new T.Vector3(),aim:new T.Vector3(),sun:new T.Vector3(-.49,.84,.32).normalize(),region:new T.Vector4(),
-  extentMask:null,accessTable:null,storeys:null,hazards:0,hazardMap:null,hazardHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,priorDepth:shadow.depthTexture,depthMix:1,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
+  objectData:null,extentMask:null,accessTable:null,storeys:null,hazards:0,hazardMap:null,hazardHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,priorDepth:shadow.depthTexture,depthMix:1,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
  // Only draw into untouched background pixels. The projected summer/winter
  // ground remains a muted reference, never a new floor, shadow or pick target.
  u.terrainBox={value:new T.Vector4()}
@@ -494,8 +507,8 @@ export function sectionPass(shared,color='#b6aa95',order=0){
  return {nodes,update(g,y){
   const show=!!g
   for(const o of nodes)o.visible=show
+  front.geometry=back.geometry=g??empty
   if(!show)return
-  front.geometry=back.geometry=g
   if(!g.boundingBox)g.computeBoundingBox()
   const {min:a,max:b}=g.boundingBox
   cap.scale.setScalar(Math.hypot(b.x-a.x,b.z-a.z)*.5+1)

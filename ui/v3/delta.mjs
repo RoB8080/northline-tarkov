@@ -47,8 +47,9 @@ export function restore(data,table){
  }
 }
 
-export async function expand({blob,size,hash,name},table){
- const stream=blob.stream().pipeThrough(new DecompressionStream('gzip'))
+export async function expand({blob,input,size,hash,name},table){
+ const source=input?new ReadableStream({start(c){c.enqueue(input);c.close()}}):blob.stream()
+ const stream=source.pipeThrough(new DecompressionStream('gzip'))
  const dest=new Uint8Array(size)
  let at=0
  for await(const part of stream){

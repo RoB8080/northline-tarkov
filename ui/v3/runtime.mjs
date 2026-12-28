@@ -13,7 +13,7 @@ import {drape,hazardTexture} from './support.mjs'
 import {prepared} from './pack.mjs'
 import {exteriorRing,paintNavBounds} from './play.mjs'
 import {has,levelTarget} from './focus.mjs'
-export {prepared,loadScene} from './pack.mjs'
+export {prepared,loadScene,retire} from './pack.mjs'
 export {sceneKey} from './play.mjs'
 
 function extentLayer(extent,bounds,height){
@@ -71,6 +71,8 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  let navLevels=[]
  const jobs=typeof Worker==='function'?meshJobs():null
  const world=assemble(base,bin,fx,buildings,pack.plan,jobs,invalidate)
+ function restore(){world.restore();dirty=true;invalidate()}
+ renderer.domElement?.addEventListener("webglcontextrestored",restore)
  if(world.faces!==base.stats.after)throw Error('Invalid scene triangle count')
  const {minX,minZ,maxX,maxZ,draw_terrain}=land.bounds
  const entries=buildings.flatMap(b=>b.levels.filter(l=>l.ord===1).map(l=>l.y)).sort((a,b)=>a-b)
@@ -164,7 +166,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
    const b=byId.get(wanted[0]),l=b.levels.find(level=>level.ord===1)
    warmMask={l,texture:maskFor(b,l,world.structures(b.id))}
   }
- },50)
+ },1500)
  let pending=false
  function select(frame){
   const {floor,bid,mode,view}=frame
@@ -275,6 +277,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  function dispose(){
   if(released)return
   released=true
+  renderer.domElement?.removeEventListener("webglcontextrestored",restore)
   nav.dispose()
   access.texture?.dispose()
   const geometries=new Set(),materials=new Set()
@@ -294,6 +297,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   for(const g of geometries)g.dispose()
   u.foot.value?.dispose();risk?.dispose();table.dispose();extent.tex.dispose()
   fx.dispose(materials);land.dispose()
+  world.spatial.casters.clear()
   renderer.renderLists.dispose()
   renderer.info.autoReset=true
  }

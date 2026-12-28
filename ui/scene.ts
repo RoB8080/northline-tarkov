@@ -1,5 +1,5 @@
 import {surveyDepth} from './depth.ts'
-import {nativeScene,prepared} from './v3/runtime.mjs'
+import {nativeScene,prepared,retire} from './v3/runtime.mjs'
 import {snow,winterBuilding,frost} from './snow.ts'
 import {uniqueEdges,anchoredRoads} from './btr'
 import {cameraAim,planeTarget,settleY} from './camera-plane.ts'
@@ -616,7 +616,14 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
         for(const m of [o.material].flat())m.dispose()
       }
     })
-    openings.dispose();ceilings.dispose();maskTexture.dispose();renderer.renderLists.dispose();if(!keep)renderer.dispose()
+    openings.dispose();ceilings.dispose();maskTexture.dispose();renderer.renderLists.dispose()
+    if(!keep)renderer.dispose()
+    // Detach only a retired map. Hot updates reuse the same canvas and
+    // React can replay effect cleanup on a still-mounted canvas.
+    if(!canvas.isConnected){
+      if(!keep)renderer.forceContextLoss()
+      if(isNative)retire(binary)
+    }
   }
   return {native,renderer,updateMarks,setWinter,retain,freeAim,pivot:()=>pivotY,sites,qa,project,surfaceY,groundCut,measured:!!native||!!relief,size,draw,dispose,stats:()=>renderer.info.render}
 }

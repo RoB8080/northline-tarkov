@@ -39,7 +39,7 @@ export function meshJobs(create=()=>new Worker(new URL('./mesh-worker.mjs',impor
    const {entries,transfer}=meshInput(task.rows,task.cut)
    slot.worker.postMessage({entries,cut:task.cut},transfer)
   }
-  if(!workers.some(w=>w.job))idle=setTimeout(cancel,15000)
+  if(!workers.some(w=>w.job))idle=setTimeout(cancel,250)
  }
  return {cancel,close(){closed=true;cancel()},run(rows,cut){
   return new Promise((resolve,reject)=>{

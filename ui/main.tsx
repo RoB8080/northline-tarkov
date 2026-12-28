@@ -51,8 +51,8 @@ import './navigation.css'
 import {blank,currentLog,type Scan,type Sync} from './log-sync'
 import {LogSync} from './LogSync'
 const names:Record<string,string>={customs:'海关',woods:'森林',factory:'工厂','night-factory':'夜间工厂','ground-zero':'中心区','ground-zero-21':'中心区 21+',shoreline:'海岸线',interchange:'立交桥',reserve:'储备站',lighthouse:'灯塔','the-lab':'实验室','streets-of-tarkov':'塔科夫街区','the-labyrinth':'迷宫',icebreaker:'破冰船',terminal:'码头','end-of-the-line':'终点站'}
-async function file<T>(key:string):Promise<T>{
- const r=await fetch('./maps/'+key+'.json',{cache:'no-store'})
+async function file<T>(key:string,signal?:AbortSignal):Promise<T>{
+ const r=await fetch('./maps/'+key+'.json',{cache:'no-store',signal})
  if(!r.ok)throw Error(key+' 数据未同步')
  return r.json()
 }
@@ -86,6 +86,9 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   try{localStorage.setItem(progressKey,JSON.stringify(profilesByMode));failed(false)}catch{failed(true)}
  },[profilesByMode])
  const hud=useOverlay(shell?.core)
+ // The hidden native overlay still has a live WebView; document.hidden
+ // does not follow HWND visibility. Wait for the host's effective state.
+ const sceneEnabled=!floating||hud.state.shown===true
  const updates=useUpdates(floating?undefined:shell?.core)
  const mapVisible=page==='map'||floating
  const [selectedMap,choose]=useState(entries[0].key)
@@ -177,15 +180,20 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   return ()=>{stopped=true;clearInterval(timer)}
  },[live,session])
  useEffect(()=>{
+  if(!sceneEnabled){setPack(undefined);return}
+  let controller:AbortController|undefined
   let revision=0,timer=0,loaded=false
   const geometry=primaryMap(key),nativeKey=sceneKey(geometry)
-  const existing=pack&&primaryMap(pack.bundle.data.key)===geometry?pack:undefined
+  const existing=pack&&pack.binary.byteLength&&primaryMap(pack.bundle.data.key)===geometry?pack:undefined
   fail('');if(!existing)setPack(undefined);notify('')
   const show=(text:string)=>{
    clearTimeout(timer);notify(text);timer=window.setTimeout(()=>notify(''),1500)
   }
   async function load(refresh:boolean){
    const id=++revision
+   controller?.abort()
+   controller=new AbortController()
+   const {signal}=controller
    try{
     const manifest=refresh?await file<{maps:(MapEntry&{vertexCount:number})[]}>('manifest'):undefined
     const entry=manifest?.maps.find(m=>m.key===key)
@@ -194,17 +202,17 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
     const reuse=!refresh&&existing
     const geometryBytes=async()=>{
      if(reuse)return reuse.binary
-     const fresh=nativeKey&&await loadScene(nativeKey)
+     const fresh=nativeKey&&await loadScene(nativeKey,signal)
      if(fresh)return fresh
      if((entry??entries.find(m=>m.key===key))?.nativeOnly)throw Error(locale()==='en'?'Native map package missing':'原生地图包缺失')
-     return fetch('./maps/'+geometry+'.bin',{cache:'no-store'}).then(async r=>{
+     return fetch('./maps/'+geometry+'.bin',{cache:'no-store',signal}).then(async r=>{
      if(!r.ok)throw Error('白模未生成')
      const bytes=await r.arrayBuffer(),magic=new Uint8Array(bytes,0,2)
      if(magic[0]!==31||magic[1]!==139)return bytes
      return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
     })
     }
-    const [bundle,binary,relief,transit,bosses]=await Promise.all([file<Bundle>(key),geometryBytes(),reuse?reuse.bundle.data.relief:reliefKey(key)?loadRelief(key):undefined,file<TransitPack>('transit'),file<Record<string,Record<string,[number,number,number,string][]>>>('boss-spawns')])
+    const [bundle,binary,transit,bosses]=await Promise.all([file<Bundle>(key,signal),geometryBytes(),file<TransitPack>('transit'),file<Record<string,Record<string,[number,number,number,string][]>>>('boss-spawns')])
     bundle.bosses=bosses[game]?.[key]??[]
     bundle.transits=transitsFor(transit,key)
     bundle.seasonal??=historicalPoints(key)
@@ -215,7 +223,13 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
      const {features,terrain}=reuse.bundle.data
      bundle.data={...bundle.data,features,terrain}
     }
-    if(relief){reliefFor(relief);bundle.data.relief=relief}
+    // The native renderer uses its own terrain. Legacy relief is needed
+    // by the fallback renderer and by routing only.
+    if(!prepared(binary)&&reliefKey(key)){
+     const relief=reuse?reuse.bundle.data.relief:await loadRelief(key)
+     if(id!==revision)return
+     if(relief){reliefFor(relief);bundle.data.relief=relief}
+    }
     loaded=true;fail('');setPack({bundle,binary,revision:id})
     if(refresh)show(locale()==='en'?'Map updated':'地图已更新')
    }catch(e){
@@ -225,7 +239,9 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
     else show(locale()==='en'?'Map update failed':'地图更新失败')
    }
   }
-  void load(false)
+  // React has unmounted the previous keyed MapPage. Let its cleanup
+  // release GL and worker resources before starting the next allocation.
+  const start=window.setTimeout(()=>{if(!revision)void load(false)},0)
   function changed({keys}:{keys:string[]}){if(keys.includes(key))void load(true)}
   function shortcut(e:KeyboardEvent){
    if(!refreshKey(e)||document.querySelector('main.atlas[hidden]'))return
@@ -235,10 +251,10 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   window.addEventListener('keydown',shortcut,true)
   if(import.meta.hot)import.meta.hot.on('northline:maps-updated',changed)
   return ()=>{
-   revision++;clearTimeout(timer);window.removeEventListener('keydown',shortcut,true)
+   revision++;controller?.abort();clearTimeout(start);clearTimeout(timer);window.removeEventListener('keydown',shortcut,true)
    if(import.meta.hot)import.meta.hot.off('northline:maps-updated',changed)
   }
- },[key,game])
+ },[key,game,sceneEnabled])
  const get=(id:string):Status=>log.done.includes(id)?'done':state.tasks[id]??(log.active.includes(id)?'active':'pending')
  const change=(id:string,s:Status)=>setState(prev=>({...prev,tasks:{...prev.tasks,[id]:s},skip:prev.skip.filter(k=>!k.startsWith(id+'/'))}))
  function open(k:string,uid=''){focus(uid?{map:k,uid}:undefined);choose(k);setPage('map')}
@@ -285,7 +301,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {!floating&&<Tasks verified={verified} toggleGoal={toggleGoal} back={jump?.fromMap?()=>setPage('map'):undefined} key={game+side} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
  <main hidden={!mapVisible} className="atlas">
  {flash&&<div role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'#c7b289',borderRadius:5,fontSize:13}}>{flash}</div>}
- {pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={primaryMap(key)} hud={hud} side={side} sample={sample} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
+ {sceneEnabled&&pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={primaryMap(key)} hud={hud} side={side} sample={sample} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
   toggle={()=>{listen(!live);setFix(undefined);note(live?'':'等待坐标')}}
 /> : <div className="pad">{uiText(error||'载入地形…')}</div>}
  </main></>
@@ -390,6 +406,7 @@ function MapPage({quests,items,side,sample,sync,hud,clock,target,session,pack,en
  const goals=useMemo(()=>selected(marks,log,state).filter(g=>tasks.some(t=>t.id===g.task)),[marks,log,state,tasks])
  const goalCount=new Set(goals.map(g=>g.task)).size
  useEffect(()=>{
+  if(!routing)return
   const w=new Worker(new URL('./route.worker.ts',import.meta.url),{type:'module'})
   sent.current=false
   worker.current=w
@@ -398,8 +415,8 @@ function MapPage({quests,items,side,sample,sync,hud,clock,target,session,pack,en
    loading(false);result(r.result);warn(r.error||'')
   }
   w.onerror=e=>{warn(e.message);loading(false)}
-  return ()=>w.terminate()
- },[bundle])
+  return ()=>{w.terminate();worker.current=null}
+ },[bundle,routing])
  useEffect(()=>{trail([])},[live,session])
  useEffect(()=>{if(actor)trail(t=>appendTrail(t,actor))},[actor])
  useEffect(()=>{

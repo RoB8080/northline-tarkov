@@ -8,7 +8,7 @@ import './overlay.css'
 
 type Mode='normal'|'mini'|'edit'|'hidden'
 type Config=Radar&{enabled:boolean;automatic:boolean;monitor:string;opacity:[number,number];keys:[string,string,string,string];screenshot:string}
-type State=Config&{mode:Mode;error?:string;captured?:string}
+type State=Config&{mode:Mode;shown?:boolean;error?:string;captured?:string}
 type Core={invoke:<T>(cmd:string,args?:object)=>Promise<T>;Channel?:new()=>{onmessage:(value:State)=>void}}
 const keyActions=['游戏截图','显示或隐藏小地图','锁定或解锁小地图','放大小地图','缩小小地图']
 const defaults:Config={enabled:false,automatic:true,monitor:'',keys:['Alt+M','Alt+L','Alt+Equal','Alt+Minus'],opacity:[82,94],screenshot:'PrintScreen',camera:'north',dock:'left',zoom:150,cut:'C'}

@@ -224,8 +224,9 @@ export function reliefFor(buffer?:ArrayBuffer){
 export function reliefKey(key:string){
  return key==='ground-zero-21'?'ground-zero':['reserve','customs','woods','shoreline','ground-zero','interchange','lighthouse','streets-of-tarkov'].includes(key)?key:undefined
 }
-export async function loadRelief(key='reserve'){
- const response=await fetch('./maps/'+reliefKey(key)+'.relief.bin',{cache:'no-store'})
+export async function loadRelief(key='reserve',base?:string){
+ const path='./maps/'+reliefKey(key)+'.relief.bin'
+ const response=await fetch(base?new URL(path,base):path,{cache:'no-store'})
  if(!response.ok||!response.body)throw Error('地形未加载')
  return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }

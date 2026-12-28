@@ -410,3 +410,48 @@ test('size culling is exclusive to prop shadow streams, even inside a locked bui
   assert.equal(s.update(cam,cam.position,7).visible,5)
  }
 })
+
+test('immutable uploads keep dynamic indexes and reconstruct the exact same batch after context loss',async()=>{
+ const {assemble}=await import('../ui/v3/model.mjs')
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute([0,0,1,1,0,0,0,0,0],3))
+ g.setAttribute('normal',new T.Int16BufferAttribute([0,32767,0,0,32767,0,0,32767,0],3,true))
+ g.setIndex([0,1,2])
+ const i={category:'road',building_id:0,minY:0,maxY:0,aabb_min:[0,0,0],aabb_max:[1,0,1]}
+ const rows=[{i,g,rgb:[65535,0,1],mt:new T.Matrix4(),slot:0}]
+ const {entries}=meshInput(rows)
+ rows.packet=meshTask({entries})
+ const fx=shaders()
+ const world=assemble({},null,fx,[],{repeated:[],walls:new Map(),facades:[],chunks:[rows]})
+ const geo=world.nodes[0].geometry
+ assert.ok(geo.boundingSphere)
+ assert.equal(rows.packet,undefined)
+ const orig=Object.fromEntries(Object.entries(geo.attributes).map(([k,a])=>[k,a.array.slice()]))
+ for(const attr of Object.values(geo.attributes)){
+  attr.onUploadCallback()
+  assert.equal(attr.array,null)
+ }
+ assert.deepEqual([...geo.index.array],[0,1,2])
+ assert.equal(fx.u.objectData.value.image.data[4],1)
+ world.restore()
+ for(const [key,a] of Object.entries(geo.attributes))assert.deepEqual(a.array,orig[key])
+ assert.equal(g.attributes.position.array.length,9)
+ geo.dispose();world.release();fx.dispose()
+})
+
+test('cancelled map decode exits before reading members and never detaches a borrowed archive',async()=>{
+ const bytes=read('labyrinth-v3.bin')
+ const size=bytes.byteLength,controller=new AbortController()
+ controller.abort()
+ await assert.rejects(unpack(bytes,'labyrinth',controller.signal),{name:'AbortError'})
+ assert.equal(bytes.byteLength,size)
+})
+
+test('worker material slots preserve IDs across the unsigned short boundary',()=>{
+ const s={position:new Float32Array(9),normal:new Int16Array(9),index:new Uint16Array([0,1,2])}
+ for(const slot of [65535,65536]){
+  const packet=meshTask({entries:[{source:s,slot,matrix:new T.Matrix4().elements,lane:5}]})
+  assert.deepEqual([...packet.slot],[slot,slot,slot])
+  assert.equal(packet.slot.BYTES_PER_ELEMENT,slot===65535?2:4)
+ }
+})

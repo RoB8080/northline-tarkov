@@ -12,7 +12,8 @@ const decoder=new TextDecoder()
 const json=buf=>JSON.parse(decoder.decode(buf))
 const layouts=new Map([['v3.bin','v3_meta.json'],['v3_terrain.bin','v3_terrain.json']])
 
-async function binary(entry,metadata){
+async function binary(entry,metadata,signal){
+ signal?.throwIfAborted()
  let worker
  try{
   if(typeof Worker==='function')worker=new Worker(new URL('./delta-worker.mjs',import.meta.url),{type:'module'})
@@ -23,19 +24,30 @@ async function binary(entry,metadata){
   return layout(entry.name==='v3.bin'?meta.prototypes:[meta],entry.size)
  }
  if(!worker)return expand(entry,await offsets())
+ let cancel
  try{
+  // Transfer only this gzip member. Never clone the full archive into a
+  // worker. Keep its immutable slice for fallback until startup succeeds.
+  const input=new Uint8Array(await entry.blob.arrayBuffer())
+  signal?.throwIfAborted()
   const result=new Promise((resolve,reject)=>{
    worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.buffer)
    worker.onerror=worker.onmessageerror=e=>{e.preventDefault();resolve(null)}
-   worker.postMessage(entry)
+   cancel=()=>reject(signal.reason)
+   signal?.addEventListener('abort',cancel,{once:true})
+   worker.postMessage({...entry,blob:undefined,input},[input.buffer])
   })
   const send=offsets().then(table=>{if(table)worker.postMessage({table},[table.buffer])})
   const [data]=await Promise.all([result,send])
   return data??expand(entry,await offsets())
- }finally{worker.terminate()}
+ }finally{
+  if(cancel)signal?.removeEventListener('abort',cancel)
+  worker.terminate()
+ }
 }
 
-export async function unpack(buffer,key){
+export async function unpack(buffer,key,signal,owned=false){
+ signal?.throwIfAborted()
  const bytes=new Uint8Array(buffer),end=bytes.indexOf(10)
  if(end<0||end>8192)throw Error('Invalid scene header')
  const {id,index,revision}=json(bytes.subarray(0,end))
@@ -52,6 +64,7 @@ export async function unpack(buffer,key){
   start+=length
  }
  if(start!==bytes.length)throw Error('Unexpected scene bytes')
+ if(owned)buffer.transfer?.(0)
  const other=Array.from(entries.keys()).filter(n=>!layouts.has(n)&&![...layouts.values()].includes(n))
  async function read(name){
   if(!entries.has(name))throw Error('Missing '+name)
@@ -62,7 +75,7 @@ export async function unpack(buffer,key){
  async function model([name,info]){
   if(!entries.has(name))throw Error('Missing '+name)
   const metadata=read(info).then(json)
-  const [data,meta]=await Promise.all([binary(entries.get(name),metadata),metadata])
+  const [data,meta]=await Promise.all([binary(entries.get(name),metadata,signal),metadata])
   if(name==='v3.bin')files.meta=meta
   files.set(name,data)
  }
@@ -71,11 +84,15 @@ export async function unpack(buffer,key){
 }
 const packs=new WeakMap()
 export const prepared=buffer=>packs.get(buffer)
-export async function loadScene(key){
- const r=await fetch('./maps/'+key+'-v3.bin',{cache:'no-store'})
+export function retire(buffer){
+ if(packs.delete(buffer))buffer.transfer?.(0)
+}
+export async function loadScene(key,signal){
+ const r=await fetch('./maps/'+key+'-v3.bin',{cache:'no-store',signal})
  if(r.status===404||r.headers.get('Content-Type')?.includes('text/html'))return null
  if(!r.ok)throw Error('Scene read failed '+key)
- const files=await unpack(await r.arrayBuffer(),key)
+ const files=await unpack(await r.arrayBuffer(),key,signal,true)
+ signal?.throwIfAborted()
  const asset=async(name,binary)=>{
   const data=files.get(name)
   if(!data)throw Error('Missing '+name)
@@ -95,6 +112,9 @@ export async function loadScene(key){
   item.shellRoot=parent
  }
  const base=await separatePlants(meta,raw,mask)
+ signal?.throwIfAborted()
+ files.delete('v3_meta.json')
+ raw.transfer?.(0)
  const landReady=terrain(asset)
  const model=bindOverhead(base,buildings)
  const sites=sectionSites(buildings)
@@ -102,12 +122,20 @@ export async function loadScene(key){
  const jobs=typeof Worker==='function'?meshJobs():null
  // Geometry preparation overlaps DEM decode and texture creation. If the
  // worker cannot start (e.g. an older webview), assemble missing chunks locally.
+ const stop=()=>jobs?.close()
+ signal?.addEventListener('abort',stop,{once:true})
  const batches=jobs?bakeChunks(plan,jobs).catch(()=>{}).finally(()=>jobs.close()):null
- const [land]=await Promise.all([landReady,batches])
+ const [land]=await Promise.all([landReady,batches]).finally(()=>{
+  signal?.removeEventListener('abort',stop)
+  stop()
+ })
+ if(signal?.aborted){land.dispose();signal.throwIfAborted()}
  if(land.bounds.map!==key||land.water.surfaces.some(s=>meta.instances[s.instance_index]?.category!=='water'))throw Error('Scene references')
  for(const b of buildings)b.entry=entry(b,base.instances)
  const play=await asset('v3_play.json')
  if(play.map!==key||play.version!==1)throw Error('Invalid play data')
- packs.set(bin,{revision:files.revision,sites,land,buildings,byId,plants:await asset('v3_vegetation.json'),play:playLayers(play),base:model,plan})
+ const plants=await asset('v3_vegetation.json')
+ files.clear()
+ packs.set(bin,{revision:files.revision,sites,land,buildings,byId,plants,play:playLayers(play),base:model,plan})
  return bin
 }

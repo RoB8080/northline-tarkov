@@ -154,7 +154,7 @@ struct Hud {
 }
 impl Hud {
     fn state(&self)->Value{
-        json!({"automatic":self.cfg.automatic,"monitor":self.cfg.monitor,"enabled":self.cfg.enabled,"mode":self.mode.name(),"opacity":self.cfg.opacity,"keys":self.cfg.keys,"error":self.failed,
+        json!({"shown":self.shown.is_some(),"automatic":self.cfg.automatic,"monitor":self.cfg.monitor,"enabled":self.cfg.enabled,"mode":self.mode.name(),"opacity":self.cfg.opacity,"keys":self.cfg.keys,"error":self.failed,
             "screenshot":self.cfg.screenshot,"camera":self.cfg.camera,"dock":self.cfg.dock,"cut":self.cfg.cut,"zoom":self.cfg.zoom})
     }
     fn publish(&self){
@@ -218,7 +218,7 @@ impl Hud {
         let hwnd=handle(win)?;
         let area=self.screens.work(&self.cfg.monitor);
         if !show(self.mode,self.cfg.enabled,self.cfg.automatic,self.screens.game,self.raid)||area[2]<=0 {
-            if self.shown.is_some(){self.remember(hwnd);self.place(win,hwnd,Hidden,area)?;self.shown=None;}
+            if self.shown.is_some(){self.remember(hwnd);self.place(win,hwnd,Hidden,area)?;self.shown=None;self.publish();}
             return Ok(())
         }
         let mode=self.mode;
@@ -228,6 +228,7 @@ impl Hud {
                .unwrap_or_else(||dock_rect(&self.cfg.dock,area,saved))};
         self.place(win,hwnd,mode,rect)?;
         self.shown=Some((mode,area));
+        self.publish();
         Ok(())
     }
     fn change(&mut self,win:&Window,action:&str)->Result<(),String>{

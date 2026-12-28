@@ -190,8 +190,12 @@ export async function terrain(asset){
   p.ctx.globalCompositeOperation='destination-in';p.fill(boundary.polygon,'white')
   return p.texture()
  }
- const summer=paint(palette)
- let ice
+ let summer,ice
+ function release(texture){
+  if(!texture)return
+  texture.dispose()
+  texture.image.width=texture.image.height=1
+ }
  function height(x,z,referenceY){
   const native=surface(x,z,referenceY)
   if(native!==null)return native
@@ -202,5 +206,5 @@ export async function terrain(asset){
   const y=k=>q[k]>=65534?-6:m.minY+q[k]*m.quantum_m
   return (y(i)*(1-u)+y(i+1)*u)*(1-v)+(y(i+w)*(1-u)+y(i+w+1)*u)*v
  }
- return {g,height,surface,queryOnly,boundary:boundary.polygon,referenceY:t.reference_y??m.reference_y,bounds:m,dispose(){g.dispose();summer.dispose();ice?.dispose()},texture:winter=>winter?(ice??=paint(snow)):summer,water}
+ return {g,height,surface,queryOnly,boundary:boundary.polygon,referenceY:t.reference_y??m.reference_y,bounds:m,dispose(){g.dispose();release(summer);release(ice);summer=ice=undefined},texture:winter=>winter?(ice??=paint(snow)):(summer??=paint(palette)),water}
 }

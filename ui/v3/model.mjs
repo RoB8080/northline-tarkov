@@ -51,43 +51,40 @@ function bake(rows,record=false){
  const parts=[]
  let nv=0,ni=0
  for(const {g} of rows){nv+=g.attributes.position.count;ni+=g.index.count}
- const positions=new Float32Array(nv*3),normals=new Int16Array(record?0:nv*3),tags=new Float32Array(record?0:nv*4),colors=new Uint16Array(record?0:nv*3)
+ const positions=new Float32Array(nv*3),normals=new Int16Array(record?0:nv*3)
+ const slot=record?null:new (rows.at(-1)?.slot>65535?Float32Array:Uint16Array)(nv)
  const index=nv<=65535?new Uint16Array(ni):new Uint32Array(ni)
- const upper=!record&&rows[0].anchor?new Float32Array(4*nv):null
- const road=new Uint8Array(nv)
+ const road=record?null:new Uint8Array(nv)
  const n=new T.Vector3(),m=new T.Matrix3()
  let first=0,offset=0
- for(const {g,mt,i,rgb,anchor,attr=tag(i),lane=roadSurface(i)} of rows){
+ for(const {g,mt,i,slot:id,lane=roadSurface(i)} of rows){
   const {position,normal}=g.attributes
   const p=position.array,raw=normal?.array
   if(record)parts.push({start:offset,end:offset+g.index.count,minY:i.minY,maxY:i.maxY,source:g})
   m.getNormalMatrix(mt)
+  if(!record){slot.fill(id,first,first+position.count);road.fill(lane,first,first+position.count)}
   for(let j=0;j<position.count;j++){
-   const k=first+j,a=j*3,b=k*3,c=k*4
+   const a=j*3,b=(first+j)*3
    n.fromArray(p,a).applyMatrix4(mt).toArray(positions,b)
    if(record)continue
    n.set(Math.max(raw[a]/32767,-1),Math.max(raw[a+1]/32767,-1),Math.max(raw[a+2]/32767,-1))
     .applyMatrix3(m).normalize().multiplyScalar(32767).toArray(normals,b)
-   if(upper)upper.set(anchor,c)
-   colors[b]=rgb[0];colors[b+1]=rgb[1];colors[b+2]=rgb[2]
-   tags[c]=attr[0];tags[c+1]=attr[1];tags[c+2]=attr[2];tags[c+3]=attr[3]
-   road[k]=lane
   }
   const ix=g.index.array
   for(let j=0;j<ix.length;j++)index[offset++]=first+ix[j]
   first+=position.count
  }
- return {index,upper,positions,normals,road,tags,colors,parts}
+ return {index,slot,positions,normals,road,parts}
 }
-function geometry({index,upper,positions,normals,road,tags,colors,parts}){
+function geometry({index,slot,positions,normals,road,parts}){
  const out=new T.BufferGeometry()
  out.setIndex(new T.BufferAttribute(index.slice(),1))
- if(upper)out.setAttribute('upper',new T.BufferAttribute(upper,4))
  out.setAttribute('position',new T.BufferAttribute(positions,3))
- out.setAttribute('normal',new T.BufferAttribute(normals,3,true))
- out.setAttribute('roadway',new T.BufferAttribute(road,1))
- out.setAttribute('tag',new T.BufferAttribute(tags,4))
- out.setAttribute('paint',new T.BufferAttribute(colors,3,true))
+ if(slot){
+  out.setAttribute('normal',new T.BufferAttribute(normals,3,true))
+  out.setAttribute('roadway',new T.BufferAttribute(road,1))
+  out.setAttribute('materialSlot',new T.BufferAttribute(slot,1))
+ }
  if(parts.length)out.userData.parts=parts
  return out
 }
@@ -291,6 +288,8 @@ export function spatialIndex(uniforms){
     g.setAttribute(name,v.attr)
    }else g.setAttribute(name,a)
   }
+  // The light stream can be created after the eye has released its CPU arrays.
+  if(!inst)g.boundingSphere=mesh.geometry.boundingSphere
   g.setIndex(inst?mesh.geometry.index:streams[0].attr)
   const material=mesh.customDepthMaterial??mesh.material
   const node=inst?new T.InstancedMesh(g,material,records.length):new T.Mesh(g,material)
@@ -455,6 +454,8 @@ export function planModel(meta,bin,sites=[]){
    group(chunks,cellKey((a[0]+b[0])*.5,(a[2]+b[2])*.5),row)
   }
  }
+ let slot=0
+ for(const groups of [chunks,facades])for(const rows of groups.values())for(const row of rows)row.slot=slot++
  return {walls,repeated:[...groups.values()].filter(rows=>repeated.has(rows)),chunks:[...chunks.values()],facades:[...facades.values()],faces,mirrored,instanced,paintFaces}
 }
 
@@ -463,21 +464,21 @@ export function planModel(meta,bin,sites=[]){
 export function meshInput(rows,cut){
  const originals=new Map(),transfer=[]
  const copy=a=>{const b=a.slice();transfer.push(b.buffer);return b}
- const entries=rows.map(({g,mt,i,rgb,anchor})=>{
+ const entries=rows.map(({g,mt,i,slot})=>{
   let source=originals.get(g)
   if(!source){
    source={position:copy(g.attributes.position.array),index:copy(g.index.array),
     normal:cut?null:copy(g.attributes.normal.array)}
    originals.set(g,source)
   }
-  return {source,matrix:mt.elements,attr:cut?null:tag(i),lane:cut?0:roadSurface(i),
-   minY:i.minY,maxY:i.maxY,rgb,anchor}
+  return {source,matrix:mt.elements,slot,lane:cut?0:roadSurface(i),
+   minY:i.minY,maxY:i.maxY}
  })
  return {entries,transfer}
 }
 export function meshTask({entries,cut}){
  const geometries=new Map()
- const rows=entries.map(({matrix,source,attr,lane,minY,maxY,rgb,anchor})=>{
+ const rows=entries.map(({matrix,source,slot,lane,minY,maxY})=>{
   let g=geometries.get(source)
   if(!g){
    g=new T.BufferGeometry().setIndex(new T.BufferAttribute(source.index,1))
@@ -485,7 +486,7 @@ export function meshTask({entries,cut}){
    if(source.normal)g.setAttribute('normal',new T.BufferAttribute(source.normal,3,true))
    geometries.set(source,g)
   }
-  return {g,mt:new T.Matrix4().fromArray(matrix),attr,lane,i:{minY,maxY},rgb,anchor}
+  return {g,mt:new T.Matrix4().fromArray(matrix),slot,lane,i:{minY,maxY}}
  })
  if(!cut)return bake(rows)
  return sectionPacket(rows,cut)
@@ -506,7 +507,8 @@ function completeSection(packets){
  for(const [color,{edges,position,source,tiles,bounds}] of packets){
   for(let j=0;j<edges.length;j+=7)lines.push({x:edges[j],z:edges[j+1],X:edges[j+2],Z:edges[j+3],d:edges[j+4],u:edges[j+5],v:edges[j+6]})
   if(!source?.length)continue
-  bytes+=source.byteLength+position.byteLength+position.length/3*4
+  // Reserve the worst-case size of the dynamic page as well as the source.
+  bytes+=2*(source.byteLength+position.byteLength)+position.length/3*4+tiles.length*192
   const g=new T.BufferGeometry()
   g.boundingBox=new T.Box3().copy(bounds)
   g.boundingSphere=g.boundingBox.getBoundingSphere(new T.Sphere())
@@ -525,12 +527,51 @@ export function bakeChunks(plan,jobs){
  }))
 }
 
+// Only baked vertex streams are immutable. Keep the CPU index, instance
+// streams and source prototypes for culling, floor reconstruction and picks.
+function dropVertexCopy(){
+ const buffer=this.array.buffer
+ this.array=null
+ buffer.transfer?.(0)
+}
+// All vertices of a source object share the same tag, paint and shell.
+// Keep them at full precision once per object, indexed by the baked batch.
+function materialTable(groups){
+ const count=groups.reduce((n,rows)=>n+rows.length,0)
+ const height=Math.max(1,Math.ceil(count*3/1024))
+ const data=new Float32Array(1024*4*height)
+ for(const rows of groups)for(const {i,slot,rgb,anchor} of rows){
+  const at=slot*12
+  data.set(tag(i),at)
+  for(let j=0;j<3;j++)data[at+4+j]=rgb[j]/65535
+  if(anchor)data.set(anchor,at+8)
+ }
+ const table=new T.DataTexture(data,1024,height,T.RGBAFormat,T.FloatType)
+ table.needsUpdate=true
+ return table
+}
 export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites),jobs,invalidate){
  const {walls,repeated,chunks,facades,faces,mirrored,instanced,paintFaces}=plan
- const spatial=spatialIndex(shaders.u),nodes=[]
+ const table=materialTable([...chunks,...facades])
+ shaders.u.objectData.value=table
+ const spatial=spatialIndex(shaders.u),nodes=[],recover=[]
  function add(mesh,rows){
+  if(!mesh.isInstancedMesh){
+   const g=mesh.geometry
+   g.computeBoundingSphere()
+   for(const attr of Object.values(g.attributes))attr.onUpload(dropVertexCopy)
+   // A restored WebGL context needs a fresh upload. Rebuild from the same
+   // compact prototypes instead of retaining a second copy of every vertex.
+   recover.push(()=>{
+    if(g.attributes.position.array)return
+    const {positions,normals,road,slot}=bake(rows)
+    const arrays={position:positions,normal:normals,roadway:road,materialSlot:slot}
+    for(const [key,attr] of Object.entries(g.attributes))attr.array=arrays[key]
+   })
+  }
   spatial.add(mesh,rows.map(({i,g})=>({aabb_min:i.aabb_min,aabb_max:i.aabb_max,indices:g.index.count,
    building_id:i.building_id,category:i.category,deck:roadSurface(i)===5,role:cutRole(i),cut_role:i.cut_role,cut_floor:i.cut_floor,cut_floor_y:i.cut_floor_y})),rows.packet?.index)
+  rows.packet=undefined
   mesh.customDepthMaterial=shaders.depth
   mesh.layers.enable(1)
   mesh.matrixAutoUpdate=false
@@ -560,6 +601,7 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
  const sections=new Map()
  function release(geometries){
   released=true
+  table.dispose()
   jobs?.close()
   for(const item of sections.values())for(const g of item.proxy.values())geometries?geometries.add(g):g.dispose()
   sections.clear();proxy=null;lastId=0
@@ -568,7 +610,12 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
  function cache(key,item){
   sections.delete(key)
   sections.set(key,item)
-  while(sections.size>5||[...sections.values()].reduce((n,v)=>n+v.bytes,0)>256*1024**2){
+  trim(key)
+ }
+ function trim(key){
+  // Never evict the visible proxy during a pending handoff. Trim again on
+  // activation so oversized floors keep no previous layer behind them.
+  while(sections.size>2||[...sections.values()].reduce((n,v)=>n+v.bytes,0)>64*1024**2){
    const oldest=[...sections.keys()].find(k=>k!==key&&sections.get(k).proxy!==proxy)
    if(!oldest)break
    dispose(sections.get(oldest).proxy);sections.delete(oldest)
@@ -605,9 +652,14 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
   return false
  }
  return {structures:id=>walls.get(id)??[],spatial,nodes,faces,paintFaces,mirrored,instanced,draws,release,prepare,
+  restore(){for(const rebuild of recover)rebuild()},
   get pending(){return !!waiting},
   reveal(id,dt=1,camera){
-   if(!walls.has(id)){for(const p of passes.values())p.update(null);return false}
+   if(!walls.has(id)){
+    for(const p of passes.values())p.update(null)
+    if(proxy){proxy=null;lastId=0;trim()}
+    return false
+   }
    const top=u.cutY.value,low=u.lowY.value
    if(lastId!==id||lastCut!==top||lastBase!==low){
     const key=[id,top,low].join(':')
@@ -616,8 +668,8 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
      if(!prepare(id,top,low))return false
      item=sections.get(key)
     }
-    cache(key,item)
     planes=item.planes;proxy=item.proxy;turn={}
+    cache(key,item)
     lastId=id;lastCut=top;lastBase=low
    }
    const {eye,aim}=u
