@@ -159,7 +159,7 @@ export function upperGroups(items,sites){
    // A site's only surveyed storey can be a basement. Keep the street
    // above it through the highest measured landing on its tower.
    const keep=Math.max(g.anchor[3],g.podium??-Infinity)
-   const floor=i.upper_shell_y??(i.building_id?keep:Math.max(keep,g.a[1]+8))
+   const floor=Math.max(g.anchor[3],i.upper_shell_y??(i.building_id?keep:Math.max(keep,g.a[1]+8)))
    if(i.maxY>floor)result.set(i,floor===g.anchor[3]?g.anchor:[...g.anchor.slice(0,3),floor])
   }
  }
@@ -552,13 +552,50 @@ function dropVertexCopy(){
 }
 // All vertices of a source object share the same tag, paint and shell.
 // Keep them at full precision once per object, indexed by the baked batch.
-// One opacity per projected tower, shared across cells and podium heights.
-export function fadeAlpha([x,y,z],eye,aim){
+// The six separating axes of a segment and a box give the minimum
+// axis-aligned padding needed to touch the finite eye-to-target segment.
+// Work in camera space conventions (the map's world X is reflected).
+function corridor(box,aim,dx,dy,dz){
+ const {x,y,z,w,h,d}=box
+ const px=x-aim.x,pz=z-aim.z,py=y-aim.y
+ const ax=Math.abs(dx),ay=Math.abs(dy),az=Math.abs(dz)
+ const outside=Math.max(Math.abs(px)-w,Math.abs(pz)-d)
+ const overhead=1-T.MathUtils.smoothstep(outside,2,10)
+ if(overhead===1)return 1
+ // Project onto the horizontal ray first: altitude cannot pull a
+ // background tower into the foreground, even for very tall towers.
+ const front=T.MathUtils.smoothstep((px*dx+pz*dz+w*ax+d*az)/Math.max(1,Math.hypot(dx,dz)),0,14)
+ if(!front)return overhead
+ const gap=Math.max(
+  Math.abs(px-dx*.5)-ax*.5-w,Math.abs(py-dy*.5)-ay*.5-h,Math.abs(pz-dz*.5)-az*.5-d,
+  (Math.abs(px*dz-pz*dx)-w*az-d*ax)/Math.max(az+ax,1e-8),
+  (Math.abs(px*dy-py*dx)-w*ay-h*ax)/Math.max(ay+ax,1e-8),
+  (Math.abs(py*dz-pz*dy)-h*az-d*ay)/Math.max(az+ay,1e-8))
+ return Math.max(overhead,front*(1-T.MathUtils.smoothstep(gap,6,24)))
+}
+
+// Never treat the entire bounding rectangle of a multi-wing complex
+// as a tower. Keep the separate upper parts, excluding the playable base.
+function shellBox(row){
+ const [x,top,z,base]=row.anchor
+ const {aabb_min:a,aabb_max:b}=row.i
+ if(!a||!b)return {x,y:(top+base)/2,z,w:0,h:(top-base)/2,d:0}
+ const low=Math.max(base,a[1])
+ return {x:-(a[0]+b[0])/2,y:(low+b[1])/2,z:(a[2]+b[2])/2,
+  w:(b[0]-a[0])/2,h:(b[1]-low)/2,d:(b[2]-a[2])/2}
+}
+
+export function fadeAlpha(anchor,eye,aim,boxes,selected=false){
  const dx=eye.x-aim.x,dy=eye.y-aim.y,dz=eye.z-aim.z
- const range=Math.max(1,Math.hypot(dx,dy,dz))
- const front=((x-aim.x)*dx+(y-aim.y)*dy+(z-aim.z)*dz)/range
- const smooth=T.MathUtils.smoothstep
- return Math.fround(1-smooth(y-aim.y,7,18)*smooth(front,-6,12)*(1-smooth(range,245,530)))
+ const range=Math.hypot(dx,dy,dz)
+ const amount=T.MathUtils.smoothstep(anchor[1]-aim.y,7,18)*(1-T.MathUtils.smoothstep(range,245,530))
+ if(!amount)return 1
+ let cover=selected?1:0
+ if(!selected)for(const box of boxes??[shellBox({anchor,i:{}})]){
+  cover=Math.max(cover,corridor(box,aim,dx,dy,dz))
+  if(cover===1)break
+ }
+ return Math.fround(1-cover*amount)
 }
 
 // Two texels per object plus one per distinct shell band, replacing
@@ -568,13 +605,15 @@ export function materialTable(groups){
  const bands=new Map(),towers=new Map()
  for(const rows of groups)for(const row of rows)if(row.anchor){
   const key=row.anchor.slice(0,3).join(),band=row.anchor.join()
-  if(!towers.has(key))towers.set(key,{anchor:row.anchor,slots:[],alpha:1})
+  if(!towers.has(key))towers.set(key,{anchor:row.anchor,slots:[],boxes:[],owner:0,alpha:1})
   const tower=towers.get(key)
   if(!bands.has(band)){
    const slot=count*2+bands.size
    bands.set(band,slot)
    tower.slots.push(slot)
   }
+  tower.owner ||= row.i.building_id||row.i.shellRoot?.building_id||0
+  tower.boxes.push(shellBox(row))
   row.tower=tower
  }
  const height=Math.max(1,Math.ceil((count*2+bands.size)/1024))
@@ -594,10 +633,10 @@ export function materialTable(groups){
  table.needsUpdate=true
  let uploaded=false
  table.onUpdate=()=>{uploaded=true}
- function fade(eye,aim){
+ function fade(eye,aim,focus=0){
   let start=Infinity,end=0
   for(const tower of towers.values()){
-   const a=fadeAlpha(tower.anchor,eye,aim)
+   const a=fadeAlpha(tower.anchor,eye,aim,tower.boxes,focus!==0&&tower.owner===focus)
    if(a===tower.alpha)continue
    tower.alpha=a
    for(const slot of tower.slots){

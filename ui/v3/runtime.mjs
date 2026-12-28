@@ -262,7 +262,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   if(fading)invalidate()
   dirty=moving;lastPeel=u.peel.value;lastPlants=plantsOn
   land.spatial?.update(camera,camera.position,0)
-  world.fade(camera.position,aim)
+  world.fade(camera.position,aim,frame.mode==='D'?focus:0)
   world.spatial.update(camera,camera.position,focus)
   if(plantsOn)trees.spatial.update(camera,camera.position,0)
   paint(camera,true)

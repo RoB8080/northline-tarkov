@@ -603,3 +603,45 @@ test('only intermediate shells schedule depth then a single depth-equal stencil-
  }
  fx.dispose();g.dispose()
 })
+
+test('sight corridor excludes tall landmarks behind, off axis, too short or beyond the camera',()=>{
+ const aim=new T.Vector3(),eye=new T.Vector3(0,120,160)
+ const alpha=(x,y,z)=>fadeAlpha([x,y,z,10],eye,aim)
+ assert.equal(alpha(0,100,75),0)
+ assert.equal(alpha(0,450,-60),1)
+ assert.equal(alpha(70,180,75),1)
+ assert.equal(alpha(0,26,130),1)
+ assert.equal(alpha(0,300,200),1)
+ assert.equal(alpha(0,300,0),0)
+ assert.equal(fadeAlpha([0,300,0,10],eye.clone().multiplyScalar(3),aim),1)
+ let prior=alpha(0,120,80),mid=0
+ for(let j=1;j<=1800;j++){
+  const angle=j*Math.PI/1800
+  eye.set(160*Math.sin(angle),120,160*Math.cos(angle))
+  const a=alpha(0,120,80)
+  if(a>0&&a<1)mid++
+  assert.ok(Math.abs(a-prior)<.02)
+  prior=a
+ }
+ assert.ok(mid>50)
+ assert.equal(prior,1)
+})
+
+test('focus uses reflected shell footprints, respects locked owner and protected playable floor',()=>{
+ const i={building_id:12,aabb_min:[20,0,-80],aabb_max:[60,160,-30],minY:0,maxY:160,upper_shell_y:3,category:'wall'}
+ const anchor=upperGroups([i],[{id:12,levels:[{cut:8}],ceiling_y:[11]}]).get(i)
+ assert.equal(anchor[3],11)
+ const row={i,anchor,slot:0,rgb:[1,2,3]}
+ const {table,fade}=materialTable([[row]])
+ const aim=new T.Vector3(-22,0,-32),eye=new T.Vector3(-22,120,128)
+ fade(eye,aim)
+ assert.equal(row.tower.alpha,0)
+ aim.set(22,0,-32);eye.x=22
+ fade(eye,aim,4)
+ assert.equal(row.tower.alpha,1)
+ fade(eye,aim,12)
+ assert.equal(row.tower.alpha,0)
+ fade(eye,aim)
+ assert.equal(row.tower.alpha,1)
+ table.dispose()
+})
