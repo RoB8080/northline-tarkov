@@ -50,6 +50,11 @@ export function saveDock(filterDockOpen:boolean,store?:Store){
 }
 
 export type Dock='btr'|'layers'
+export function escapePanel(help:boolean,radar:boolean,stack:readonly Dock[],tasks:boolean){
+ if(help)return 'help'
+ if(radar)return 'radar'
+ return stack.at(-1)??(tasks?'tasks':undefined)
+}
 export function toggleDock(stack:Dock[],next:Dock,wide:boolean):Dock[]{
  if(stack.includes(next))return stack.filter(v=>v!==next)
  return wide?[...stack,next]:[next]

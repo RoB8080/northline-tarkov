@@ -1,7 +1,7 @@
 import {panelKey,northBearing,dragYaw} from '../ui/controls.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {loadDock,saveDock,toggleDock,dismissHelp,helpInitiallyOpen,loadMapPrefs,saveLayers,saveCut,loadLootPrefs,saveLootPrefs,saveBtr,loadBtr} from '../ui/map-preferences.ts'
+import {escapePanel,loadDock,saveDock,toggleDock,dismissHelp,helpInitiallyOpen,loadMapPrefs,saveLayers,saveCut,loadLootPrefs,saveLootPrefs,saveBtr,loadBtr} from '../ui/map-preferences.ts'
 import {off,needs,questItems,filterLoot} from '../ui/loot.ts'
 import {selected} from '../ui/atlas.ts'
 
@@ -16,6 +16,19 @@ test('guide starts open, manual dismissal survives remounts',()=>{
  dismissHelp(s)
  assert.equal(helpInitiallyOpen(s),false)
  assert.equal(helpInitiallyOpen(store()),true)
+})
+
+test('camera help closes before either dock without consuming the saved layer stack',()=>{
+ const stack=toggleDock(['layers'],'btr',true)
+ assert.equal(escapePanel(true,false,stack,true),'help')
+ assert.equal(escapePanel(true,true,stack,true),'help')
+ assert.equal(escapePanel(true,false,[],false),'help')
+ assert.deepEqual(stack,['layers','btr'])
+ assert.equal(escapePanel(false,true,stack,true),'radar')
+ assert.equal(escapePanel(false,false,stack,true),'btr')
+ assert.equal(escapePanel(false,false,['layers'],true),'layers')
+ assert.equal(escapePanel(false,false,[],true),'tasks')
+ assert.equal(escapePanel(false,false,[],false),undefined)
 })
 
 test('layer preferences retain empty selections, cut choice and radius without pins or transient targets',()=>{
