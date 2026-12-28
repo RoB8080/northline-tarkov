@@ -480,6 +480,8 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
  const goals=useMemo(()=>raidGoals(marks,log,state,new Set(tasks.map(t=>t.id)),preview,muted,priority),
   [marks,log,state,tasks,muted,preview,priority])
  const ownGoals=useMemo(()=>goals.filter(g=>!g.preview),[goals])
+ const taskPins=!radar.pois.includes('hide-task-pins')
+ const visibleGoals=useMemo(()=>taskPins?goals:[],[taskPins,goals])
  const goalCount=new Set(goals.map(g=>g.task)).size
  useEffect(()=>{
   if(!routing)return
@@ -563,7 +565,7 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
  <Button id="map-help" aria-controls="map-guide" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls  ?':'地图操作  ?'} aria-expanded={helpOpen} onClick={()=>togglePanel('help')}>?</Button>
  </div>} globalCut={globalCut} keyNames={keyNames} load={pack.load} quests={quests} tools={tools} calibrate={btr.mark} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} {...{bundle,binary,hidden}} {...(replay?{
   routing:false,view:replayView??overview,update:(q:Partial<View>)=>pan(v=>({...v??overview,...q})),goals:archived,actor:samples.at(-1)??null,history:samples
- }:{routing,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history})}/>
+ }:{routing,view:radar,update:mini?miniZoom:update,goals:visibleGoals,route,pin:taskPins?pin:undefined,actor,history})}/>
  {replay?<ReplayBar raid={replay} tasks={tasks} exit={leave} step={step} seek={seek}/>:<>
  <div className="mapRegion"><Region current={key} entries={entries} en={english} open={open}/>
  </div>
@@ -650,6 +652,7 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
   return <Button key={k} id={'risk-'+k} disabled={!count} aria-pressed={!!count&&!view.pois.includes(id)} onClick={()=>showPoi(id)}><i className={k}/>{mine?(english?'Mines':'地雷'):(english?'Snipers':'狙击区')} <small>{count}</small></Button>
  })}</div></div>
  <div className="layerGroup v3Controls"><h3>{english?'Display':'视图显示'}</h3><div className="row poi">
+ <Button id="task-pins" aria-pressed={taskPins} onClick={()=>showPoi('hide-task-pins')}>{english?'Task pins':'任务标点'}</Button>
  {!!native.plants.length&&<Button id="vegetation" aria-pressed={view.pois.includes('vegetation')} onClick={()=>showPoi('vegetation')}>{english?'Vegetation':'植被'} <kbd>V</kbd></Button>}
  <Button id="wall-reveal" aria-pressed={!view.pois.includes('no-peel')} onClick={()=>showPoi('no-peel')}>{english?'Lower front walls':'前景墙让位'}</Button>
  <Button id="ai-nav" aria-pressed={view.pois.includes('ai-nav')} onClick={()=>showPoi('ai-nav')}

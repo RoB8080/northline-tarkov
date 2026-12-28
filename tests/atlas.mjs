@@ -202,7 +202,7 @@ test('loot disabled by default, search and FIR highlight ignore completed object
  assert.equal(needs(tasks,()=> 'done',[]).size,0)
  const points=[{group:'loose',items:[{name:'显卡',itemId:'n'}]},{group:'loose',items:[{name:'风扇',itemId:'x'}]}]
  assert.deepEqual(filterLoot(points,off,req),[])
- const matches=filterLoot(points,{...off,enabled:['loose'],query:'显',highlight:true},req)
+ const matches=filterLoot(points,{...off,enabled:['loose'],query:'显'},req,new Set(['n']))
  assert.ok(matches.length===1&&matches[0].needed&&matches[0].fir)
 })
 test('loot clipping follows global, radial and individual building cuts',()=>{
@@ -397,8 +397,8 @@ test('pins override the master switch and query without duplicating shared spawn
  assert.equal(filterLoot(spawns,{...filter,pins:[]},req).length,0)
  assert.equal(filterLoot(spawns,{...filter,enabled:['safe']},req).length,3)
 })
-test('pinned clusters never absorb unrelated spawns even when task highlighting is on',()=>{
- const hits=filterLoot(spawns,{...off,pins:['btc'],enabled:['loose'],highlight:true},new Map([['tea',true]]))
+test('pinned clusters never absorb unrelated spawns when quest items are visible',()=>{
+ const hits=filterLoot(spawns,{...off,pins:['btc'],enabled:['loose']},new Map([['tea',true]]),new Set(['tea']))
  for(const tier of pyramid(hits)){
   assert.deepEqual(tier.map(c=>[c.group,c.count,c.pinned,c.fir]),[
    ['loose',2,true,false],['loose',1,false,true],['safe',1,false,true]

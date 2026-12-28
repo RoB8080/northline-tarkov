@@ -6,8 +6,8 @@ export type Counts=Record<Group,number>
 export type Item={itemId:string;name:string}
 export type LootPoint=Position&{bid:number;floor:number;group:Group;type:string;name:string;count:number;items:Item[]}
 export type LootPack={key:string;points:LootPoint[];counts:Counts}
-export type Filter={lookup?:{id:string;types:string[];name:[string,string]};enabled:Group[];query:string;highlight:boolean;pins:string[]}
-export const off:Filter={enabled:[],query:'',highlight:false,pins:[]}
+export type Filter={lookup?:{id:string;types:string[];name:[string,string]};enabled:Group[];query:string;pins:string[]}
+export const off:Filter={enabled:[],query:'',pins:[]}
 export const categories=Object.keys(groups) as Group[]
 export type Needs=Map<string,boolean>
 export type Match=LootPoint&{pinned:Item[];needed:boolean;fir:boolean}
@@ -68,13 +68,13 @@ export function filterLoot(points:LootPoint[],filter:Filter,required:Needs,quest
   const lookup=filter.lookup
   const pinned=lookup?(p.group==='loose'?p.items.filter(i=>i.itemId===lookup.id):lookup.types.includes(p.type)?[{itemId:lookup.id,name:p.name}]:[]):p.group==='loose'&&pins.size?p.items.filter(i=>pins.has(i.itemId)):[]
   const specific=!!quest?.size&&p.items.some(i=>quest.has(i.itemId))
-  const need=filter.highlight||specific?p.items.filter(i=>required.has(i.itemId)):[]
+  const need=specific?p.items.filter(i=>required.has(i.itemId)):[]
   if(!pinned.length&&!specific){
    if(lookup)continue
-   if(!need.length&&!filter.enabled.includes(p.group))continue
+   if(!filter.enabled.includes(p.group))continue
    if(p.group==='loose'&&q&&!p.items.some(i=>includes(i,q)))continue
   }
-  hits.push({...p,pinned,needed:specific||need.length>0,fir:need.some(i=>required.get(i.itemId))})
+  hits.push({...p,pinned,needed:specific,fir:need.some(i=>required.get(i.itemId))})
  }
  return hits.sort((a,b)=>Number(b.fir)-Number(a.fir)||Number(b.needed)-Number(a.needed))
 }

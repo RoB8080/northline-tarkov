@@ -20,7 +20,7 @@ export function loadMapPrefs(store?:Store){
  const p=read('layers',store),cut=read('cut',store)
  const floor=cut?.floor===1||cut?.floor===-1?Number(cut.floor):0
  return {
-  pois:[...choices(p?.pois,[...exits,'lock','spawn-pmc','spawn-scav',...forceKeys.map(k=>'spawn-'+k),'hide-mine','hide-sniper','vegetation','no-peel','ai-nav','hide-doors'],[...exits]),...new Set<string>(Array.isArray(p?.pois)?p.pois.filter((k:unknown)=>typeof k==='string'&&/^doc:[a-f0-9]{24}$/.test(k)):[])],
+  pois:[...choices(p?.pois,[...exits,'lock','spawn-pmc','spawn-scav',...forceKeys.map(k=>'spawn-'+k),'hide-mine','hide-sniper','vegetation','no-peel','ai-nav','hide-doors','hide-task-pins'],[...exits]),...new Set<string>(Array.isArray(p?.pois)?p.pois.filter((k:unknown)=>typeof k==='string'&&/^doc:[a-f0-9]{24}$/.test(k)):[])],
   trail:p?.trail!==false,
   floor,mode:floor?'A':'D',
   cutRadius:Number.isInteger(p?.cutRadius)?Math.min(25,Math.max(18,p.cutRadius)):20
@@ -33,10 +33,10 @@ export function saveLayers({pois,trail,cutRadius}:{pois:string[];trail:boolean;c
 export function saveCut(floor:number,store?:Store){write('cut',{floor},store)}
 export function loadLootPrefs(store?:Store):Filter{
  const p=read('loot',store)
- return {enabled:choices(p?.enabled,categories,[]),highlight:p?.highlight===true,pins:[],query:''}
+ return {enabled:choices(p?.enabled,categories,[]),pins:[],query:''}
 }
-export function saveLootPrefs({enabled,highlight}:Pick<Filter,'enabled'|'highlight'>,store?:Store){
- write('loot',{enabled,highlight},store)
+export function saveLootPrefs({enabled}:Pick<Filter,'enabled'>,store?:Store){
+ write('loot',{enabled},store)
 }
 export function loadBtr(store?:Store){return read('btr',store)!==false}
 export function saveBtr(on:boolean,store?:Store){write('btr',on,store)}

@@ -351,7 +351,8 @@ try{
  await click('#clear-trail')
  await move(-210,-5)
  await move(-219,0)
- await click('#loot-needs')
+ assert.equal(await run('document.querySelector("#loot-needs")===null'),true)
+ await click('#loot-loose')
  await click('button[title=回到玩家]')
  await delay(200)
  await run('document.querySelector("canvas").dispatchEvent(new WheelEvent("wheel",{deltaY:1640,bubbles:true}))')
@@ -375,7 +376,7 @@ try{
  const matches=await run('pixelMatch()')
  console.log('Canvas icon check',iconsPainted,matches)
  assert.ok(iconsPainted.single>0&&iconsPainted.group>0&&!iconsPainted.badFrame)
- assert.deepEqual(matches.sort(),['pmc','scav','shared','lock','stairs','needs','safe','weapon','tools','drawer','cache','other','jacket','medical','computer','bags','loose'].sort())
+ assert.deepEqual(matches.sort(),['pmc','scav','shared','lock','stairs','safe','weapon','tools','drawer','cache','other','jacket','medical','computer','bags','loose'].sort())
  const sizes=await run('window.chips')
  assert.ok(sizes.some(p=>p.label.length===2)&&sizes.some(p=>p.label.length===3))
  const eps=1e-7 // fractional CSS pixels at noninteger DPR

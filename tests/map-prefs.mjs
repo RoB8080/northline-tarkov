@@ -46,7 +46,7 @@ test('layer preferences retain empty selections, cut choice and radius without p
  saveCut(0,s)
  assert.equal(loadMapPrefs(s).mode,'D')
  saveLootPrefs({enabled:['safe','loose','obsolete'],pins:['local'],query:'test',highlight:true},s)
- assert.deepEqual(loadLootPrefs(s),{...off,enabled:['safe','loose'],highlight:true})
+ assert.deepEqual(loadLootPrefs(s),{...off,enabled:['safe','loose']})
 })
 
 test('unavailable or corrupt storage falls back safely',()=>{
@@ -75,11 +75,16 @@ test('active map quest items and regions survive disabled ordinary layers, unrel
  assert.deepEqual(selected(marks,{active:['q'],done:[],objectives:done},{tasks:{},skip:['other']}).map(m=>m.uid),['local','generic'])
 })
 
-test('task demand is separately selectable even when loose items and containers are off',()=>{
+test('legacy loot highlights are ignored and task pin visibility is independent',()=>{
+ const s=store()
+ s.setItem('northline.map.v1.loot',JSON.stringify({enabled:['safe'],highlight:true}))
+ assert.deepEqual(loadLootPrefs(s),{...off,enabled:['safe']})
+ assert.ok(!loadMapPrefs(s).pois.includes('hide-task-pins'))
+ saveLayers({pois:['hide-task-pins'],trail:true},s)
+ assert.deepEqual(loadMapPrefs(s).pois,['hide-task-pins'])
  const points=['loose','safe','jacket'].map(group=>({group,items:[{itemId:group}]}))
  const hits=filterLoot(points,{...off,highlight:true},new Map([['loose',true],['safe',false]]))
- assert.deepEqual(hits.map(h=>h.group),['loose','safe'])
- assert.ok(hits.every(h=>h.needed))
+ assert.deepEqual(hits,[])
 })
 
 test('the north indicator follows the actual camera and returns to zero without a toggle',()=>{

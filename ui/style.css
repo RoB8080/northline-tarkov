@@ -112,7 +112,7 @@ section{padding-block:15px}
 .lootTip:not(.exitTip)::first-line{font-weight:bold;color:#f5d58d}
 .lootOptions button,.loose button{width:100%;display:flex;align-items:center;justify-content:flex-start;gap:6px}
 .lootFilter small{font:12px var(--mono);color:#b9ac8f;margin-left:auto}
-.lootOptions,.loose{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:0}
+.lootOptions{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:0}
 .lootOptions button,.loose button{background:#191a1a;border:1px solid #363833;padding:5px 8px;color:#c5c4b7;font-size:12px}
 .lootFilter button[aria-pressed=true]{color:#ffe0a2;background:#393122;border-color:#988051}
 .lootFilter button[aria-pressed=true] small{color:#ffe0a2}
