@@ -22,6 +22,13 @@ if(floating&&core?.Channel){
  }
  void core.invoke('listen_map',{sink})
 }
+let snapshot:Omit<Frame,'origin'>|undefined
+export function forwardPaused(next:Pick<Frame,'map'|'side'|'state'|'log'|'clock'|'sample'|'live'>){
+ if(floating)return
+ publish({doorKeys:null,filter:{enabled:[],query:'',highlight:false,pins:[]},pois:[],trail:false,routing:false,...snapshot,
+  ...(snapshot?.map!==next.map?{doorKeys:null,pin:undefined}:{}),...next})
+}
 export function publish(frame:Omit<Frame,'origin'>){
+ snapshot=frame
  if(!floating&&core?.Channel)void core.invoke('publish_map',{frame:{...frame,origin:performance.timeOrigin}})
 }

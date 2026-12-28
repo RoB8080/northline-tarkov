@@ -121,3 +121,24 @@ test('navigation pads the concave gold rim by 1.5 world metres on both axes, pre
  assert.equal(ctx.fillStyle,'#00ff00')
  assert.equal(ctx.strokeStyle,'#00ff00')
 })
+
+import {partitionNav} from '../ui/v3/nav-chunks.mjs'
+import {navLayer} from '../ui/v3/navigation.mjs'
+test('64m navigation keeps crossing triangles and sorts vertical bands in one mesh',()=>{
+ const raw={xyz:new Float32Array([0,0,0,100,0,1,105,0,4, 201,0,0,202,0,1,203,0,2, 201,10,0,202,10,1,203,10,2]),index:new Uint32Array([0,1,2,3,4,5,6,7,8])}
+ const data=partitionNav(raw)
+ assert.equal(data.chunks.length,3)
+ assert.deepEqual([...data.index].sort(),[...raw.index])
+ const layer=navLayer(data,{region:{value:new T.Vector4()}}),camera=new T.OrthographicCamera(-5,5,5,-5,.1,50)
+ camera.position.y=20;camera.rotation.x=-Math.PI/2
+ for(const [x,count] of [[0,3],[-200,6],[-400,0],[0,3]]){
+  camera.position.x=x;camera.updateMatrixWorld();layer.update(camera)
+  assert.equal(layer.mesh.geometry.drawRange.count,count)
+ }
+ camera.position.x=-200;camera.updateMatrixWorld()
+ layer.select('2F',[{b:{box:[199,-1,204,4]},l:{y:10,cut:13}}])
+ layer.update(camera)
+ assert.equal(layer.mesh.geometry.drawRange.count,3)
+ assert.deepEqual([...layer.mesh.geometry.index.array.slice(0,3)],[6,7,8])
+ layer.dispose()
+})

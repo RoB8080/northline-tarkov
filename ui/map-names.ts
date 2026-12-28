@@ -1,0 +1,1 @@
+export const names:Record<string,string>={customs:'海关',woods:'森林',factory:'工厂','night-factory':'夜间工厂','ground-zero':'中心区','ground-zero-21':'中心区 21+',shoreline:'海岸线',interchange:'立交桥',reserve:'储备站',lighthouse:'灯塔','the-lab':'实验室','streets-of-tarkov':'塔科夫街区','the-labyrinth':'迷宫',icebreaker:'破冰船',terminal:'码头','end-of-the-line':'终点站'}

@@ -436,7 +436,7 @@ export function MapCanvas(props:Props){
   box.hidden=!h
   canvas.current!.style.cursor=h?.anchor?.uid||h?.anchor?.type==='transit'||h?.anchor?.type==='seasonal'?'pointer':h?'zoom-in':''
   if(!h)return
-  const content=describe(h,props.required).split('\n').map(line=>uiText(line)).join('\n')
+  const content=describe(h,props.required,en).split('\n').map(line=>uiText(line)).join('\n')
   box.classList.toggle('exitTip',!!h.anchor?.badge)
   const docs=h.anchor?.type==='seasonal'
   box.classList.toggle('docsTip',docs)

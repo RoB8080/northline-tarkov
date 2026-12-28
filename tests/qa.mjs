@@ -33,3 +33,13 @@ test('agent output names are assigned by the server, paths and invalid images re
  assert.throws(()=>parseQA(pack([row],{mapId:'../bad',images:[png]}),keys))
  assert.throws(()=>parseQA(pack([row],{images:['bad']}),keys))
 })
+import {temporaryPins,setTemporary,colors} from '../ui/temp-pins.ts'
+test('temporary annotations keep colour and note isolated by map until cleared',()=>{
+ const pin={mapId:'woods',color:colors[1],note:'meet here'}
+ setTemporary('woods',[pin])
+ assert.throws(()=>setTemporary('shoreline',[pin]))
+ assert.deepEqual(temporaryPins('shoreline'),[])
+ assert.deepEqual(temporaryPins('woods'),[pin])
+ setTemporary('woods',[])
+ assert.deepEqual(temporaryPins('woods'),[])
+})

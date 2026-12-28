@@ -44,7 +44,36 @@ function owners(levels,region){
 export function navLayer(data,u){
  const geometry=new T.BufferGeometry()
  geometry.setAttribute('position',new T.BufferAttribute(data.xyz,3))
- geometry.setIndex(new T.BufferAttribute(data.index,1))
+ const chunks=data.chunks??[]
+ const stream=new T.BufferAttribute(data.index.slice(),1).setUsage(T.DynamicDrawUsage)
+ geometry.setIndex(stream)
+ const vp=new T.Matrix4(),frustum=new T.Frustum()
+ for(const bin of chunks){
+  const {min:a,max:b}=bin
+  bin.bounds=new T.Box3(new T.Vector3(-b[0],a[1]+.065,a[2]),new T.Vector3(-a[0],b[1]+.065,b[2]))
+  bin.active=true
+ }
+ let candidates=chunks
+ function update(camera){
+  if(!camera||!chunks.length)return
+  frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  let changed=false
+  for(const bin of candidates){
+   const active=frustum.intersectsBox(bin.bounds)
+   if(active!==bin.active){changed=true;bin.active=active}
+  }
+  if(!changed&&!dirty)return
+  dirty=false
+  let count=0
+  for(const bin of candidates)if(bin.active){
+   stream.array.set(data.index.subarray(bin.start,bin.start+bin.count),count)
+   count+=bin.count
+  }
+  geometry.setDrawRange(0,count)
+  stream.clearUpdateRanges()
+  if(count){stream.addUpdateRange(0,count);stream.needsUpdate=true}
+ }
+ let dirty=true
  const uniforms={terrainBox:u.terrainBox,extentMask:u.extentMask,
   winter:u.winter,foot:u.foot,storeys:{value:null},region:{value:new T.Vector4()},
   owners:{value:null},band:{value:new T.Vector2()},scope:{value:0}}
@@ -107,6 +136,10 @@ export function navLayer(data,u){
  function select(key,levels){
   if(key===signature)return
   signature=key
+  dirty=true
+  const limits=levels.map(({b,l})=>({box:(l.shape??b)?.box,band:navBand(l)}))
+  candidates=!limits.length?chunks:chunks.filter(({min:a,max:c})=>limits.some(({box,band})=>
+   a[1]<=band[1]&&c[1]>=band[0]&&(!box||a[0]<=box[2]&&c[0]>=box[0]&&a[2]<=box[3]&&c[2]>=box[1])))
   releaseMasks()
   uniforms.scope.value=Math.min(levels.length,2)
   if(levels.length===1){
@@ -124,7 +157,7 @@ export function navLayer(data,u){
   material.dispose()
   releaseMasks()
  }
- return {mesh,select,dispose}
+ return {mesh,select,update,dispose}
 }
 
 function decodeWorker(){
@@ -156,7 +189,7 @@ export function navigation(id,revision,overlay,u,invalidate,create=decodeWorker)
    pending.postMessage({id,revision,root:new URL('./maps/',document.baseURI).href})
   }catch{failed()}
  }
- function sync(enabled,key,levels){
+ function sync(enabled,key,levels,camera){
   if(!enabled){
    if(status!=='off')stop()
    if(layer)layer.mesh.visible=false
@@ -166,6 +199,7 @@ export function navigation(id,revision,overlay,u,invalidate,create=decodeWorker)
   current=key;selection=levels
   if(layer){
    layer.select(key,levels)
+   layer.update(camera)
    layer.mesh.visible=true
    status='ready'
   }else if(status==='off')load()

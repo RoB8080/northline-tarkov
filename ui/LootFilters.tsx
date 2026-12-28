@@ -20,10 +20,11 @@ export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status,
   if(!floating)saveLootPrefs({enabled:local.enabled,highlight:local.highlight})
  },[local.enabled,local.highlight])
  useEffect(()=>{save(undefined);fail(false)},[revision,key])
+ useEffect(()=>{set(f=>f.lookup?{...f,lookup:undefined}:f)},[key])
  const active=tasks.filter(t=>get(t.id)==='active').map(t=>t.id).join(',')
  const required=useMemo(()=>needs(tasks,get,log.objectives),[tasks,active,log.objectives])
  const quest=useMemo(()=>questItems(key,tasks,get,log.objectives),[key,tasks,active,log.objectives])
- const enabled=quest.size>0||filter.highlight||filter.enabled.length>0||searching||filter.pins.length>0||!!filter.query
+ const enabled=!!filter.lookup||quest.size>0||filter.highlight||filter.enabled.length>0||searching||filter.pins.length>0||!!filter.query
  useEffect(()=>{
   if(!enabled||pack)return
   const ctrl=new AbortController()
@@ -43,7 +44,7 @@ export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status,
  // Typing into a closed layer only updates suggestions, not the render cache.
  const {enabled:groups,highlight,pins}=filter
  const query=groups.includes('loose')?filter.query:''
- const matches=useMemo(()=>filterLoot(points||[],{enabled:groups,highlight,pins,query},required,quest),[points,groups,highlight,pins,query,required,quest])
+ const matches=useMemo(()=>filterLoot(points||[],{enabled:groups,highlight,pins,query,lookup:filter.lookup},required,quest),[filter.lookup,points,groups,highlight,pins,query,required,quest])
  return {catalog,searching,search,filter,set,ready:!!pack,error,required,matches}
 }
 

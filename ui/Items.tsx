@@ -237,7 +237,9 @@ export function Items({data,game,home,tab,levels,save,hidden,tasks,log,get,names
     <div className="buySummary">{t('全部未建等级','Unbuilt levels')}<b>{shoppingList.length} {t('种','items')}</b></div>
     <div>{shoppingList.map(([key,b])=>{
      const i=byId.get(key)!
-     return <button key={key} title={i.name[lang]} onClick={()=>inspect(key)}><Art item={i}/><span>{i.name[lang]}</span>{!!b.homeFir&&<em>FIR {num(b.homeFir)}</em>}<b>×{num(b.needed)}</b><ChevronRight/></button>
+     const best=spots[key]?.slice().sort((a,b)=>b[1]-a[1])[0]
+     return <div key={key} className="buyRow"><button title={i.name[lang]} onClick={()=>inspect(key)}><Art item={i}/><span>{i.name[lang]}</span>{!!b.homeFir&&<em>FIR {num(b.homeFir)}</em>}<b>×{num(b.needed)}</b><ChevronRight/></button>
+     {best&&<button className="buyMap" title={uiText(names[best[0]])+' / '+t('散落点','Loose loot')+' '+best[1]} aria-label={t('前往地图','Show on map')} onClick={()=>showMap(best[0],key)}><MapPinned/></button>}</div>
     })}{!shoppingList.length&&<p>{t('已全部建成','All built')}</p>}</div>
    </aside>
   </div>}

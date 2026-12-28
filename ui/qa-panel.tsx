@@ -1,3 +1,4 @@
+import {names} from './map-names'
 import {useLocale} from './Language'
 import {panelKey} from './controls'
 import {uiText} from './i18n'
@@ -8,6 +9,7 @@ import {MapPin,Trash2,Pencil,Download,Upload,Copy,X} from 'lucide-react'
 import {pick,screenshot,type Board} from './qa-pick'
 import {mergePins,tags,imageName,type Pin} from './qa-data'
 import type {View} from './MapCanvas'
+import {colors,temporaryPins,setTemporary,type TempPin} from './temp-pins'
 import './qa.css'
 import {desktop} from './wiki'
 const devServer=import.meta.env.DEV&&['127.0.0.1:5179','localhost:5179'].includes(location.host)
@@ -45,13 +47,21 @@ function Panel({c,engine,tool,update}:Params){
  },[core])
  const pinLabel=en?'Pins':'标记'
  const {qa}=engine,mapId=qa.data.key,key='northline.annotations.'+mapId
- const [rows,setRows]=useState<Pin[]>(()=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}})
+ const [temporary,switchTab]=useState(false)
+ const [temps,tempRows]=useState(()=>temporaryPins(mapId))
+ const [saved,setRows]=useState<Pin[]>(()=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}})
+ const rows=temporary?temps:saved
  const [open,toggle]=useState(false),[draft,edit]=useState<Pin>(),[confirm,clear]=useState(false)
+ const [color,tint]=useState<TempPin['color']>(colors[0])
  const [msg,notice]=useState(''),[path,setPath]=useState(''),[busy,wait]=useState(false)
  const file=useRef<HTMLInputElement>(null),pins=useRef<HTMLDivElement>(null),image=useRef(''),clock=useRef(0)
  const [focus,select]=useState(0)
  function toast(t:string){notice(t);clearTimeout(clock.current);clock.current=window.setTimeout(()=>notice(''),5000)}
  function store(next:Pin[]){
+  if(temporary){
+   const pins=next as TempPin[]
+   setTemporary(mapId,pins);tempRows(pins);clear(false);return true
+  }
   try{localStorage.setItem(key,JSON.stringify(next))}catch{toast('存储空间不足，请先导出');return false}
   setRows(next);setPath('');clear(false);return true
  }
@@ -70,13 +80,18 @@ function Panel({c,engine,tool,update}:Params){
   select(a.id)
  }
  function remove(items:Pin[]){
-  if(store(rows.filter(a=>!items.includes(a))))for(const a of items)void photo(a,'delete').catch(()=>{})
+  if(store(rows.filter(a=>!items.includes(a)))&&!temporary)for(const a of items)void photo(a,'delete').catch(()=>{})
  }
  async function save(){
   if(!draft||busy)return
   const newPin=!rows.some(r=>r.id===draft.id)
   wait(true)
   try{
+   if(temporary){
+    const pin={...draft,color}
+    store(newPin?[...temps,pin]:temps.map(p=>p.id===pin.id?pin:p))
+    edit(undefined);select(pin.id);return
+   }
    if(newPin&&local&&image.current)await photo(draft,'put',image.current)
    if(store(newPin?[...rows,draft]:rows.map(a=>a.id===draft.id?draft:a))){
     edit(undefined);select(draft.id);localStorage.setItem('northline.pin.tag',draft.tag)
@@ -101,15 +116,19 @@ function Panel({c,engine,tool,update}:Params){
    const hit=pick(engine,u,v)
    if(!hit){toast('未命中地图');return}
    const id=rows.reduce((n,r)=>Math.max(n,r.id),0)+1
-   if(local){qa.capture();image.current=screenshot(c,u,v)}
+   if(local&&!temporary){qa.capture();image.current=screenshot(c,u,v)}
    const tag=localStorage.getItem('northline.pin.tag')||''
-   clear(false);notice('');edit({...hit,id,image:imageName(id),note:'',created:new Date().toISOString(),tag:tags.includes(tag)?tag:'地图纠错'})
+   clear(false);notice('');edit({...hit,id,image:imageName(id),note:'',created:new Date().toISOString(),tag:temporary?'战术点':tags.includes(tag)?tag:'地图纠错'})
   }
   const click=(e:MouseEvent)=>{if(open&&(e.shiftKey||draft))e.stopImmediatePropagation()}
   window.addEventListener('keydown',keys,true);c.addEventListener('pointerdown',down,true);c.addEventListener('click',click,true)
   return ()=>{window.removeEventListener('keydown',keys,true);c.removeEventListener('pointerdown',down,true);c.removeEventListener('click',click,true)}
- },[open,rows,draft,confirm,busy,local])
- const shown=draft?[...rows.filter(a=>a.id!==draft.id),draft]:rows
+ },[open,rows,draft,confirm,busy,local,temporary])
+ const shown:(Pin&{color?:string})[]=[
+  ...temps.filter(p=>!temporary||p.id!==draft?.id),
+  ...(temporary&&draft?[{...draft,color}]:[]),
+  ...(open&&!temporary?(draft?[...saved.filter(p=>p.id!==draft.id),draft]:saved):[])
+ ]
  useLayoutEffect(()=>{
   qa.onFrame=()=>{
    if(!pins.current)return
@@ -183,21 +202,23 @@ function Panel({c,engine,tool,update}:Params){
  }
  return <>
  {createPortal(<button className="qa-toggle" title={pinLabel} aria-label={pinLabel} aria-pressed={open} onClick={()=>open?close():toggle(true)}><MapPin/></button>,tool)}
+ <div className="qa-pins" ref={pins}>{shown.map(a=><button key={(a.color?'t':'p')+a.id} style={a.color?{backgroundColor:a.color,color:'#141618',borderColor:'#141618'}:undefined} title={uiText(a.tag)+' '+a.note} onClick={()=>{if(draft)return;if(a.color){toggle(true);switchTab(true);tint(a.color as TempPin['color']);edit(a)}else jump(a)}} aria-current={a.id===(draft?.id??focus)}>#{a.id}</button>)}</div>
  {open&&<>
- <div className="qa-pins" ref={pins}>{shown.map(a=><button key={a.id} title={uiText(a.tag)+' '+a.note} onClick={()=>jump(a)} aria-current={a.id===(draft?.id??focus)}>#{a.id}</button>)}</div>
  <section className="qa-box" onKeyDown={e=>e.stopPropagation()}>
- <div className="qa-line"><b>{uiText("地图标记")}</b><small>{mapId.toUpperCase()}　/　{rows.length}</small><button aria-label={uiText("关闭标记")} onClick={close}><X/></button></div>
+ <div className="qa-line"><b>{temporary?(en?'Temporary pins':'临时标点'):uiText("地图标记")}</b><small>{uiText(names[mapId]??mapId)}　/　{rows.length}</small><button aria-label={uiText("关闭标记")} onClick={close}><X/></button></div>
+ {!draft&&<div className="qa-actions pinModes">{[false,true].map(t=><button key={String(t)} disabled={busy} aria-pressed={temporary===t} onClick={()=>{switchTab(t);clear(false);notice('');setPath('')}}>{t?(en?'Temporary':'临时标点'):(en?'Saved pins':'常驻标记')}</button>)}</div>}
  {draft?<form onSubmit={e=>{e.preventDefault();void save()}}>
- <div className="qa-pos">#{draft.id}　{draft.kind}　{[draft.world.x,draft.world.y,draft.world.z].map(n=>n.toFixed(2)).join(' / ')}</div>
- <div className="qa-tags">{tags.map(tag=><button key={tag} type="button" aria-pressed={tag===draft.tag} onClick={()=>edit({...draft,tag})}>{uiText(tag)}</button>)}</div>
+ <div className="qa-pos">#{draft.id}　{!temporary&&draft.kind}　{[draft.world.x,draft.world.y,draft.world.z].map(n=>n.toFixed(2)).join(' / ')}</div>
+ {temporary?<div className="pinColors">{colors.map((value,i)=><button type="button" key={value} aria-label={(en?['Gold','Mint','Blue','Red']:['金色','薄荷绿','蓝色','红色'])[i]} style={{backgroundColor:value}} aria-pressed={color===value} onClick={()=>tint(value)}/>)}</div>:<div className="qa-tags">{tags.map(tag=><button key={tag} type="button" aria-pressed={tag===draft.tag} onClick={()=>edit({...draft,tag})}>{uiText(tag)}</button>)}</div>}
  <input autoFocus onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();void save()}}} placeholder={uiText("备注")} maxLength={240} value={draft.note} onChange={e=>edit({...draft,note:e.target.value})}/>
- <div className="qa-actions"><button type="button" onClick={()=>edit(undefined)}>{uiText("取消")}</button><button className="qa-gold" disabled={busy}>{uiText("保存标记")}</button></div>
+ <div className="qa-actions"><button type="button" onClick={()=>edit(undefined)}>{uiText("取消")}</button><button className="qa-gold" disabled={busy}>{temporary?(en?'Save pin':'保存标点'):uiText('保存标记')}</button></div>
  </form>:<>
- <div className="qa-helper"><kbd>Shift</kbd> {uiText("+ 左键添加")}{rows.length>0&&<button disabled={busy} onClick={()=>confirm?remove(rows):clear(true)}>{uiText(confirm?'确认清空':'清空')}</button>}</div>
- <div className="qa-list">{rows.map(a=><div className="qa-row" key={a.id} aria-current={focus===a.id}>
- <button title={uiText("返回标记机位")} onClick={()=>jump(a)}><b>#{a.id}</b><span>{uiText(a.tag)}<small>{a.note||a.layer}</small></span></button>
- <button title={uiText("编辑备注")} disabled={busy} onClick={()=>{clear(false);edit(a)}}><Pencil/></button>
+ <div className="qa-helper"><kbd>Shift</kbd> {uiText("+ 左键添加")}{rows.length>0&&<button disabled={busy} onClick={()=>temporary||confirm?remove(rows):clear(true)}>{uiText(confirm?'确认清空':'清空')}</button>}</div>
+ <div className="qa-list">{rows.map(a=><div className="qa-row" style={temporary?{'--pin':(a as TempPin).color} as React.CSSProperties:undefined} key={a.id} aria-current={focus===a.id}>
+ <button title={uiText("返回标记机位")} onClick={()=>jump(a)}><b>#{a.id}</b><span>{temporary?(a.note.trim()||uiText(a.tag)):<>{uiText(a.tag)}<small>{a.note||a.layer}</small></>}</span></button>
+ <button title={uiText("编辑备注")} disabled={busy} onClick={()=>{clear(false);if(temporary)tint((a as TempPin).color);edit(a)}}><Pencil/></button>
  <button title={uiText("删除标记")} disabled={busy} onClick={()=>remove([a])}><Trash2/></button></div>)}</div>
+ {!temporary&&<>
  <div className="qa-actions">
  <input ref={file} type="file" hidden accept=".json" onChange={async e=>{
   const f=e.target.files?.[0];e.target.value=''
@@ -215,7 +236,7 @@ function Panel({c,engine,tool,update}:Params){
  {local&&<button className="qa-gold" disabled={busy||!rows.length} onClick={send}>{en?'Save to Agent':'保存给 Agent'}</button>}
  {path&&<button onClick={copyPath}><Copy/>{en?'Copy path':'复制路径'}</button>}
  </div>}
- {path&&<output>{en?'Saved':'已保存'}<code>{path}</code></output>}
+ {path&&<output>{en?'Saved':'已保存'}<code>{path}</code></output>}</>}
  </>}
  {msg&&<output>{uiText(msg)}</output>}
  </section></>}

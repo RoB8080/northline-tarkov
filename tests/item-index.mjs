@@ -126,3 +126,14 @@ test('two material rows allow exact fits and make space for +N only when needed'
  assert.equal(materialFit([100,100,156,150],200,6,38),2)
  assert.equal(materialFit([100,100,156,150],206,6,38),3)
 })
+
+import {containerTypes} from '../ui/item-index.ts'
+test('item focus isolates exact loose loot and suggests containers without marking them as task drops',()=>{
+ const types=containerTypes({category:['','Electronics'],group:['','Barter']})
+ const lookup={id:'cpu',name:['处理器','CPU'],types}
+ const points=['safe','pc-block','toolbox','loose','loose'].map((type,i)=>({type,group:type,items:[{itemId:i===3?'cpu':'other'}]}))
+ const hits=filterLoot(points,{...off,lookup},new Map())
+ assert.deepEqual(hits.map(p=>p.type),['pc-block','toolbox','loose'])
+ assert.ok(hits.every(p=>p.pinned.length&&!p.needed&&!p.fir))
+ assert.equal(filterLoot(points,off,new Map()).length,0)
+})

@@ -7,6 +7,7 @@ import './map-help.css'
 
 type Panel='help'|'tasks'|'radar'
 export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
+ const [tasksOpen,setTasks]=useState(false)
  const [panel,set]=useState<Panel|null>(()=>!mini&&helpInitiallyOpen()?'help':null)
  const [stack,arrange]=useState<Dock[]>(()=>!mini&&loadDock()?['layers']:[])
  const [wide,resize]=useState(()=>window.innerWidth>=1200)
@@ -20,6 +21,10 @@ export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
   if(!wide)arrange(old=>old.slice(-1))
  },[wide])
  function togglePanel(next:Panel|Dock){
+  if(next==='tasks'){
+   setTasks(v=>!v)
+   return
+  }
   if(panel==='help')dismissHelp()
   window.dispatchEvent(new Event('northline-open-dock'))
   if(next==='layers'||next==='btr'){
@@ -46,7 +51,7 @@ export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
    if(e.key==='Escape'&&document.querySelector('.taskPeek'))return
    const action=panelKey(e,e.target instanceof HTMLElement?e.target:document.activeElement as HTMLElement|null)
    if(!action||e.repeat||(action==='btr'&&!hasBtr))return
-   const next=action==='close'?panel??stack.at(-1):action
+   const next=action==='close'?panel??stack.at(-1)??(tasksOpen?'tasks':undefined):action
    if(!next)return
    e.preventDefault()
    e.stopImmediatePropagation()
@@ -59,8 +64,8 @@ export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
    window.removeEventListener('keydown',keys,true)
    window.removeEventListener('northline-open-pins',hide)
   }
- },[panel,stack,wide,hidden,mini,hasBtr])
- return {panel,togglePanel,layers:!panel&&stack.includes('layers'),btrOpen:!panel&&stack.includes('btr')}
+ },[panel,stack,wide,hidden,mini,hasBtr,tasksOpen])
+ return {panel,togglePanel,tasksOpen,layers:!panel&&stack.includes('layers'),btrOpen:!panel&&stack.includes('btr')}
 }
 
 type Row=[string[],string]

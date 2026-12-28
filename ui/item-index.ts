@@ -128,3 +128,12 @@ export async function catalog(game:Game):Promise<Catalog>{
  const [shared,mode]=await Promise.all([sharedPack??=load('shared').catch(e=>{sharedPack=undefined;throw e}),load(game)])
  return {...shared,...mode}
 }
+
+const sources:Record<string,string[]>={
+ 'Med bags':['medbag','medcase'],'Medical crates':['medical-supply-crate'],Safes:['safe'],
+ 'Filing cabinets':['drawer'],Jackets:['jacket'],'PC blocks':['pc-block'],Toolboxes:['toolbox'],
+ 'Technical crates':['technical-supply-crate'],'Weapon boxes':['weapon-box','wooden-ammo-box'],
+ 'Supply crates':['wooden-crate'],'Ration crates':['ration-supply-crate'],'Duffel bags':['duffle-bag'],
+ Caches:['ground-cache','buried-barrel-cache']
+}
+export function containerTypes(item:Entry){return containerRefs(item).flatMap(pair=>sources[pair[1]]??[])}

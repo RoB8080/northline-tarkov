@@ -245,7 +245,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   trees?.show(plantsOn)
   if(trees)trees.spatial.casters.visible=plantsOn
   select(frame)
-  nav.sync(flags.includes('ai-nav'),signature,navLevels)
+  nav.sync(flags.includes('ai-nav'),signature,navLevels,camera)
   const focus=u.house.value
   const moving=world.reveal(focus,dt,camera)
   if(moving)invalidate()

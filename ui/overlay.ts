@@ -36,7 +36,7 @@ function badgeWidths(ctx:CanvasRenderingContext2D){
   return width
  }
 }
-export function describe(hit:Hit,required:Needs){
+export function describe(hit:Hit,required:Needs,en=false){
  const c=hit.group
  if(!c)return hit.anchor?.title||''
  const pins=new Map<string,string>()
@@ -48,7 +48,7 @@ export function describe(hit:Hit,required:Needs){
  }
  const title=c.points.length===1?c.points[0].name:groups[c.group]
  const label=([id,n]:[string,string])=>n+(required.has(id)?required.get(id)?' [FIR]':' [任务]':'')
- const first=pins.size?'\n已钉选  '+[...pins].map(label).join('、'):''
+ const first=!pins.size?'':c.group!=='loose'?(en?'\nSuggested container':'\n推荐容器'):(en?'\nPinned  ':'\n已钉选  ')+[...pins].map(label).join(en?', ':'、')
  const list=c.group==='loose'?[...items].filter(([id])=>!pins.has(id)).sort(([a],[b])=>Number(required.has(b))-Number(required.has(a))).map(label):
   [...names].map(([n,count])=>n+' ×'+count)
  const limit=c.points.length===1?list.length:8
@@ -197,7 +197,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    }
    return
   }
-  const tile=g?mapSprite(g.pinned?'pinned':g.needed?'needs':g.group):type==='lock'?mapSprite(type):null
+  const tile=g?mapSprite(g.pinned?(g.group==='loose'?'pinned':g.group):g.needed?'needs':g.group):type==='lock'?mapSprite(type):null
   if(tile&&(!g||g.count===1)){
    if(a?.highlighted){
     ctx.save();ctx.beginPath();ctx.arc(sx,sy,13,0,Math.PI*2)

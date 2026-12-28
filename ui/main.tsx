@@ -9,7 +9,7 @@ import {MapHelp,useMapPanel} from './MapHelp'
 import {loadMapPrefs,saveCut,saveLayers} from './map-preferences'
 import {Stash} from './Stash'
 import {Boxes,Package,House} from 'lucide-react'
-import {catalog as loadCatalog,type Catalog} from './item-index'
+import {containerTypes,catalog as loadCatalog,type Catalog} from './item-index'
 import {Items} from './Items'
 import {Language,useLocale} from './Language'
 import {locale,taskName,uiText} from './i18n'
@@ -47,12 +47,13 @@ import type {Actor,Bundle,MapEntry,Position,Reply,Result,State,Log,Status,Task,G
 import './style.css'
 import {ProfilePage} from './ProfilePage'
 import {identity,scope,activeMode,emptyProgress,loadProgress,modeName,modes,progressKey,updateSlot,type Progress,type Profile,type Game,type Side} from './profile'
-import {useMirror,publish,floating} from './mirror'
+import {useViewportOwner} from './viewport-owner'
+import {useMirror,publish,floating,forwardPaused} from './mirror'
 import './console.css'
 import './navigation.css'
 import {blank,currentLog,type Scan,type Sync} from './log-sync'
 import {LogSync} from './LogSync'
-const names:Record<string,string>={customs:'海关',woods:'森林',factory:'工厂','night-factory':'夜间工厂','ground-zero':'中心区','ground-zero-21':'中心区 21+',shoreline:'海岸线',interchange:'立交桥',reserve:'储备站',lighthouse:'灯塔','the-lab':'实验室','streets-of-tarkov':'塔科夫街区','the-labyrinth':'迷宫',icebreaker:'破冰船',terminal:'码头','end-of-the-line':'终点站'}
+import {names} from './map-names'
 async function file<T>(key:string,signal?:AbortSignal):Promise<T>{
  const r=await fetch('./maps/'+key+'.json',{cache:'no-store',signal})
  if(!r.ok)throw Error(key+' 数据未同步')
@@ -90,7 +91,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const hud=useOverlay(shell?.core)
  // The hidden native overlay still has a live WebView; document.hidden
  // does not follow HWND visibility. Wait for the host's effective state.
- const sceneEnabled=!floating||hud.state.shown===true
+ const sceneEnabled=useViewportOwner(!!shell,floating,hud.state.shown)
  const updates=useUpdates(floating?undefined:shell?.core)
  const mapVisible=page==='map'||floating
  const [selectedMap,choose]=useState(entries[0].key)
@@ -151,6 +152,9 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  },[session,clock?.raidMapId,entries])
  const key=floating&&clock&&entries.some(e=>e.key===clock.raidMapId)?clock.raidMapId:mirror?.map??selectedMap
  const fix=live&&sameCoordinates(clock?.raidMapId,key)&&sample?.raid===session?sample?.point:undefined
+ useEffect(()=>{
+  if(!sceneEnabled&&!floating&&shell)forwardPaused({map:key,side,state,log,clock,sample,live})
+ },[sceneEnabled,key,side,state,log,clock,sample,live])
  const [flash,notify]=useState('')
  const [message,note]=useState('')
  useEffect(()=>{
@@ -327,7 +331,8 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
 /> : sceneEnabled&&<div className="viewport">
   {!floating&&<div className="mapRegion"><Region current={key} entries={entries} en={language==='en'} open={open}/></div>}
  </div>}
- {loader?.key===key&&<MapLoading key={loader.started} load={loader} title={regionName(entries,key,language==='en')} en={language==='en'}
+ {!sceneEnabled&&!floating&&hud.state.shown&&<div className="scenePaused"><RadarIcon/>{language==='en'?'3D view on minimap':'小地图正在显示 3D 视图'}<Button onClick={()=>hud.mode('off')}>{language==='en'?'Return to map':'返回战术地图'}</Button></div>}
+ {sceneEnabled&&loader?.key===key&&<MapLoading key={loader.started} load={loader} title={regionName(entries,key,language==='en')} en={language==='en'}
    retry={()=>{setPack(undefined);reload(n=>n+1)}}/>}
  </main></>
 }
@@ -422,7 +427,7 @@ function MapPage({quests,items,side,sample,sync,hud,clock,target,session,pack,en
    return mini?{...shared,...radarCamera({camera,cut,zoom,dock},home,actor)}:shared
  },
    [view,mirror,mini,actor,camera,cut,zoom,dock,home.x,home.z])
- const {panel,togglePanel,layers,btrOpen}=useMapPanel(floating,hidden,!!network)
+ const {panel,togglePanel,layers,btrOpen,tasksOpen}=useMapPanel(floating,hidden,!!network)
  function miniZoom(p:Partial<View>){
   if(p.range!==undefined)void hud.save({...hud.state,zoom:clampRange(p.range)}).catch(e=>hud.note(String(e)))
  }
@@ -471,14 +476,17 @@ function MapPage({quests,items,side,sample,sync,hud,clock,target,session,pack,en
   if(item){
    if(lastLookup.current===target)return
    lastLookup.current=target
-   loot.set(prev=>({...prev,enabled:prev.enabled.includes('loose')?prev.enabled:[...prev.enabled,'loose'],pins:[...new Set([...prev.pins,item])],query:''}))
+   const entry=items?.items.find(i=>i.id===item)
+   if(!entry){lastLookup.current=null;return}
+   if(!layers)togglePanel('layers')
+   loot.set(prev=>({...prev,lookup:{id:item,name:[entry.name[0],entry.name[1]],types:containerTypes(entry)}}))
    focusPin(undefined)
    update({...home,mode:'D',floor:0,replayCuts:undefined,exterior:performance.now()})
    return
   }
   const p=marks.find(g=>g.uid===target.uid)
   if(p&&lastLookup.current!==target){lastLookup.current=target;point(p)}
- },[target,key,marks,groups])
+ },[target,key,marks,groups,items])
  const skip=(uid:string)=>setState(s=>({...s,skip:s.skip.includes(uid)?s.skip.filter(x=>x!==uid):[...s.skip,uid]}))
  const turn=leg?.edges.find(e=>e.kind==='bridge'||e.kind==='stairs')
  return <>
@@ -487,7 +495,7 @@ function MapPage({quests,items,side,sample,sync,hud,clock,target,session,pack,en
  <MapCanvas load={pack.load} quests={quests} onNavStatus={setNavStatus} locks={locks} mini={mini} btr={btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={loot.matches} required={loot.required} {...{routing,bundle,binary,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history,hidden}}/>
  <div className="mapRegion"><Region current={key} entries={entries} en={english} open={open}/>
  {hud.state.enabled&&<button className="radarBadge" aria-label={english?'Minimap on':'小地图已开启'} title={english?'Minimap on':'小地图已开启'} onClick={()=>togglePanel('radar')}><RadarIcon/></button>}
- {!goalCount&&<Button id="map-tasks" title={uiText("任务标记")} aria-expanded={panel==='tasks'} onClick={()=>togglePanel('tasks')}><Flag/></Button>}</div>
+ {!goalCount&&<Button id="map-tasks" title={uiText("任务标记")} aria-expanded={tasksOpen} onClick={()=>togglePanel('tasks')}><Flag/></Button>}</div>
  <div className="tool" role="group" aria-label={english?'Map tools':'地图工具'}>
  <Button id="dock" title={uiText("图层筛选")+'  ]'} aria-expanded={layers} onClick={()=>togglePanel('layers')}><Layers3/></Button>
  <Button id="map-radar" title={english?'Minimap / Trail':'小地图 / 历史足迹'} aria-expanded={panel==='radar'} onClick={()=>togglePanel('radar')}><RadarIcon/></Button>
@@ -512,7 +520,7 @@ function MapPage({quests,items,side,sample,sync,hud,clock,target,session,pack,en
  <p>{uiText(next&&goalLocation(next))}{next?.approachFloor?(english?' / Perimeter only':' / 仅引导至楼外'):''}　{uiText(turn?.kind==='bridge'?'经海关大桥':turn?'经楼梯换层':'')}</p>
  {pos&&<div className="metrics">{uiText("全程")} {Math.round(route?.direct.meters||0)} m <small>{uiText(route&&!route.exact?'近似排序 ':'')}{uiText(busy?'更新中':route?.blocked.length?'部分未连通':'')}</small></div>}
  </div>:null}
- {goalCount>0&&<Button id="map-tasks" className="questSummary" title={uiText("任务标记")} aria-expanded={panel==='tasks'} onClick={()=>togglePanel('tasks')}>
+ {goalCount>0&&<Button id="map-tasks" className="questSummary" title={uiText("任务标记")} aria-expanded={tasksOpen} onClick={()=>togglePanel('tasks')}>
   <Flag/>{goalCount} {english&&goalCount===1?"quest":uiText("个任务")}　{goals.length} {english&&goals.length===1?"location":uiText("个位置")}
  </Button>}
  {panel==='radar'&&<div className="mapDock rail scroll" id="radar-panel">
@@ -525,6 +533,11 @@ function MapPage({quests,items,side,sample,sync,hud,clock,target,session,pack,en
  </div>}
  {btrOpen&&network&&<div className="mapDock scroll" id="btr-panel" data-paired={layers}><BtrPanel data={network} control={btr} close={()=>togglePanel('btr')}/></div>}
  {layers&&<div className="mapDock rail scroll" id="filter-panel">
+ {loot.filter.lookup&&<div className="lootFocus">
+  <button aria-label={english?'Clear focus':'取消高亮'} onClick={()=>loot.set(f=>({...f,lookup:undefined}))}>×</button>
+  <strong>{loot.filter.lookup.name[english?1:0]}</strong>
+  {loot.ready?<span>{english?'Loose':'散落点'} {loot.matches.filter(p=>p.pinned.length&&p.group==='loose').length} / {english?'Suggested containers':'推荐容器'} {loot.matches.filter(p=>p.pinned.length&&p.group!=='loose').length}</span>:null}
+ </div>}
  <section><h2><Layers3/>{uiText("楼层剖切")}</h2>
  <div className="seg cutChoices">
   <Button aria-pressed={!view.follow&&view.mode==='D'} onClick={()=>globalCut(0)}>{english?'Exterior':'完整外观'}</Button>
@@ -572,7 +585,7 @@ function MapPage({quests,items,side,sample,sync,hud,clock,target,session,pack,en
  <LootFilters control={loot} counts={bundle.lootCounts}/>
  </section>
  </div>}
- {panel==='tasks'&&<div className="mapDock rail scroll" id="task-panel"><section><h2><Flag/>{uiText("任务标记")} <small>{goals.length}</small></h2>
+ {tasksOpen&&<div className="mapDock rail scroll" id="task-panel"><section><h2><Flag/>{uiText("任务标记")} <small>{goals.length}</small></h2>
  <LogSync log={log} sync={sync} place="map"/>
  <label className="search"><Search/><input placeholder={uiText('搜索本图 '+local.length+' 个任务')} value={search} onChange={e=>query(e.target.value)}/><Button aria-pressed={all} onClick={()=>browse(!all)}>{uiText(all?'收起':'全部')}</Button></label>
  <div className="missionlist scroll">

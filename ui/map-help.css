@@ -131,3 +131,13 @@ html[lang=en] #filter-panel .poi button{font-size:11px}
 
 .v3Controls #wall-reveal:first-child,.v3Controls #ai-nav{grid-column:1/-1;width:100%}
 .v3Controls #ai-nav{--tint:#79dabc}
+
+.scenePaused{height:100%;display:flex;gap:14px;align-items:center;justify-content:center;color:#c7b289}
+.scenePaused button{border:1px solid #826f4b;padding:8px 14px;border-radius:5px}
+.viewport #task-panel{left:16px;right:auto;width:min(328px,calc(100% - 32px))}
+.viewport:has(.navbox) #task-panel{max-height:calc(100% - var(--panelTop) - 234px)}
+.viewport:has(#task-panel) .localFloors{left:356px}
+.viewport:has(#task-panel) .inspect{left:356px}
+.viewport:has(#task-panel):has(.localFloors) .inspect{left:488px}
+.viewport:has(#task-panel):has(#btr-panel[data-paired=true]) .inspect{max-width:calc(100% - 1100px);min-width:0}
+html[lang=en] .links>small{width:auto;min-width:106px;padding-right:8px;white-space:nowrap}

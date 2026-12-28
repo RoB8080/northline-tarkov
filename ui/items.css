@@ -27,7 +27,7 @@ header nav button{min-width:105px;padding-inline:15px}
 .quickTags button,.stockSort select{flex:auto;justify-content:center;border:1px solid #414240;border-radius:5px;color:#c2c1bc;font-size:12px;min-height:28px}
 .stockSort select{width:50%;height:31px;padding-inline:9px;background:#111315}
 .stockList,.itemScroll,.stationScroll,.buyList>div:last-child{flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;overscroll-behavior:contain}
-.stockList button,.buyList>div>button{height:56px;width:100%;padding:0 15px;gap:12px;border-bottom:1px solid #2b2c2b;text-align:left}
+.stockList button,.buyList .buyRow>button{height:56px;width:100%;padding:0 15px;gap:12px;border-bottom:1px solid #2b2c2b;text-align:left}
 .stockList button[aria-pressed=true]{box-shadow:inset 3px 0 #d3b478;background:linear-gradient(90deg,#403727,#24221d);color:#f3d79d}
 .itemArt{width:40px;height:40px;display:grid;place-items:center;flex:none;background:radial-gradient(ellipse at 50% 40%,#353633,#1b1e20);border-radius:4px;border:1px solid #444540;position:relative;overflow:hidden}
 .itemArt svg{color:#918b7d;width:53%;height:53%}
@@ -115,7 +115,7 @@ header nav button{min-width:105px;padding-inline:15px}
 .buyList{width:340px;display:flex;flex-direction:column;background:#141617;border-left:1px solid #474035;box-shadow:-6px 0 18px #0002}
 .buyList h2{height:56px}
 .buyList h2 button{margin-left:auto;justify-content:center;width:28px}
-.buyList>div>button{height:50px;gap:9px}
+.buyList .buyRow>button{height:50px;gap:9px}
 .buyList button>span:nth-child(2){flex:1}
 .buyList .itemArt{width:32px;height:32px}
 .buyList b{color:var(--gold)}
@@ -138,3 +138,11 @@ header nav button{min-width:105px;padding-inline:15px}
 @media(max-width:1240px){
  .buyList[data-open=false]{display:none}
 }
+
+.buyRow{display:flex;align-items:center}
+.buyList .buyRow>button:first-child{flex:1;min-width:0}
+.buyList .buyRow>.buyMap{width:36px;padding:0;justify-content:center}
+.buyList .buyMap>svg{width:16px;color:var(--gold)}
+.lootFocus{background:#162922;border:1px solid #31594b;padding:10px 12px;border-radius:6px;color:#94dabb;font-size:12px}
+.lootFocus strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e7ece8;margin-bottom:4px}
+.lootFocus button{float:right;font-size:18px;width:24px;height:24px}
