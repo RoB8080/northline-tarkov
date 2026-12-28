@@ -2,6 +2,7 @@ import {TaskPeek,type Journal,type Placement,type MoveCard} from './TaskPeek'
 import {atPoint} from './objectives'
 import {deckTitle} from './map-copy'
 import {bossLabel,bossSlug,useBossIcons} from './boss-icons'
+import {finishes} from './v3/door-frames.mjs'
 import {doorLevel,type Door} from './door-keys'
 import {prepared} from './v3/runtime.mjs'
 import {spawnLevel,undergroundOnly} from './sections'
@@ -33,12 +34,12 @@ import {visibleTrail} from './trail'
 import type {Actor,Goal,Fix,Bundle,Result} from './types'
 
 export type View={door?:Door;cutRadius?:number;exterior?:number;replayCuts?:[number,number][];x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode:string;floor:number;trail:boolean;pois:string[]}
-type Props={replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
+type Props={keyNames:ReadonlyMap<string,string>;replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
 const translations:Record<string,string>={Silos:'筒仓区','Blue Containers':'蓝色集装箱',Rafters:'高架走道',Maze:'迷宫','Big Red':'大红仓库',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'骷髅楼','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'要塞',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
 
 function buildingTitle(site:{name:string;en:string},en:boolean){
  if(!en)return translations[site.name]??site.name
- return site.name==='地下指挥部'?'Command Bunker':site.en
+ return site.name==='地下指挥部'?'Command Bunker':site.en.replace(/^[a-z]/,c=>c.toUpperCase())
 }
 
 export function MapCanvas(props:Props){
@@ -47,6 +48,7 @@ export function MapCanvas(props:Props){
  const replayPins=useRef<HTMLDivElement>(null)
  const currentBoard=useRef<ReturnType<typeof board>|null>(null)
  const canvas=useRef<HTMLCanvasElement>(null),layer=useRef<HTMLCanvasElement>(null),tip=useRef<HTMLDivElement>(null)
+ const doorTargets=useRef<Hit[]>([])
  const hits=useRef<Hit[]>([]),wake=useRef(()=>{}),hover=useRef<Hit|null>(null)
  const [peek,inspect]=useState<Placement>()
  const opened=useRef(peek)
@@ -375,6 +377,19 @@ export function MapCanvas(props:Props){
     const [x,y]=engine.project(world.x,world.y,world.z)
     if(el)el.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-100%)'
    })
+   const doorHits=doorTargets.current
+   doorHits.length=0
+   for(const {door:d,top} of engine.native?.doors??[]){
+    const [x,,z]=d.center
+    const [sx,sy]=engine.project(x,top,z)
+    if(sx<0||sy<0||sx>engine.size.x||sy>engine.size.y)continue
+    const a=d.axis_deg*Math.PI/180,r=d.size[0]/2
+    const [u,v]=engine.project(x+r*Math.cos(a),top,z+r*Math.sin(a))
+    const label=finishes[d.kind][document.documentElement.lang==='en'?1:0]
+    const key=d.kind==='keyed'&&d.key_id?(p.keyNames.get(d.key_id)||d.key_id):''
+    doorHits.push({sx,sy,w:Math.abs(u-sx)+5,h:Math.abs(v-sy)+5,anchor:{type:'door-frame',x,z,label:'',title:key?label+'\n'+key:label}})
+   }
+   if(import.meta.env.DEV&&window.northlineProbe)Object.assign(window.northlineProbe,{framesOnFloor:engine.native?.doors.length,doorHits:doorHits.map(h=>[h.sx,h.sy,h.anchor?.title])})
    hits.current=result.hits
    if(opened.current)viewport.dispatchEvent(new Event('questmove'))
    if(import.meta.env.DEV&&window.northlineProbe)Object.assign(window.northlineProbe,{
@@ -458,7 +473,8 @@ export function MapCanvas(props:Props){
  }
  function end(){drag.current=null;commit()}
  function hit(e:MouseEvent){
-  return hits.current.find(t=>Math.abs(t.sx-e.offsetX)<=t.w&&Math.abs(t.sy-e.offsetY)<=t.h)||null
+  const covers=(t:Hit)=>Math.abs(t.sx-e.offsetX)<=t.w&&Math.abs(t.sy-e.offsetY)<=t.h
+  return hits.current.find(covers)??doorTargets.current.find(covers)??null
  }
  function hint(h:Hit|null){
   if(hover.current===h)return
@@ -548,7 +564,7 @@ export function MapCanvas(props:Props){
      return
     }
    }
-   if(h?.anchor?.type==='transit'||h?.anchor?.type==='seasonal'){hint(h);return}
+   if(h?.anchor?.type==='door-frame'||h?.anchor?.type==='transit'||h?.anchor?.type==='seasonal'){hint(h);return}
    if(h?.anchor?.station){props.station(h.anchor.station);return}
    const target=h?.group??h?.anchor
    if(h?.anchor?.type==='site'&&clickSite.current(0,0,h.anchor)){

@@ -1,4 +1,5 @@
 import {DoorFilter} from './DoorFilter'
+import {finishes} from './v3/door-frames.mjs'
 import {type Selection,type Door,groupDoors,chosen,readKeys,saveKeys} from './door-keys'
 import {loadScene,prepared,sceneKey} from './v3/runtime.mjs'
 import {documentURL,useDocumentIcons} from './document-icons'
@@ -401,6 +402,7 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
   key,count:exits.filter(p=>p.exits?.some(e=>(e.faction||'unknown')===key)).length
  })).filter(s=>s.key!=='unknown'||s.count),[exits])
  const english=locale()==='en'
+ const keyNames=useMemo(()=>new Map(items?.items.map(i=>[i.id,i.name[english?1:0]])),[items,english])
  const groups=useMemo(()=>groupDoors(bundle.pois,items?.items??[],english,items?.doors,key),[bundle,items,english,key])
  const [filter,setFilter]=useState(()=>({map:key,keys:readKeys(key),expanded:false}))
  if(filter.map!==key)setFilter({map:key,keys:readKeys(key),expanded:false})
@@ -519,7 +521,7 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
  return <>
  <div className="viewport">
  {!replay&&routing&&next&&leg&&<div className="miniGoal"><strong>{uiText(next.name)}</strong><b>{Math.round(leg.meters)} m</b></div>}
- <MapCanvas load={pack.load} quests={quests} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} {...{bundle,binary,hidden}} {...(replay?{
+ <MapCanvas keyNames={keyNames} load={pack.load} quests={quests} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} {...{bundle,binary,hidden}} {...(replay?{
   routing:false,view:replayView??overview,update:(q:Partial<View>)=>pan(v=>({...v??overview,...q})),goals:archived,actor:samples.at(-1)??null,history:samples
  }:{routing,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history})}/>
  {replay?<ReplayBar raid={replay} tasks={tasks} exit={()=>book.play(undefined)} step={step} seek={seek}/>:<>
@@ -590,6 +592,11 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
  <DoorFilter key={key+(target?.door??'')} groups={groups} keys={doorKeys} en={english} on={view.pois.includes('lock')} toggle={()=>showPoi('lock')}
   expanded={filter.expanded} expand={()=>setFilter({...filter,expanded:!filter.expanded})} select={selectKeys}/>
  {native&&<>
+ <div className="layerGroup v3Controls">
+ <button className="doorLegend" id="door-frames" aria-pressed={!view.pois.includes('hide-doors')} onClick={()=>showPoi('hide-doors')}>
+  <strong>{english?'Doors on cut floors':'剖切层门体'}</strong>
+  {Object.entries(finishes).map(([id,[zh,en,color]])=><span key={id}><i style={{background:color}}/>{english?en:zh}</span>)}
+ </button></div>
  <div className="layerGroup v3Controls">
  <h3>{english?'Spawns':'出生点'}</h3>
  <div className="row poi spawnOptions">{(['pmc','scav','boss'] as const).map(k=>{

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {unpack} from '../ui/v3/pack.mjs'
 import {box} from '../ui/model.ts'
-import {sitesOf,matchLevel} from '../ui/sections.ts'
+import {sitesOf,matchLevel,spawnLevel} from '../ui/sections.ts'
 import {compileExits} from './extracts.ts'
 import {compileLoot} from './loot.ts'
 import {titles,save} from './sync.ts'
@@ -19,16 +19,22 @@ for(const key of ['icebreaker','terminal']){
  const files=await unpack(Uint8Array.from(readFileSync('maps/'+key+'-v3.bin')).buffer,key)
  const json=file=>JSON.parse(new TextDecoder().decode(files.get(file)))
  const meta=json('v3_meta.json'),play=json('v3_play.json')
- if(meta.map!==key||play.map!==key||meta.buildings.length!==1)throw Error('Expected a single indoor stack: '+key)
- const [b]=meta.buildings
- const levels=b.floor_y.map((floor_y,i)=>({ordinal:b.ordinals[i],floor_y,ceiling_y:b.ceiling_y[i],
-  label:b.labels[i],footprint:b.level_footprints?.[i]?.length?b.level_footprints[i]:b.footprint}))
- const buildings=[{building_id:b.key,footprint:b.footprint,name,name_en:key[0].toUpperCase()+key.slice(1),levels}]
+ if(meta.map!==key||play.map!==key||!meta.buildings.length)throw Error('Missing native areas: '+key)
+ const buildings=meta.buildings.map(b=>{
+  const levels=b.floor_y.map((floor_y,i)=>({ordinal:b.ordinals[i],floor_y,ceiling_y:b.ceiling_y[i],
+   label:b.labels[i],footprint:b.level_footprints?.[i]?.length?b.level_footprints[i]:b.footprint}))
+  const suffix=meta.buildings.length>1?' '+b.building_id:''
+  return {building_id:b.key,footprint:b.footprint,name:name+suffix,name_en:key[0].toUpperCase()+key.slice(1)+suffix,levels}
+ })
  const [x,z,u,v]=box(play.extent.clip.flat(2))
  const data={key,author:'Northline',features:[],labels:[],heights:[],bounds:[[u,z],[x,v]],sections:{schema_version:2,buildings}}
  const cfg={frame:[Math.floor(x),Math.floor(z),Math.ceil(u),Math.ceil(v)],scale:1,generic:true,links:[],fords:[],portals:[],stairs:[],landings:[]}
- const [site]=sitesOf(data)
- const locate=p=>({...p,bid:site.id,floor:matchLevel(site,p.y,undefined,p)})
+ const sites=sitesOf(data)
+ const locate=p=>{
+  if(sites.length===1)return {...p,bid:sites[0].id,floor:matchLevel(sites[0],p.y,undefined,p)}
+  const {bid,floor}=spawnLevel(sites,p)
+  return {...p,bid:bid??0,floor}
+ }
  const pois=[...world.locks.map(l=>({...locate(l.position),type:'lock',keyId:l.key,name:names[l.key]||'锁房'})),
   ...compileExits(key,world.extracts,names).map(locate)]
  const loot=compileLoot(data,world,atlas.lootContainers,names)
@@ -40,6 +46,6 @@ for(const key of ['icebreaker','terminal']){
  manifest.maps=manifest.maps.filter(m=>m.key!==key).concat(entry)
  save('maps/'+key+'.json',packet)
  save('maps/'+key+'.loot.json',loot)
- console.log(key,levels.length,'levels',pois.length,'POIs',loot.points.length,'loot')
+ console.log(key,buildings.length,'areas',pois.length,'POIs',loot.points.length,'loot')
 }
 save('maps/manifest.json',manifest)

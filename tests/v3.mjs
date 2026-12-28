@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {doorFrames,finishes} from '../ui/v3/door-frames.mjs'
 import {Slicer,sealedAt,spawnLevel} from '../ui/sections.ts'
 import {focusRay} from '../ui/focus-ray.ts'
 import {accessIndex,closedRooms,closedAt,platforms} from '../ui/v3/access.mjs'
@@ -37,9 +38,10 @@ test('native-only maps preserve the offline atlas and every surveyed floor',asyn
   assert.equal(pois.filter(p=>p.type==='extract').length,w.extracts.length)
   const loot=JSON.parse(read(key+'.loot.json')).points
   assert.equal(loot.length,w.lootLoose.length)
-  const levels=data.sections.buildings[0].levels
-  assert.equal(levels.length,n)
-  for(const p of [spawn,...pois,...loot])assert.ok(p.bid===1&&levels.some(l=>l.ordinal===p.floor))
+  const zones=data.sections.buildings
+  assert.equal(zones.length,key==='terminal'?4:1)
+  assert.equal(zones.flatMap(b=>b.levels).length,n)
+  for(const p of [spawn,...pois,...loot])assert.ok(p.bid===0?key==='terminal'&&p.floor===1:zones[p.bid-1]?.levels.some(l=>l.ordinal===p.floor))
  }
  assert.equal(entries.find(m=>m.key==='end-of-the-line').name,'终点站')
  assert.equal(sceneKey('the-labyrinth'),'labyrinth')
@@ -47,13 +49,14 @@ test('native-only maps preserve the offline atlas and every surveyed floor',asyn
 test('published headers, payload hashes, canonical sites, play and masks',async()=>{
  const manifest=read('v3-manifest.json')
  const revision=createHash('sha256').update(manifest).digest('hex')
- let pmc=0,scav=0,boxes=0,mines=0
+ let pmc=0,scav=0,boxes=0,mines=0,members=0,doors=0,classified=0,located=0
  for(const [id,entries] of Object.entries(JSON.parse(manifest).maps)){
   const bytes=read(id+'-v3.bin')
   const header=JSON.parse(bytes.subarray(0,bytes.indexOf(10)))
   assert.equal(header.revision,revision)
   const files=await unpack(bytes,id)
   assert.equal(files.size,13)
+  members+=files.size
   for(const [name,size,sha,length,...codec] of header.index){
    const e=entries[name]
    assert.deepEqual(codec,e.codec?[e.codec]:[])
@@ -73,6 +76,19 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
    const [x,y,z]=levelTarget(b,l,[-17.9,l.y,-6.4],63)
    assert.ok(has(l.shape,x,z))
    assert.deepEqual(levelTarget(b,l,[x,y,z],63),[x,l.y,z])
+  }
+  for(const d of meta.doors_v1){
+   doors++
+   assert.ok([...d.center,...d.size,d.axis_deg].every(Number.isFinite))
+   assert.ok(d.size.every(x=>x>0))
+   if(d.kind===null)continue
+   classified++
+   assert.ok(Object.hasOwn(finishes,d.kind))
+   if(d.kind==='keyed')assert.match(d.key_id,/^[a-f0-9]{24}$/)
+   if(d.ordinal!=null&&d.canonical_id!=null){
+    assert.ok(index.byId.get(d.canonical_id)?.levels.some(l=>l.ord===d.ordinal),d.id)
+    located++
+   }
   }
   const sites=sectionSites(index.primary)
   assert.ok(sites.length&&sites.every(s=>s.levels.every(l=>l.ordinal!==0&&l.ceiling_y>l.floor_y)))
@@ -97,6 +113,7 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
   boxes+=layer.hazards.length
   mines+=layer.mines.length
  }
+ assert.deepEqual([members,doors,classified,located],[182,3537,3434,2783])
  assert.deepEqual([pmc,scav,boxes,mines],[1166,1035,160,137])
 })
 test('wrong, truncated and mismatched scenes fail closed',async()=>{
@@ -111,7 +128,7 @@ test('survey low cut, regular mezzanine and tall hall caps are absolute',()=>{
 test('independent spawn, hazard and vegetation preferences survive reload',()=>{
  const store=new Map()
  const storage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)}
- for(const flag of ['spawn-pmc','spawn-scav','spawn-boss','hide-mine','hide-sniper','vegetation','no-peel']){
+ for(const flag of ['spawn-pmc','spawn-scav','spawn-boss','hide-mine','hide-sniper','vegetation','no-peel','hide-doors']){
   saveLayers({pois:[flag],trail:true},storage)
   assert.deepEqual(loadMapPrefs(storage).pois,[flag])
  }
@@ -511,4 +528,30 @@ test('first frame waits for the GPU, cleans up on cancellation and reports fence
  result=2;afterDraw(gl,failed);next()
  assert.equal(failed.snapshot().status,'error')
  assert.equal(deleted,3)
+})
+
+test('one instanced cutaway batch preserves leaf state, X reflection, axis and floor ownership',()=>{
+ const door={center:[10,2,3],size:[1,.08,2],axis_deg:90,canonical_id:2,ordinal:1,kind:'normal'}
+ const overlay=new T.Scene()
+ const frames=doorFrames([...Object.keys(finishes).map(kind=>({...door,kind})),{...door,kind:null},
+  {...door,ordinal:null},{...door,canonical_id:3},{...door,ordinal:-2}],overlay)
+ const levels=[{b:{id:2},l:{ord:1,cut:2.6}}]
+ frames.sync(true,'floor',levels)
+ assert.equal(overlay.children.length,1)
+ assert.equal(frames.mesh.count,12)
+ assert.equal(frames.active.length,4)
+ const m=new T.Matrix4(),tint=new T.Color()
+ frames.mesh.getMatrixAt(1,m)
+ assert.equal(m.elements[12],-10);assert.ok(Math.abs(m.elements[14]-2.531)<1e-5)
+ assert.ok(frames.active[0].top<2.6)
+ frames.mesh.getColorAt(3,tint)
+ assert.equal(tint.getHex(),0xffbf52)
+ frames.sync(false,'floor',levels)
+ assert.equal(frames.active.length,0)
+ frames.sync(true,'floor',levels)
+ assert.equal(frames.active.length,4)
+ frames.sync(true,'basement',[{b:{id:2},ord:-1,l:{ord:-2,cut:4}}])
+ assert.equal(frames.active.length,1)
+ frames.sync(true,'exterior',[])
+ assert.equal(frames.mesh.visible,false)
 })

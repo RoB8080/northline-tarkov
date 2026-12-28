@@ -7,6 +7,7 @@ export function loadScene(key:string,signal?:AbortSignal,report?:import("../map-
 export function retire(binary:ArrayBuffer):void
 export function prepared(binary:ArrayBuffer):{sites:Site[];plants:unknown[];play:{spawns:Spawn[];mines:[number,number,number][];hazards:{group:string}[]}}|undefined
 export function nativeScene(binary:ArrayBuffer,renderer:T.WebGLRenderer,overlay:T.Scene,invalidate:()=>void):{
+ readonly doors:{door:import('./door-frames.mjs').DoorFrame;top:number}[]
  readonly sectionPending:boolean
  readonly navStatus:string
  sites:Site[]
