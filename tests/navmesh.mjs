@@ -1,3 +1,4 @@
+import {patchSet} from '../ui/v3/scene-revisions.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
@@ -141,4 +142,11 @@ test('64m navigation keeps crossing triangles and sorts vertical bands in one me
  assert.equal(layer.mesh.geometry.drawRange.count,3)
  assert.deepEqual([...layer.mesh.geometry.index.array.slice(0,3)],[6,7,8])
  layer.dispose()
+})
+
+test('a metadata patch does not authorize unrelated navigation revisions',()=>{
+ if(revision!==patchSet.merged)return
+ assert.deepEqual(navEntry(manifest,patchSet.id,patchSet.source),manifest.maps[patchSet.id])
+ assert.throws(()=>navEntry(manifest,'reserve',patchSet.source))
+ assert.throws(()=>navEntry(manifest,patchSet.id,'0'.repeat(64)))
 })

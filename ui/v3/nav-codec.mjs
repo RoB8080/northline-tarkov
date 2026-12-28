@@ -1,3 +1,4 @@
+import {navigationRevision} from './scene-revisions.mjs'
 // NNV1 detail payload. Three coordinate dictionaries followed by a
 // high-water-mark triangle stream. Keep world XYZ unchanged until rendering.
 function requireValid(ok){
@@ -6,7 +7,7 @@ function requireValid(ok){
 
 export function navEntry(manifest,id,revision){
  const e=manifest.maps?.[id]
- requireValid(manifest.schema==='NNV1'&&manifest.version===revision&&e?.detail===true&&
+ requireValid(manifest.schema==='NNV1'&&manifest.version===navigationRevision(revision,id)&&e?.detail===true&&
   /^[a-z0-9_]+$/.test(id)&&e.file===id+'_v3_navmesh.bin.gz')
  return e
 }

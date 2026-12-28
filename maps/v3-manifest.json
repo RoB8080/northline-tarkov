@@ -205,10 +205,10 @@
         "codec": "dp1"
       },
       "v3_meta.json": {
-        "sha256": "60a3659ba4098bdf4fdbb93e8011dfad7ec25c4d86cbcd89e530c7483cc95c2c",
-        "bytes": 4800188,
-        "uri": "objects/60a3659ba4098bdf4fdbb93e8011dfad7ec25c4d86cbcd89e530c7483cc95c2c.gz",
-        "compressed": 705110
+        "sha256": "60525bb8f4602febacead30f7623083050ff44d1549c37678fa13abcae558f94",
+        "bytes": 4646099,
+        "uri": "objects/60525bb8f4602febacead30f7623083050ff44d1549c37678fa13abcae558f94.gz",
+        "compressed": 722636
       },
       "v3_terrain.bin": {
         "sha256": "aab0f4b9b54c913ddceb560eaf337dd49ec81e47ea14428122df9aed0d042dff",

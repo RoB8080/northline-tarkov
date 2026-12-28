@@ -1,3 +1,4 @@
+import {patchSet} from '../ui/v3/scene-revisions.mjs'
 import {coCut,indexDecks,selectDecks} from '../ui/v3/co-cut.mjs'
 import * as T from 'three'
 import {doorFrames,finishes} from '../ui/v3/door-frames.mjs'
@@ -50,11 +51,21 @@ test('native-only maps preserve the offline atlas and every surveyed floor',asyn
 test('published headers, payload hashes, canonical sites, play and masks',async()=>{
  const manifest=read('v3-manifest.json')
  const revision=createHash('sha256').update(manifest).digest('hex')
+ const patched=revision===patchSet.merged
+ if(patched){
+  const original=JSON.parse(manifest)
+  const id=patchSet.id
+  const digest=m=>createHash('sha256').update(JSON.stringify(m,null,2)+'\n').digest('hex')
+  assert.equal(digest({...original,maps:{[id]:original.maps[id]}}),patchSet.source)
+  // Only the floor metadata may differ from the navigation release.
+  original.maps[id]['v3_meta.json']={"sha256":"60a3659ba4098bdf4fdbb93e8011dfad7ec25c4d86cbcd89e530c7483cc95c2c","bytes":4800188,"uri":"objects/60a3659ba4098bdf4fdbb93e8011dfad7ec25c4d86cbcd89e530c7483cc95c2c.gz","compressed":705110}
+  assert.equal(digest(original),patchSet.base)
+ }
  let pmc=0,scav=0,boxes=0,mines=0,members=0,doors=0,classified=0,located=0
  for(const [id,entries] of Object.entries(JSON.parse(manifest).maps)){
   const bytes=read(id+'-v3.bin')
   const header=JSON.parse(bytes.subarray(0,bytes.indexOf(10)))
-  assert.equal(header.revision,revision)
+  assert.equal(header.revision,patched?(id===patchSet.id?patchSet.source:patchSet.base):revision)
   const files=await unpack(bytes,id)
   assert.equal(files.size,13)
   members+=files.size
@@ -159,6 +170,7 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
    assert.equal(l.sealedAt(1.74152,-99.28832,-2),false)
   }
   if(id==='factory'){
+   assert.deepEqual(meta.buildings[0].ordinals,[-1,1,2,3])
    const b=index.byId.get(1),l=b.levels.find(l=>l.ord===1)
    assert.ok(platforms(b,l).some(a=>has(a,-42.11,57.45)&&a.max>1.24))
   }
