@@ -8,11 +8,13 @@ const portraits:Record<string,string>={
  bossBoar:'kaban',bossKolontay:'kollontay',bossPovadyr:'partisan'
 }
 export const bossSlug=(name:string)=>Object.hasOwn(portraits,name)?portraits[name]:undefined
-const zh:Record<string,string>={tagilla:'塔吉拉',reshala:'雷沙拉',shturman:'施图尔曼',knight:'骑士',zryachiy:'兹里亚奇',
- sanitar:'萨尼塔',glukhar:'格鲁哈',killa:'基拉',kaban:'卡班',kollontay:'科隆泰',partisan:'游击队员'}
+const names:Record<string,string>={bossKnight:'Knight',followerBigPipe:'Big Pipe',followerBirdEye:'Birdeye'}
 export function bossLabel(name:string,en:boolean){
- const labels=name.split(' / ').map(bossSlug).filter((s):s is string=>!!s)
- return [en?'Boss spawn':'首领出生点',labels.map(s=>en?s[0].toUpperCase()+s.slice(1):zh[s]).join(' / ')].join(' ').trim()
+ const labels=name.split(' / ').map(id=>{
+  const slug=bossSlug(id)
+  return names[id]??(slug?slug[0].toUpperCase()+slug.slice(1):id)
+ })
+ return [en?'Boss spawn':'首领出生点',labels.join(' / ')].join(' ').trim()
 }
 const tiles=new Map<string,HTMLCanvasElement>()
 const requests=new Map<string,Promise<void>>()

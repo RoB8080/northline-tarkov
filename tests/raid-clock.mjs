@@ -222,3 +222,50 @@ test('all published bundle names resolve to the selected map and duration',async
  assert.equal(sameCoordinates('night-factory','factory'),true)
  assert.equal(sameCoordinates('the-lab','the-labyrinth'),false)
 })
+
+import {begin,snapshot,observePoint,recordPlan,persist,readRaids} from '../ui/raid-record.ts'
+import {deckTitle,applyMapCopy} from '../ui/map-copy.ts'
+import {readFileSync} from 'node:fs'
+test('archive snapshots isolate current pins, tasks, route and bounded position samples',()=>{
+ const r=begin('bigmap@10000','customs','pve',15000)
+ const pins=[{id:1,world:{x:12,y:6,z:2},note:'here',mapId:'customs',created:new Date(12000).toISOString()}]
+ for(let x=0;x<500;x++)observePoint(r,{x,y:5,z:8},15000+x)
+ observePoint(r,{x:499,y:5,z:8},16000)
+ recordPlan(r,[{uid:'a',task:'t'},{uid:'b',task:'t'}],{direct:{legs:[{edges:[{kind:'road',line:[[0,0,1],[4,3,1]]}]}]}})
+ const a=snapshot(r,18000,[...pins,{...pins[0],mapId:'woods'},{...pins[0],created:new Date(0).toISOString()}])
+ assert.equal(a.duration,8000);assert.equal(a.pins.length,1);assert.equal(a.route.segments[0].end,5)
+ assert.deepEqual(a.tasks,['t']);assert.deepEqual(a.goals,['a','b'])
+ assert.ok(a.points.length<=320);assert.equal(a.points.at(-1)[0],499)
+ a.pins[0].world.x=99;a.tasks.length=0
+ assert.equal(pins[0].world.x,12);assert.deepEqual(r.tasks,['t'])
+})
+test('each mode retains the 100 newest raids, manual save upserts and deletion stays local',()=>{
+ const m=new Map(),store={getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)}
+ for(const mode of ['pve','regular','pvp-season']){
+  for(let i=1;i<=102;i++)persist(store,mode,String(i),begin(String(i),'woods',mode,1000))
+  persist(store,mode,'102',begin('102','woods',mode,2000))
+  assert.equal(readRaids(store,mode).length,100)
+  assert.equal(readRaids(store,mode)[0].end,2000)
+ }
+ persist(store,'regular','102')
+ assert.equal(readRaids(store,'regular').length,99)
+ assert.equal(readRaids(store,'pve').length,100)
+ assert.equal(readRaids(store,'pvp-season').length,100)
+})
+test('landmarks keep source coordinates, deck labels and original exit ids',()=>{
+ const bundle=k=>JSON.parse(readFileSync('maps/'+k+'.json','utf8'))
+ const maze=bundle('the-labyrinth'),port=bundle('terminal')
+ applyMapCopy(maze);applyMapCopy(port)
+ assert.equal(port.data.labels.length,4);assert.equal(port.pois.some(p=>p.type==='extract'),false)
+ assert.equal(maze.data.labels.length,7)
+ assert.deepEqual(maze.pois.filter(p=>p.type==='extract').map(p=>p.name),['向上通路','阿里阿德涅之线'])
+ assert.equal(deckTitle('icebreaker',-2,true),'Lower Engine Room')
+ assert.equal(deckTitle('icebreaker',7,false),'C-1 舱')
+ assert.equal(deckTitle('terminal',4,true),'Warehouse Roof')
+ assert.equal(deckTitle('terminal',0,false),undefined)
+})
+
+test('trader names stay in the original language across task snapshots',()=>{
+ const names=new Set(JSON.parse(readFileSync('maps/tasks.json','utf8')).map(t=>t.trader))
+ assert.deepEqual(names,new Set(['Therapist','Prapor','Skier','Mechanic','Peacekeeper','Jaeger','Ref','Fence','Ragman','Lightkeeper','BTR Driver']))
+})

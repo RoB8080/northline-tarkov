@@ -16,3 +16,8 @@
 .cutRadius{display:flex;align-items:center;gap:10px;margin-top:10px;color:#bbb9ae;font-size:12px}
 .cutRadius input{min-width:0;width:0;flex:1;accent-color:#c7b289}
 .cutRadius output{font:12px monospace;color:#dbc69b}
+.localFloors[data-deck=true]{width:218px}
+.localFloors[data-deck=true]>div button{display:grid;grid-template-columns:28px 1fr;align-items:center;text-align:left;gap:4px;padding-inline:6px}
+.localFloors[data-deck=true]>div button span{font:12px system-ui;white-space:nowrap}
+.viewport:has(.localFloors[data-deck=true]) .inspect{left:246px}
+.viewport:has(#task-panel):has(.localFloors[data-deck=true]) .inspect{left:586px}

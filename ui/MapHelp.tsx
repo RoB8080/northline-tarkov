@@ -5,7 +5,7 @@ import {panelKey} from './controls'
 import {dismissHelp,helpInitiallyOpen,loadDock,saveDock,toggleDock,type Dock} from './map-preferences'
 import './map-help.css'
 
-type Panel='help'|'tasks'|'radar'
+type Panel='archive'|'help'|'tasks'|'radar'
 export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
  const [tasksOpen,setTasks]=useState(false)
  const [panel,set]=useState<Panel|null>(()=>!mini&&helpInitiallyOpen()?'help':null)
