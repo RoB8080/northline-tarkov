@@ -322,7 +322,7 @@ export function MapCanvas(props:Props){
    }else groundFilter=undefined
    layout=paint(ctx,engine,labels,groundFilter?.visible??loot,player,mode,floor,radius,blocks,motion,t,reduced.matches,levels,v.range,p.btr,p.mini,ice.current)
    if(import.meta.env.DEV&&window.northlineProbe){
-    Object.assign(window.northlineProbe,{nav:navStatus,sceneId:engine.qa.camera.uuid,clip:[engine.qa.camera.near,engine.qa.camera.far],matrix:engine.qa.camera.matrixWorld.toArray(),aim:engine.qa.target.toArray(),cuts:[...slicer.cuts],locked:slicer.locked,resources:{...engine.renderer.info.memory},model:binary.byteLength})
+    Object.assign(window.northlineProbe,{sectionPending:engine.native?.sectionPending,nav:navStatus,sceneId:engine.qa.camera.uuid,clip:[engine.qa.camera.near,engine.qa.camera.far],matrix:engine.qa.camera.matrixWorld.toArray(),aim:engine.qa.target.toArray(),cuts:[...slicer.cuts],locked:slicer.locked,resources:{...engine.renderer.info.memory},model:binary.byteLength})
    }
    const result=layout.redraw(t)
    hits.current=result.hits

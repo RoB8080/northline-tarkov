@@ -3,6 +3,9 @@ import {terrain} from './terrain.mjs'
 import {buildingIndex,bindOverhead,entry} from './focus.mjs'
 import {separatePlants} from './vegetation.mjs'
 
+import {planModel,bakeChunks} from './model.mjs'
+import {meshJobs} from './jobs.mjs'
+
 const decoder=new TextDecoder()
 const json=buf=>JSON.parse(decoder.decode(buf))
 const digest=async buf=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),n=>n.toString(16).padStart(2,'0')).join('')
@@ -51,11 +54,19 @@ export async function loadScene(key){
   item.shellRoot=parent
  }
  const base=await separatePlants(meta,raw,mask)
- const land=await terrain(asset)
+ const landReady=terrain(asset)
+ const model=bindOverhead(base,buildings)
+ const sites=sectionSites(buildings)
+ const plan=planModel(model,bin,buildings)
+ const jobs=typeof Worker==='function'?meshJobs():null
+ // Geometry preparation overlaps DEM decode and texture creation. If the
+ // worker cannot start (e.g. an older webview), assemble missing chunks locally.
+ const batches=jobs?bakeChunks(plan,jobs).catch(()=>{}).finally(()=>jobs.close()):null
+ const [land]=await Promise.all([landReady,batches])
  if(land.bounds.map!==key||land.water.surfaces.some(s=>meta.instances[s.instance_index]?.category!=='water'))throw Error('Scene references')
  for(const b of buildings)b.entry=entry(b,base.instances)
  const play=await asset('v3_play.json')
  if(play.map!==key||play.version!==1)throw Error('Invalid play data')
- packs.set(bin,{revision:files.revision,sites:sectionSites(buildings),land,buildings,byId,plants:await asset('v3_vegetation.json'),play:playLayers(play),base:bindOverhead(base,buildings)})
+ packs.set(bin,{revision:files.revision,sites,land,buildings,byId,plants:await asset('v3_vegetation.json'),play:playLayers(play),base:model,plan})
  return bin
 }

@@ -4,6 +4,7 @@ import * as T from 'three'
 import {LineSegments2} from 'three/addons/lines/LineSegments2.js'
 import {LineSegmentsGeometry} from 'three/addons/lines/LineSegmentsGeometry.js'
 import {LineMaterial} from 'three/addons/lines/LineMaterial.js'
+import {meshJobs} from './jobs.mjs'
 import {assemble,tileGround} from './model.mjs'
 import {maskFor} from './terrain.mjs'
 import {shaders} from './shader.mjs'
@@ -68,7 +69,8 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  const fx=shaders(),{u}=fx
  const nav=navigation(base.map,pack.revision,overlay,u,invalidate)
  let navLevels=[]
- const world=assemble(base,bin,fx,buildings)
+ const jobs=typeof Worker==='function'?meshJobs():null
+ const world=assemble(base,bin,fx,buildings,pack.plan,jobs,invalidate)
  if(world.faces!==base.stats.after)throw Error('Invalid scene triangle count')
  const {minX,minZ,maxX,maxZ,draw_terrain}=land.bounds
  const entries=buildings.flatMap(b=>b.levels.filter(l=>l.ord===1).map(l=>l.y)).sort((a,b)=>a-b)
@@ -97,7 +99,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  u.storeys.value=table
  const access=accessIndex(buildings)
  u.accessTable.value=access.texture
- let trees,signature,last=0,dirty=true,previous='',active
+ let trees,signature,last=0,dirty=true,previous='',lastPeel,active
  const allowed=new Map(sites.map(b=>[b.id,b]))
  function setWinter(value){
   u.winter.value=Number(value)
@@ -136,6 +138,26 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   }
   return true
  }
+ // Warm the largest busy ground floor after first paint. Other buildings
+ // are prepared on focus. Limit speculation to one section per scene.
+ let warmMask
+ const warm=jobs&&setTimeout(()=>{
+  if(u.house.value||world.pending)return
+  let largest=0,wanted
+  for(const b of buildings){
+   const level=b.levels.find(l=>l.ord===1)
+   if(!level)continue
+   let n=0
+   for(const {i,g} of world.structures(b.id))if(i.minY<level.cut&&i.maxY>level.low)n+=g.index.count
+   if(n>largest){largest=n;wanted=[b.id,level.cut,level.low]}
+  }
+  if(largest>300000){
+   world.prepare(...wanted)
+   const b=byId.get(wanted[0]),l=b.levels.find(level=>level.ord===1)
+   warmMask={l,texture:maskFor(b,l,world.structures(b.id))}
+  }
+ },50)
+ let pending=false
  function select(frame){
   const {floor,bid,mode,view}=frame
   const global=mode==='A'&&floor!==0
@@ -155,7 +177,9 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   active=candidates.find(a=>a.b.id===bid)??candidates.sort((a,b)=>rank(a)-rank(b))[0]
   // In global underground view no unrelated upper storey may leak into a cut.
   const key=[active?.b.id,global,...levels.map(a=>a.b.id+'/'+a.i)].join(',')
-  if(key===signature)return
+  if(key===signature&&!pending)return
+  pending=!world.prepare(active?.b.id??0,active?.l.cut,active?.l.low)
+  if(pending||key===signature)return
   signature=key;dirty=true
   navLevels=below.length?below:levels
   selected.fill(0)
@@ -178,12 +202,15 @@ export function nativeScene(bin,renderer,overlay,invalidate){
     const box=[0,1,2,3].map(k=>(k<2?Math.min:Math.max)(...shapes.map(s=>s.box[k])))
     const shape={box,footprint:shapes.flatMap(s=>s.footprint)}
     u.foot.value=maskFor(b,{...l,shape},[])
+   }else if(warmMask?.l===l){
+    u.foot.value=warmMask.texture
+    warmMask=null
    }else u.foot.value=maskFor(b,l,world.structures(b.id))
    u.region.value.fromArray(u.foot.value.userData.region)
   }
  }
- function paint(camera){
-  renderer.info.reset()
+ function paint(camera,includeDepth=false){
+  if(!includeDepth)renderer.info.reset()
   renderer.render(scene,camera)
   renderer.autoClear=false
   try{renderer.render(overlay,camera)}finally{renderer.autoClear=true}
@@ -206,15 +233,19 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   const focus=u.house.value
   const moving=world.reveal(focus,dt,camera)
   if(moving)invalidate()
+  renderer.info.reset()
   const stamp=[...camera.position.toArray(),...aim.toArray(),range,u.peel.value].join()
   if(dirty||moving||stamp!==previous){
-   fx.shadows(renderer,scene,aim,range,light=>world.spatial.update(light,camera.position,focus,true))
-   dirty=moving;previous=stamp
+   fx.shadows(renderer,world.spatial.casters,aim,range,light=>{
+    const {changed,viewDependent}=world.spatial.update(light,camera.position,focus,true)
+    return dirty||moving||changed||viewDependent||!!focus&&lastPeel!==u.peel.value
+   })
+   dirty=moving;previous=stamp;lastPeel=u.peel.value
   }
   land.spatial?.update(camera,camera.position,0)
   world.spatial.update(camera,camera.position,focus)
   if(plantsOn)trees.spatial.update(camera,camera.position,0)
-  paint(camera)
+  paint(camera,true)
  }
  function pick(cam,x,y){
   const {id,depth}=fx.pick(renderer,scene,cam,x*renderer.domElement.clientWidth,y*renderer.domElement.clientHeight)
@@ -238,6 +269,9 @@ export function nativeScene(bin,renderer,overlay,invalidate){
    if(o.geometry&&o.geometry!==land.g)geometries.add(o.geometry)
    for(const m of [o.material,o.userData.pick].flat())if(m?.dispose)materials.add(m)
   }
+  clearTimeout(warm)
+  warmMask?.texture.dispose()
+  world.spatial.casters.traverse(collect)
   scene.traverse(collect)
   extent.lines.traverse(collect)
   overlay.remove(extent.lines)
@@ -249,7 +283,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   renderer.renderLists.dispose()
   renderer.info.autoReset=true
  }
- return {get navStatus(){return nav.status},sites,roomTarget,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
+ return {get sectionPending(){return pending},get navStatus(){return nav.status},sites,roomTarget,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
   groundCut:(x,z)=>!!u.globalBelow.value||!!u.below.value&&buildings.some(b=>selected[b.id*4+3]&&has(b,x,z)),
   includes:(id,x,z)=>{const b=byId.get(id);return b&&has(b,x,z)}}
 }

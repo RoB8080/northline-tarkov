@@ -327,16 +327,22 @@ vec3 soilTint(vec2 p){
  const facade=make({FACADE:1,FADE_PASS:1},{transparent:true,depthWrite:false,depthTest:true,forceSinglePass:true})
  const plants=make({VEGETATION:1},{side:T.FrontSide})
  const depth=make({DEPTH:1},{colorWrite:false}),camera=new T.OrthographicCamera(-360,360,360,-360,.1,1100.1)
+ let lastVP
  function shadows(renderer,scene,aim,range,select){
   u.shadowWeight.value=1-T.MathUtils.smoothstep(range,145,300)
-  if(!u.shadowWeight.value)return
+  if(!u.shadowWeight.value){lastVP=null;return}
   const r=Math.min(90,Math.max(38,range*.87))
   camera.left=camera.bottom=-r;camera.right=camera.top=r
   camera.position.copy(aim).addScaledVector(u.sun.value,550)
   camera.lookAt(aim);camera.updateProjectionMatrix();camera.updateMatrixWorld()
   u.sunVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
   u.sunSpan.value=r*2
-  select?.(camera)
+  const changed=select?.(camera)
+  // Compare exactly the float values sent to WebGL. Rotating around a
+  // stationary target need not invalidate a view-independent depth pass.
+  const vp=u.sunVP.value.elements
+  if(changed===false&&lastVP&&vp.every((v,j)=>Math.fround(v)===lastVP[j]))return
+  lastVP=Float32Array.from(vp)
   renderer.setRenderTarget(shadow);scene.overrideMaterial=depth
   renderer.render(scene,camera)
   scene.overrideMaterial=null;renderer.setRenderTarget(null)

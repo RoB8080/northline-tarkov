@@ -45,40 +45,51 @@ function group(map,key,item){
  map.get(key).push(item)
 }
 // Non-repeating geometry uses spatial batches instead of a draw per unique mesh.
-function bake(rows,material,record=false){
+// One immutable typed packet per spatial batch. Never transfer the map buffer
+// itself: picking, floor queries and other windows still need those prototypes.
+function bake(rows,record=false){
  const parts=[]
  let nv=0,ni=0
  for(const {g} of rows){nv+=g.attributes.position.count;ni+=g.index.count}
- const positions=new Float32Array(nv*3),normals=new Int16Array(nv*3),tags=new Float32Array(nv*4),colors=new Uint16Array(nv*3)
+ const positions=new Float32Array(nv*3),normals=new Int16Array(record?0:nv*3),tags=new Float32Array(record?0:nv*4),colors=new Uint16Array(record?0:nv*3)
  const index=nv<=65535?new Uint16Array(ni):new Uint32Array(ni)
  const upper=!record&&rows[0].anchor?new Float32Array(4*nv):null
  const road=new Uint8Array(nv)
  const n=new T.Vector3(),m=new T.Matrix3()
  let first=0,offset=0
- for(const {g,mt,i,rgb,anchor} of rows){
-  const {position,normal}=g.attributes,attr=tag(i)
+ for(const {g,mt,i,rgb,anchor,attr=tag(i),lane=roadSurface(i)} of rows){
+  const {position,normal}=g.attributes
+  const p=position.array,raw=normal?.array
   if(record)parts.push({start:offset,end:offset+g.index.count,minY:i.minY,maxY:i.maxY,source:g})
   m.getNormalMatrix(mt)
   for(let j=0;j<position.count;j++){
-   const k=first+j
-   n.fromBufferAttribute(position,j).applyMatrix4(mt).toArray(positions,k*3)
-   n.fromBufferAttribute(normal,j).applyMatrix3(m).normalize().multiplyScalar(32767).toArray(normals,k*3)
-   if(upper)upper.set(anchor,k*4)
-   colors.set(rgb,k*3);tags.set(attr,k*4);road[k]=roadSurface(i)
+   const k=first+j,a=j*3,b=k*3,c=k*4
+   n.fromArray(p,a).applyMatrix4(mt).toArray(positions,b)
+   if(record)continue
+   n.set(Math.max(raw[a]/32767,-1),Math.max(raw[a+1]/32767,-1),Math.max(raw[a+2]/32767,-1))
+    .applyMatrix3(m).normalize().multiplyScalar(32767).toArray(normals,b)
+   if(upper)upper.set(anchor,c)
+   colors[b]=rgb[0];colors[b+1]=rgb[1];colors[b+2]=rgb[2]
+   tags[c]=attr[0];tags[c+1]=attr[1];tags[c+2]=attr[2];tags[c+3]=attr[3]
+   road[k]=lane
   }
-  for(const a of g.index.array)index[offset++]=first+a
+  const ix=g.index.array
+  for(let j=0;j<ix.length;j++)index[offset++]=first+ix[j]
   first+=position.count
  }
+ return {index,upper,positions,normals,road,tags,colors,parts}
+}
+function geometry({index,upper,positions,normals,road,tags,colors,parts}){
  const out=new T.BufferGeometry()
- out.setIndex(new T.BufferAttribute(index,1))
+ out.setIndex(new T.BufferAttribute(index.slice(),1))
  if(upper)out.setAttribute('upper',new T.BufferAttribute(upper,4))
  out.setAttribute('position',new T.BufferAttribute(positions,3))
  out.setAttribute('normal',new T.BufferAttribute(normals,3,true))
  out.setAttribute('roadway',new T.BufferAttribute(road,1))
  out.setAttribute('tag',new T.BufferAttribute(tags,4))
  out.setAttribute('paint',new T.BufferAttribute(colors,3,true))
- if(record)out.userData.parts=parts
- return new T.Mesh(out,material)
+ if(parts.length)out.userData.parts=parts
+ return out
 }
 // Use a per-fragment upper limit even if the source floor spans several storeys.
 export function roadSurface(i){
@@ -158,7 +169,9 @@ export function upperGroups(items,sites){
  return result
 }
 function instances(rows,material){
- const g=rows[0].g
+ const source=rows[0].g,g=new T.BufferGeometry()
+ g.setIndex(source.index)
+ for(const [name,a] of Object.entries(source.attributes))g.setAttribute(name,a)
  const out=new T.InstancedMesh(g,material,rows.length)
  const tags=new Float32Array(rows.length*4),colors=new Uint16Array(rows.length*3)
  rows.forEach(({mt,i,rgb},j)=>{
@@ -259,15 +272,43 @@ const cellSize=160
 function cellKey(x,z){return Math.floor(x/cellSize)+','+Math.floor(z/cellSize)}
 export function spatialIndex(uniforms){
  const cells=new Map(),batches=[]
+ // Light and eye can select different subsets even when neither moves.
+ // Share immutable vertices, never the compacted indices or instance streams.
+ const casters=new T.Scene()
+ casters.scale.x=-1
+ function lightBatch(batch){
+  const {mesh,inst,records}=batch,g=new T.BufferGeometry()
+  const copy=(attr,source)=>{
+   const next=attr.clone()
+   next.array.set(source)
+   return next.setUsage(T.DynamicDrawUsage)
+  }
+  const streams=batch.streams.map(({attr,source})=>({attr:copy(attr,source),source}))
+  let cursor=1
+  for(const [name,a] of Object.entries(mesh.geometry.attributes)){
+   if(a.isInstancedBufferAttribute){
+    const v=streams[cursor++]
+    g.setAttribute(name,v.attr)
+   }else g.setAttribute(name,a)
+  }
+  g.setIndex(inst?mesh.geometry.index:streams[0].attr)
+  const node=inst?new T.InstancedMesh(g,mesh.material,records.length):new T.Mesh(g,mesh.material)
+  if(inst)node.instanceMatrix=streams[0].attr
+  node.layers.set(1)
+  node.frustumCulled=false
+  node.matrixAutoUpdate=false
+  casters.add(node)
+  return {mesh:node,records,streams,inst,prev:new Uint8Array(records.length).fill(1)}
+ }
  const frustum=new T.Frustum(),matrix=new T.Matrix4(),tmp=new T.Vector3()
  let stamp=0
- function add(mesh,items){
+ function add(mesh,items,originalIndex){
   const inst=mesh.isInstancedMesh
   const g=mesh.geometry
   const attrs=inst?[mesh.instanceMatrix,...Object.values(g.attributes).filter(v=>v.isInstancedBufferAttribute)]:[g.index]
   const streams=attrs.map(attr=>{
    attr.setUsage(T.DynamicDrawUsage)
-   return {attr,source:attr.array.slice()}
+   return {attr,source:!inst&&originalIndex?originalIndex:attr.array.slice()}
   })
   let first=0
   const records=items.map(i=>{
@@ -319,43 +360,60 @@ export function spatialIndex(uniforms){
     r.stamp=stamp;visible++
    }
   }
-  // Compact into one prefix per original batch. Reuse the immutable full
-  // buffers for the next camera. No buffer is uploaded if the subset is stable.
-  for(const {mesh,records,streams,inst,prev} of batches){
-   let count=0,changed=false
-   for(let j=0;j<records.length;j++){
-    const r=records[j],hit=Number(r.stamp===stamp)
-    if(hit)count+=r.count
-    if(hit!==prev[j])changed=true
-   }
-   mesh.visible=count>0
-   if(!count||!changed)continue
-   let offset=0
-   for(let j=0;j<records.length;j++){
-    const r=records[j]
-    prev[j]=Number(r.stamp===stamp)
-    if(!prev[j])continue
-    for(const {attr,source} of streams){
-     const n=attr.itemSize
-     attr.array.set(source.subarray(r.first*n,(r.first+r.count)*n),offset*n)
+  let changed=false,viewDependent=false
+  for(const batch of batches){
+   if(shadow&&!batch.mesh.layers.isEnabled(1))continue
+   const {records,inst}=batch
+   let count=0
+   for(const r of records)if(r.stamp===stamp){
+    count+=r.count
+    // Non-selected casters can be removed by the sight-line shader.
+    if(shadow&&cut&&r.owner!==focus&&!cut.storeys.value.image.data[4*r.owner+3]){
+     // Mirror only the necessary conditions of the depth shader. Always
+     // redraw local underground views, whose SDF depends on the eye ray.
+     if(cut.below.value?!cut.globalBelow.value:
+      r.box.max.y>cut.lowY.value&&(r.role>0||r.origin>cut.cutY.value))viewDependent=true
     }
-    offset+=r.count
    }
+   if(shadow&&!count&&!batch.light)continue
+   if(shadow&&!batch.light)changed=true
+   const {mesh,streams,prev}=shadow?(batch.light??=lightBatch(batch)):batch
+   if(mesh.visible!==!!count)changed=true
+   mesh.visible=count>0
+   if(!count)continue
+   let offset=0,start=Infinity,end=0,old=0
+   for(let j=0;j<records.length;j++){
+    const r=records[j],hit=r.stamp===stamp,was=prev[j]
+    if(hit){
+     if(!was||old!==offset){
+      start=Math.min(start,offset);end=offset+r.count
+      for(const {attr,source} of streams){
+       const n=attr.itemSize
+       attr.array.set(source.subarray(r.first*n,(r.first+r.count)*n),offset*n)
+      }
+     }
+     offset+=r.count
+    }
+    if(was)old+=r.count
+    prev[j]=Number(hit)
+   }
+   if(start===Infinity&&count===old)continue
+   changed=true
    if(inst)mesh.count=count
    else mesh.geometry.setDrawRange(0,count)
-   for(const {attr} of streams){
-    attr.clearUpdateRanges();attr.addUpdateRange(0,count*attr.itemSize)
+   if(end>start)for(const {attr} of streams){
+    // More than one update can precede the next actual GL draw.
+    attr.addUpdateRange(start*attr.itemSize,(end-start)*attr.itemSize)
     attr.needsUpdate=true
    }
   }
-  return {active,total:cells.size,visible,culledSmall,culledLevel}
+  return {active,total:cells.size,visible,culledSmall,culledLevel,changed,viewDependent}
  }
- return {add,update}
+ return {add,update,casters}
 }
 
-export function assemble(meta,bin,shaders,sites=[]){
- const spatial=spatialIndex(shaders.u)
- const groups=new Map(),chunks=new Map(),geo=new Map(),walls=new Map(),nodes=[],facades=new Map()
+export function planModel(meta,bin,sites=[]){
+ const groups=new Map(),chunks=new Map(),geo=new Map(),walls=new Map(),facades=new Map()
  let faces=0,mirrored=0,instanced=0,paintFaces=0
  const underground=new Set(sites.filter(s=>s.below).map(s=>s.id))
  const color=new T.Color(),owned=new Map(),all=[]
@@ -385,13 +443,6 @@ export function assemble(meta,bin,shaders,sites=[]){
   if(row.anchor)group(facades,cellKey((i.aabb_min[0]+i.aabb_max[0])*.5,(i.aabb_min[2]+i.aabb_max[2])*.5),row)
   else group(groups,row.key,row)
  }
- function add(mesh,rows){
-  spatial.add(mesh,rows.map(({i,g})=>({aabb_min:i.aabb_min,aabb_max:i.aabb_max,indices:g.index.count,
-   building_id:i.building_id,deck:roadSurface(i)===5,role:cutRole(i),cut_role:i.cut_role,cut_floor:i.cut_floor,cut_floor_y:i.cut_floor_y})))
-  mesh.layers.enable(1)
-  mesh.matrixAutoUpdate=false
-  nodes.push(mesh)
- }
  // Reserve a draw budget for terrain tiles, stencil and the shadow pass.
  // Batch lower savings into their cell instead of splitting by prototype.
  const savings=rows=>(rows.length-1)*rows[0].g.attributes.position.count
@@ -401,15 +452,96 @@ export function assemble(meta,bin,shaders,sites=[]){
    .sort((a,b)=>savings(b)-savings(a)).slice(0,140))
  for(const rows of groups.values()){
   if(repeated.has(rows)){
-   instanced+=rows.length;add(instances(rows,shaders.solid),rows)
+   instanced+=rows.length
   }else for(const row of rows){
    const {aabb_min:a,aabb_max:b}=row.i
    group(chunks,cellKey((a[0]+b[0])*.5,(a[2]+b[2])*.5),row)
   }
  }
- for(const rows of chunks.values())add(bake(rows,shaders.solid),rows)
- for(const rows of facades.values()){
-  const mesh=bake(rows,[shaders.facadeBase,shaders.facade])
+ return {walls,repeated:[...groups.values()].filter(rows=>repeated.has(rows)),chunks:[...chunks.values()],facades:[...facades.values()],faces,mirrored,instanced,paintFaces}
+}
+
+// Copy only the prototype slices used by this job, once per prototype.
+// Workers never receive live GPU objects, callbacks or the full backing pack.
+export function meshInput(rows,cut){
+ const originals=new Map(),transfer=[]
+ const copy=a=>{const b=a.slice();transfer.push(b.buffer);return b}
+ const entries=rows.map(({g,mt,i,rgb,anchor})=>{
+  let source=originals.get(g)
+  if(!source){
+   source={position:copy(g.attributes.position.array),index:copy(g.index.array),
+    normal:cut?null:copy(g.attributes.normal.array)}
+   originals.set(g,source)
+  }
+  return {source,matrix:mt.elements,attr:cut?null:tag(i),lane:cut?0:roadSurface(i),
+   minY:i.minY,maxY:i.maxY,rgb,anchor}
+ })
+ return {entries,transfer}
+}
+export function meshTask({entries,cut}){
+ const geometries=new Map()
+ const rows=entries.map(({matrix,source,attr,lane,minY,maxY,rgb,anchor})=>{
+  let g=geometries.get(source)
+  if(!g){
+   g=new T.BufferGeometry().setIndex(new T.BufferAttribute(source.index,1))
+   g.setAttribute('position',new T.BufferAttribute(source.position,3))
+   if(source.normal)g.setAttribute('normal',new T.BufferAttribute(source.normal,3,true))
+   geometries.set(source,g)
+  }
+  return {g,mt:new T.Matrix4().fromArray(matrix),attr,lane,i:{minY,maxY},rgb,anchor}
+ })
+ if(!cut)return bake(rows)
+ return sectionPacket(rows,cut)
+}
+function sectionPacket(rows,{low,top}){
+ const body=geometry(bake(rows,true))
+ const lines=slices(body,low,0,body.index.count)
+ const edges=new Float64Array(lines.length*7)
+ lines.forEach(({x,z,X,Z,d,u,v},j)=>edges.set([x,z,X,Z,d,u,v],7*j))
+ const g=sectionVolume(body,top,low)
+ const {source,rows:tiles}=g.userData.section??{}
+ if(source)g.computeBoundingBox()
+ return {edges,position:g.attributes.position.array,source,tiles,bounds:g.boundingBox}
+}
+function completeSection(packets){
+ const proxy=new Map(),lines=[]
+ let bytes=0
+ for(const [color,{edges,position,source,tiles,bounds}] of packets){
+  for(let j=0;j<edges.length;j+=7)lines.push({x:edges[j],z:edges[j+1],X:edges[j+2],Z:edges[j+3],d:edges[j+4],u:edges[j+5],v:edges[j+6]})
+  if(!source?.length)continue
+  bytes+=source.byteLength+position.byteLength+position.length/3*4
+  const g=new T.BufferGeometry()
+  g.boundingBox=new T.Box3().copy(bounds)
+  g.boundingSphere=g.boundingBox.getBoundingSphere(new T.Sphere())
+  for(const t of tiles)t.box=new T.Box3().copy(t.box)
+  g.userData.cull=residentCut(g,position,source,tiles)
+  proxy.set(color,g)
+ }
+ return {planes:facadePlanes(lines),proxy,bytes}
+}
+export function bakeChunks(plan,jobs){
+ const batches=[...plan.chunks,...plan.facades]
+ const cost=rows=>rows.reduce((n,r)=>n+r.g.attributes.position.count,0)
+ for(const rows of batches)rows.size=cost(rows)
+ return Promise.all(batches.sort((a,b)=>b.size-a.size).map(async rows=>{
+  rows.packet=await jobs.run(rows)
+ }))
+}
+
+export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites),jobs,invalidate){
+ const {walls,repeated,chunks,facades,faces,mirrored,instanced,paintFaces}=plan
+ const spatial=spatialIndex(shaders.u),nodes=[]
+ function add(mesh,rows){
+  spatial.add(mesh,rows.map(({i,g})=>({aabb_min:i.aabb_min,aabb_max:i.aabb_max,indices:g.index.count,
+   building_id:i.building_id,deck:roadSurface(i)===5,role:cutRole(i),cut_role:i.cut_role,cut_floor:i.cut_floor,cut_floor_y:i.cut_floor_y})),rows.packet?.index)
+  mesh.layers.enable(1)
+  mesh.matrixAutoUpdate=false
+  nodes.push(mesh)
+ }
+ for(const rows of repeated)add(instances(rows,shaders.solid),rows)
+ for(const rows of chunks)add(new T.Mesh(geometry(rows.packet??bake(rows)),shaders.solid),rows)
+ for(const rows of facades){
+  const mesh=new T.Mesh(geometry(rows.packet??bake(rows)),[shaders.facadeBase,shaders.facade])
   mesh.userData.facade=true
   for(const pass of [0,1])mesh.geometry.addGroup(0,mesh.geometry.index.count,pass)
   add(mesh,rows)
@@ -429,10 +561,53 @@ export function assemble(meta,bin,shaders,sites=[]){
  let lastId,lastCut,lastBase,proxy,planes,turn
  const sections=new Map()
  function release(geometries){
+  released=true
+  jobs?.close()
   for(const item of sections.values())for(const g of item.proxy.values())geometries?geometries.add(g):g.dispose()
   sections.clear();proxy=null;lastId=0
  }
- return {structures:id=>walls.get(id)??[],spatial,nodes,faces,paintFaces,mirrored,instanced,draws,release,
+ let released=false,waiting='',serial=0
+ function cache(key,item){
+  sections.delete(key)
+  sections.set(key,item)
+  while(sections.size>5||[...sections.values()].reduce((n,v)=>n+v.bytes,0)>256*1024**2){
+   const oldest=[...sections.keys()].find(k=>k!==key&&sections.get(k).proxy!==proxy)
+   if(!oldest)break
+   dispose(sections.get(oldest).proxy);sections.delete(oldest)
+  }
+ }
+ function prepare(id,top,low){
+  const key=[id,top,low].join(':')
+  if(!walls.has(id)||sections.has(key)){
+   if(waiting){waiting='';serial++;jobs?.cancel()}
+   return true
+  }
+  if(waiting===key)return false
+  const version=++serial
+  if(waiting)jobs?.cancel()
+  const parts=new Map()
+  for(const row of walls.get(id))if(row.i.minY<top&&row.i.maxY>low)group(parts,row.i.color,row)
+  const cut={top,low}
+  const sync=()=>completeSection([...parts].map(([color,rows])=>[color,sectionPacket(rows,cut)]))
+  if(!jobs||!parts.size){
+   cache(key,sync());return true
+  }
+  waiting=key
+  // Keep the last completed cut intact until every material has arrived.
+  // A superseded request must never repaint a different floor or scene.
+  Promise.all([...parts].map(async ([color,rows])=>[color,await jobs.run(rows,cut)])).then(packets=>{
+   if(released||version!==serial)return
+   cache(key,completeSection(packets))
+   waiting='';invalidate?.()
+  }).catch(()=>{
+   if(released||version!==serial)return
+   jobs.cancel()
+   cache(key,sync());waiting='';invalidate?.()
+  })
+  return false
+ }
+ return {structures:id=>walls.get(id)??[],spatial,nodes,faces,paintFaces,mirrored,instanced,draws,release,prepare,
+  get pending(){return !!waiting},
   reveal(id,dt=1,camera){
    if(!walls.has(id)){for(const p of passes.values())p.update(null);return false}
    const top=u.cutY.value,low=u.lowY.value
@@ -440,25 +615,10 @@ export function assemble(meta,bin,shaders,sites=[]){
     const key=[id,top,low].join(':')
     let item=sections.get(key)
     if(!item){
-     const parts=walls.get(id).filter(({i})=>i.minY<top&&i.maxY>low)
-     const lines=[]
-     const layers=new Map(),byPaint=new Map()
-     for(const row of parts)group(byPaint,row.i.color,row)
-     for(const [color,rows]of byPaint){
-      const groupBody=bake(rows,shaders.solid,true).geometry
-      for(const line of slices(groupBody,low,0,groupBody.index.count))lines.push(line)
-      const geo=sectionVolume(groupBody,top,low)
-      groupBody.dispose()
-      if(geo.index.count)layers.set(color,geo)
-      else geo.dispose()
-     }
-     item={planes:facadePlanes(lines),proxy:layers}
-     if(sections.size>=5){
-      const oldest=sections.keys().next().value
-      dispose(sections.get(oldest).proxy);sections.delete(oldest)
-     }
+     if(!prepare(id,top,low))return false
+     item=sections.get(key)
     }
-    sections.delete(key);sections.set(key,item)
+    cache(key,item)
     planes=item.planes;proxy=item.proxy;turn={}
     lastId=id;lastCut=top;lastBase=low
    }
@@ -472,7 +632,7 @@ export function assemble(meta,bin,shaders,sites=[]){
    for(const [color,p]of passes){
     const geo=proxy.get(color)
     if(camera&&geo)geo.userData.cull?.(camera,u)
-    p.update(geo??null,top)
+    p.update(geo?.drawRange.count?geo:null,top)
    }
    return moving
   }}
@@ -528,7 +688,7 @@ function slices(g,y,start,end){
  }
  return lines
 }
-function volume(vertices,indices,q,bottom,top){
+function volume(vertices,indices,q,bottom,top,seen){
  let area=0
  for(let i=0;i<q.length;i++){
   const a=q[i],b=q[(i+1)%q.length]
@@ -536,6 +696,15 @@ function volume(vertices,indices,q,bottom,top){
  }
  if(Math.abs(area)<1e-6)return
  if(area<0)q.reverse()
+ // Only eliminate an entire repeated extrusion in the same colour and
+ // vertical slice. Compare the actual Float32 ring up to cyclic rotation.
+ // No rounding tolerance, partial face cancellation or cross-storey merges.
+ let first=0
+ const ring=q.map(([x,z])=>Math.fround(x)+','+Math.fround(z))
+ for(let j=1;j<ring.length;j++)if(ring[j]<ring[first])first=j
+ const key=ring.slice(first).concat(ring.slice(0,first)).join('|')
+ if(seen.has(key))return
+ seen.add(key)
  const start=vertices.length/3,n=q.length
  const triangles=n===4?[[0,1,2],[0,2,3]]:T.ShapeUtils.triangulateShape(q.map(([x,z])=>new T.Vector2(x,z)),[])
  for(const h of [bottom,top])for(const [x,z] of q)vertices.push(x,h,z)
@@ -623,12 +792,58 @@ function sectionTiles(vertices,indices){
    delete t.runs
   }
   if(cursor!==source.length)throw Error('剖面分块不完整')
+  g.userData.section={source,rows}
   g.userData.cull=sectionCuller(g,index,source,rows)
  }
  return {finish,attach}
 }
+// Complete proxies live in the CPU cache. Page in vertices by source index
+// on first use and keep their slots stable as the eye crosses tile edges.
+// Repacking affects only storage, never triangle order or winding counts.
+export function residentCut(g,position,source,tiles){
+ const lookup=new Uint32Array(position.length/3)
+ let slots=0,capacity=0,ix,attr
+ function write(count){
+  if(!count)return
+  if(count>capacity){
+   if(capacity)g.dispose()
+   capacity=Math.min(source.length,Math.max(256,Math.ceil(count*1.5)))
+   ix=new T.BufferAttribute(new source.constructor(capacity),1).setUsage(T.DynamicDrawUsage)
+   attr=new T.BufferAttribute(new Float32Array(Math.min(position.length,3*capacity)),3).setUsage(T.DynamicDrawUsage)
+   g.setIndex(ix);g.setAttribute('position',attr)
+   lookup.fill(0);slots=0
+  }
+  let cursor=0,first=slots
+  for(const t of tiles)if(t.visible){
+   for(let j=t.start,end=j+t.count;j<end;j++){
+    const v=source[j]
+    let slot=lookup[v]
+    if(!slot){
+     if(slots===attr.count){
+      // Empty the arena once. Even unindexed triangles fit in count slots.
+      lookup.fill(0);slots=0
+      return write(count)
+     }
+     const dst=slots*3,src=v*3
+     attr.array[dst]=position[src]
+     attr.array[dst+1]=position[src+1]
+     attr.array[dst+2]=position[src+2]
+     slot=lookup[v]=++slots
+    }
+    ix.array[cursor++]=slot-1
+   }
+  }
+  if(slots>first){
+   attr.clearUpdateRanges();attr.addUpdateRange(first*3,(slots-first)*3);attr.needsUpdate=true
+  }
+  ix.clearUpdateRanges();ix.addUpdateRange(0,count);ix.needsUpdate=true
+ }
+ for(const t of tiles)t.visible=false
+ g.setDrawRange(0,0)
+ return sectionCuller(g,null,null,tiles,write)
+}
 // Keep only typed streams and bucket bounds alive in the storey cache.
-function sectionCuller(g,index,source,rows){
+function sectionCuller(g,index,source,rows,upload){
  const frustum=new T.Frustum(),matrix=new T.Matrix4()
  return (camera,u)=>{
    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -640,11 +855,12 @@ function sectionCuller(g,index,source,rows){
    if(!changed)return
    let count=0
    for(const t of rows)if(t.visible){
-    index.array.set(source.subarray(t.start,t.start+t.count),count)
+    if(!upload)index.array.set(source.subarray(t.start,t.start+t.count),count)
     count+=t.count
    }
    g.setDrawRange(0,count)
-   if(count){index.clearUpdateRanges();index.addUpdateRange(0,count);index.needsUpdate=true}
+   if(upload)upload(count)
+   else if(count){index.clearUpdateRanges();index.addUpdateRange(0,count);index.needsUpdate=true}
  }
 }
 export function sectionVolume(g,y,low=y){
@@ -677,7 +893,8 @@ export function sectionVolume(g,y,low=y){
    for(const line of slices(g,at,start,end))lines.push(line)
   }
   const bottom=j?at-dy*.5:low-.13,top=j===count-1?y+.13:at+dy*.5
-  sealSkins(lines,q=>{volume(vertices,indices,q,bottom,top);tiles.finish()})
+  const seen=new Set()
+  sealSkins(lines,q=>{volume(vertices,indices,q,bottom,top,seen);tiles.finish()})
  }
  const out=new T.BufferGeometry()
  out.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
@@ -732,13 +949,14 @@ function pairSkins(lines,emit,onlyGaps){
   const z0=Math.floor((Math.min(a.z,a.Z)-pad)/2),z1=Math.floor((Math.max(a.z,a.Z)+pad)/2)
   for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++)fn(i*65536+j)
  }
- for(const a of lines)visit(a,0,k=>group(cells,k,a))
+ for(const a of lines){a.visited=null;visit(a,0,k=>group(cells,k,a))}
  for(const a of lines){
-  const seen=new Set(),hits=[],splits=new Set()
+  const seen=[],hits=[],splits=new Set()
   visit(a,.82,k=>{
    for(const b of cells.get(k)??[]){
-    if(b===a||seen.has(b))continue
-    seen.add(b)
+    if(b===a||b.visited===a)continue
+    b.visited=a
+    seen.push(b)
     if(Math.abs(a.u*b.u+a.v*b.v)<.996)continue
     const p=(b.x-a.x)*a.u+(b.z-a.z)*a.v,q=(b.X-a.x)*a.u+(b.Z-a.z)*a.v
     const l=Math.max(0,Math.min(p,q)),r=Math.min(a.d,Math.max(p,q))
@@ -795,6 +1013,7 @@ function pairSkins(lines,emit,onlyGaps){
    prev={t:r,depth:end}
   }
  }
+ for(const a of lines)a.visited=null
 }
 
 // Keep one terrain mesh. Reorder its triangle indices by tile without

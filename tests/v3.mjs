@@ -235,3 +235,116 @@ test('a local overhead panel within one centimetre of the cut clears without low
  assert.equal(other.cut,10.45)
  g.dispose()
 })
+
+// Rendering cost regressions. Compare raw typed arrays, not rounded screenshots.
+import {meshInput,meshTask,spatialIndex,residentCut} from '../ui/v3/model.mjs'
+import {meshJobs} from '../ui/v3/jobs.mjs'
+import {shaders} from '../ui/v3/shader.mjs'
+
+test('worker batches preserve transformed vertices, normal packing, road tags and source buffers',()=>{
+ const g=new T.BufferGeometry(),mt=new T.Matrix4().makeRotationY(.4).scale(new T.Vector3(.7,2,1))
+ g.setAttribute('position',new T.Float32BufferAttribute([2,3,4,5,6,7,1,2,3],3))
+ g.setAttribute('normal',new T.Int16BufferAttribute([-32768,0,0,200,450,100,0,32767,0],3,true))
+ g.setIndex([0,1,2])
+ const row={g,mt,i:{building_id:0,category:'road',minY:1,maxY:5},rgb:[50000,0,151]}
+ const {entries,transfer}=meshInput([row,row])
+ assert.equal(transfer.length,3)
+ const packet=meshTask(structuredClone({entries},{transfer}))
+ assert.equal(g.index.count,3)
+ assert.equal(g.index.array.length,3)
+ assert.deepEqual([...packet.index],[0,1,2,3,4,5])
+ assert.deepEqual([...packet.road],[1,1,1,1,1,1])
+ const normal=new T.Matrix3().getNormalMatrix(mt)
+ for(let j=0;j<3;j++){
+  const p=new T.Vector3().fromBufferAttribute(g.attributes.position,j).applyMatrix4(mt)
+  const n=new T.Vector3().fromBufferAttribute(g.attributes.normal,j).applyMatrix3(normal).normalize().multiplyScalar(32767)
+  assert.deepEqual(packet.positions.slice(3*j,3*j+3),Float32Array.from(p.toArray()))
+  assert.deepEqual(packet.normals.slice(3*j,3*j+3),Int16Array.from(n.toArray()))
+ }
+})
+
+test('shadow and eye keep independent visible streams and reuse unchanged subsets',()=>{
+ for(const inst of [false,true]){
+  const g=new T.BufferGeometry().setIndex([0,1,2,3,4,5])
+  g.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(18),3))
+  const mesh=inst?new T.InstancedMesh(g,new T.MeshBasicMaterial(),2):new T.Mesh(g)
+  if(inst){
+   mesh.setMatrixAt(1,new T.Matrix4().makeTranslation(100,0,0))
+   g.setAttribute('tag',new T.InstancedBufferAttribute(new Float32Array([10,20]),1))
+  }
+  mesh.layers.enable(1)
+  const s=spatialIndex()
+  s.add(mesh,[0,100].map(x=>({aabb_min:[x-1,-1,-1],aabb_max:[x+1,1,1],indices:3})))
+  const view=x=>{
+   const cam=new T.OrthographicCamera(-5,5,5,-5,.1,200)
+   cam.position.set(-x,0,10);cam.updateMatrixWorld()
+   return cam
+  }
+  const a=view(0),b=view(100)
+  s.update(a,a.position,0)
+  assert.ok(s.update(b,b.position,0,true).changed)
+  const light=s.casters.children[0]
+  assert.equal(light.geometry.attributes.position,g.attributes.position)
+  const stream=o=>inst?o.geometry.attributes.tag:o.geometry.index
+  assert.notEqual(stream(light),stream(mesh))
+  assert.equal(stream(mesh).getX(0),inst?10:0)
+  assert.equal(stream(light).getX(0),inst?20:3)
+  for(let k=0;k<4;k++){
+   assert.equal(s.update(a,a.position,0).changed,false)
+   assert.equal(s.update(b,b.position,0,true).changed,false)
+  }
+  assert.equal(s.update(view(200),a.position,0,true).changed,true)
+  assert.equal(light.visible,false)
+  assert.equal(s.update(b,b.position,0,true).changed,true)
+ }
+})
+
+test('resident cap compaction preserves oriented triangles on tile eviction and re-entry',()=>{
+ const g=new T.BufferGeometry()
+ const xyz=new Float32Array(3*300)
+ const src=Uint16Array.from({length:300},(_,j)=>j)
+ const rows=Array.from({length:3},(_,i)=>{
+  for(let j=100*i;j<100*(i+1);j++)xyz[3*j]=j
+  const x=100*i
+  return {start:x,count:99,box:new T.Box3(new T.Vector3(x-1,-1,-1),new T.Vector3(x+1,1,1))}
+ })
+ const update=residentCut(g,xyz,src,rows)
+ const u={cutY:{value:0},lowY:{value:0},peel:{value:0},rear:{value:new T.Vector4()}}
+ for(const x of [0,100,200,300,0,200]){
+  const cam=new T.OrthographicCamera(-5,5,5,-5,.1,100)
+  cam.position.set(x,0,5);cam.updateMatrixWorld()
+  update(cam,u)
+  assert.equal(g.drawRange.count,x===300?0:99)
+  for(let j=0;j<g.drawRange.count;j++)assert.equal(g.attributes.position.getX(g.index.getX(j)),x+j)
+ }
+})
+
+test('cancelled worker replies cannot resolve a replacement request',async()=>{
+ const workers=[]
+ const jobs=meshJobs(()=>{const w={postMessage(){},terminate(){this.stopped=true}};workers.push(w);return w})
+ const stale=assert.rejects(jobs.run([]),/Cancelled/)
+ jobs.cancel()
+ const next=jobs.run([])
+ workers[0].onmessage({data:'stale'})
+ workers[1].onmessage({data:'current'})
+ assert.equal(await next,'current')
+ await stale
+ jobs.close()
+ assert.ok(workers.every(w=>w.stopped))
+ await assert.rejects(jobs.run([]),/closed/)
+})
+
+test('shadow map cache invalidates on caster change, light translation and return from far zoom',()=>{
+ const fx=shaders(),scene=new T.Scene(),aim=new T.Vector3()
+ let calls=0
+ const renderer={setRenderTarget(){},render(){calls++}}
+ const draw=(dirty=false,range=65)=>fx.shadows(renderer,scene,aim,range,()=>dirty)
+ draw();draw()
+ assert.equal(calls,1)
+ draw(true)
+ aim.x+=.01;draw()
+ assert.equal(calls,3)
+ draw(false,500);draw()
+ assert.equal(calls,4)
+ fx.dispose(new Set())
+})
