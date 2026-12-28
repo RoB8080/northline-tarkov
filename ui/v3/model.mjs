@@ -135,6 +135,31 @@ export function upperGroups(items,sites){
   g.anchor=[-(a[0]+b[0])*.5,b[1],(a[2]+b[2])*.5,bottom]
   towers.push(g)
  }
+ // A site may include several mid-rise wings. Only footprints occupied
+ // 45 m above the playable podium qualify, then admit attached trim below.
+ const rise=45
+ const crowns=new Map()
+ for(const i of items){
+  const owner=owners.get(i.building_id)
+  if(!owner?.anchor||!eligible(i)||i.maxY-owner.anchor[3]<rise)continue
+  group(crowns,owner,i)
+ }
+ const touches=(a,b,pad)=>a.aabb_min[0]<=b.aabb_max[0]+pad&&a.aabb_max[0]>=b.aabb_min[0]-pad&&
+  a.aabb_min[2]<=b.aabb_max[2]+pad&&a.aabb_max[2]>=b.aabb_min[2]-pad
+ // Detached LOD and curtain-wall sections may start at the surveyed
+ // podium. Bind only when they overlap the actual crown at that height.
+ for(const [i,g] of shells){
+  if(g.measured||!g.anchor||i.maxY-i.minY<rise)continue
+  let best=0
+  for(const [owner,parts] of crowns){
+   if(Math.abs(i.minY-owner.anchor[3])>3)continue
+   for(const part of parts){
+    const overlap=k=>Math.min(i.aabb_max[k],part.aabb_max[k])-Math.max(i.aabb_min[k],part.aabb_min[k])
+    const score=overlap(0)>2&&overlap(2)>2?overlap(0)*overlap(2):0
+    if(score>best){best=score;g.parent=owner}
+   }
+  }
+ }
  for(const i of items){
   if(!eligible(i))continue
   const root=i.shellRoot??i
@@ -154,7 +179,10 @@ export function upperGroups(items,sites){
     if(cost<score){g=s;score=cost}
    }
   }
+  g=g?.parent??g
   if(g?.anchor&&i.maxY>g.anchor[3]){
+   if(g.anchor[1]-g.anchor[3]<rise)continue
+   if(g.id&&!crowns.get(g)?.some(part=>touches(i,part,2)))continue
    // A detached mesh may include road tiles or the podium as well as the roof.
    // A site's only surveyed storey can be a basement. Keep the street
    // above it through the highest measured landing on its tower.

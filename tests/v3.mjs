@@ -233,12 +233,12 @@ test('the nine garage spawns stay below ground in every raid mode',async()=>{
 test('the whole tower fades as a unit above its last playable ceiling',()=>{
  const [site]=survey()
  const part=(category,min,max,id=1)=>({category,building_id:id,minY:min,maxY:max,aabb_min:[1,min,1],aabb_max:[2,max,2]})
- const shell=part('wall',0,24),window=part('window',12,16),stairs=part('stairs',0,35)
- const cap=part('roof',34,35,0),inside=part('wall',0,2.9),ornament=part('prop',35,36)
+ const shell=part('wall',0,24),window=part('window',12,16),stairs=part('stairs',0,65)
+ const cap=part('roof',64,65,0),inside=part('wall',0,2.9),ornament=part('prop',65,66)
  const a=upperGroups([shell,window,stairs,cap,inside,ornament],[site])
  assert.equal(a.size,5)
  for(const p of [shell,window,stairs,ornament])assert.equal(a.get(p),a.get(shell))
- assert.equal(a.get(cap)[1],36)
+ assert.equal(a.get(cap)[1],66)
  assert.equal(a.get(shell)[3],3)
  assert.ok(!a.has(inside))
 })
@@ -644,4 +644,16 @@ test('focus uses reflected shell footprints, respects locked owner and protected
  fade(eye,aim)
  assert.equal(row.tower.alpha,1)
  table.dispose()
+})
+
+test('detached curtain wall uses the overlapping crown, not a percentage of its height',()=>{
+ const part=(x,minY,maxY,building_id)=>({category:'structure',building_id,minY,maxY,
+  aabb_min:[x,minY,0],aabb_max:[x+24,maxY,22]})
+ const high=part(0,9,165,1),glass=part(15,10,133,0),lod=part(16,10,130,0)
+ const wing=part(60,0,42,1),roof=part(60,41,44,1),neighbour=part(120,0,36,2)
+ const a=upperGroups([high,glass,lod,wing,roof,neighbour],[1,2].map(id=>({id,levels:[{cut:9}]})))
+ assert.equal(a.size,3)
+ assert.equal(a.get(high)[3],9)
+ for(const b of [glass,lod])assert.deepEqual(a.get(b),a.get(high))
+ for(const b of [wing,roof,neighbour])assert.ok(!a.has(b))
 })
