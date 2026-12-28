@@ -1,0 +1,78 @@
+name: Slim map distribution
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [sync, rollback, gc]
+        default: sync
+        required: true
+      dry_run:
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: northline-cdn
+  cancel-in-progress: false
+jobs:
+  distribute:
+    runs-on: windows-latest
+    env:
+      OPERATION: ${{ inputs.action || 'sync' }}
+      NORTHLINE_CDN_BASE: ${{ vars.NORTHLINE_CDN_BASE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+        if: env.OPERATION == 'sync'
+      - name: Validate and build slim distribution
+        if: env.OPERATION == 'sync'
+        env:
+          NORTHLINE_RELEASE_NOTES: ${{ vars.NORTHLINE_RELEASE_NOTES }}
+        run: |
+          if (!$env:NORTHLINE_CDN_BASE) { throw 'Set NORTHLINE_CDN_BASE' }
+          npm ci
+          if ($LASTEXITCODE) { throw 'Install failed' }
+          npm run typecheck
+          if ($LASTEXITCODE) { throw 'Type check failed' }
+          node --test tests/r2.mjs tests/distribution.mjs
+          if ($LASTEXITCODE) { throw 'Distribution tests failed' }
+          cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+          if ($LASTEXITCODE) { throw 'Cargo fetch failed' }
+          npm run export:cdn
+      # Separate tag and non-latest release keep the signed updater draft and its latest.json isolated.
+      - name: Publish slim GitHub mirror
+        if: env.OPERATION == 'sync' && !inputs.dry_run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $info = Get-Content .local/cdn/latest.json -Raw | ConvertFrom-Json
+          $tag = "cdn-$($info.release)"
+          $files = @(Get-ChildItem ".local/cdn/releases/$($info.release)" -File | ForEach-Object { $_.FullName })
+          gh release view $tag
+          if ($LASTEXITCODE) {
+            gh release create $tag --target $env:GITHUB_SHA --title "Northline slim $($info.release)" --notes "Map version $($info.version)" --draft @files
+            if ($LASTEXITCODE) { throw 'Draft creation failed' }
+          } else {
+            gh release upload $tag @files --clobber
+            if ($LASTEXITCODE) { throw 'Asset upload failed' }
+          }
+          gh release edit $tag --draft=false --latest=false
+      - name: Update R2 and collect unreferenced objects
+        env:
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          $flags = @()
+          if ($env:DRY_RUN -eq 'true') { $flags += '--dry-run' }
+          node scripts/r2-sync.mjs $env:OPERATION @flags

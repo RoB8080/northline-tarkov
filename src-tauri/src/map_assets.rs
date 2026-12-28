@@ -45,7 +45,7 @@ fn respond(path:&str,response:&mut Response<Cow<'static,[u8]>>,resolve:impl FnOn
 #[cfg(feature="custom-protocol")]
 pub fn serve(req:tauri::http::Request<Vec<u8>>,res:&mut Response<Cow<'static,[u8]>>){
  if req.method()==tauri::http::Method::GET && req.uri().path().starts_with("/maps/"){
- respond(req.uri().path(),res,crate::packs::resolve)
+ respond(req.uri().path(),res,|name|crate::packs::resolve(name,req.uri().query()))
  }
 }
 

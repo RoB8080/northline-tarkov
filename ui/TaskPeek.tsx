@@ -1,3 +1,4 @@
+import {useExiting} from './motion'
 import {useLayoutEffect,useRef,useState,type MutableRefObject} from 'react'
 import {ArrowRight,ChevronDown,Crosshair,KeyRound,X} from 'lucide-react'
 import {TraderAvatar} from './TraderAvatar'
@@ -68,7 +69,7 @@ export function TaskPeek({quests:q,placement,close,locate,anchor}:{
  function keyList(list:string[]){
   return list.length>0&&<div className="peekKeys"><KeyRound size={14}/><span>{list.map(uiText).join(en?', ':'、')}</span></div>
  }
- return <div className="taskPeek" role="dialog" aria-label={en?'Task details':'任务详情'} ref={ref}>
+ return <div className="taskPeek" inert={useExiting()} role="dialog" aria-label={en?'Task details':'任务详情'} ref={ref}>
   <div className="peekHeading">
    {task?<><TraderAvatar name={task.trader}/><div><strong>{task.name}</strong>
     <small>{task.trader}　{modeName(q.game,en)}　<b>{uiText(({pending:'未接取',active:'进行中',done:'已完成'})[q.get(task.id)])}</b></small></div></>

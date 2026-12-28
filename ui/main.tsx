@@ -1,3 +1,4 @@
+import {Presence,tabIndicator,nlToast} from './motion'
 import {DoorFilter} from './DoorFilter'
 import {finishes} from './v3/door-frames.mjs'
 import {type Selection,type Door,groupDoors,chosen,readKeys,saveKeys} from './door-keys'
@@ -309,7 +310,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   </span>
   <small>FIELD OPERATIONS</small>
  </div>
- {!floating&&<nav>{['map','tasks','stash','items','hideout','profile'].map((k,i)=>{
+ {!floating&&<nav ref={tabIndicator}>{['map','tasks','stash','items','hideout','profile'].map((k,i)=>{
   const Icon=[MapIcon,NotebookTabs,Boxes,Package,House,UserRound][i]
   return <Button key={k} id={k+'-tab'} aria-pressed={page===k} onClick={()=>setPage(k)}><Icon/>{(language==='en'?['Tactical Map','Tasks','Stash','Items','Hideout','Profile']:['战术地图','任务','仓库','物品','藏身处','角色'])[i]}</Button>
  })}</nav>}
@@ -326,12 +327,12 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
    </div>
    <button id="settings-tab" aria-label={uiText('设置')} title={uiText('设置')} aria-pressed={page==='settings'} onClick={()=>setPage('settings')}><Settings/></button>
   </>}
-  {(saveFailed||!replay&&message&&(mapVisible||message==='路径已更新'))&&<span role="status" className="mapNotice">{saveFailed?(language==='en'?'Progress could not be saved':'进度未能保存'):uiText(message)}</span>}
+  {(saveFailed||!replay&&message&&mapVisible)&&<span role="status" className="mapNotice">{saveFailed?(language==='en'?'Progress could not be saved':'进度未能保存'):uiText(message)}</span>}
  </div>
  </header>
  {!floating&&<Stash hidden={page!=='stash'} invoke={shell?.core.invoke}/>}
  {page==='profile'&&<ProfilePage key={game} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} log={log} sync={sync}/>}
- {page==='settings'&&<Paths entries={entries} core={shell?.core} updated={id=>{if((id==='*'||id===primaryMap(key))&&loader?.snapshot().status==='error')reload(n=>n+1)}} updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);note('路径已更新');void readLogs(true)}}/>}
+ {page==='settings'&&<Paths entries={entries} core={shell?.core} updated={id=>{if((id==='*'||id===primaryMap(key))&&loader?.snapshot().status==='error')reload(n=>n+1)}} updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);nlToast(uiText('路径已更新'),'success');void readLogs(true)}}/>}
  {!floating&&items&&<Items data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={home=>setPage(home?'hideout':'items')}
   levels={hideout} save={apply=>update(slot=>({...slot,hideout:apply(slot.hideout)}))}
   showTask={id=>{journal({id});setPage('tasks')}}
@@ -346,7 +347,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   {!floating&&<div className="mapRegion"><Region current={key} entries={entries} en={language==='en'} open={open}/></div>}
  </div>}
  {!sceneEnabled&&!floating&&hud.state.shown&&<div className="scenePaused"><RadarIcon/>{language==='en'?'3D view on minimap':'小地图正在显示 3D 视图'}<Button onClick={()=>hud.mode('off')}>{language==='en'?'Return to map':'返回战术地图'}</Button></div>}
- {sceneEnabled&&loader?.key===key&&<MapLoading key={loader.started} load={loader} title={regionName(entries,key,language==='en')} en={language==='en'}
+ {sceneEnabled&&loader?.key===key&&<MapLoading key={loader.started} load={loader} core={shell?.core} title={regionName(entries,key,language==='en')} en={language==='en'}
    retry={()=>{setPack(undefined);reload(n=>n+1)}}/>}
  </main></>
 }
@@ -529,7 +530,7 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
   routing:false,view:replayView??overview,update:(q:Partial<View>)=>pan(v=>({...v??overview,...q})),goals:archived,actor:samples.at(-1)??null,history:samples
  }:{routing,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history})}/>
  {replay?<ReplayBar raid={replay} tasks={tasks} exit={()=>book.play(undefined)} step={step} seek={seek}/>:<>
- {panel==='archive'&&<Archive book={book} close={()=>togglePanel('archive')} enter={raid=>{back.current={map:key,view,routing,pin};togglePanel('archive');book.play(raid)}}/>}
+ <Presence exit={150}>{panel==='archive'&&<Archive book={book} close={()=>togglePanel('archive')} enter={raid=>{back.current={map:key,view,routing,pin};togglePanel('archive');book.play(raid)}}/>}</Presence>
  <div className="mapRegion"><Region current={key} entries={entries} en={english} open={open}/>
  {hud.state.enabled&&<button className="radarBadge" aria-label={english?'Minimap on':'小地图已开启'} title={english?'Minimap on':'小地图已开启'} onClick={()=>togglePanel('radar')}><RadarIcon/></button>}
  {!goalCount&&<Button id="map-tasks" title={uiText("任务标记")} aria-expanded={tasksOpen} onClick={()=>togglePanel('tasks')}><Flag/></Button>}</div>
@@ -547,11 +548,11 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
  <Coating/>
  <Button id="map-help" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls  ?':'地图操作  ?'} aria-expanded={panel==='help'} onClick={()=>togglePanel('help')}>?</Button>
  </div>
- {panel==='help'&&<MapHelp hasBtr={!!network} close={()=>togglePanel('help')}
-  screenshot={hud.state.screenshot} altReserved={!!shell&&hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>}
- {pin&&<div className="inspect"><Button onClick={()=>focusPin(undefined)} aria-label={uiText("关闭目标详情")}>×</Button><small>{uiText(goalLocation(pin))}{uiText(pin.candidate?'　候选':'')}</small><h2>{uiText(pin.name)}</h2>
+ <Presence exit={130}>{panel==='help'&&<MapHelp hasBtr={!!network} close={()=>togglePanel('help')}
+  screenshot={hud.state.screenshot} altReserved={!!shell&&hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>}</Presence>
+ <Presence exit={120}>{pin&&<div className="inspect"><Button onClick={()=>focusPin(undefined)} aria-label={uiText("关闭目标详情")}>×</Button><small>{uiText(goalLocation(pin))}{uiText(pin.candidate?'　候选':'')}</small><h2>{uiText(pin.name)}</h2>
  {pin.keys.length||pin.nearby.length?<p>{uiText(pin.keys.length?'需要 '+pin.keys.join('、'):'附近锁房 '+pin.nearby.join('、'))}</p>:null}
- <small>X {pin.x.toFixed(1)}　Y {pin.y.toFixed(1)}　Z {pin.z.toFixed(1)}</small>{!mini&&<WikiGuide key={pin.task} link={tasks.find(t=>t.id===pin.task)?.wikiLink}/>}</div>}
+ <small>X {pin.x.toFixed(1)}　Y {pin.y.toFixed(1)}　Z {pin.z.toFixed(1)}</small>{!mini&&<WikiGuide key={pin.task} link={tasks.find(t=>t.id===pin.task)?.wikiLink}/>}</div>}</Presence>
  {routing?<div className="navbox">
  <div className="flex items-center gap-2"><Route/> <small>{uiText("下一目标　 /")}　 {goals.length} {uiText("个位置")}</small><strong id="distance">{busy?'…':leg?Math.round(leg.meters)+' m':'—'}</strong></div>
  <h2>{uiText(warning||(!pos?'等待位置':next?.name||(busy?'计算中':goals.length?'暂无可达目标':'未选择任务')))}</h2>
@@ -561,16 +562,16 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
  {goalCount>0&&<Button id="map-tasks" className="questSummary" title={uiText("任务标记")} aria-expanded={tasksOpen} onClick={()=>togglePanel('tasks')}>
   <Flag/>{goalCount} {english&&goalCount===1?"quest":uiText("个任务")}　{goals.length} {english&&goals.length===1?"location":uiText("个位置")}
  </Button>}
- {panel==='radar'&&<div className="mapDock rail scroll" id="radar-panel">
+ <Presence exit={130}>{panel==='radar'&&<div className="mapDock rail scroll" id="radar-panel">
  <OverlaySettings hud={hud} controls/>
  {shell&&<section><Button id="local-position" aria-pressed={live} onClick={toggle}><Radio/> {uiText("本地坐标")} / {uiText(live?'已开启':'已关闭')}</Button></section>}
  <section><div className="trailtools" data-samples={history.length} data-visible={view.trail}>
  <span>{uiText("历史足迹")} <small>{history.length}</small></span>
 
  <Switch.Root id="trail" className="switch" checked={view.trail} onCheckedChange={trail=>update({trail})} aria-label={uiText("历史足迹")}><Switch.Thumb/></Switch.Root>{history.length>0&&<Button id="clear-trail" onClick={()=>trail([])}>{uiText("清空")}</Button>}</div></section>
- </div>}
- {btrOpen&&network&&<div className="mapDock scroll" id="btr-panel" data-paired={layers}><BtrPanel data={network} control={btr} close={()=>togglePanel('btr')}/></div>}
- {layers&&<div className="mapDock rail scroll" id="filter-panel">
+ </div>}</Presence>
+ <Presence exit={130}>{btrOpen&&network&&<div className="mapDock scroll" id="btr-panel" data-paired={layers}><BtrPanel data={network} control={btr} close={()=>togglePanel('btr')}/></div>}</Presence>
+ <Presence exit={150}>{layers&&<div className="mapDock rail scroll" id="filter-panel">
  {loot.filter.lookup&&<div className="lootFocus">
   <button aria-label={english?'Clear focus':'取消高亮'} onClick={()=>loot.set(f=>({...f,lookup:undefined}))}>×</button>
   <strong>{loot.filter.lookup.name[english?1:0]}</strong>
@@ -627,8 +628,8 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
  {!!bundle.seasonal?.length&&<DocumentFilters points={bundle.seasonal} pois={view.pois} toggle={showPoi}/>}
  <LootFilters control={loot} counts={bundle.lootCounts}/>
  </section>
- </div>}
- {tasksOpen&&<div className="mapDock rail scroll" id="task-panel"><section><h2><Flag/>{uiText("任务标记")} <small>{goals.length}</small></h2>
+ </div>}</Presence>
+ <Presence exit={150}>{tasksOpen&&<div className="mapDock rail scroll" id="task-panel"><section><h2><Flag/>{uiText("任务标记")} <small>{goals.length}</small></h2>
  <LogSync log={log} sync={sync} place="map"/>
  <label className="search"><Search/><input placeholder={uiText('搜索本图 '+local.length+' 个任务')} value={search} onChange={e=>query(e.target.value)}/><Button aria-pressed={all} onClick={()=>browse(!all)}>{uiText(all?'收起':'全部')}</Button></label>
  <div className="missionlist scroll">
@@ -644,7 +645,7 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
 
  {routing&&!!route?.blocked.length&&<p className="warning">{route.blocked.length} {uiText("个位置未连通，仍保留在清单")}</p>}
  </section>
- </div>}
+ </div>}</Presence>
  </>}
  </div></>
 }

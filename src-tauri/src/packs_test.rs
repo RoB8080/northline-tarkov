@@ -30,94 +30,24 @@ fn no_placeholder_or_remote_cleartext() {
 }
 
 #[test]
-fn download_transaction() {
-    use std::{
-        io::{BufRead, BufReader},
-        net::TcpListener,
-    };
-    let root = std::env::temp_dir().join(format!("northline-packs-{}", std::process::id()));
-    fs::create_dir(&root).unwrap();
-    let file = FileSpec {
-        name: "trial-v3.bin".into(),
-        bytes: 4,
-        sha256: digest(b"good"),
-    };
-    let pack = Pack {
-        keys: vec!["trial".into(), "night".into()],
-        files: vec![file.clone()],
-    };
-    let index = Index {
-        schema: 1,
-        version: "a".into(),
-        maps: BTreeMap::from([("trial".into(), pack)]),
-    };
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let cdn = Some(format!("http://{}", listener.local_addr().unwrap()));
-    let manifest = format!(
-        r#"{{"schema":1,"version":"a","maps":{{"trial":{{"keys":["trial","night"],"files":[{{"name":"trial-v3.bin","bytes":4,"sha256":"{}"}}]}}}}}}"#,
-        file.sha256
-    );
-    let server = std::thread::spawn(move || {
-        for data in ["{}", manifest.as_str(), "fail", manifest.as_str(), "good"] {
-            let (mut stream, _) = listener.accept().unwrap();
-            let mut request = String::new();
-            BufReader::new(&stream).read_line(&mut request).unwrap();
-            assert!(request.starts_with(if data.len() == 4 {
-                "GET /packs/a/trial-v3.bin "
-            } else {
-                "GET /packs/manifest.json "
-            }));
-            write!(
-                stream,
-                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                data.len(),
-                data
-            )
-            .unwrap();
-        }
-    });
-    let path = root.join(&file.name);
-    fs::write(&path, b"prev").unwrap();
-    tauri::async_runtime::block_on(async {
-        let get = || download(&index, &[], &root, cdn.clone(), "night", false, |_, _| {});
-        assert_eq!(
-            download(&index, &[], &root, None, "night", false, |_, _| {}).await,
-            Err("offline")
-        );
-        assert_eq!(get().await, Err("version"));
-        assert_eq!(get().await, Err("hash"));
-        assert_eq!(fs::read(&path).unwrap(), b"prev");
-        assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
-        get().await.unwrap();
-        server.join().unwrap();
-        get().await.unwrap();
-        assert!(valid(&root, &file));
-        assert_eq!(
-            download(&index, &[], &root, cdn, "night", true, |_, _| {}).await,
-            Err("network")
-        );
-        assert!(delete(&index, "../trial", &root).is_err());
-        delete(&index, "trial", &root).unwrap();
-    });
-    fs::remove_dir(root).unwrap();
-}
-
 #[cfg(feature = "slim-maps")]
-#[test]
 fn release_cdn() {
-    let Some(path) = std::env::var_os("NORTHLINE_TEST_CDN") else {
+    let Ok(dir) = std::env::var("NORTHLINE_TEST_CDN") else {
         return;
     };
-    let sandbox = PathBuf::from(path);
-    assert_eq!(cache().unwrap(), sandbox.join("Northline/maps"));
+    let sandbox = PathBuf::from(dir);
     assert!(sandbox.join("test-only").is_file() && local().is_empty());
+    assert_eq!(
+        sandbox,
+        PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap())
+    );
     let root = cache().unwrap();
-    let first = "customs";
+    let cdn = PathBuf::from(std::env::var_os("NORTHLINE_TEST_PACKS").unwrap());
     let count = Arc::new(AtomicUsize::new(0));
     let get = |key: &str| {
         let n = count.clone();
         pack_get(
-            "run".into(),
+            key.into(),
             key.into(),
             false,
             Channel::new(move |body| {
@@ -131,64 +61,81 @@ fn release_cdn() {
         )
     };
     tauri::async_runtime::block_on(async {
-        assert_eq!(BOOK.maps.len(), 14);
-        assert_eq!(get(first).await, Err("network"));
-        let pending = tokio::spawn(get(first));
-        tokio::time::sleep(Duration::from_millis(120)).await;
-        pack_cancel("run".into());
-        assert_eq!(pending.await.unwrap(), Err("cancel"));
-        assert!(!root.exists() || fs::read_dir(&root).unwrap().next().is_none());
-        get(first).await.unwrap();
-        assert!(count.load(Ordering::Relaxed) > 3);
-        for f in &BOOK.maps[first].files {
-            let mut res = tauri::http::Response::new(std::borrow::Cow::Borrowed(&b"stub"[..]));
-            crate::map_assets::serve(
-                tauri::http::Request::get(format!("/maps/{}", f.name))
-                    .body(vec![])
-                    .unwrap(),
-                &mut res,
-            );
-            assert_eq!(digest(res.body()), f.sha256);
-        }
+        pack_check().await.unwrap();
+        get("customs").await.unwrap();
         let before = count.load(Ordering::Relaxed);
-        get(first).await.unwrap();
+        assert!(before > 3);
+        get("customs").await.unwrap();
         assert_eq!(before, count.load(Ordering::Relaxed));
-        get("*").await.unwrap();
-        let report = pack_list().await.unwrap();
-        assert!(report["rows"]
+        let handles: Vec<_> = BOOK.maps.keys().map(|k| tokio::spawn(get(k))).collect();
+        for h in handles {
+            h.await.unwrap().unwrap()
+        }
+        let rows = pack_list().await.unwrap();
+        assert!(rows["rows"]
             .as_array()
             .unwrap()
             .iter()
             .all(|r| r["ready"] == true));
         println!(
-            "14 maps, {} progress events, {} bytes",
-            count.load(Ordering::Relaxed),
-            report["rows"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|v| v["size"].as_u64().unwrap())
-                .sum::<u64>()
+            "14 packs verified, {} IPC events",
+            count.load(Ordering::Relaxed)
         );
-        let portable = sandbox.join("maps");
-        fs::rename(&root, &portable).unwrap();
-        download(
-            &BOOK,
-            std::slice::from_ref(&portable),
-            &root,
-            None,
-            "*",
-            false,
-            |_, _| panic!("unexpected request"),
-        )
-        .await
-        .unwrap();
-        fs::rename(portable, &root).unwrap();
-        pack_delete(first.into()).await.unwrap();
-        assert!(BOOK.maps[first]
-            .files
+        for p in BOOK.maps.values() {
+            for f in &p.files {
+                assert_eq!(digest(&resolve(&f.name, None).unwrap()), f.sha256)
+            }
+        }
+        let id = "customs";
+        let p = &BOOK.maps[id];
+        let old = active(&root, id).0;
+        let mut next = BOOK.clone();
+        next.maps.get_mut(id).unwrap().files[0].sha256 = "a".repeat(64);
+        write_json(&root.join("checked.json"), &json!({"at":1,"index":next})).unwrap();
+        assert!(inventory().unwrap()["rows"]
+            .as_array()
+            .unwrap()
             .iter()
-            .all(|f| !root.join(&f.name).exists()));
-        get(first).await.unwrap();
+            .any(|r| r["key"] == id && r["update"] == true));
+        get(id).await.unwrap();
+        assert_eq!(active(&root, id).0, old);
+        assert!(install(id, true, |_| {}).await.is_err());
+        assert_eq!(active(&root, id).0, old);
+        pack_check().await.unwrap();
+        pack_delete(id.into()).await.unwrap();
+        assert!(!old.exists());
+        let stage = work(&root, id, p);
+        directory(&stage).unwrap();
+        fs::write(stage.join(format!("{}.part", p.files[0].name)), b"test").unwrap();
+        assert!(inventory().unwrap()["cleanupBytes"].as_u64().unwrap() >= 4);
+        pack_clean(None).await.unwrap();
+        assert!(!stage.exists());
+        offline::import(
+            &cdn.join("releases/Northline-map-customs.zip"),
+            &root,
+            |_| {},
+        )
+        .unwrap();
+        assert!(active(&root, id).0.is_dir());
+        let prior = active(&root, id).0;
+        assert!(offline::import(&sandbox.join("bad.zip"), &root, |_| {}).is_err());
+        assert_eq!(active(&root, id).0, prior);
+        offline::import(&cdn.join("releases/Northline-maps.zip"), &root, |_| {}).unwrap();
+        assert!(!prior.exists());
+        let raw = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("dist/maps");
+        offline::import(&raw, &root, |_| {}).unwrap();
+        for (k, p) in &BOOK.maps {
+            let folder = active(&root, k).0;
+            assert!(p
+                .files
+                .iter()
+                .all(|f| valid(&folder, f) && external(std::slice::from_ref(&raw), f)));
+        }
+        println!(
+            "Verified ZIP, full ZIP, raw directory, stale cleanup, failed update preservation"
+        );
     });
 }

@@ -29,3 +29,8 @@ main.atlas{position:relative;background:#11171b}
 .mapLoading[data-state=busy] button:hover{background:#363b3e;color:#fff}
 .mapLoading button svg{width:14px;height:14px;color:inherit!important}
 @media(prefers-reduced-motion:reduce){.mapLoading{transition:none}}
+
+.loadTelemetry{margin-top:5px;color:#b7bdc4;white-space:nowrap}
+.loadTools{pointer-events:auto;display:flex;gap:8px;justify-content:end;margin-top:12px}
+.mapLoading .recoveryLink{margin-left:10px;border-color:transparent;background:none}
+.mapLoading[data-transfer] .loadHeading b,.mapLoading[data-transfer] .loadHeading svg,.mapLoading[data-transfer] section>span{color:var(--tone)}

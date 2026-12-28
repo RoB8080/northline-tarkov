@@ -1,7 +1,9 @@
-//! A release pins its own catalogue. A network response cannot select a path,
-//! change a hash or direct the downloader to another origin.
+//! Trusted file names come only from the application. Publish verified packs by atomic pointer swap.
 use crate::map_assets::lookup;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+mod offline;
+mod storage;
+mod transfer;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
@@ -10,27 +12,30 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
     sync::{LazyLock, Mutex},
-    time::{Duration, Instant},
+    time::Duration,
 };
+use storage::*;
 use tauri::ipc::Channel;
 #[cfg(test)]
 #[path = "packs_test.rs"]
 mod tests;
 type Result<T> = std::result::Result<T, &'static str>;
 
-#[derive(Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 struct FileSpec {
     name: String,
     bytes: u64,
     sha256: String,
 }
-#[derive(Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 struct Pack {
     keys: Vec<String>,
     files: Vec<FileSpec>,
 }
-#[derive(Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 struct Index {
+    #[serde(default)]
+    navigation: Value,
     schema: u8,
     version: String,
     maps: BTreeMap<String, Pack>,
@@ -81,25 +86,6 @@ fn valid(root: &Path, f: &FileSpec) -> bool {
     lookup(root.to_owned(), &f.name)
         .is_some_and(|b| b.len() as u64 == f.bytes && digest(&b) == f.sha256)
 }
-#[cfg(feature = "custom-protocol")]
-pub fn resolve(name: &str) -> Option<Vec<u8>> {
-    if let Some(bytes) = local().into_iter().find_map(|root| lookup(root, name)) {
-        return Some(bytes);
-    }
-    if let Some(f) = BOOK
-        .maps
-        .values()
-        .flat_map(|p| &p.files)
-        .find(|f| f.name == name)
-    {
-        if let Some(bytes) = cache().ok().and_then(|root| lookup(root, name)) {
-            if bytes.len() as u64 == f.bytes && digest(&bytes) == f.sha256 {
-                return Some(bytes);
-            }
-        }
-    }
-    lookup(crate::paths::home().join("maps-override"), name)
-}
 fn base(raw: &str) -> Option<String> {
     let u = reqwest::Url::parse(raw.trim()).ok()?;
     let host = u.host_str()?;
@@ -148,53 +134,6 @@ fn external(dirs: &[PathBuf], f: &FileSpec) -> bool {
     // Developer overrides may deliberately be newer than this release.
     dirs.iter().any(|p| lookup(p.clone(), &f.name).is_some())
 }
-fn inventory(index: &Index, dirs: &[PathBuf], root: &Path) -> Value {
-    let mut rows = vec![];
-    for p in index.maps.values() {
-        let mut size = 0;
-        let mut ready = true;
-        let mut local = false;
-        for f in &p.files {
-            let ext = external(dirs, f);
-            local |= ext;
-            let cached = fs::symlink_metadata(root.join(&f.name))
-                .ok()
-                .filter(|m| m.is_file())
-                .map_or(0, |m| m.len());
-            size += cached;
-            ready &= ext || (cached == f.bytes && valid(root, f));
-        }
-        rows.push(json!({"key":p.keys[0],"ready":ready,"local":local,"size":size,"bytes":p.files.iter().map(|f|f.bytes).sum::<u64>()}));
-    }
-    json!({"rows":rows,"configured":origin().is_some(),"embedded":index.maps.is_empty()})
-}
-#[tauri::command]
-pub async fn pack_list() -> Result<Value> {
-    tauri::async_runtime::spawn_blocking(|| Ok(inventory(&BOOK, &local(), &cache()?)))
-        .await
-        .map_err(|_| "disk")?
-}
-fn delete(index: &Index, key: &str, root: &Path) -> Result<()> {
-    let pack = index
-        .maps
-        .values()
-        .find(|p| p.keys.first().is_some_and(|k| k == key))
-        .ok_or("map")?;
-    directory(root)?;
-    for f in &pack.files {
-        match fs::remove_file(root.join(&f.name)) {
-            Ok(()) => (),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
-            Err(_) => return Err("disk"),
-        }
-    }
-    Ok(())
-}
-#[tauri::command]
-pub async fn pack_delete(key: String) -> Result<()> {
-    let _guard = SERIAL.try_lock().map_err(|_| "busy")?;
-    delete(&BOOK, &key, &cache()?)
-}
 #[tauri::command]
 pub fn pack_folder() -> Result<()> {
     let root = cache()?;
@@ -207,121 +146,226 @@ pub fn pack_folder() -> Result<()> {
     .map_err(|_| "disk")?;
     Ok(())
 }
-struct Partial(PathBuf);
-impl Drop for Partial {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(&self.0);
-    }
+
+pub fn recovery() -> Option<String> {
+    base(
+        &std::env::var("NORTHLINE_CDN_BASE")
+            .unwrap_or_else(|_| option_env!("NORTHLINE_CDN_BASE").unwrap_or("").into()),
+    )
+    .map(|s| format!("{s}/index.html"))
 }
-async fn request(client: &reqwest::Client, url: String) -> Result<reqwest::Response> {
-    let response = client
-        .get(url)
-        .header("Accept-Encoding", "identity")
-        .send()
-        .await
-        .map_err(|_| "network")?;
-    if response.status() != 200 {
-        return Err("network");
+#[cfg(feature = "custom-protocol")]
+pub fn resolve(name: &str, query: Option<&str>) -> Option<Vec<u8>> {
+    if let Some(b) = local().into_iter().find_map(|dir| lookup(dir, name)) {
+        return Some(b);
     }
-    Ok(response)
+    if let Ok(root) = cache() {
+        if name == "navmesh_manifest.json" {
+            if let Some(id) = query
+                .and_then(|s| s.strip_prefix("pack="))
+                .and_then(|s| id_for(s).ok())
+            {
+                let (_, idx) = active(&root, id);
+                return serde_json::to_vec(&idx.navigation).ok();
+            }
+        }
+        if let Some((id, _)) = BOOK
+            .maps
+            .iter()
+            .find(|(_, p)| p.files.iter().any(|f| f.name == name))
+        {
+            let (dir, idx) = active(&root, id);
+            let f = idx.maps[id].files.iter().find(|f| f.name == name)?;
+            return lookup(dir, name)
+                .filter(|b| b.len() as u64 == f.bytes && digest(b) == f.sha256);
+        }
+    }
+    lookup(crate::paths::home().join("maps-override"), name)
 }
-async fn download(
-    index: &Index,
-    dirs: &[PathBuf],
-    root: &Path,
-    cdn: Option<String>,
-    key: &str,
-    force: bool,
-    mut report: impl FnMut(u64, u64),
-) -> Result<()> {
-    if index.maps.is_empty() {
-        return Ok(());
-    }
-    let selected: Vec<_> = index
-        .maps
-        .values()
-        .filter(|p| key == "*" || p.keys.iter().any(|k| k == key))
-        .collect();
-    if selected.is_empty() {
-        return Err("map");
-    }
-    let files: Vec<_> = selected
-        .iter()
-        .flat_map(|p| &p.files)
-        .filter(|f| !external(dirs, f) && (force || !valid(root, f)))
-        .collect();
-    if files.is_empty() {
-        return Ok(());
-    }
-    let cdn = cdn.ok_or("offline")?;
-    let total = files.iter().map(|f| f.bytes).sum();
-    report(0, total);
-    // Reuse the ring backend already selected by the offline updater dependency tree.
+static GATE: tokio::sync::RwLock<()> = tokio::sync::RwLock::const_new(());
+static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+static LOCKS: LazyLock<BTreeMap<String, tokio::sync::Mutex<()>>> = LazyLock::new(|| {
+    BOOK.maps
+        .keys()
+        .map(|id| (id.clone(), tokio::sync::Mutex::new(())))
+        .collect()
+});
+fn client() -> Result<reqwest::Client> {
     #[allow(deprecated)]
     if rustls::crypto::CryptoProvider::get_default().is_none() {
         let _ = rustls::crypto::ring::default_provider().install_default();
     }
-    let client = reqwest::Client::builder()
+    reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(8))
         .read_timeout(Duration::from_secs(20))
-        .timeout(Duration::from_secs(240))
-        .redirect(reqwest::redirect::Policy::none())
         .build()
+        .map_err(|_| "network")
+}
+async fn manifest() -> Result<Index> {
+    let mut response = client()?
+        .get(format!(
+            "{}/packs/manifest.json",
+            origin().ok_or("offline")?
+        ))
+        .timeout(Duration::from_secs(18))
+        .send()
+        .await
         .map_err(|_| "network")?;
-    let mut response = request(&client, format!("{cdn}/packs/manifest.json")).await?;
-    let mut data = Vec::new();
-    while let Some(b) = response.chunk().await.map_err(|_| "network")? {
-        if data.len() + b.len() > 131072 {
+    if !response.status().is_success() {
+        return Err(if response.status().is_server_error() {
+            "network"
+        } else {
+            "version"
+        });
+    }
+    let mut b = vec![];
+    while let Some(c) = response.chunk().await.map_err(|_| "network")? {
+        if b.len() + c.len() > 196608 {
             return Err("version");
         }
-        data.extend_from_slice(&b);
+        b.extend(c)
     }
-    if serde_json::from_slice::<Index>(&data).map_err(|_| "version")? != *index {
-        return Err("version");
-    }
-    directory(root)?;
-    let mut done = 0;
-    let mut last = Instant::now();
-    for f in files {
-        let mut res = request(&client, format!("{cdn}/packs/{}/{}", index.version, f.name)).await?;
-        let partial = Partial(
-            root.join(format!(
-                ".{}-{}-{}.part",
-                f.name,
-                std::process::id(),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_nanos()
-            )),
-        );
-        let mut file = fs::File::create_new(&partial.0).map_err(|_| "disk")?;
-        let mut hash = Sha256::new();
-        let mut n = 0u64;
-        while let Some(b) = res.chunk().await.map_err(|_| "network")? {
-            n += b.len() as u64;
-            if n > f.bytes {
-                return Err("hash");
-            }
-            hash.update(&b);
-            file.write_all(&b).map_err(|_| "disk")?;
-            if last.elapsed().as_millis() >= 90 && n < f.bytes {
-                report(done + n, total);
-                last = Instant::now()
+    let index = serde_json::from_slice(&b).map_err(|_| "version")?;
+    validate(&index)?;
+    Ok(index)
+}
+#[tauri::command]
+pub async fn pack_check() -> Result<()> {
+    let root = cache()?;
+    directory(&root)?;
+    for wait in [0, 500, 1500, 3000] {
+        tokio::time::sleep(Duration::from_millis(wait)).await;
+        match manifest().await {
+            Err("network") => continue,
+            Err(e) => return Err(e),
+            Ok(index) => {
+                return write_json(
+                    &root.join("checked.json"),
+                    &json!({"at":(now()/1000000) as u64,"index":index}),
+                )
             }
         }
-        if n != f.bytes || hex(&hash.finalize()) != f.sha256 {
-            return Err("hash");
+    }
+    Err("network")
+}
+#[tauri::command]
+pub async fn pack_list() -> Result<Value> {
+    tauri::async_runtime::spawn_blocking(inventory)
+        .await
+        .map_err(|_| "disk")?
+}
+#[tauri::command]
+pub async fn pack_clean(key: Option<String>) -> Result<()> {
+    let _guard = GATE.try_write().map_err(|_| "busy")?;
+    let root = cache()?;
+    directory(&root)?;
+    if let Some(k) = key {
+        sweep(&root, id_for(&k)?, true, true)?;
+    } else {
+        for id in BOOK.maps.keys() {
+            sweep(&root, id, true, false)?;
         }
-        file.sync_all().map_err(|_| "disk")?;
-        drop(file);
-        fs::rename(&partial.0, root.join(&f.name)).map_err(|_| "disk")?;
-        done += n;
-        report(done, total);
     }
     Ok(())
 }
-static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+#[tauri::command]
+pub async fn pack_delete(key: String) -> Result<()> {
+    let _guard = GATE.try_write().map_err(|_| "busy")?;
+    let root = cache()?;
+    directory(&root)?;
+    delete(&root, id_for(&key)?)
+}
+#[tauri::command]
+pub async fn pack_import(folder: bool, progress: Channel<Value>) -> Result<()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dialog = rfd::FileDialog::new();
+        let path = if folder {
+            dialog.pick_folder()
+        } else {
+            dialog.add_filter("ZIP", &["zip"]).pick_file()
+        }
+        .ok_or("cancel")?;
+        let _guard = GATE.try_write().map_err(|_| "busy")?;
+        offline::import(&path, &cache()?, |p| {
+            let _ = progress.send(p);
+        })
+    })
+    .await
+    .map_err(|_| "disk")?
+}
+async fn install(id: &str, force: bool, report: impl Fn(Value) + Send + Sync) -> Result<()> {
+    let _read = GATE.read().await;
+    let _lock = LOCKS[id].lock().await;
+    let _permit = SLOTS.acquire().await.map_err(|_| "busy")?;
+    let dirs = local();
+    if BOOK.maps[id].files.iter().all(|f| external(&dirs, f)) {
+        return Ok(());
+    }
+    let root = cache()?;
+    directory(&root)?;
+    let (old, previous) = active(&root, id);
+    let current = &previous.maps[id];
+    if !force && current.files.iter().all(|f| valid(&old, f)) {
+        return Ok(());
+    }
+    let base = origin().ok_or("offline")?;
+    let (mut idx, at) = checked(&root);
+    if at == 0 && old != root {
+        idx = previous.clone()
+    }
+    let p = &idx.maps[id];
+    let stage = work(&root, id, p);
+    directory(&stage)?;
+    let total = total(p);
+    let mut done = 0u64;
+    let c = client()?;
+    for f in &p.files {
+        if !valid(&stage, f) {
+            if valid(&old, f) && (!force || current != p) {
+                let path = stage.join(&f.name);
+                if clean_meta(&path).is_some_and(|m| m.is_file()) {
+                    fs::remove_file(&path).map_err(|_| "disk")?
+                }
+                let mut file = fs::File::create_new(path).map_err(|_| "disk")?;
+                file.write_all(&lookup(old.clone(), &f.name).ok_or("disk")?)
+                    .map_err(|_| "disk")?;
+            } else {
+                transfer::fetch(
+                    &c,
+                    &format!("{base}/packs/blobs/{}", f.sha256),
+                    f,
+                    &stage,
+                    |mut v| {
+                        let bytes = done + v["bytes"].as_u64().unwrap_or(0);
+                        let speed = v["speed"].as_u64().unwrap_or(0);
+                        // Per-file checks are not final pack installation.
+                        if v["state"] == "verifying" || v["state"] == "installing" {
+                            return;
+                        }
+                        v["key"] = json!(p.keys[0]);
+                        v["bytes"] = json!(bytes);
+                        v["total"] = json!(total);
+                        if speed > 0 {
+                            v["eta"] = json!((total - bytes).div_ceil(speed))
+                        }
+                        report(v)
+                    },
+                )
+                .await?;
+            }
+        }
+        done += f.bytes;
+    }
+    report(json!({"state":"verifying","bytes":total,"total":total}));
+    if !p.files.iter().all(|f| valid(&stage, f)) {
+        return Err("hash");
+    }
+    report(json!({"state":"installing","bytes":total,"total":total}));
+    publish(&root, id, &stage, &idx)?;
+    report(json!({"state":"ready","bytes":total,"total":total}));
+    Ok(())
+}
 static JOBS: Mutex<BTreeMap<String, tokio::task::AbortHandle>> = Mutex::new(BTreeMap::new());
 #[tauri::command]
 pub fn pack_cancel(id: String) {
@@ -336,39 +380,25 @@ pub async fn pack_get(
     force: bool,
     progress: Channel<Value>,
 ) -> Result<()> {
-    if !cfg!(feature = "slim-maps") {
+    if BOOK.maps.is_empty() {
         return Ok(());
     }
+    let map = id_for(&key)?;
     let task = {
         let mut jobs = JOBS.lock().unwrap();
-        if jobs.contains_key(&id) || jobs.len() >= 8 {
+        if jobs.contains_key(&id) || id.len() > 128 {
             return Err("busy");
         }
         let task = tokio::spawn(async move {
-            let _guard = SERIAL.lock().await;
-            download(
-                &BOOK,
-                &local(),
-                &cache()?,
-                origin(),
-                &key,
-                force,
-                |bytes, total| {
-                    let _ = progress.send(json!({"bytes":bytes,"total":total}));
-                },
-            )
+            install(map, force, |p| {
+                let _ = progress.send(p);
+            })
             .await
         });
         jobs.insert(id.clone(), task.abort_handle());
         task
     };
-    let result = task.await.unwrap_or_else(|e| {
-        Err(if e.is_cancelled() {
-            "cancel"
-        } else {
-            "network"
-        })
-    });
+    let result = task.await.unwrap_or(Err("cancel"));
     JOBS.lock().unwrap().remove(&id);
     result
 }

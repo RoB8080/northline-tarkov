@@ -1,12 +1,12 @@
-import {createHash} from 'node:crypto'
-import {readFileSync,writeFileSync,cpSync,mkdirSync,readdirSync,copyFileSync} from 'node:fs'
+import {exportAssets,hash,mapVersion} from './distribution-assets.mjs'
+import {readFileSync,writeFileSync,cpSync,mkdirSync,readdirSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {spawnSync} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
 import {verifyEmbedded} from './verify-embedded.mjs'
 import {sceneKey} from '../ui/v3/play.mjs'
 
-const hash=data=>createHash('sha256').update(data).digest('hex')
+
 const read=path=>JSON.parse(readFileSync(path,'utf8'))
 export function catalogue(root){
  const maps={}
@@ -31,7 +31,8 @@ export function catalogue(root){
   })
  }
  for(const name of names)if(/\.bin(?:\.gz)?$/.test(name)&&!index.has(name))throw Error('Orphan '+name)
- return {schema:1,version:hash(JSON.stringify(maps)).slice(0,20),maps}
+ const navigation=read(root+'/navmesh_manifest.json')
+ return {schema:2,version:mapVersion(maps,navigation),maps,navigation}
 }
 export function prepare(source,out){
  const manifest=catalogue(source+'/maps')
@@ -66,23 +67,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  verifyEmbedded(exe,stage)
  if(bytes.length>50*1024*1024||bytes[0]!==77||bytes[1]!==90)throw Error('Unexpected slim executable')
  const dest=resolve(process.argv[2]||'.local/cdn')
- const root=dest+'/packs/'+manifest.version
- const releases=dest+'/releases'
- mkdirSync(root,{recursive:true})
- mkdirSync(releases,{recursive:true})
- const sums=[]
- for(const pack of Object.values(manifest.maps))for(const f of pack.files){
-  const path=root+'/'+f.name
-  copyFileSync('dist/maps/'+f.name,path)
-  if(hash(readFileSync(path))!==f.sha256)throw Error(f.name)
-  sums.push(f.sha256+'  packs/'+manifest.version+'/'+f.name)
- }
- copyFileSync(stage+'/packs.json',dest+'/packs/manifest.json')
- sums.push(hash(readFileSync(stage+'/packs.json'))+'  packs/manifest.json')
- writeFileSync(releases+'/Northline.exe',bytes)
- writeFileSync(releases+'/使用说明.txt','Northline\r\n地图按需下载。离线使用可将对应版本的地图文件放入程序同级 maps 目录。\r\n')
- run('powershell.exe',['-NoProfile','-Command',`$ErrorActionPreference='Stop';Set-Location -LiteralPath $env:NORTHLINE_EXPORT;Compress-Archive -LiteralPath 'Northline.exe',([string]::Concat([char[]](20351,29992,35828,26126))+'.txt') -DestinationPath Northline-win64.zip -Force`],{...process.env,NORTHLINE_EXPORT:releases})
- for(const f of ['Northline.exe','Northline-win64.zip'])sums.push(hash(readFileSync(releases+'/'+f))+'  releases/'+f)
- writeFileSync(dest+'/SHA256SUMS',sums.join('\n')+'\n')
+ exportAssets(dest,'dist/maps',manifest,bytes)
  console.log(dest,manifest.version,bytes.length,hash(bytes))
 }

@@ -1,3 +1,4 @@
+import {useExiting} from './motion'
 import {useEffect,useState} from 'react'
 import {useLocale} from './Language'
 import {keyLabel} from './radar'
@@ -88,7 +89,7 @@ export function MapHelp({close,screenshot,altReserved,hasBtr}:{hasBtr:boolean;cl
   [[en?'Screenshot key':'游戏截图键'],en?'Locate in raid':'局内定位']
  ]
  const title=en?'Map controls':'地图操作'
- return <div id="map-guide" role="region" aria-label={title}>
+ return <div id="map-guide" inert={useExiting()} role="region" aria-label={title}>
    <div className="guideTitle">{title}<button type="button" aria-label={en?'Close':'关闭'} onClick={()=>{close();document.getElementById('map-help')?.focus()}}>×</button></div>
    {rows.map(([keys,label],i)=><div className="guideRow" key={i}>
     <span>{keys.map((k,j)=>k==='/'?<small key={k}>/</small>:<kbd key={j} title={i===rows.length-1&&screenshot?keyLabel(screenshot):undefined}>{k}</kbd>)}</span>

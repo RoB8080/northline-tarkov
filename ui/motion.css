@@ -1,0 +1,98 @@
+:root{
+ --nl-ease-out:cubic-bezier(0.22,1,0.36,1);
+ --nl-ease-in:cubic-bezier(0.4,0,1,1);
+ --nl-ease-press:cubic-bezier(0.2,0,0,1);
+ --nl-fast:120ms;--nl-base:180ms;--nl-panel:220ms;--nl-exit:140ms;
+}
+header nav{position:relative}
+header nav button[aria-pressed=true]{box-shadow:none}
+header nav::after{
+ content:"";pointer-events:none;position:absolute;bottom:0;left:0;width:1px;height:2px;
+ background:var(--color-sand,#c7b289);transform-origin:left center;
+ transform:var(--nl-tab,scaleX(0));opacity:var(--nl-line,0);
+ transition:transform var(--nl-base) var(--nl-ease-out),opacity var(--nl-fast) var(--nl-ease-out)
+}
+
+/* Independent scale leaves inline transforms (including map positions) intact. */
+html body #root button:enabled,html body dialog button:enabled{
+ transition:scale var(--nl-exit) var(--nl-ease-out)
+}
+html body #root button:enabled:active,html body dialog button:enabled:active{
+ scale:.97;transition:scale 90ms var(--nl-ease-press)
+}
+
+.mapDock{--nl-from:translateX(12px);--nl-enter:var(--nl-panel);--nl-leave:150ms}
+#task-panel{--nl-from:translateX(-12px)}
+#radar-panel,#btr-panel,#map-guide{
+ --nl-from:translateY(-6px) scale(.98);--nl-enter:var(--nl-base);--nl-leave:130ms
+}
+.taskPeek,.inspect,.lootTip{
+ --nl-from:translateY(6px) scale(.97);--nl-enter:160ms;--nl-leave:var(--nl-fast)
+}
+.nl-toast{--nl-from:translateY(10px) scale(.98);--nl-enter:var(--nl-base);--nl-leave:150ms}
+dialog{--nl-from:translateY(8px) scale(.97);--nl-enter:200ms;--nl-leave:var(--nl-exit)}
+
+/* Discrete display and overlay keep native dialogs and hidden tips painted
+   only until the transform and opacity finish. No interpolated geometry. */
+:is(.mapDock,#map-guide,.taskPeek,.inspect,.lootTip,.nl-toast,dialog){
+ transition-property:opacity,transform,display,overlay;
+ transition-behavior:allow-discrete;
+ transition-duration:var(--nl-enter);transition-timing-function:var(--nl-ease-out)
+}
+:is(.mapDock,#map-guide,.taskPeek,.inspect,.nl-toast)[inert],.lootTip[hidden],dialog:not([open]){
+ opacity:0;transform:var(--nl-from);pointer-events:none;
+ transition-duration:var(--nl-leave);transition-timing-function:var(--nl-ease-in)
+}
+dialog::backdrop{
+ transition:opacity 200ms var(--nl-ease-out),display 200ms allow-discrete,overlay 200ms allow-discrete
+}
+dialog:not([open])::backdrop{opacity:0;transition-duration:var(--nl-exit);transition-timing-function:var(--nl-ease-in)}
+@starting-style{
+ :is(.mapDock,#map-guide,.taskPeek,.inspect,.lootTip,.nl-toast,dialog){
+  opacity:0;transform:var(--nl-from)
+ }
+ dialog[open]::backdrop{opacity:0}
+}
+
+#nl-toasts{
+ position:fixed;z-index:1000;pointer-events:none;
+ bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+ display:grid;justify-items:stretch;gap:8px;width:min(260px,calc(100vw - 32px))
+}
+/* Keep the stack in the free lane between open docks. On narrow
+   viewports use the reserved strip below them for the newest toast. */
+@media(min-width:840px){
+ #root:has(>.atlas:not([hidden])>.viewport>#task-panel) ~ #nl-toasts{--nl-left:352px}
+ #root:has(>.atlas:not([hidden])>.viewport>:is(.mapDock:not(#task-panel),#map-guide)) ~ #nl-toasts{--nl-right:360px}
+ #nl-toasts{
+  left:calc(50% + (var(--nl-left,0px) - var(--nl-right,0px))/2);
+  width:min(260px,calc(100vw - var(--nl-left,0px) - var(--nl-right,0px) - 16px))
+ }
+}
+@media(min-width:1200px){
+ #root:has(>.atlas:not([hidden])>.viewport>#btr-panel[data-paired=true]) ~ #nl-toasts{--nl-right:600px}
+}
+@media(max-width:839px){
+ #root:has(>.atlas:not([hidden])>.viewport>:is(.mapDock,#map-guide)) ~ #nl-toasts{bottom:14px}
+}
+.nl-toast{
+ --stripe:#c7b289;max-width:100%;overflow-wrap:anywhere;padding:11px 16px;
+ background:#171a1df7;color:#f1eee5;border:1px solid #ffffff24;border-left:2px solid var(--stripe);
+ border-radius:3px;box-shadow:0 6px 22px #0006;font:500 13px/1.45 system-ui
+}
+.nl-toast[data-tone=success]{--stripe:#83cca4}
+.nl-toast[data-tone=warning]{--stripe:#ecac56}
+.nl-toast[data-tone=error]{--stripe:#e8756b}
+
+/* Retain the floor selector's existing translateY(-50%). */
+.localFloors{animation:nl-floors var(--nl-base) var(--nl-ease-out)}
+@keyframes nl-floors{from{translate:-10px 0;opacity:0}}
+.localFloors button[aria-pressed=true]{animation:nl-highlight var(--nl-exit) var(--nl-ease-out)}
+@keyframes nl-highlight{from{opacity:.52}}
+
+@media(prefers-reduced-motion:reduce){
+ button,header nav::after,.mapDock,#map-guide,.taskPeek,.inspect,.lootTip,.nl-toast,.localFloors,dialog,dialog::backdrop{
+  transition-duration:.01ms!important;animation-duration:.01ms!important;
+  transition-delay:0ms!important;animation-delay:0ms!important;animation-iteration-count:1!important
+ }
+}

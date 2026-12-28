@@ -1,3 +1,4 @@
+import {Presence} from './motion'
 import {useEffect,useState,useRef} from 'react'
 import {createPortal} from 'react-dom'
 import {BookOpen,ChevronDown,ExternalLink,X} from 'lucide-react'
@@ -42,11 +43,11 @@ function Reader({slug,link}:{slug:string;link:string}){
     }}>{en?'Open in browser':'在浏览器打开'} <ExternalLink/></a>
    </div>
   </>}
-  {photo&&createPortal(<dialog className="wikiZoom" aria-label={title} ref={dialog}
-   onKeyDown={e=>e.stopPropagation()} onClick={()=>show(undefined)} onClose={()=>show(undefined)}>
+  <Presence exit={140}>{photo&&createPortal(<dialog className="wikiZoom" aria-label={title} ref={dialog}
+   onKeyDown={e=>e.stopPropagation()} onClick={e=>e.currentTarget.close()} onClose={()=>show(undefined)}>
    <button aria-label={en?'Close':'关闭'}><X/></button>
    <img referrerPolicy="no-referrer" src={photo.src} alt={photo.caption} onError={()=>show(undefined)}/>
    {photo.caption&&<div>{photo.caption}</div>}
-  </dialog>,document.body)}
+  </dialog>,document.body)}</Presence>
  </section>
 }

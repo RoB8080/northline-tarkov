@@ -1,6 +1,6 @@
 import {useEffect,useState,useSyncExternalStore} from 'react'
 import {Map as MapIcon,RefreshCw,TriangleAlert} from 'lucide-react'
-import {packMessage,transferLabel} from './packs'
+import {packMessage,telemetry,phase,type MapCore} from './packs'
 import type {MapLoad} from './map-load'
 import './map-loading.css'
 
@@ -18,30 +18,37 @@ const issue={
  assemble:['场景装配失败，请检查地图版本后重试。','Could not build the scene. Check the map version and retry.'],
  upload:['无法显示地图，请重试或重新启动应用。','Could not draw the map. Retry or restart the app.'],
 }
-export function MapLoading({load,title,en,retry}:{load:MapLoad;title:string;en:boolean;retry:()=>void}){
+export function MapLoading({load,title,en,retry,core}:{core?:MapCore;load:MapLoad;title:string;en:boolean;retry:()=>void}){
  const state=useSyncExternalStore(load.subscribe,load.snapshot)
  const {status,stage,download,cancel}=state
- const percent=download?Math.floor(download.bytes*100/download.total):state.percent
+ const percent=download&&status==='busy'?Math.floor(download.bytes*100/download.total):state.percent
  const [visible,show]=useState(false)
  useEffect(()=>{
   if(status==='error')return
   const timer=window.setTimeout(()=>show(status==='busy'),status==='done'?220:Math.max(0,150-(performance.now()-load.started)))
   return ()=>clearTimeout(timer)
  },[load,status])
+ const [paused,pause]=useState(false)
+ const [link,offer]=useState(false)
+ useEffect(()=>{if(status==='error'&&core)void core.invoke<{recovery:boolean}>('pack_list').then(x=>offer(x.recovery)).catch(()=>{})},[core,status])
  const error=status==='error',done=status==='done'
  if(!error&&!visible)return null
  const lang=Number(en)
- const label=download&&status==='busy'?(en?'Downloading map':'下载地图')+'  '+transferLabel(download):copy[error?'error':done?'ready':stage][lang]
- return <div className="mapLoading" data-state={status} data-stage={stage}>
+ const label=download&&status==='busy'?phase(download,en):copy[error?'error':done?'ready':stage][lang]
+ return <div className="mapLoading" data-state={status} data-stage={stage} data-transfer={download?.state??'downloading'}>
   <section aria-label={title} role={error?'alert':'status'}>
    <div className="loadHeading">{error?<TriangleAlert/>:<MapIcon/>}<strong>{title}</strong>
     {!error&&<b>{percent}<small>%</small></b>}
    </div>
-   {error?<><strong>{label}</strong><p>{state.issue?packMessage(state.issue,en):issue[stage][lang]}</p>
-    <button type="button" onClick={retry}><RefreshCw/>{en?'Retry':'重新加载'}</button></>:
+   {paused?<><span>{en?'Paused':'已暂停'}　{download&&telemetry({...download,speed:0},en)}</span><div className="loadTools"><button onClick={retry}>{en?'Resume':'继续'}</button><button onClick={()=>pause(false)}>{en?'Cancel':'取消'}</button></div></>:error?<><strong>{label}</strong><p>{state.issue?packMessage(state.issue,en):issue[stage][lang]}</p>
+    <button type="button" onClick={retry}><RefreshCw/>{en?'Retry':'重新加载'}</button>{link&&<button className="recoveryLink" onClick={()=>void core?.invoke('open_credit',{id:'recovery'}).catch(()=>offer(false))}>{en?'Recovery page':'故障恢复页'} ↗</button>}</>:
     <><div className="loadTrack" role="progressbar" aria-label={title} aria-valuetext={label+' '+percent+'%'} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
      <i style={{transform:'scaleX('+percent/100+')'}}/>
-    </div><span>{label}</span>{cancel&&<button style={{pointerEvents:'auto',float:'right'}} onClick={cancel}>{en?'Cancel':'取消'}</button>}</>}
+    </div><span>{label} {download?.resumed&&<em>{en?'Resumed':'续传'}</em>}</span>
+     {download&&<div className="loadTelemetry">{telemetry(download,en)}</div>}
+     {cancel&&!['installing','verifying','ready'].includes(download?.state??'')&&<div className="loadTools">
+      {download?.state==='retrying'?<button onClick={()=>{cancel();retry()}}>{en?'Retry now':'立即重试'}</button>:<button onClick={()=>{pause(true);cancel()}}>{en?'Pause':'暂停'}</button>}
+      <button onClick={cancel}>{en?'Cancel':'取消'}</button></div>}</>}
   </section>
  </div>
 }

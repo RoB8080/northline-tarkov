@@ -8,7 +8,7 @@ self.onmessage=async ({data:{id,revision,root}})=>{
    if(!response.ok)throw Error('Navigation resource unavailable')
    return response
   }
-  const manifest=await (await read('navmesh_manifest.json')).json()
+  const manifest=await (await read('navmesh_manifest.json?pack='+encodeURIComponent(id))).json()
   const entry=navEntry(manifest,id,revision)
   const buffer=await (await read(entry.file)).arrayBuffer()
   const data=partitionNav(await unpackNavMesh(buffer,entry))

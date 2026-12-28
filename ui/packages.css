@@ -20,3 +20,46 @@
 .packHead button{color:#b2b5bb;border-color:#434649}
 .packActions .packAll:enabled{background:#393328;color:#e7ce9d;border-color:#997c4e}
 .packRow button:last-child{color:#d8afa0}
+
+.packDialog{width:min(740px,96vw);max-height:96vh;padding:16px 20px;font-variant-numeric:tabular-nums;background:#141618}
+.packDialog[open]{gap:10px}
+.packMeta,.packConfirm{display:flex;align-items:center;gap:10px;color:#9ca3af;font-size:12px}
+.packMeta button{background:transparent;border:0;padding:3px;color:#c7b289}
+.packMeta button:first-of-type,.packActions button:nth-child(2),.packConfirm button:first-of-type{margin-left:auto}
+.packMeta code{color:#c7b289}
+.packActions{gap:8px;min-height:34px}
+.packActions button{padding:7px 10px;color:#c6c8ca;border-color:#383b40;background:#1b1e21}
+.packActions button:last-child{margin-left:0}
+.packActions button.packAll{color:#d4af6a}
+.packConfirm{width:100%;border-left:2px solid #d4625a;padding-left:10px;color:#e7c3ba}
+.packConfirm .danger{color:#f4a396;border-color:#974d42;background:#361f1f}
+.packRow,.mapLoading{--tone:#d4af6a;font-variant-numeric:tabular-nums}
+.packRow{position:relative;overflow:hidden;grid-template-columns:125px 164px minmax(0,1fr) 40px 40px;padding:5px 0;border-color:#2a2e33}
+.packRow span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--tone)}
+.packRow strong,.packRow .packSize{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.packRow .packSize{display:block;color:#afb4bb;margin-right:5px}
+.packRow small,.mapLoading em{font-style:normal;border:1px solid currentColor;padding:1px 4px;font-size:10px;border-radius:3px;opacity:.85}
+.packRow button{color:#c9ced3;background:#1b1e21;border-color:#33373c}
+.packRow:is([data-state=paused],[data-state=update],[data-state=error]) button:first-of-type{color:#d4af6a}
+.packRow[data-state=idle]{--tone:#777f8b}
+.packRow:is([data-state=ready],[data-state=local],[data-state=cached]){--tone:#6fa876}
+.packRow:is([data-state=paused],[data-state=queued]){--tone:#9ca3af}
+.packRow[data-state=error]{--tone:#d4625a}
+.packRow:is([data-state=retrying],[data-state=update]),.mapLoading[data-transfer=retrying]{--tone:#d99b4e}
+.packRow:is([data-state=verifying],[data-state=installing],[data-state=importing]),.mapLoading:is([data-transfer=verifying],[data-transfer=installing]){--tone:#5ea3c9}
+.packTrack{position:absolute;bottom:0;width:100%;height:2px;transform-origin:left}
+.packTrack,.mapLoading .loadTrack i{overflow:hidden;background:var(--tone);transition:transform 200ms ease-out}
+.packRow[data-state=paused] .packTrack{background:#5a5f66}
+.packSpin{animation:packSpin 900ms linear infinite}
+.packRow[data-state=connecting] .packTrack{animation:packScan 1.4s linear infinite}
+.packRow[data-state=downloading] .packTrack:after,.mapLoading[data-transfer=downloading] .loadTrack i:after{content:'';display:block;height:100%;background:linear-gradient(90deg,transparent,#fff4,transparent);animation:packSweep 1.8s linear infinite}
+.packRow:is([data-state=verifying],[data-state=importing]) .packTrack,.mapLoading[data-transfer=verifying] i{animation:packVerify 1200ms ease-in-out infinite alternate}
+.packRow[data-state=ready]:before{content:'';position:absolute;inset:0;background:#d4af6a23;pointer-events:none;animation:packDone 450ms both}
+@keyframes packDone{to{opacity:0}}
+@keyframes packSpin{to{transform:rotate(360deg)}}
+@keyframes packScan{from{transform:translateX(-25%) scaleX(.25)}to{transform:translateX(100%) scaleX(.25)}}
+@keyframes packSweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@keyframes packVerify{from{opacity:.55}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.packDialog *,.packDialog *:before,.packDialog *:after,.mapLoading *,.mapLoading *:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+.packRow .packSpin{width:12px;height:12px;margin:0}

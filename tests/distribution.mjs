@@ -39,3 +39,14 @@ test('download channel is scoped to one request and stops accepting stale events
  assert.match(packMessage('offline',true),/maps/)
  assert.match(packMessage('hash',false),/校验/)
 })
+
+test('transfer labels keep byte counts, ETA, retries and paused states separate',async()=>{
+ const {phase,telemetry,fraction}=await import('../ui/packs.ts')
+ const p={bytes:10800000,total:33100000,speed:14200000,eta:2}
+ assert.equal(telemetry(p,false),'10.8 / 33.1 MB　14.2 MB/s　剩余 2s')
+ assert.equal(telemetry({...p,speed:32000},true),'10.8 / 33.1 MB　32 KB/s　ETA 2s')
+ assert.equal(phase({...p,state:'retrying',retry:2},true),'Retry 2/3　1.5s')
+ assert.equal(phase({...p,state:'paused'},false),'已暂停')
+ assert.equal(fraction({...p,total:0,bytes:0}),0)
+ assert.equal(fraction({...p,bytes:40000000}),1)
+})

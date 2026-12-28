@@ -1,3 +1,4 @@
+import {Presence} from './motion'
 import {TaskPeek,type Journal,type Placement,type MoveCard} from './TaskPeek'
 import {atPoint} from './objectives'
 import {deckTitle} from './map-copy'
@@ -607,12 +608,12 @@ export function MapCanvas(props:Props){
   <div>{undergroundOnly(site)&&<button aria-pressed={!ctrl.cuts.has(site.id)} onClick={()=>{ctrl.surface();wake.current()}}>{en?'Surface':'地面'}</button>}{site.levels.slice().reverse().map(l=><button key={l.ordinal} aria-pressed={ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>{ctrl.choose(l.ordinal);wake.current()}}>{l.subsurface?'B'+(-l.ordinal):l.ordinal===1.5?(en?'M':'夹层'):l.label}{deckTitle(bundle.data.key,l.ordinal,en)&&<span>{deckTitle(bundle.data.key,l.ordinal,en)}</span>}</button>)}</div>
   {view.follow?ctrl.manual.size>0&&<button onClick={restore}>{en?'Resume auto':'恢复自动'}</button>:<button onClick={()=>{if(ctrl.locked)props.update({exterior:performance.now()});ctrl.lock(ctrl.locked?undefined:site);wake.current()}}>{ctrl.locked?(en?'Unlock':'解锁'):(en?'Lock':'锁定')}</button>}
  </div>}
- {!props.replay&&peek&&!props.hidden&&!props.mini&&<TaskPeek quests={props.quests} placement={peek} anchor={anchor}
+ <Presence exit={120}>{!props.replay&&peek&&!props.hidden&&!props.mini&&<TaskPeek quests={props.quests} placement={peek} anchor={anchor}
   close={()=>inspect(undefined)} locate={p=>{
    const target=spawnLevel(currentBoard.current?.sites??[],p)
    update({x:p.x,z:p.z,range:Math.min(54,view.range),follow:false,door:undefined,
     mode:target.bid?'D':'A',floor:target.bid?0:p.floor,replayCuts:target.bid?[[target.bid,target.floor]]:undefined})
-  }}/>}
+  }}/>}</Presence>
  <div className="lootTip" ref={tip} role="tooltip" hidden/>
  </>
 }

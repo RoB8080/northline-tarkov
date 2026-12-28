@@ -2,7 +2,7 @@
 // completed batches. Elapsed time controls visibility only.
 const ranges={read:[0,18],decode:[18,51],assemble:[51,87],upload:[87,99]} as const
 export type Stage=keyof typeof ranges
-type Step={download?:{bytes:number;total:number};cancel?:()=>void;issue?:string;stage:Stage;percent:number;status:'busy'|'done'|'error'}
+type Step={download?:import('./packs').Transfer;cancel?:()=>void;issue?:string;stage:Stage;percent:number;status:'busy'|'done'|'error'}
 export type MapLoad=ReturnType<typeof mapLoad>
 export function mapLoad(key:string){
  let value:Step={stage:'read',percent:0,status:'busy'}

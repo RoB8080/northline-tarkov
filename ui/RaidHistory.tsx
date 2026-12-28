@@ -1,3 +1,4 @@
+import {useExiting} from './motion'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {History,Play,Pause,Trash2,Check,ChevronRight,X} from 'lucide-react'
 import {type Game,modeName} from './profile'
@@ -63,7 +64,7 @@ export function Archive({book,close,enter}:{book:Records;close:()=>void;enter:(r
  const en=useLocale()==='en'
  const rows=readRaids(localStorage,book.mode)
  const [confirm,ask]=useState('')
- return <section className="mapDock archive scroll">
+ return <section className="mapDock archive scroll" inert={useExiting()}>
   <h2><History size={16}/>{en?'Raid history':'战局历史'}<small>{modeName(book.mode,en)}</small><button aria-label={en?'Close':'关闭'} onClick={close}><X size={15}/></button></h2>
   {book.clock&&<button className="saveRaid" onClick={book.archive}>{book.saved===book.clock.id?(en?'Saved / Update':'已存档 / 更新'):(en?'Archive this raid':'存档本局')}</button>}
   {book.error&&<p role="alert">{en?'Storage unavailable':'保存失败，请检查存储空间'}</p>}
