@@ -17,7 +17,7 @@ import {floorName} from './model'
 import type {Bundle,Task,Status,Log,Goal} from './types'
 const statusName={active:'进行中',done:'已完成',pending:'未接取'}
 const action:Record<string,string>={shoot:'消灭目标',visit:'到达指定地点',giveItem:'提交物品',findItem:'找到物品',findQuestItem:'搜寻任务物品',giveQuestItem:'上交任务物品',extract:'成功撤离',plantItem:'放置物品',mark:'放置信标',skill:'提升技能',taskStatus:'完成指定任务',useItem:'使用物品',traderLevel:'提升商人等级',playerLevel:'提升等级',experience:'获得经验',buildWeapon:'组装武器',plantQuestItem:'放置任务物品',globalVariable:'满足任务条件',sellItem:'出售物品',traderStanding:'提升商人声望',dialogue:'对话'}
-type Props=ObjectiveControls&{back?:()=>void;jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;open:(key:string,uid?:string)=>void;maps:string[];sync:Sync;hidden:boolean}
+type Props=ObjectiveControls&{back?:()=>void;jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;open:(key:string,uid?:string,preview?:string)=>void;maps:string[];sync:Sync;hidden:boolean}
 const stages={active:'进行中',available:'可接取',locked:'未解锁',done:'已完成'}
 type JournalMode=Mode|'frontier'
 const modes={frontier:'推进前沿',all:'全图',ll:'好感 × 深度',trader:'商人 × 深度',matrix:'商人 × 好感',clusters:'依赖链簇'}
@@ -177,10 +177,10 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  </div>
  <div>{linked.length>0&&<h2><MapPin/>{uiText("地图位置")}</h2>}
  {failed&&<p className="warning">{uiText("暂时无法加载地图")}</p>}
- 
  {linked.map(k=><div key={k} className="locations">
  <Button onClick={()=>open(k)}>{uiText(label(k))} <small>{k.toUpperCase()}</small><ChevronRight/></Button>
- {spots[k]?.map(p=><Button key={p.uid} className="spot" onClick={()=>open(k,p.uid)}>
+ {props.get(t.id)!=='active'&&!!spots[k]?.length&&<Button className="previewTask" onClick={()=>open(k,spots[k][0].uid,t.id)}>{locale()==='en'?'Preview on map':'地图临时看'}</Button>}
+ {spots[k]?.map(p=><Button key={p.uid} className="spot" onClick={()=>open(k,p.uid,props.get(t.id)==='active'?undefined:t.id)}>
  <Crosshair/><span>{uiText(taskPlace(p,placeLocale()==='en'))}　{uiText(floorName(p.floor))} {uiText(p.candidate?'候选点':'')}
  <small>X {p.x.toFixed(1)}　Z {p.z.toFixed(1)}</small></span><ArrowRight/></Button>)}
  </div>)}

@@ -7,15 +7,24 @@ import {alignRoads,visibleRoads,toggleRoute,candidates,estimate,left,observe,pha
 import {formatTime,type Clock} from './raid-clock'
 import './btr.css'
 
-export function useBtr(raw:BtrData|undefined,clock:Clock|null){
- const data=useMemo(()=>raw&&alignRoads(raw),[raw])
+import {loadSplines} from './btr-native'
+export function useBtr(raw:BtrData|undefined,live:Clock|null,key:string,scope:string){
+ const [pack,loaded]=useState<{raw:BtrData;value:BtrData}>()
+ useEffect(()=>{
+  let active=true
+  if(raw)loadSplines(key,raw).then(value=>{if(active)loaded({raw,value})}).catch(()=>{if(active&&key!=='lighthouse')loaded({raw,value:alignRoads(raw)})})
+  return ()=>{active=false}
+ },[raw,key])
+ const data=raw&&pack?.raw===raw?pack.value:undefined
+ const [manual,start]=useState<Clock|null>(null)
+ const clock=live??manual
  const [on,setOn]=useState(()=>loadBtr())
  const [stop,select]=useState(0)
  const [routes,show]=useState(data?.routes??[])
  const [last,set]=useState<Sighting>()
- useEffect(()=>{show(data?.routes??[]);select(0);set(undefined)},[data,clock?.id])
+ useEffect(()=>{show(data?.routes??[]);select(0);set(undefined);start(null)},[data,live?.id,scope])
  const sight=last&&last.raid===clock?.id?last:undefined
- const roads=useMemo(()=>data&&on?visibleRoads(data,routes):[],[data,routes,on])
+ const roads=useMemo(()=>data&&on?data.reserved?Object.values(data.legs):visibleRoads(data,routes):[],[data,routes,on])
  const layer=useMemo<Layer|undefined>(()=>{
   if(!data||!on)return
   const route=sight?routes.find(r=>r.segments.some(k=>data.legs[k].from===sight.stop)):undefined
@@ -31,12 +40,21 @@ export function useBtr(raw:BtrData|undefined,clock:Clock|null){
   if(!data)return
   select(id);show(candidates(data,id));set(undefined)
  }
- function mark(departure:boolean){
+ function mark(departure:boolean,id=stop){
   if(!data)return
-  const sample=observe(data,clock,performance.now(),stop,departure)
-  if(sample)set(sample)
+  const now=performance.now()
+  const timer=live??{id:'manual',raidMapId:key,source:'manual' as Clock['source'],base:now,end:now+3600000,duration:3600}
+  const sample=observe(data,timer,now,id,departure)
+  if(!sample)return
+  if(!live)start(timer)
+  if(!on){saveBtr(true);setOn(true)}
+  if(stop!==id||!routes.some(r=>r.segments.some(k=>data.legs[k].from===id)))choose(id)
+  set(sample)
  }
- return {layer,choose,mark,toggle,show,reset}
+ return {data,layer,choose,mark,toggle,show,reset,clear(){
+  reset()
+  return ()=>{show(routes);select(stop);set(last)}
+ }}
 }
 type Control=ReturnType<typeof useBtr>
 export function BtrPanel({data,control,close}:{data:BtrData;control:Control;close:()=>void}){
@@ -51,7 +69,8 @@ export function BtrPanel({data,control,close}:{data:BtrData;control:Control;clos
   <Button id="btr-toggle" aria-pressed={!!layer} onClick={()=>toggle(!layer)}>
    {en?'Show routes':'显示线路'}<span/>
   </Button>
-  {layer&&<Tracker layer={layer} control={control}/>}
+  {data.reserved?<p className="btrNotice"><strong>{en?'Experimental / Reserved':'实验 / 预留路线'}</strong><br/>{en?'1.4 assets include this route, but default spawn tables do not enable it.':'1.4 资产包含此路线，默认刷车表未启用。'}</p>:
+  layer&&<Tracker layer={layer} control={control}/>}
  </div>
 }
 function Tracker({layer,control}:{layer:Layer;control:Control}){
@@ -74,9 +93,10 @@ function Tracker({layer,control}:{layer:Layer;control:Control}){
  const now=performance.now(),result=estimate(layer,now)
  const en=locale()==='en'
  const name=(id:number)=>data.stops.find(s=>s.id===id)!.name
- const available=!!selected&&left(clock,now)>0
+ const available=!!selected&&(!clock||clock.id==='manual'||left(clock,now)>0)
  return <div className="btrMenu">
-  <div className="btrStatus"><strong>{uiText(result?(result.waiting?name(result.from)+' 停靠中':'前往'+name(result.to)):phase(data,clock,now))}</strong>
+  {!sight&&<p className="btrNotice">{en?'BTR not calibrated. Right-click a stop or use the buttons below.':'本局尚未校准。右键站点或点击下方按钮校准。'}</p>}
+  <div className="btrStatus"><strong>{uiText(result?(result.waiting?name(result.from)+' 停靠中':'前往'+name(result.to)):clock?phase(data,clock,now):en?'Manual estimate':'手动估算')}</strong>
    <small>{data.window.map(formatTime).join('–')}</small>
   </div>
   <h3>{en?'Sighted at':'目击站点'}</h3>

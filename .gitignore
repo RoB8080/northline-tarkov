@@ -53,3 +53,6 @@ maps/the-labyrinth.*.webp
 *.safetensors
 *.onnx.data
 *.dll
+
+# Optional local vehicle assets, supplied separately
+/public/btr-local/

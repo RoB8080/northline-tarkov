@@ -41,7 +41,7 @@ import type {Journal} from './TaskPeek'
 import {effectiveLog,toggleObjective,outstanding} from './objectives'
 import {useState,useEffect,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Map as MapIcon,Settings,UserRound,NotebookTabs,RadarIcon,Truck,Layers3,Search,ScanLine,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
+import {Map as MapIcon,Settings,UserRound,NotebookTabs,RadarIcon,Truck,Layers3,ScanLine,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {Switch} from '@base-ui/react/switch'
 import {Tasks} from './Tasks'
@@ -53,7 +53,7 @@ import {primaryMap,mapModes} from './map-modes'
 import {Coating} from './Coating'
 import {Feedback} from './FeedbackDialog'
 import {MapCanvas,type View} from './MapCanvas'
-import {selected} from './atlas'
+import {raidGoals} from './atlas'
 import {appendTrail,observation} from './trail'
 import {goalLocation,model} from './model'
 import type {Actor,Bundle,MapEntry,Position,Reply,Result,State,Log,Status,Task,Goal,Fix,Message} from './types'
@@ -65,6 +65,10 @@ import {useMirror,publish,floating,forwardPaused} from './mirror'
 import './console.css'
 import './navigation.css'
 import {blank,currentLog,type Scan,type Sync} from './log-sync'
+import {resetPins} from './temp-pins'
+import {useRaidMarks} from './raid-marks'
+import {LocalObjectives} from './LocalObjectives'
+import './raid-actions.css'
 import {LogSync} from './LogSync'
 import {names} from './map-names'
 async function file<T>(key:string,signal?:AbortSignal):Promise<T>{
@@ -177,6 +181,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   }
  },[session,clock?.raidMapId,entries])
  const key=replay?.map??(floating&&clock&&entries.some(e=>e.key===clock.raidMapId)?clock.raidMapId:mirror?.map??selectedMap)
+ useEffect(()=>{resetPins()},[selectedMap,game,session])
  const fix=live&&sameCoordinates(clock?.raidMapId,key)&&sample?.raid===session?sample?.point:undefined
  useEffect(()=>{
   if(!sceneEnabled&&!floating&&shell)forwardPaused({map:key,side,state,log,clock,sample,live})
@@ -312,7 +317,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  },[key,game,sceneEnabled,retry])
  const get=(id:string):Status=>log.done.includes(id)?'done':state.tasks[id]??(log.active.includes(id)?'active':'pending')
  const change=(id:string,s:Status)=>setState(prev=>({...prev,tasks:{...prev.tasks,[id]:s},skip:prev.skip.filter(k=>!k.startsWith(id+'/'))}))
- function open(k:string,uid=''){book.play(undefined);focus(uid?{map:k,uid}:undefined);choose(k);setPage('map')}
+ function open(k:string,uid='',preview?:string){book.play(undefined);focus(uid?{map:k,uid,preview}:undefined);choose(k);setPage('map')}
  return <>
  {shell&&<FloatingControls hud={hud} capturedAt={fix?sample?.capturedAt:undefined}/>}
  <header className="flex items-center">
@@ -368,7 +373,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  </main></>
 }
 
-type MapTarget={map:string;uid?:string;item?:string;door?:string}
+type MapTarget={map:string;preview?:string;uid?:string;item?:string;door?:string}
 type ReturnView={map:string;view:View;routing:boolean;pin?:Goal}
 type Props={exit:()=>void;book:Records;back:{current:ReturnView|undefined};quests:Journal;items?:Catalog;side:Side;sync:Sync;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;live:boolean;toggle:()=>void;fix?:Position}
 import {WikiGuide} from './WikiGuide'
@@ -391,15 +396,18 @@ function DocumentFilters({points,pois,toggle}:{points:NonNullable<Bundle['season
   </div>)}
  </div>
 }
-function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,target,session,pack,entries,tasks,get,change,log,state,setState,open,hidden,live,toggle,fix}:Props){
+function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,target,session,pack,entries,tasks,get,log,state,open,hidden,live,toggle,fix}:Props){
  const {mini}=hud
  const replay=book.replay
  const mirror=useMirror()
  const {bundle,binary}=pack,{data,marks}=bundle,key=data.key
  const forces=useMemo(()=>forceRows(bundle.bosses??[],quests.game).counts,[bundle,quests.game])
- const network=bundle.btr
+ const scope=quests.game+key+(session??"")
+ const tools=useRaidMarks(key,scope,!!replay)
+ const {hidden:muted,preview,priority}=tools.marks
  const native=prepared(binary)
- const btr=useBtr(network,clock?.raidMapId===key?clock:null)
+ const btr=useBtr(bundle.btr,clock?.raidMapId===key?clock:null,key,scope)
+ const network=btr.data
  const loot=useLoot(key,tasks,log,get,pack.revision)
  const [[a,b],[c,d]]=data.bounds
  const home=key==='the-labyrinth'?{x:0,z:26,range:116,pitch:62,yaw:Math.PI,follow:false}:key==='the-lab'?{x:-180,z:-312,range:276,pitch:58,yaw:Math.PI,follow:false}:{x:(a+c)/2,z:(b+d)/2+Math.abs(b-d)*.135,range:Math.max(Math.abs(c-a)*.9,Math.abs(d-b)*1.1),pitch:45,yaw:Math.PI,follow:false}
@@ -451,8 +459,7 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
  const routing=!noGraph&&!data.raster&&(mirror?.routing??localRouting)
  const [localPin,focusPin]=useState<Goal>()
  useEffect(()=>{focusPin(!replay&&back.current?.map===key?back.current.pin:undefined)},[key])
- const pin=mirror?mirror.map===key?mirror.pin:undefined:localPin&&outstanding(log,localPin)?localPin:undefined
- const [search,query]=useState(''),[all,browse]=useState(false),[expand,reveal]=useState('')
+ const pin=mirror?mirror.map===key?mirror.pin:undefined:localPin&&outstanding(log,localPin)&&!localPin.objectives.every(id=>muted.includes(localPin.task+':'+id))?localPin:undefined
  const pos=fix
  const geo=useMemo(()=>model(data),[data])
  const actor=useMemo(()=>pos?{...observation(geo,pos),...(native&&Number.isFinite(pos.y)?{h:pos.y}:{})}:null,[geo,pos,native])
@@ -470,7 +477,9 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
  }
  const [route,result]=useState<Result>(),[history,trail]=useState<Actor[]>([]),[warning,warn]=useState(''),[busy,loading]=useState(true)
  const worker=useRef<Worker|null>(null),counter=useRef(0),sent=useRef(false)
- const goals=useMemo(()=>selected(marks,log,state).filter(g=>tasks.some(t=>t.id===g.task)),[marks,log,state,tasks])
+ const goals=useMemo(()=>raidGoals(marks,log,state,new Set(tasks.map(t=>t.id)),preview,muted,priority),
+  [marks,log,state,tasks,muted,preview,priority])
+ const ownGoals=useMemo(()=>goals.filter(g=>!g.preview),[goals])
  const goalCount=new Set(goals.map(g=>g.task)).size
  useEffect(()=>{
   if(!routing)return
@@ -490,12 +499,9 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
   const seq=++counter.current
   if(!pos||!routing){result(undefined);loading(false);return}
   result(undefined);loading(true)
-  worker.current?.postMessage({bundle:sent.current?undefined:bundle,goals,position:pos,seq} satisfies Message)
+  worker.current?.postMessage({bundle:sent.current?undefined:bundle,goals:ownGoals,position:pos,seq} satisfies Message)
   sent.current=true
  },[goals,pos,routing,bundle])
- const local=tasks.filter(t=>t.maps.includes(key))
- const hasPins=new Set(marks.map(p=>p.task))
- const filtered=local.filter(t=>search?(t.name+t.trader+t.id).toLowerCase().includes(search.toLowerCase()):all||(hasPins.has(t.id)&&get(t.id)==='active')).sort((a,b)=>Number(hasPins.has(b.id))-Number(hasPins.has(a.id)))
  const leg=route?.direct.legs[0],next=leg&&route?.stops[leg.to] as (Fix&Goal)|undefined
  const lastLookup=useRef<MapTarget|null>(null)
  const point=(p:Position)=>{focusPin('uid' in p?p as Goal:undefined);update({x:p.x,z:p.z,range:85,follow:false,mode:'A',floor:p.floor||0})}
@@ -522,9 +528,14 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
    return
   }
   const p=marks.find(g=>g.uid===target.uid)
-  if(p&&lastLookup.current!==target){lastLookup.current=target;point(p)}
+  if(p&&lastLookup.current!==target){
+   lastLookup.current=target
+   if(target.preview){
+    if(!preview.includes(p.task))tools.patch({preview:[...preview,p.task]})
+    focusPin(undefined);tools.fly({...p})
+   }else point(p)
+  }
  },[target,key,marks,groups,items,replay])
- const skip=(uid:string)=>setState(s=>({...s,skip:s.skip.includes(uid)?s.skip.filter(x=>x!==uid):[...s.skip,uid]}))
  const [cursor,seek]=useState<number>()
  const [replayView,pan]=useState<View>()
  useEffect(()=>{if(!replay)back.current={map:key,view,routing,pin}},[view,routing,pin,replay,key])
@@ -540,7 +551,7 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
    return ()=>window.removeEventListener('keydown',exit)
   }
  },[replay])
- useEffect(()=>{if(!replay&&!floating)book.plan(key,goals,routing?route:undefined)},[goals,route,routing,session,replay])
+ useEffect(()=>{if(!replay&&!floating)book.plan(key,ownGoals,routing?route:undefined)},[goals,route,routing,session,replay])
  const overview:View={...view,...home,pois:[],mode:'D',floor:0,trail:true,door:undefined,replayCuts:undefined}
  const turn=leg?.edges.find(e=>e.kind==='bridge'||e.kind==='stairs')
  return <>
@@ -550,7 +561,7 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
  <Button title={english?'Locate me':'定位到我'} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,mode:'D',floor:0,exterior:performance.now(),range:Math.min(80,view.range)})}><LocateFixed/></Button>
  <Button title={english?'Reset view':'重置视角'} onClick={()=>{focusPin(undefined);update({...home,mode:'D',floor:0,exterior:performance.now()})}}><ScanLine/></Button>
  <Button id="map-help" aria-controls="map-guide" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls  ?':'地图操作  ?'} aria-expanded={helpOpen} onClick={()=>togglePanel('help')}>?</Button>
- </div>} globalCut={globalCut} keyNames={keyNames} load={pack.load} quests={quests} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} {...{bundle,binary,hidden}} {...(replay?{
+ </div>} globalCut={globalCut} keyNames={keyNames} load={pack.load} quests={quests} tools={tools} calibrate={btr.mark} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} {...{bundle,binary,hidden}} {...(replay?{
   routing:false,view:replayView??overview,update:(q:Partial<View>)=>pan(v=>({...v??overview,...q})),goals:archived,actor:samples.at(-1)??null,history:samples
  }:{routing,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history})}/>
  {replay?<ReplayBar raid={replay} tasks={tasks} exit={leave} step={step} seek={seek}/>:<>
@@ -572,9 +583,12 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
  <p>{uiText(next&&goalLocation({...next,place:taskPlace(next,placeLocale()==='en')}))}{next?.approachFloor?(english?' / Perimeter only':' / 仅引导至楼外'):''}　{uiText(turn?.kind==='bridge'?'经海关大桥':turn?'经楼梯换层':'')}</p>
  {pos&&<div className="metrics">{uiText("全程")} {Math.round(route?.direct.meters||0)} m <small>{uiText(route&&!route.exact?'近似排序 ':'')}{uiText(busy?'更新中':route?.blocked.length?'部分未连通':'')}</small></div>}
  </div>:null}
- <Button id="map-tasks" className="questSummary" title={uiText("任务标记")} aria-expanded={tasksOpen} onClick={()=>togglePanel('tasks')}>
-  <Flag/>{!goalCount?(english?'No map quests':'暂无本图任务'):<>{goalCount} {english&&goalCount===1?"quest":uiText("个任务")}　{goals.length} {english&&goals.length===1?"location":uiText("个位置")}</>}
+ <div className="raidButtons">
+ <Button id="map-tasks" className="questSummary" title={english?'Map tasks':'本图任务'} aria-expanded={tasksOpen} onClick={()=>togglePanel('tasks')}>
+  <Flag/>{english?'Map tasks':'本图任务'}{goalCount>0&&<small>{goalCount} / {goals.length}</small>}
  </Button>
+ {(tools.count+Number(!!btr.layer?.sight)>0)&&<button className="clearRaid" onClick={()=>tools.clear(english?'Cleared':'已清空',btr.clear())}>{english?'Clear':'清空标记'} ({tools.count+Number(!!btr.layer?.sight)})</button>}
+ </div>
  <Presence exit={130}>{radarOpen&&<div className="mapDock rail scroll" id="radar-panel">
  <Button className="backLayers" onClick={()=>togglePanel('layers')}><ChevronRight/>{english?'Layers':'图层'}</Button>
  <OverlaySettings hud={hud} controls/>
@@ -649,20 +663,9 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
  <LootFilters control={loot} counts={bundle.lootCounts}/>
  </section>
  </div>}</Presence>
- <Presence exit={150}>{tasksOpen&&<div className="mapDock rail scroll" id="task-panel"><section><h2><Flag/>{uiText("任务标记")} <small>{goals.length}</small></h2>
+ <Presence exit={150}>{tasksOpen&&<div className="mapDock rail scroll" id="task-panel"><section><h2><Flag/>{english?'Map tasks':'本图任务'} <small>{goals.length}</small></h2>
  <LogSync log={log} sync={sync} place="map"/>
- <label className="search"><Search/><input placeholder={uiText('搜索本图 '+local.length+' 个任务')} value={search} onChange={e=>query(e.target.value)}/><Button aria-pressed={all} onClick={()=>browse(!all)}>{uiText(all?'收起':'全部')}</Button></label>
- <div className="missionlist scroll">
- {filtered.map(t=>{
-  const points=marks.filter(p=>p.task===t.id&&outstanding(log,p)),on=get(t.id)==='active',locked=log.done.includes(t.id)
-  return <div key={t.id}>
-   <div className="mission"><Button className="tick" data-id={t.id} disabled={locked} title={uiText(locked?'日志已完成':'切换进行中')} aria-pressed={on} onClick={()=>change(t.id,on?'pending':'active')}>{on||locked?<Check/>:null}</Button>
-   <Button className="taskname" onClick={()=>reveal(t.id===expand?'':t.id)}><span className="questTitle" title={t.name}>{t.name}</span><small>{uiText(locked?'已完成':points.length?points.length+' 点':'无坐标')}</small><ChevronRight/></Button></div>
-   {expand===t.id&&<div className="sub">{points.length?points.map((p,i)=><div className="row" key={p.uid}><Button title={uiText(p.keys.join("、")||p.nearby.join("、"))} onClick={()=>point(p)}>{i+1}　{uiText(goalLocation({...p,place:taskPlace(p,placeLocale()==='en')}))} {uiText(p.candidate?'候选':'')}</Button>
-   <Button disabled={locked||!outstanding(log,p)} onClick={()=>skip(p.uid)}>{uiText(state.skip.includes(p.uid)?'恢复':'跳过')}</Button></div>):uiText('无坐标')}</div>}
-   </div>})}
- {!filtered.length&&<p>{uiText("无匹配任务")}</p>}</div>
-
+ <LocalObjectives tools={tools} marks={marks} en={english} q={quests} sites={native?.sites??[]} jump={p=>{focusPin(undefined);tools.fly({...p})}}/>
  {routing&&!!route?.blocked.length&&<p className="warning">{route.blocked.length} {uiText("个位置未连通，仍保留在清单")}</p>}
  </section>
  </div>}</Presence>

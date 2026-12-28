@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {compile,progress,tasksFrom,inheritGroundFactions} from '../scripts/sync.ts'
-import {selected,router,refresh} from '../ui/atlas.ts'
+import {raidGoals,selected,router,refresh} from '../ui/atlas.ts'
 import {model,beacon,deck} from '../ui/model.ts'
 import {network} from '../ui/grid.ts'
 import {lines} from '../ui/ribbon.ts'
@@ -639,4 +639,17 @@ test('new regions preserve PvE extractions, independent task sets and local floo
  }
  assert.deepEqual(pack('factory').data.features,pack('night-factory').data.features)
  assert.deepEqual([...new Set(pack('interchange').data.features.filter(f=>f.tower==="mall"&&f.kind==="floor").map(f=>f.level))].sort(),[-1,1,2])
+})
+
+test('raid previews bypass completed objectives without writing progress or leaking hidden siblings',()=>{
+ const points=[{task:'mine',uid:'a',objectives:['one','two']},{task:'done',uid:'b',objectives:['three']},{task:'future',uid:'c',objectives:['four']}]
+ const log={active:['mine'],done:['done'],objectives:['mine:one','three']}
+ const profile={tasks:{},skip:['a']}
+ const before=structuredClone({points,log,profile})
+ const view=(preview,hidden=[])=>raidGoals(points,log,profile,new Set(['mine','done','future']),preview,hidden,['mine:two'])
+ const rows=view(['done','future','mine'])
+ assert.deepEqual(rows.map(p=>[p.uid,p.preview,p.priority,p.objectives]),[['a',false,true,['two']],['b',true,false,['three']],['c',true,false,['four']]])
+ assert.deepEqual(view([],['mine:two']),[])
+ assert.deepEqual(view([]).map(p=>p.uid),['a'])
+ assert.deepEqual({points,log,profile},before)
 })

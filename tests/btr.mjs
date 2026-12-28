@@ -141,3 +141,20 @@ test('forest patrol stays off water, including segments between nodes',()=>{
   for(let j=0;j<=4;j++)assert.equal(wet.cost[wet.at(a[0]+(b[0]-a[0])*j/4,a[1]+(b[1]-a[1])*j/4)],0)
  }
 })
+
+import {fromSplines} from '../ui/btr-native.ts'
+test('spline indices distinguish duplicate names, reverse and follow 3D mileage; disabled networks stay reserved',()=>{
+ const source={schema:1,maps:{woods:{enabled:true,stations:[{id:'p1',name:'Stop',xyz:[0,0,0]},{id:'p2',name:'Stop',xyz:[3,4,0]}],
+  segments:[{id:9,from:'p1',to:'p2',kind:'station',lengthM:5,points:[[0,0,0],[3,4,0]]}],loops:[{lap:[{id:9,reverse:false},{id:9,reverse:true}]}]}}}
+ const net=fromSplines(source,'woods',data)
+ const pose=estimate({clock,data:net,route:net.routes[0],sight:observe(net,clock,0,2,true)},1000/3)
+ assert.equal(pose.from,2)
+ assert.equal(pose.to,1)
+ assert.ok(Math.abs(pose.x-1.5)<.001&&Math.abs(pose.y-2)<.001)
+ assert.equal(pose.yaw,Math.PI/2)
+ source.maps.woods.enabled=false
+ const disabled=fromSplines(source,'woods',data)
+ assert.equal(disabled.routes.length,0)
+ assert.equal(disabled.reserved,true)
+ assert.equal(observe(disabled,clock,0,1,true),undefined)
+})

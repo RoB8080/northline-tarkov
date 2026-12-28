@@ -20,6 +20,23 @@ export function selected(marks:Goal[],log:Log,state:State){
   (state.tasks[p.task]??(log.active.includes(p.task)?'active':'pending'))==='active'&&
   p.objectives.some(id=>!completed.has(id)&&!completed.has(p.task+':'+id)))
 }
+// Raid filters are disposable. Never mutate the marks or persist preview state.
+export function raidGoals(marks:Goal[],log:Log,state:State,valid:Set<string>,preview:string[],hidden:string[],priority:string[]){
+ const own=new Set(selected(marks,log,{...state,skip:[]}))
+ const done=new Set(log.objectives)
+ return marks.flatMap(g=>{
+  if(!valid.has(g.task))return []
+  const active=!log.done.includes(g.task)&&(state.tasks[g.task]??(log.active.includes(g.task)?'active':'pending'))==='active'
+  const visiting=!active&&preview.includes(g.task)
+  if(!visiting&&!own.has(g))return []
+  const objectives=visiting?g.objectives:g.objectives.filter(id=>{
+   const key=g.task+':'+id
+   return !hidden.includes(key)&&!done.has(id)&&!done.has(key)
+  })
+  if(!objectives.length&&g.objectives.length)return []
+  return [{...g,objectives,preview:visiting,priority:!visiting&&objectives.some(id=>priority.includes(g.task+':'+id))}]
+ }).sort((a,b)=>Number(b.priority)-Number(a.priority))
+}
 const reverse=(edges:Edge[])=>edges.slice().reverse().map(e=>({...e,line:e.line.slice().reverse()}))
 const meters=(edges:Edge[])=>edges.reduce((s,e)=>s+e.line.slice(1).reduce((l,b,i)=>{
  const a=e.line[i];return l+Math.hypot(a[0]-b[0],a[1]-b[1],deck(a[2])-deck(b[2]))

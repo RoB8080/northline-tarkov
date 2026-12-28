@@ -1,6 +1,7 @@
 import {surveyDepth} from './depth.ts'
 import {nativeScene,prepared,retire} from './v3/runtime.mjs'
 import {snow,winterBuilding,frost} from './snow.ts'
+import {vehicle} from './btr-vehicle'
 import {uniqueEdges,anchoredRoads} from './btr'
 import {cameraAim,planeTarget,settleY} from './camera-plane.ts'
 import {pixelRatio} from './performance.ts'
@@ -27,6 +28,7 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,2,6000)
   const native=nativeScene(binary,renderer,scene,invalidate)
   const surfaceY=native?.surfaceY??model(data).height
+  const truck=vehicle(scene,camera,invalidate)
   const patrol=new LineSegments2(new LineSegmentsGeometry(),new LineMaterial({
     color:0x74d9f3,linewidth:2.4,dashed:true,dashSize:10,gapSize:6,
     transparent:true,opacity:.92,depthTest:false,depthWrite:false
@@ -449,12 +451,14 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
   const direction=new T.Vector3()
   function draw(s:Frame,t:number,loot:Match[],btr?:Layer,flags:string[]=[]){
     patrol.visible=!!btr?.roads.length&&!(s.mode==='A'&&s.floor<1)
+    patrol.material.depthTest=outline.material.depthTest=!!btr?.sight
+    truck.draw(patrol.visible&&!([...s.cuts?.values()??[]].some(f=>f<0))?btr:undefined,t*1000,(x,z)=>surfaceY(1,x,z))
     if(btr?.roads.length&&btr.roads!==roads){
       roads=btr.roads
       const vertices:number[]=[]
       // Disconnected legs must not acquire straight connectors across the map.
-      for(const edge of uniqueEdges(native?anchoredRoads(roads,btr.data.stops):roads))for(const [x,z] of edge){
-        vertices.push(-x,native?native.height(x,z)+.55:surfaceY(1,x,z)+.28,z)
+      for(const edge of uniqueEdges(native&&!btr.data.native?anchoredRoads(roads,btr.data.stops):roads))for(const [x,z,,y] of edge){
+        vertices.push(-x,y!=null?y+.22:native?native.height(x,z)+.55:surfaceY(1,x,z)+.28,z)
       }
       patrol.geometry.dispose()
       patrol.geometry=new LineSegmentsGeometry().setPositions(vertices)
@@ -607,6 +611,7 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
     qa.onFrame()
   }
   function dispose(keep=false){
+    truck.dispose()
     native?.dispose()
     disposed=true
     for(const sheet of sheets.values())sheet.material.map?.dispose()

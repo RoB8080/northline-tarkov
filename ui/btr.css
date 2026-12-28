@@ -29,3 +29,5 @@
 .btrRoutes .btrRoute[aria-pressed=false] b{color:#a7aaa6}
 .btrRoutes .btrRoute:hover{border-color:#c7b289}
 .btrMenu .btrActions:has(#btr-arrive){padding-top:9px;border-top:1px solid #424039}
+
+#btr-panel{overflow:auto}

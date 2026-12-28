@@ -64,7 +64,7 @@ export function TaskPeek({quests:q,placement,close,locate,anchor}:{
  function row(g:Objective){
   const checked=goalDone(q.log,point.task,g.id)||locked&&!g.optional
   return <div key={g.id} className="peekRow">
-   <label><input type="checkbox" className="objectiveCheck" checked={checked} disabled={locked||q.verified.objectives.includes(g.id)} onChange={()=>q.toggleGoal(g.id,point.task)}/>
+   <label>{!point.preview&&<input type="checkbox" className="objectiveCheck" checked={checked} disabled={locked||q.verified.objectives.includes(g.id)} onChange={()=>q.toggleGoal(g.id,point.task)}/>}
     <span>{description(g.id,en)??uiText(g.type)}{g.optional&&(en?' (optional)':'（可选）')}</span></label>
    {!!g.items.length&&<p>{g.fir?'FIR / ':''}{g.count||1} × {materials(g,en,uiText).join(en?' / ':'、')}</p>}
   </div>

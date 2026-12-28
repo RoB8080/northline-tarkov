@@ -1,3 +1,6 @@
+import {paintRaid,paintVehicle} from './raid-paint'
+import {locale,uiText} from './i18n'
+import {spotKey,type RaidMarks} from './raid-marks'
 import {across,levelTag,shorten,type Emphasis} from './marker-level'
 import {bossPortrait} from './boss-icons'
 import {pixelRatio} from './performance.ts'
@@ -14,7 +17,7 @@ import {groups,type Match,type Cluster,type Needs} from './loot'
 import type {Actor} from './types'
 import type {board} from './scene'
 
-type Anchor={total?:number;tint?:string;uid?:string;bid?:number;highlighted?:boolean;floor_label?:string;icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
+type Anchor={preview?:boolean;priority?:boolean;total?:number;tint?:string;uid?:string;bid?:number;highlighted?:boolean;floor_label?:string;icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
 export type Hit={ghost?:boolean;tag?:string;sx:number;sy:number;w:number;h:number;anchor?:Anchor;group?:Cluster;alpha?:number}
 export type Exclusion={left:number;right:number;top:number;bottom:number}
 type Engine=ReturnType<typeof board>
@@ -57,7 +60,7 @@ export function describe(hit:Hit,required:Needs,en=false){
   (list.length&&(c.group==='loose'||names.size>1)?'\n'+list.slice(0,limit).join('、')+(list.length>limit?' 等 '+list.length+' 种':''):'')
 }
 
-export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[],loot:Match[],player:Actor|null,mode:string,floor:number,radius:number,blocks:Exclusion[],motion:LootMotion,t:number,reduce:boolean,levels:LootLevels,range:number,btr?:Layer,mini=false,winter=false,cuts?:ReadonlyMap<number,number>,fx?:Emphasis){
+export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[],loot:Match[],player:Actor|null,mode:string,floor:number,radius:number,blocks:Exclusion[],motion:LootMotion,t:number,reduce:boolean,levels:LootLevels,range:number,btr?:Layer,mini=false,winter=false,cuts?:ReadonlyMap<number,number>,fx?:Emphasis,marks?:RaidMarks){
  const {size:{x:width,y:height},project}=engine
  const ratio=pixelRatio(devicePixelRatio,mini),canvas=ctx.canvas
  if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
@@ -92,11 +95,13 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   }
   const [x,y]=project(a.x,a.station&&engine.native?engine.native.height(a.x,a.z)+.55:(a.type==='transit'||a.type==='seasonal'||a.type==='lock')&&a.y!=null?a.y:marker?marker.tip:engine.surfaceY(level,a.x,a.z,a.y??undefined)+.4,a.z)
   if(x<0||x>width||y<0||y>height)return
-  if(task)a={...a,label:shorten(a.label,s=>ctx.measureText(s).width)}
+  if(task)a={...a,label:shorten(a.label,s=>ctx.measureText(s).width+(a.preview?16:0))}
   const badge=a.type==='seasonal'&&documentBadge(a.matched)
-  const w=a.type==='spawn-boss'?15:a.type==='seasonal'?(badge?badge.x+badge.w:iconSize/2+2):a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(ctx.measureText(a.label).width/2)+padX:12
+  const w=a.type==='spawn-boss'?15:a.type==='seasonal'?(badge?badge.x+badge.w:iconSize/2+2):a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(ctx.measureText(a.label).width/2)+padX+(a.preview?8:0):12
   const h=task?11:a.type==='spawn-boss'?15:a.type==='seasonal'?12:a.type==='site'?10:a.badge||a.type==='transit'?15:12
-  const sx=Math.round(x),sy=Math.round(y)-(task?h:0)
+  const stopOffset=a.station&&btr?.sight?.stop===a.station&&range<180?Math.min(88,3200/range):0
+  const sx=Math.round(x+stopOffset),sy=Math.round(y)-(task?h:0)
+  if(stopOffset)leaders.push([sx,sy,sy,x])
   for(const dy of task?labelOffsets:a.type==='seasonal'?(a.mixed&&loot.length?[34,-34,62,-62,90,-90,0]:[0,26,-26,52,-52,78,-78,104,-104]):(a.type==='extract'||a.type==='transit')?[0,-33,33,-66,66]:[0]){
    if(task&&(sy+dy<h||sy+dy>height-h))continue
    if(!a.station&&crowded(sx,sy+dy,w,h))continue
@@ -118,8 +123,8 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   }
  }
  if(btr)for(const stop of btr.data.stops){
-  const active=btr.roads.some(leg=>leg.from===stop.id||leg.to===stop.id)
-  place({...stop,station:stop.id,floor:1,type:'btr',label:'',title:stop.name+(active?'':'（其他线路）')})
+
+  place({...stop,station:stop.id,floor:1,type:'btr',label:'',title:uiText(stop.name)+(btr.data.reserved?(locale()==='en'?' / Reserved':' / 预留'):locale()==='en'?' / Right-click to calibrate BTR':' / 右键校准 BTR')})
  }
  for(const a of anchors)if(a.type==='lock'&&a.highlighted)place(a)
  for(const a of anchors)if(a.type==='task'||a.type==='highlight'||a.type==='extract'||a.type==='transit'||a.type==='seasonal')place(a)
@@ -221,9 +226,9 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    if(g?.pinned)ctx.restore()
    return
   }
-  const ink=pin?'#181710':g?(g.pinned?'#68ffce':g.needed?'#ffcf54':type==='medical'?'#ffac90':type==='loose'?'#c3d4df':'#ecd4a4'):
+  const ink=a?.preview?'#5ec2e6':pin?'#181710':g?(g.pinned?'#68ffce':g.needed?'#ffcf54':type==='medical'?'#ffac90':type==='loose'?'#c3d4df':'#ecd4a4'):
    type==='extract'?'#b6e092':type==='task'?'#ffce5b':site?'#f2ecdf':'#ecc896'
-  ctx.fillStyle=pin?'#ffda7a':site?'#131411ce':g?.pinned?'#103f34':g?.needed?'#48391a':'#111510f2'
+  ctx.fillStyle=a?.preview?'#0d2029fa':pin?'#ffda7a':site?'#131411ce':g?.pinned?'#103f34':g?.needed?'#48391a':'#111510f2'
   if(g){ctx.beginPath();ctx.roundRect(sx-w+.5,sy-h+.5,w*2-1,h*2-1,10);ctx.fill()}
   else ctx.fillRect(sx-w,sy-h,w*2,h*2)
   ctx.strokeStyle=ink
@@ -235,7 +240,11 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    ctx.globalAlpha=alpha
   }
   ctx.fillStyle=ink
-  if(a?.label)ctx.fillText(a.label,sx,sy+.5)
+  if(a?.preview){
+   ctx.beginPath();ctx.ellipse(sx-w+11,sy,5,3,0,0,Math.PI*2);ctx.stroke()
+   ctx.beginPath();ctx.arc(sx-w+11,sy,1.5,0,Math.PI*2);ctx.fill()
+  }
+  if(a?.label)ctx.fillText(a.label,sx+(a.preview?7:0),sy+.5)
   else if(g&&tile){
    const left=sx-w+padX
    icon(tile,left,sy-iconSize/2,iconSize,iconSize)
@@ -256,6 +265,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    const pulse=fx?.pulse
    const elapsed=pulse&&p?.x===pulse.x&&p.z===pulse.z&&!reduce?now-pulse.t:Infinity
    ctx.save()
+   if(a?.badge&&marks?.excluded.includes(spotKey(a)))ctx.globalAlpha=.35
    if(hit.ghost){
     const scale=.88+(hover ? .10*u : 0)
     ctx.translate(sx,sy);ctx.scale(scale,scale);ctx.translate(-sx,-sy)
@@ -280,6 +290,9 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
     ctx.beginPath();ctx.roundRect(x,y,bw,14,3);ctx.fill();ctx.stroke()
     ctx.fillStyle='#DCE1E7';ctx.fillText(tag,x+bw/2,y+7.5);ctx.restore()
    }
+   // A direct jump may already be at its destination. Keep the overlay awake
+   // until the delayed arrival pulse starts, without redrawing WebGL.
+   if(elapsed<0)animating=true
    if(elapsed>=0&&elapsed<450){
     animating=true;ctx.save();ctx.globalAlpha=1-elapsed/450
     ctx.strokeStyle='#d4af6a';ctx.beginPath();ctx.arc(sx,sy,14+elapsed/20,0,2*Math.PI);ctx.stroke();ctx.restore()
@@ -310,7 +323,8 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   // Task and extraction labels stay in front even while chips converge.
   const state=btr&&estimate(btr,now)
   const upcoming=new Set(state?[...state.eta.keys()].slice(0,3):[])
-  const vehicle=state&&!(mode==='A'&&floor<1)?project(state.x,engine.surfaceY(1,state.x,state.z)+.28,state.z):null
+  const vehicle=state&&!(mode==='A'&&floor<1)&&![...cuts?.values()??[]].some(f=>f<0)?project(state.x,(state.y??engine.surfaceY(1,state.x,state.z))+3.25,state.z):null
+  const inView=!!vehicle&&vehicle[0]>=0&&vehicle[1]>=0&&vehicle[0]<=width&&vehicle[1]<=height
   for(const hit of fixed){
    if(hit.ghost||hit.anchor?.type==='task'||hit.anchor?.type==='highlight')continue
    const id=hit.anchor?.station
@@ -323,27 +337,14 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    const near=vehicle&&Math.abs(vehicle[0]-sx)<49&&Math.abs(vehicle[1]-sy)<22
    const showEta=eta!==undefined&&upcoming.has(id)&&!near
    const x=sx
-   icon(mapSprite('btr'),x-13,sy-13,26,26)
-   if(id===btr.selected){
-    ctx.strokeStyle='#ffe2a1';ctx.lineWidth=2
-    ctx.beginPath();ctx.moveTo(x-7,sy-14);ctx.lineTo(x+7,sy-14);ctx.stroke()
-   }
+   icon(mapSprite('btr'),x-9,sy-9,18,18)
+   ctx.fillStyle='#fff';ctx.font='bold 10px system-ui';ctx.fillText(String(id),x,sy)
    if(showEta){
     ctx.font=countFont
     ctx.fillStyle='#081719ee';ctx.fillRect(sx+15,sy-9,44,18)
     ctx.fillStyle='#a8efff';ctx.fillText(formatTime(eta),sx+37,sy+1)
    }
    ctx.restore()
-  }
-  if(vehicle){
-   const [x,y]=vehicle
-   if(x>=0&&x<=width&&y>=0&&y<=height){
-    ctx.save()
-    ctx.beginPath();ctx.arc(x,y,15,0,Math.PI*2)
-    ctx.fillStyle='#101b20';ctx.fill();ctx.strokeStyle='#f8d78c';ctx.lineWidth=2;ctx.stroke()
-    ctx.drawImage(mapSprite('btr'),x-12,y-12,24,24)
-    ctx.restore()
-   }
   }
   for(const hit of fixed)if(!hit.ghost&&(hit.anchor?.type==='task'||hit.anchor?.type==='highlight'))draw(hit)
   if(fx?.leaving?.length&&!reduce){
@@ -364,10 +365,13 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    ctx.drawImage(mapSprite('player'),-13,-13,26,26)
    ctx.restore()
   }
+  if(marks)paintRaid(ctx,engine,marks,interactive)
+  if(inView&&vehicle&&state&&btr)paintVehicle(ctx,vehicle,state,btr,now)
+  const drive=inView&&!!state&&!state.stale&&!state.waiting&&!!btr?.data.native
   const nextBtr=state&&btr?.clock?.paused===undefined&&left(btr?.clock??null,now)>0?
-   (state.waiting||reduce?1000:33):0
+   (state.waiting||reduce||!inView||state.stale?1000:33):0
   interactive.sort((a,b)=>order(b)-order(a));interactive.push(...rings)
-  return {hits:interactive,moving:moving||animating,splits,merges,pulses,nextBtr}
+  return {hits:interactive,moving:moving||animating,splits,merges,pulses,nextBtr,drive}
  }
  return {redraw,focus,points,clusters:clusters.length,clusterMs,level,revision}
 }

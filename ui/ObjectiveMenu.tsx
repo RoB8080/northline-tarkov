@@ -1,10 +1,13 @@
+import {Star,EyeOff,MessageSquarePlus} from 'lucide-react'
+import {keyOf,flip,type RaidTools} from './raid-marks'
+import type {Goal} from './types'
 import {useEffect,useRef,useState} from 'react'
 import {Check,FileText,ChevronRight} from 'lucide-react'
 import {description,goalDone} from './objectives'
 import type {Journal} from './TaskPeek'
-export type Action={task:string;id:string;name:string}
+export type Action={point?:Goal;task:string;id:string;name:string}
 export type Menu={x:number;y:number;items:Action[]}
-export function ObjectiveMenu({menu,q,close,en,done}:{menu:Menu;q:Journal;close:(value:undefined)=>void;en:boolean;done:(a:Action)=>void}){
+export function ObjectiveMenu({menu,q,close,en,done,tools,report}:{tools:RaidTools;report:(a:Action)=>void;menu:Menu;q:Journal;close:(value:undefined)=>void;en:boolean;done:(a:Action)=>void}){
  const ref=useRef<HTMLDivElement>(null)
  const multi=menu.items.length>1
  const [choice,select]=useState(multi?-1:0)
@@ -18,19 +21,23 @@ export function ObjectiveMenu({menu,q,close,en,done}:{menu:Menu;q:Journal;close:
   return ()=>{window.removeEventListener('pointerdown',outside,true);window.removeEventListener('keydown',escape);window.removeEventListener('wheel',outside,true)}
  },[close])
  const action=menu.items[choice]
+ const priority=action&&tools.marks.priority.includes(keyOf(action))
  const summary=(a:Action)=>description(a.id,en)??a.name
- const x=Math.min(menu.x,innerWidth-(multi?288:232)),y=Math.max(64,Math.min(menu.y,innerHeight-(multi?Math.min(300,menu.items.length*32+40):110)-8))
+ const x=Math.min(menu.x,innerWidth-(multi?292:252)),y=Math.max(64,Math.min(menu.y,innerHeight-(multi?Math.min(300,menu.items.length*32+40):202)-12))
  return <div ref={ref} className="goalMenu" style={{left:x,top:y}} onContextMenu={e=>e.preventDefault()}>
  {multi&&<div className="goalChoice" onScroll={()=>select(-1)}><small>{en?'Select objective':'选择目标'}</small>
  {menu.items.map((a,i)=>{
-  const pick=(el:HTMLElement)=>{select(i);move(Math.min(el.getBoundingClientRect().top-y,innerHeight-y-86))}
+  const pick=(el:HTMLElement)=>{select(i);move(Math.min(el.getBoundingClientRect().top-y,innerHeight-y-176))}
   return <button key={a.task+':'+a.id} title={a.name+' / '+summary(a)} aria-expanded={choice===i} onFocus={e=>pick(e.currentTarget)} onMouseEnter={e=>pick(e.currentTarget)} onClick={e=>pick(e.currentTarget)}>
   <b>{a.name}</b><span>{summary(a)}</span><ChevronRight size={14}/></button>
  })}</div>}
- {action&&<div className="goalAction" style={multi?{position:'absolute',top,[x+504>innerWidth?'right':'left']:'100%'}:{}}>
+ {action&&<div className="goalAction" style={multi?{position:'absolute',top,[x+532>innerWidth?'right':'left']:'100%'}:{}}>
  {!multi&&<small title={summary(action)}>{summary(action)}</small>}
- <button onClick={()=>{if(!goalDone(q.log,action.task,action.id))done(action);close(undefined)}}><Check size={15}/>{en?'Mark objective done':'此目标已完成'}</button>
- <button onClick={()=>{close(undefined);q.show(action.task)}}><FileText size={15}/>{en?'View task details':'查看任务详情'}</button>
+ {!action.point?.preview&&<><button onClick={()=>{if(!goalDone(q.log,action.task,action.id))done(action);close(undefined)}}><Check size={15}/>{en?'Mark done':'完成此目标'}</button>
+ <button onClick={()=>{tools.patch({priority:flip(tools.marks.priority,keyOf(action))});close(undefined)}}><Star size={15}/>{priority?(en?'Unpin':'取消优先'):(en?'Prioritize':'设为优先')}</button>
+ <button onClick={()=>{tools.hide(action,en?'Hidden for raid':'本局已隐藏');close(undefined)}}><EyeOff size={15}/>{en?'Hide now':'本局隐藏'}</button></>}
+ <button onClick={()=>{close(undefined);q.show(action.task)}}><FileText size={15}/>{en?'Task details':'任务详情'}</button>
+ <button onClick={()=>{close(undefined);report(action)}}><MessageSquarePlus size={15}/>{en?'Report issue':'反馈问题'}</button>
  </div>}
  </div>
 }

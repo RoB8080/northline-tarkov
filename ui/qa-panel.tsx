@@ -12,7 +12,7 @@ import {MessageSquarePlus,MapPin,Trash2,Pencil,Download,Upload,Copy,X} from 'luc
 import {pick,screenshot,type Board} from './qa-pick'
 import {mergePins,tags,imageName,type Pin} from './qa-data'
 import type {View} from './MapCanvas'
-import {colors,temporaryPins,setTemporary,type TempPin} from './temp-pins'
+import {colors,observePins,temporaryPins,setTemporary,type TempPin} from './temp-pins'
 import './qa.css'
 import {desktop} from './wiki'
 const devServer=import.meta.env.DEV&&['127.0.0.1:5179','localhost:5179'].includes(location.host)
@@ -58,6 +58,16 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
  const [color,tint]=useState<TempPin['color']>(colors[0])
  const [msg,notice]=useState(''),[path,setPath]=useState(''),[busy,wait]=useState(false)
  const file=useRef<HTMLInputElement>(null),pins=useRef<HTMLDivElement>(null),image=useRef(''),clock=useRef(0)
+ useLayoutEffect(()=>observePins(()=>{tempRows(temporaryPins(mapId));if(temporary)edit(undefined)}),[mapId,temporary])
+ useLayoutEffect(()=>{
+  const start=(e:Event)=>{
+   const a=(e as CustomEvent<TempPin>).detail
+   if(a.mapId!==mapId)return
+   toggle(true);switchTab(true);tint(a.color);edit(a)
+  }
+  window.addEventListener('northline:edit-pin',start)
+  return ()=>window.removeEventListener('northline:edit-pin',start)
+ },[mapId])
  const [focus,select]=useState(0)
  function toast(t:string){notice(t);clearTimeout(clock.current);clock.current=window.setTimeout(()=>notice(''),5000)}
  function store(next:Pin[]){
@@ -91,7 +101,7 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
   wait(true)
   try{
    if(temporary){
-    const pin={...draft,color}
+    const pin={...draft,color,tag:['战术点','物资点','钥匙','危险区'][colors.indexOf(color)]}
     store(newPin?[...temps,pin]:temps.map(p=>p.id===pin.id?pin:p))
     edit(undefined);select(pin.id);return
    }
@@ -213,7 +223,19 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
  }
  return <>
  {createPortal(<button className="qa-toggle" title={pinLabel} aria-label={pinLabel} aria-pressed={open} onClick={()=>open?close():toggle(true)}><MapPin/>{en?'Pins':'标点'}</button>,tool)}
- <div className="qa-pins" ref={pins}>{shown.map(a=><button key={(a.color?'t':'p')+a.id} style={a.color?{backgroundColor:a.color,color:'#141618',borderColor:'#141618'}:undefined} title={uiText(a.tag)+' '+a.note} onClick={()=>{if(draft)return
+ <div className="qa-pins" ref={pins}>{shown.map(a=><button data-temporary={a.color?a.id:undefined} onContextMenu={e=>e.preventDefault()} onPointerDown={e=>{
+   if(e.button!==2||!a.color||draft)return
+   // Capture on the original button. Moving capture to another element can
+   // send a small-drift pointerup back to the label in Chromium.
+   e.currentTarget.setPointerCapture(e.pointerId)
+   c.dispatchEvent(new PointerEvent('pointerdown',e.nativeEvent))
+  }} onPointerMove={e=>{
+   if(a.color&&e.buttons===2&&!draft)c.dispatchEvent(new PointerEvent('pointermove',e.nativeEvent))
+  }} onPointerUp={e=>{
+   if(a.color&&e.button===2&&!draft)c.dispatchEvent(new PointerEvent('pointerup',e.nativeEvent))
+  }} onPointerCancel={e=>{
+   if(a.color)c.dispatchEvent(new PointerEvent('pointercancel',e.nativeEvent))
+  }} key={(a.color?'t':'p')+a.id} style={a.color?{backgroundColor:a.color,color:'#141618',borderColor:'#141618'}:undefined} title={uiText(a.tag)+' '+a.note} onClick={()=>{if(draft)return
   const pos=spawnLevel(engine.sites,a.world),f=qa.frame
   if(pos.bid&&across(pos,f?.cuts,f?.mode==='A'?f.floor:undefined)){
    update({x:a.world.x,z:a.world.z,range:54,mode:'D',floor:0,follow:false,replayCuts:[[pos.bid,pos.floor]],door:undefined});return
@@ -227,7 +249,7 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
  {!draft&&<div className="qa-actions pinModes">{[false,true].map(t=><button key={String(t)} disabled={busy} aria-pressed={temporary===t} onClick={()=>{switchTab(t);clear(false);notice('');setPath('')}}>{t?(en?'Temporary':'临时标点'):(en?'Saved pins':'常驻标记')}</button>)}</div>}
  {draft?<form onSubmit={e=>{e.preventDefault();void save()}}>
  <div className="qa-pos">#{draft.id}　{!temporary&&draft.kind}　{[draft.world.x,draft.world.y,draft.world.z].map(n=>n.toFixed(2)).join(' / ')}</div>
- {temporary?<div className="pinColors">{colors.map((value,i)=><button type="button" key={value} aria-label={(en?['Gold','Mint','Blue','Red']:['金色','薄荷绿','蓝色','红色'])[i]} style={{backgroundColor:value}} aria-pressed={color===value} onClick={()=>tint(value)}/>)}</div>:<div className="qa-tags">{tags.map(tag=><button key={tag} type="button" aria-pressed={tag===draft.tag} onClick={()=>edit({...draft,tag})}>{uiText(tag)}</button>)}</div>}
+ {temporary?<div className="pinColors">{colors.map((value,i)=><button type="button" key={value} title={(en?['Normal','Loot','Key','Combat']:['常规','舔包','钥匙','交火'])[i]} aria-label={(en?['Normal','Loot','Key','Combat']:['常规','舔包','钥匙','交火'])[i]} style={{backgroundColor:value}} aria-pressed={color===value} onClick={()=>tint(value)}/>)}</div>:<div className="qa-tags">{tags.map(tag=><button key={tag} type="button" aria-pressed={tag===draft.tag} onClick={()=>edit({...draft,tag})}>{uiText(tag)}</button>)}</div>}
  <input autoFocus onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();void save()}}} placeholder={uiText("备注")} maxLength={240} value={draft.note} onChange={e=>edit({...draft,note:e.target.value})}/>
  <div className={temporary?'qa-actions pinReportActions':'qa-actions'}>{temporary&&<button type="button" className="reportSpot" onClick={()=>openFeedback(draft)}>{en?'Report spot':'反馈此点位'}</button>}<button type="button" onClick={()=>edit(undefined)}>{uiText("取消")}</button><button className="qa-gold" disabled={busy}>{temporary?(en?'Save pin':'保存标点'):uiText('保存标记')}</button></div>
  </form>:<>

@@ -751,3 +751,28 @@ test('deck references retain original identity and reject aliases and invalid in
   assert.throws(()=>indexDecks({...meta,cut_links_v1:[row]},[b]))
  }
 })
+
+test('small unowned props use projected hysteresis, reuse full cells and keep structures',()=>{
+ const s=spatialIndex(),g=new T.BufferGeometry(),cam=new T.PerspectiveCamera(42,1,.1,3000)
+ g.setIndex([0,1,2,3,4,5,6,7,8])
+ const mesh=new T.Mesh(g)
+ s.add(mesh,['prop','prop','floor'].map((category,i)=>({category,indices:3,cut_role:'interior_prop',building_id:i===1?9:0,aabb_min:[0,0,0],aabb_max:[1,1,1]})))
+ function at(d,focus=0,h=900){
+  cam.position.z=d;cam.updateMatrixWorld()
+  return s.update(cam,cam.position,focus,false,0,h)
+ }
+ assert.equal(at(500).visible,1)
+ assert.equal(at(490).scanned,0)
+ assert.equal(at(490,9).visible,2)
+ assert.equal(at(130).visible,1)
+ assert.equal(at(110).visible,3)
+ assert.equal(at(130).visible,3)
+ assert.equal(at(155).visible,1)
+ assert.equal(at(155,0,1800).visible,3)
+ assert.equal(at(500).visible,1)
+ cam.rotation.y=Math.PI
+ assert.equal(at(500).visible,0)
+ cam.rotation.y=0
+ assert.equal(at(500).visible,1)
+ assert.equal(mesh.geometry.index.array[0],6)
+})

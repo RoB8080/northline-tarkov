@@ -1,7 +1,12 @@
 import {hasMotion} from './controls'
 import {forceRows,factions} from './hostiles'
 import {levelTag,shortPress,type Emphasis} from './marker-level'
-import {ObjectiveMenu,UndoGoal,type Menu,type Action} from './ObjectiveMenu'
+import {SpotMenu,type Spot} from './SpotMenu'
+import type {RaidTools,XYZ} from './raid-marks'
+import {imageName,type Pin} from './qa-data'
+import {openFeedback} from './feedback'
+import {description} from './objectives'
+import {ObjectiveMenu,UndoGoal,type Action} from './ObjectiveMenu'
 import {goalDone,atPoint} from './objectives'
 import {taskPlace} from './places'
 import {locale as placeLocale} from './i18n'
@@ -42,7 +47,7 @@ import {visibleTrail} from './trail'
 import type {Actor,Goal,Fix,Bundle,Result} from './types'
 
 export type View={door?:Door;cutRadius?:number;exterior?:number;replayCuts?:[number,number][];x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode:string;floor:number;trail:boolean;pois:string[]}
-type Props={routeSlot:(el:HTMLDivElement|null)=>void;cameraControls:React.ReactNode;globalCut:(floor:number)=>void;keyNames:ReadonlyMap<string,string>;replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
+type Props={tools:RaidTools;calibrate:(depart:boolean,id:number)=>void;routeSlot:(el:HTMLDivElement|null)=>void;cameraControls:React.ReactNode;globalCut:(floor:number)=>void;keyNames:ReadonlyMap<string,string>;replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
 const translations:Record<string,string>={Silos:'筒仓区','Blue Containers':'蓝色集装箱',Rafters:'高架走道',Maze:'迷宫','Big Red':'大红仓库',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'骷髅楼','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'要塞',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
 
 function buildingTitle(site:{name:string;en:string},en:boolean){
@@ -59,9 +64,11 @@ export function MapCanvas(props:Props){
  const hits=useRef<Hit[]>([]),wake=useRef(()=>{}),hover=useRef<Hit|null>(null)
  const fx=useRef<Emphasis>({since:0}),repaint=useRef(()=>{})
  const flight=useRef(0)
- const [menu,showMenu]=useState<Menu>(),[undo,setUndo]=useState<Action>()
- const right=useRef<string|undefined>(undefined),handled=useRef(false)
- useEffect(()=>{showMenu(undefined);setUndo(undefined)},[props.quests.game,props.hidden,props.replay])
+ const {tools}=props,{menu,show:showMenu}=tools
+ const [spot,showSpot]=useState<Spot>()
+ const [undo,setUndo]=useState<Action>()
+ const handled=useRef(false)
+ useEffect(()=>{showMenu(undefined);showSpot(undefined);setUndo(undefined)},[props.quests.game,props.hidden,props.replay])
  const [peek,inspect]=useState<Placement>()
  const previousGoals=useRef(props.goals)
  useEffect(()=>{
@@ -137,18 +144,18 @@ export function MapCanvas(props:Props){
   const result=new Map<string,Goal[]>(),used=new Set<string>()
   for(const point of props.pin?[props.pin,...goals]:goals){
    if(used.has(point.uid))continue
-   const group=atPoint(point,goals).filter(p=>!used.has(p.uid))
+   const group=atPoint(point,goals).filter(p=>!!point.preview===!!p.preview&&!used.has(p.uid))
    for(const p of group)used.add(p.uid)
    result.set(point.uid,group)
   }
   return result
  },[props.pin,goals])
- const choices=(point:Goal)=>[...new Map((clusters.get(point.uid)??[point]).flatMap(p=>p.objectives.filter(id=>!goalDone(props.quests.log,p.task,id))
-  .map(id=>[p.task+':'+id,{id,task:p.task,name:taskName(p.task,p.name)}] as const))).values()]
+ const choices=(point:Goal)=>[...new Map((clusters.get(point.uid)??[point]).flatMap(p=>p.objectives.filter(id=>p.preview||!goalDone(props.quests.log,p.task,id))
+  .map(id=>[p.task+':'+id,{id,point:p,task:p.task,name:taskName(p.task,p.name)}] as const))).values()]
  const labels=useMemo(()=>{
   const tasks=goals.filter(g=>g.uid!==props.pin?.uid&&clusters.has(g.uid)).map((g,i)=>{
    const idx=props.routing&&route?route.direct.legs.findIndex(l=>(route.stops[l.to] as Goal&Fix).uid===g.uid):i
-   return {...g,total:choices(g).length,type:'task',label:(props.routing?(idx<0?'!':String(idx+1).padStart(2,'0'))+'  ':'')+taskName(g.task,g.name)+(g.candidate?' ?':''),title:uiText(taskPlace(g,placeLocale()==='en'))+' / '+taskName(g.task,g.name)+(g.candidate?' (候选位置)':'')}
+   return {...g,total:choices(g).length,type:'task',label:(g.priority?'★ ':'')+(props.routing?(idx<0?'!':String(idx+1).padStart(2,'0'))+'  ':'')+taskName(g.task,g.name)+(g.candidate?' ?':''),title:uiText(taskPlace(g,placeLocale()==='en'))+' / '+taskName(g.task,g.name)+(g.candidate?' (候选位置)':'')}
   }).sort((a,b)=>a.label.localeCompare(b.label))
   const docs=pools.map(p=>({
    x:p.x,y:p.y,z:p.z,bid:p.bid,floor:p.floor,icon:p.icon,matched:p.matched,mixed:'mixed' in p&&p.mixed,type:'seasonal',label:'',title:seasonalTitle(p,language==='en')
@@ -302,7 +309,7 @@ export function MapCanvas(props:Props){
      window.northlineProbe.frames.push({calls:0,triangles:0,duration:performance.now()-start,splits,merges,pulses,overlayOnly:true})
     }
     if(next.moving)schedule()
-    else if(next.nextBtr)btrTimer=window.setTimeout(schedule,next.nextBtr)
+    else if(next.nextBtr)btrTimer=window.setTimeout(next.drive?invalidate:schedule,next.nextBtr)
     return
    }
    dirty=false
@@ -401,7 +408,7 @@ export function MapCanvas(props:Props){
    }
    const nav=engine.native?.navStatus??'off'
    if(nav!==navStatus){navStatus=nav;p.onNavStatus(nav)}
-   layout=paint(ctx,engine,labels,loot,player,mode,floor,radius,blocks,motion,t,reduced.matches,levels,v.range,p.btr,p.mini,ice.current,cuts,fx.current)
+   layout=paint(ctx,engine,labels,loot,player,mode,floor,radius,blocks,motion,t,reduced.matches,levels,v.range,p.btr,p.mini,ice.current,cuts,fx.current,p.replay?undefined:p.tools.marks)
    if(import.meta.env.DEV&&window.northlineProbe){
     Object.assign(window.northlineProbe,{sectionPending:engine.native?.sectionPending,nav:navStatus,sceneId:engine.qa.camera.uuid,clip:[engine.qa.camera.near,engine.qa.camera.far],matrix:engine.qa.camera.matrixWorld.toArray(),aim:engine.qa.target.toArray(),cuts:[...slicer.cuts],locked:slicer.locked,resources:{...engine.renderer.info.memory},model:binary.byteLength})
    }
@@ -455,7 +462,7 @@ export function MapCanvas(props:Props){
    }
    if(moving||hasMotion(keys))invalidate()
    else if(result.moving)schedule()
-   else if(result.nextBtr)btrTimer=window.setTimeout(schedule,result.nextBtr)
+   else if(result.nextBtr)btrTimer=window.setTimeout(result.drive?invalidate:schedule,result.nextBtr)
   }
   // HUD geometry only changes on resize, sidebar changes or mounting a panel.
   const viewport=c.parentElement!
@@ -504,7 +511,7 @@ export function MapCanvas(props:Props){
   })
   return ()=>{cancelled=true;unmount?.()}
  },[binary,bundle,props.mini,props.replay])
- useEffect(()=>wake.current(),[winter,view,labels,path,props.actor,props.history,props.hidden,props.loot,props.btr])
+ useEffect(()=>wake.current(),[winter,view,labels,path,props.actor,props.history,props.hidden,props.loot,props.btr,tools.marks])
  function commit(){
   clearTimeout(timer.current)
   if(Object.keys(gesture.current).length)frame.current.update(gesture.current)
@@ -514,12 +521,19 @@ export function MapCanvas(props:Props){
   clearTimeout(timer.current);timer.current=window.setTimeout(commit,115);wake.current()
  }
  function end(){drag.current=null;commit()}
- function hit(e:MouseEvent){
+ function hit(e:MouseEvent,context=false){
   const covers=(t:Hit)=>{
    const dx=e.offsetX-t.sx,dy=e.offsetY-t.sy
    return Math.abs(dx)<=t.w&&Math.abs(dy)<=t.h||
     !!t.tag&&(t.ghost||!!t.anchor?.uid)&&dx>=t.w-24&&dx<=t.w+2&&dy>=t.h-12&&dy<=t.h+10||
     (t.anchor?.total??0)>1&&dx>=t.w-6&&dx<=t.w+16&&dy>=-t.h-8&&dy<=-t.h+6
+  }
+  if(context){
+   const targets=hits.current.filter(covers)
+   for(const test of [(a:NonNullable<Hit['anchor']>)=>!!a.uid,(a:NonNullable<Hit['anchor']>)=>!!a.station,(a:NonNullable<Hit['anchor']>)=>!!a.badge,(a:NonNullable<Hit['anchor']>)=>/^spawn-(pmc|scav)$/.test(a.type)]){
+    const pick=targets.find(h=>h.anchor&&test(h.anchor))
+    if(pick)return pick
+   }
   }
   return hits.current.find(covers)??doorTargets.current.find(covers)??null
  }
@@ -565,10 +579,50 @@ export function MapCanvas(props:Props){
   box.style.left=Math.max(0,x)+'px'
   box.style.top=clamp(h.sy-16,5,height.current-235)+'px'
  }
+ const measure=tools.marks.measure
+ const pickFrame=useRef(0)
+ useEffect(()=>()=>{cancelAnimationFrame(pickFrame.current);pickFrame.current=0},[measure?.start,measure?.fixed,props.replay])
+ const picking=!!measure&&!measure.fixed&&!props.replay
+ function ground(x:number,y:number){
+  const c=canvas.current,b=currentBoard.current
+  if(!c||!b)return
+  const r=c.getBoundingClientRect()
+  return pick(b,(x-r.left)/r.width,(y-r.top)/r.height)
+ }
+ function menuPin(x:number,y:number,at?:XYZ,note=''):Pin|undefined{
+  const b=currentBoard.current
+  if(!b)return
+  const hit=ground(x,y)??(at&&ground(innerWidth/2,innerHeight/2))
+  if(!hit)return
+  const world=at??hit.world,pos=spawnLevel(b.sites,world)
+  const id=Math.max(0,...tools.pins.map(p=>p.id))+1
+  return {...hit,world,scene:{...world,x:-world.x},id,created:new Date().toISOString(),image:imageName(id),tag:'战术点',note,
+   building:pos.bid??hit.building,hitFloor:pos.bid?pos.floor:hit.hitFloor}
+ }
+ useEffect(()=>{
+  if(!measure||props.replay)return
+  const cancel=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){e.preventDefault();e.stopImmediatePropagation();tools.patch({measure:undefined})}}
+  window.addEventListener('keydown',cancel,true)
+  return()=>window.removeEventListener('keydown',cancel,true)
+ },[measure,props.replay])
+ useEffect(()=>{
+  const p=tools.focus
+  if(!p||props.replay)return
+  const pos=spawnLevel(currentBoard.current?.sites??[],p)
+  flight.current=performance.now()+360;fx.current.pulse={x:p.x,z:p.z,t:flight.current}
+  update({x:p.x,z:p.z,range:54,mode:'D',follow:false,floor:0,door:undefined,replayCuts:pos.bid?[[pos.bid,pos.floor]]:undefined,exterior:pos.bid?undefined:performance.now()})
+  tools.fly(undefined)
+ },[tools.focus])
  return <>
+ {spot&&!props.replay&&<SpotMenu s={spot} tools={tools} en={en} close={()=>showSpot(undefined)} calibrate={props.calibrate} update={update} cut={!!ctrl?.cuts.size||view.mode==='A'&&view.floor!==0}/>}
+ {picking&&<div className="measureHint">{en?'Left click to finish  /  Right click or Esc to cancel':'左键定终点 / 右键或 Esc 取消'}</div>}
+ {!props.replay&&tools.undo&&<div className="goalUndo" role="status">{tools.undo.label}<button onClick={()=>{tools.undo?.run();tools.offer(undefined)}}>{en?'Undo':'撤销'}</button></div>}
  {props.replay&&<svg className="replayPath" width="100%" height="100%" aria-hidden="true"><polyline ref={replayTrack} fill="none" stroke="#99e4ce" strokeWidth="2.5" strokeDasharray="7 4" strokeLinejoin="round"/>{props.history.length>0&&<image href="./tarkov-icons/player-position.png" width="24" height="24"/>}</svg>}
  {props.replay&&<div className="replayPins" ref={replayPins}>{props.replay.pins.map(p=><b key={p.id} style={{background:p.color}}>#{p.id}</b>)}</div>}
- {menu&&<ObjectiveMenu key={menu.x+'/'+menu.y} menu={menu} q={props.quests} en={en} close={showMenu} done={action=>{
+ {menu&&<ObjectiveMenu key={menu.x+'/'+menu.y} menu={menu} tools={tools} report={a=>{
+  const p=menuPin(menu.x,menu.y,a.point,a.name+' / '+(description(a.id,en)??''))
+  if(p)openFeedback(p);else openFeedback()
+ }} q={props.quests} en={en} close={showMenu} done={action=>{
   props.quests.toggleGoal(action.id,action.task);setUndo(action)
  }}/>}
  {undo&&<UndoGoal action={undo} q={props.quests} en={en} close={setUndo}/>}
@@ -578,23 +632,43 @@ export function MapCanvas(props:Props){
    if(props.mini||(e.button!==0&&e.button!==2))return
    inspect(undefined)
    handled.current=false
-   right.current=e.button===2&&!props.replay?hit(e.nativeEvent)?.anchor?.uid:undefined
    if(e.isTrusted)e.currentTarget.setPointerCapture(e.pointerId)
    moved.current=false
    drag.current={rotate:e.button===2,startYaw:view.follow?props.actor?.yaw??view.yaw:view.yaw,u:e.clientX,v:e.clientY,x:view.follow&&props.actor?props.actor.x:view.x,z:view.follow&&props.actor?props.actor.z:view.z}
   }}
   onPointerUp={e=>{
-   const d=drag.current,h=hit(e.nativeEvent)
-   if(e.button===2&&d?.rotate&&!moved.current&&shortPress(e.clientX-d.u,e.clientY-d.v)&&right.current&&h?.anchor?.uid===right.current){
-    const point=props.pin?.uid===right.current?props.pin:goals.find(g=>g.uid===right.current)
+   const d=drag.current
+   if(e.button===2&&d?.rotate&&!moved.current&&shortPress(e.clientX-d.u,e.clientY-d.v)&&!props.replay){
+    const x=e.clientX,y=e.clientY,a=hit(e.nativeEvent,true)?.anchor
+    handled.current=true;hint(null)
+    const point=a?.uid?(props.pin?.uid===a.uid?props.pin:goals.find(g=>g.uid===a.uid)):undefined
     const items=point?choices(point):[]
-    if(items.length){handled.current=true;hint(null);showMenu({items,x:e.clientX,y:e.clientY})}
+    const pinId=document.elementFromPoint(d.u,d.v)?.closest<HTMLElement>('[data-temporary]')?.dataset.temporary
+    const temp=pinId&&tools.pins.find(p=>p.id===Number(pinId))
+    if(measure)tools.patch({measure:undefined})
+    else if(temp)showSpot({x,y,temp,pin:temp,kind:"pin"})
+    else if(items.length)showMenu({items,x,y})
+    else{
+     const relevant=a&&(a.badge||a.station||/^spawn-(pmc|scav)$/.test(a.type))
+     const at=relevant&&a?{x:a.x,y:a.y??currentBoard.current!.surfaceY(1,a.x,a.z),z:a.z}:undefined
+     const pin=menuPin(x,y,at,relevant?a?.title:'')
+     if(pin)showSpot({x,y,pin,station:a?.station,reserved:props.btr?.data.reserved,kind:relevant?a!.type:'ground'})
+    }
    }
-   right.current=undefined;end()
+   end()
   }} onPointerCancel={end} onPointerLeave={()=>hint(null)}
   onPointerMove={e=>{
    if(props.mini)return
    const d=drag.current
+   if(picking&&!e.buttons){
+    const {clientX,clientY}=e
+    cancelAnimationFrame(pickFrame.current)
+    pickFrame.current=requestAnimationFrame(()=>{
+     const end=ground(clientX,clientY)?.world
+     if(end)tools.patch({measure:{...measure,end}})
+    })
+    return
+   }
    if(!d||!e.buttons){hint(hit(e.nativeEvent));return}
    if(Math.hypot(e.clientX-d.u,e.clientY-d.v)<(d.rotate?4:2)&&!moved.current)return
    moved.current=true;hint(null)
@@ -617,6 +691,7 @@ export function MapCanvas(props:Props){
   }}
   onClick={e=>{
    if(props.mini||moved.current)return
+   if(picking){const end=ground(e.clientX,e.clientY)?.world;if(end)tools.patch({measure:{...measure,end,fixed:true}});return}
    const h=hit(e.nativeEvent)
    const dest=h?.anchor??h?.group?.points[0]
    if(!props.replay&&h&&dest){

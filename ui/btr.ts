@@ -1,9 +1,9 @@
 import type {Clock} from './raid-clock.ts'
 import type {Vec} from './types.ts'
-export type Stop={id:number;name:string;x:number;z:number;y:number|null;source:string|null}
-export type Leg={from:number;to:number;path:Vec[];seconds:number}
+export type Stop={english?:string;id:number;name:string;x:number;z:number;y:number|null;source:string|null}
+export type Leg={spline?:number;from:number;to:number;path:Vec[];seconds:number}
 export type Loop={name:string;segments:string[]}
-export type BtrData={stops:Stop[];routes:Loop[];legs:Record<string,Leg>;window:[number,number];dwell:number}
+export type BtrData={native?:boolean;reserved?:boolean;stops:Stop[];routes:Loop[];legs:Record<string,Leg>;window:[number,number];dwell:number}
 export type Sighting={raid:string;stop:number;departure:boolean;atLeft:number}
 export type Layer={data:BtrData;route?:Loop;roads:Leg[];routes:Loop[];clock:Clock|null;sight?:Sighting;selected:number}
 
@@ -39,7 +39,7 @@ export function visibleRoads(data:BtrData,routes:Loop[]){
  const roads=new Map<string,Leg>()
  for(const r of routes)for(const k of r.segments){
   const leg=data.legs[k]
-  roads.set(pairKey(leg.from,leg.to),leg)
+  roads.set(leg.spline===undefined?pairKey(leg.from,leg.to):String(leg.spline),leg)
  }
  return [...roads.values()]
 }
@@ -87,7 +87,9 @@ function onRoad(path:Vec[],progress:number){
   else hi=mid
  }
  const a=path[lo],b=path[hi],k=(d-a[2])/(b[2]-a[2]||1)
- return {x:a[0]+(b[0]-a[0])*k,z:a[1]+(b[1]-a[1])*k}
+ const prev=path[Math.max(0,lo-1)],next=path[Math.min(path.length-1,hi+1)]
+ const dx=(b[0]-prev[0])*(1-k)+(next[0]-a[0])*k,dz=(b[1]-prev[1])*(1-k)+(next[1]-a[1])*k
+ return {x:a[0]+(b[0]-a[0])*k,z:a[1]+(b[1]-a[1])*k,y:a[3]==null?undefined:a[3]+(b[3]-a[3])*k,yaw:Math.atan2(-dx,dz)}
 }
 export function estimate({clock,data,route,sight}:Layer,t:number){
  if(!route||!clock||!sight||clock.id!==sight.raid)return
@@ -112,7 +114,7 @@ export function estimate({clock,data,route,sight}:Layer,t:number){
   eta.set(next.from,Math.ceil(offset))
   offset+=dwell+next.seconds
  }
- return {...pos,waiting,from:leg.from,to:leg.to,departIn:Math.ceil(Math.max(0,dwell-elapsed)),eta}
+ return {...pos,stale:sight.atLeft-remaining>lap,arrival:Math.ceil(dwell+leg.seconds-elapsed),waiting,from:leg.from,to:leg.to,departIn:Math.ceil(Math.max(0,dwell-elapsed)),eta}
 }
 
 /** Display the measured stops and the gap to each sampled road endpoint.
