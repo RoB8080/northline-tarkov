@@ -2,7 +2,7 @@ import {accessShader} from './access.mjs'
 import * as T from 'three'
 const vertexShader=`
 #ifdef FACADE
- varying vec4 tower;
+ flat out vec4 tower;
 #endif
 varying float pavement;
 varying vec3 wp,shade,wn;
@@ -27,11 +27,11 @@ varying float owner,role,originY,partFloor;
 #endif
 void main(){
  #if !defined(GROUND) && !defined(VEGETATION) && !defined(USE_INSTANCING)
-  int offset=int(materialSlot)*3;
+  int offset=int(materialSlot)*2;
   vec4 tag=readSlot(offset);
   vec3 paint=readSlot(offset+1).rgb;
   #ifdef FACADE
-   tower=readSlot(offset+2);
+   tower=readSlot(int(readSlot(offset+1).a));
   #endif
  #endif
  pavement=0.;vec4 p=vec4(position,1.);
@@ -68,7 +68,7 @@ float cutHeight(vec2 p){
 `
 const fragmentShader=`
 #ifdef FACADE
- varying vec4 tower;
+ flat in vec4 tower;
 #endif
 varying float pavement;
 uniform sampler2D hazardMap,hazardHeight;
@@ -213,16 +213,18 @@ void main(){
  #endif
  float alpha=1.;
  #ifdef FACADE
-  // Every part uses the same projected top, including pick-only geometry.
-  vec3 view=eye-aim;
-  float rangeToAim=max(1.,length(view));
-  float front=dot(tower.xyz-aim,view)/rangeToAim;
-  float high=smoothstep(7.,18.,tower.y-aim.y);
-  if(wp.y>tower.w)alpha=1.-high*smoothstep(-6.,12.,front)*(1.-smoothstep(245.,530.,rangeToAim));
+  // Flat, shared across every triangle of the roof, glazing and shell.
+  if(wp.y>tower.w)alpha=tower.x;
   #ifdef FADE_PASS
-   if(alpha<.02||alpha>=.999)discard;
+   if(alpha<=0.||alpha>=1.)discard;
+  #elif defined(PICK)
+   if(alpha<.5)discard;
   #else
-   if(alpha<.999)discard;
+   if(alpha<1.)discard;
+  #endif
+  #ifdef SHELL_DEPTH
+   gl_FragColor=vec4(0.);
+   return;
   #endif
  #endif
  #if defined(PICK)
@@ -353,7 +355,15 @@ vec3 soilTint(vec2 p){
  const make=(defines,opts={})=>new T.ShaderMaterial({uniforms:u,defines,side:T.DoubleSide,vertexShader,fragmentShader,...opts})
  const solid=make({}),ground=make({GROUND:1},{polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4})
  const facadeBase=make({FACADE:1}),idFacade=make({FACADE:1,PICK:1})
- const facade=make({FACADE:1,FADE_PASS:1},{transparent:true,depthWrite:false,depthTest:true,forceSinglePass:true})
+ // Three sorts opaque groups by material ID within renderOrder 1001:
+ // all solid bases, then all depth shells, then the transparent queue.
+ // Consume stencil on the first colour hit so coplanar duplicates blend once.
+ const shell={depthTest:true,stencilWrite:true,stencilRef:1,stencilFuncMask:1,stencilWriteMask:1}
+ const facadeDepth=make({FACADE:1,FADE_PASS:1,SHELL_DEPTH:1},{
+  ...shell,colorWrite:false,depthWrite:true,stencilFunc:T.AlwaysStencilFunc,stencilZPass:T.ReplaceStencilOp})
+ const facade=make({FACADE:1,FADE_PASS:1},{
+  ...shell,transparent:true,depthWrite:false,depthFunc:T.EqualDepth,forceSinglePass:true,
+  stencilFunc:T.EqualStencilFunc,stencilZPass:T.ZeroStencilOp})
  const plants=make({VEGETATION:1},{side:T.FrontSide})
  const depth=make({DEPTH:1},{colorWrite:false}),camera=new T.OrthographicCamera(-360,360,360,-360,.1,1100.1)
  const depthGround=make({DEPTH:1,GROUND:1},{colorWrite:false})
@@ -419,10 +429,10 @@ vec3 soilTint(vec2 p){
  }
  function dispose(materials=new Set()){
   shadow.dispose();spare?.dispose();pickTarget.dispose()
-  for(const m of [depth,depthGround,depthPlants,idMat,idGround,idFacade,facadeBase,facade,plants,solid,ground])materials.add(m)
+  for(const m of [depth,depthGround,depthPlants,idMat,idGround,idFacade,facadeBase,facadeDepth,facade,plants,solid,ground])materials.add(m)
   for(const m of materials)m.dispose()
  }
- return {dispose,u,depth,depthGround,depthPlants,context,ground,solid,facade,facadeBase,plants,shadows,pick}
+ return {dispose,u,depth,depthGround,depthPlants,context,ground,solid,facade,facadeBase,facadeDepth,plants,shadows,pick}
 }
 // A ruled surface: along the facade the height is constant. Spend all
 // subdivisions across the bend instead of sampling empty space on a square grid.

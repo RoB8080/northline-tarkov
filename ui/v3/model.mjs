@@ -321,7 +321,7 @@ export function spatialIndex(uniforms){
    const small=i.building_id>0&&i.cut_role==='interior_prop'&&extent<=3.25
    // Shadow eligibility is independent of camera culling and building focus.
    const tier=i.cut_role==='interior_prop'&&i.category!=='vehicle'?(extent<=1.5?1:extent<=3.5?2:0):0
-   const entry={box,tier,first,count:inst?1:i.indices,stamp:0,owner:i.building_id,
+   const entry={box,tier,first,tower:i.tower,count:inst?1:i.indices,stamp:0,owner:i.building_id,
     deck:i.deck,role:i.role,storey:i.cut_floor??-1,origin:i.cut_floor_y??y,
     limit:small?Math.max(112,extent*113):Infinity,far:false}
    first+=entry.count
@@ -367,9 +367,24 @@ export function spatialIndex(uniforms){
   for(const batch of batches){
    if(shadow&&!batch.mesh.layers.isEnabled(1))continue
    const {records,inst}=batch
-   let count=0
+   let count=0,firstFade=Infinity,lastFade=0
    for(const r of records)if(r.stamp===stamp){
+    if(r.tower&&r.tower.alpha>0&&r.tower.alpha<1){
+     firstFade=Math.min(firstFade,count)
+     lastFade=count+r.count
+    }
     count+=r.count
+   }
+   if(batch.mesh.userData.facade){
+    // Restrict both extra passes to the same visible span. Other cells
+    // keep only the opaque group, even while a nearby tower is fading.
+    const g=batch.mesh.geometry
+    if(lastFade){
+     if(g.groups.length===1)for(const pass of [1,2])g.addGroup(0,0,pass)
+     for(let j=1;j<=2;j++){
+      g.groups[j].start=firstFade;g.groups[j].count=lastFade-firstFade
+     }
+    }else g.groups.length=1
    }
    if(shadow&&!count&&!batch.light)continue
    if(shadow&&!batch.light)changed=true
@@ -537,23 +552,77 @@ function dropVertexCopy(){
 }
 // All vertices of a source object share the same tag, paint and shell.
 // Keep them at full precision once per object, indexed by the baked batch.
-function materialTable(groups){
+// One opacity per projected tower, shared across cells and podium heights.
+export function fadeAlpha([x,y,z],eye,aim){
+ const dx=eye.x-aim.x,dy=eye.y-aim.y,dz=eye.z-aim.z
+ const range=Math.max(1,Math.hypot(dx,dy,dz))
+ const front=((x-aim.x)*dx+(y-aim.y)*dy+(z-aim.z)*dz)/range
+ const smooth=T.MathUtils.smoothstep
+ return Math.fround(1-smooth(y-aim.y,7,18)*smooth(front,-6,12)*(1-smooth(range,245,530)))
+}
+
+// Two texels per object plus one per distinct shell band, replacing
+// the old three texels per object. Only the compact tail changes on zoom.
+export function materialTable(groups){
  const count=groups.reduce((n,rows)=>n+rows.length,0)
- const height=Math.max(1,Math.ceil(count*3/1024))
+ const bands=new Map(),towers=new Map()
+ for(const rows of groups)for(const row of rows)if(row.anchor){
+  const key=row.anchor.slice(0,3).join(),band=row.anchor.join()
+  if(!towers.has(key))towers.set(key,{anchor:row.anchor,slots:[],alpha:1})
+  const tower=towers.get(key)
+  if(!bands.has(band)){
+   const slot=count*2+bands.size
+   bands.set(band,slot)
+   tower.slots.push(slot)
+  }
+  row.tower=tower
+ }
+ const height=Math.max(1,Math.ceil((count*2+bands.size)/1024))
  const data=new Float32Array(1024*4*height)
  for(const rows of groups)for(const {i,slot,rgb,anchor} of rows){
-  const at=slot*12
+  const at=slot*8
   data.set(tag(i),at)
   for(let j=0;j<3;j++)data[at+4+j]=rgb[j]/65535
-  if(anchor)data.set(anchor,at+8)
+  if(anchor){
+   const band=bands.get(anchor.join())
+   data[at+7]=band
+   data[4*band]=1
+   data[4*band+3]=anchor[3]
+  }
  }
  const table=new T.DataTexture(data,1024,height,T.RGBAFormat,T.FloatType)
  table.needsUpdate=true
- return table
+ let uploaded=false
+ table.onUpdate=()=>{uploaded=true}
+ function fade(eye,aim){
+  let start=Infinity,end=0
+  for(const tower of towers.values()){
+   const a=fadeAlpha(tower.anchor,eye,aim)
+   if(a===tower.alpha)continue
+   tower.alpha=a
+   for(const slot of tower.slots){
+    data[slot*4]=a
+    start=Math.min(start,slot);end=Math.max(end,slot+1)
+   }
+  }
+  if(start>=end)return
+  if(uploaded)while(start<end){
+   const length=Math.min(1024-start%1024,end-start)
+   table.addUpdateRange(start*4,length*4)
+   start+=length
+  }
+  table.needsUpdate=true
+ }
+ function restore(){
+  uploaded=false
+  table.clearUpdateRanges()
+  table.needsUpdate=true
+ }
+ return {table,fade,restore}
 }
 export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites),jobs,invalidate){
  const {walls,repeated,chunks,facades,faces,mirrored,instanced,paintFaces}=plan
- const table=materialTable([...chunks,...facades])
+ const {table,fade,restore}=materialTable([...chunks,...facades])
  shaders.u.objectData.value=table
  const spatial=spatialIndex(shaders.u),nodes=[],recover=[]
  function add(mesh,rows){
@@ -570,7 +639,7 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
     for(const [key,attr] of Object.entries(g.attributes))attr.array=arrays[key]
    })
   }
-  spatial.add(mesh,rows.map(({i,g})=>({aabb_min:i.aabb_min,aabb_max:i.aabb_max,indices:g.index.count,
+  spatial.add(mesh,rows.map(({i,g,tower})=>({tower,aabb_min:i.aabb_min,aabb_max:i.aabb_max,indices:g.index.count,
    building_id:i.building_id,category:i.category,deck:roadSurface(i)===5,role:cutRole(i),cut_role:i.cut_role,cut_floor:i.cut_floor,cut_floor_y:i.cut_floor_y})),rows.packet?.index)
   rows.packet=undefined
   mesh.customDepthMaterial=shaders.depth
@@ -581,11 +650,11 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
  for(const rows of repeated)add(instances(rows,shaders.solid),rows)
  for(const rows of chunks)add(new T.Mesh(geometry(rows.packet??bake(rows)),shaders.solid),rows)
  for(const rows of facades){
-  const mesh=new T.Mesh(geometry(rows.packet??bake(rows)),[shaders.facadeBase,shaders.facade])
+  const mesh=new T.Mesh(geometry(rows.packet??bake(rows)),[shaders.facadeBase,shaders.facadeDepth,shaders.facade])
   mesh.userData.facade=true
-  for(const pass of [0,1])mesh.geometry.addGroup(0,mesh.geometry.index.count,pass)
+  mesh.geometry.addGroup(0,mesh.geometry.index.count,0)
   add(mesh,rows)
-  mesh.renderOrder=80
+  mesh.renderOrder=1001
   mesh.layers.disable(1)
  }
  // One stencil volume per paint group; all share a single rear profile.
@@ -653,7 +722,7 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
   return false
  }
  return {structures:id=>walls.get(id)??[],spatial,nodes,faces,paintFaces,mirrored,instanced,draws,release,prepare,
-  restore(){for(const rebuild of recover)rebuild()},
+  fade,restore(){restore();for(const rebuild of recover)rebuild()},
   get pending(){return !!waiting},
   reveal(id,dt=1,camera){
    if(!walls.has(id)){

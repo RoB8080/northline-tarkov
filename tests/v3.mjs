@@ -555,3 +555,51 @@ test('one instanced cutaway batch preserves leaf state, X reflection, axis and f
  frames.sync(true,'exterior',[])
  assert.equal(frames.mesh.visible,false)
 })
+
+import {fadeAlpha,materialTable} from '../ui/v3/model.mjs'
+
+test('tower shell shares continuous alpha across roofs, facade bands and cell boundaries',()=>{
+ const aim=new T.Vector3(),eye=r=>new T.Vector3(0,r,0)
+ const rows=[15,30,30].map((base,slot)=>({i:{building_id:1,minY:0},slot,rgb:[1,2,3],anchor:[0,90,0,base]}))
+ const {table,fade,restore}=materialTable([rows.slice(0,1),rows.slice(1)])
+ const data=table.image.data
+ assert.ok(rows.every(r=>r.tower===rows[0].tower))
+ for(const range of [550,530,529,525,387.5,246,245,200,387.5,530]){
+  fade(eye(range),aim)
+  const alpha=fadeAlpha(rows[0].anchor,eye(range),aim)
+  assert.equal(alpha,Math.fround(T.MathUtils.smoothstep(range,245,530)))
+  for(const r of rows){
+   const band=4*data[r.slot*8+7]
+   assert.equal(data[band],alpha)
+   assert.equal(data[band+3],r.anchor[3])
+  }
+  table.onUpdate()
+ }
+ restore()
+ assert.equal(table.updateRanges.length,0)
+ table.dispose()
+})
+
+test('only intermediate shells schedule depth then a single depth-equal stencil-consuming blend',()=>{
+ const fx=shaders(),d=fx.facadeDepth,c=fx.facade
+ assert.ok(!d.colorWrite&&d.depthWrite&&!d.transparent&&d.stencilWrite&&d.depthTest)
+ assert.equal(d.stencilZPass,T.ReplaceStencilOp)
+ assert.ok(c.transparent&&c.depthTest&&!c.depthWrite&&c.forceSinglePass&&c.stencilWrite)
+ assert.equal(c.depthFunc,T.EqualDepth)
+ assert.equal(c.stencilFunc,T.EqualStencilFunc)
+ assert.equal(c.stencilZPass,T.ZeroStencilOp)
+ const s=spatialIndex(),g=new T.BufferGeometry(),mesh=new T.Mesh(g,[fx.facadeBase,d,c])
+ g.setIndex([0,1,2,3,4,5]);g.addGroup(0,6,0)
+ mesh.userData.facade=true
+ const tower={alpha:1}
+ s.add(mesh,[{alpha:1},tower].map(tower=>({tower,indices:3,aabb_min:[0,0,0],aabb_max:[2,2,2]})))
+ const cam=new T.OrthographicCamera(-10,10,10,-10,.1,500)
+ cam.position.z=10;cam.updateMatrixWorld()
+ for(const a of [1,.99999,.5,.001,0,.5,1]){
+  tower.alpha=a
+  s.update(cam,cam.position,0)
+  assert.deepEqual(g.groups.map(r=>[r.start,r.count,r.materialIndex]),
+   a>0&&a<1?[[0,6,0],[3,3,1],[3,3,2]]:[[0,6,0]])
+ }
+ fx.dispose();g.dispose()
+})
