@@ -370,7 +370,9 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
           float inner=1.-smoothstep(.12*px,1.08*px,abs(r-.54));
           float dotAlpha=1.-smoothstep(.10,.17+px,r);
           float alpha=max(rim,max(inner*.58,dotAlpha*.88));
-          gl_FragColor=vec4(1.,.69,.22,alpha);
+          float border=1.-smoothstep(1.02*px,2.05*px,abs(r-1.));
+          vec3 ink=mix(vec3(.014,.017,.02),vec3(1.,.69,.22),max(rim,1.-border));
+          gl_FragColor=vec4(ink,max(alpha,.88*border));
           #include <colorspace_fragment>
         }`
     }),capacity)

@@ -657,3 +657,19 @@ test('detached curtain wall uses the overlapping crown, not a percentage of its 
  for(const b of [glass,lod])assert.deepEqual(a.get(b),a.get(high))
  for(const b of [wing,roof,neighbour])assert.ok(!a.has(b))
 })
+
+test('cut finishes preserve owner, role and height across structural and clutter tags',()=>{
+ const entries=[['stairs','structure',1.125],['wall','structure',1.25],
+  ['prop','interior_prop',.375],['door','structure',1],['floor','structure',1],
+  ['prop','overhead',2],['container','interior_prop',0]]
+ const rows=entries.map(([category,cut_role],slot)=>({slot,rgb:[1,2,3],
+  i:{category,cut_role,building_id:7,minY:10,maxY:14,cut_floor:2}}))
+ const {table}=materialTable([rows])
+ for(const {slot} of rows){
+  const off=8*slot
+  assert.deepEqual([...table.image.data.slice(off,off+3)],[7,entries[slot][2],10])
+ }
+ assert.equal(finishes.normal[2],'#3A8FB7')
+ assert.equal(new Set(Object.values(finishes).map(v=>v[2])).size,4)
+ table.dispose()
+})

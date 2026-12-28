@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Survey states describe the original scene, never a live door or an unlock guarantee.
 export const finishes={
- normal:['普通门','Normal door','#a6c7ce'],
+ normal:['普通门','Normal door','#3A8FB7'],
  keyed:['钥匙锁门','Key required','#ffbf52'],
  locked_no_key:['无钥匙锁态','Locked, no key ID','#e47b38'],
  static_blocked:['静态封挡','Static barrier','#aa4846']

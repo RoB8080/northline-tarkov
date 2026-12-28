@@ -1,5 +1,7 @@
 import {accessShader} from './access.mjs'
 import * as T from 'three'
+// Linear RGB matching the neutral #2B2E31 cut edge in both passes.
+const charcoal='vec3(.0242,.0273,.0307)'
 const vertexShader=`
 #ifdef FACADE
  flat out vec4 tower;
@@ -8,6 +10,7 @@ varying float pavement;
 varying vec3 wp,shade,wn;
 varying vec2 st;
 varying float owner,role,originY,partFloor;
+flat out float finish;
 #ifndef GROUND
  #ifdef VEGETATION
   attribute float tone;
@@ -34,7 +37,7 @@ void main(){
    tower=readSlot(int(readSlot(offset+1).a));
   #endif
  #endif
- pavement=0.;vec4 p=vec4(position,1.);
+ finish=0.;pavement=0.;vec4 p=vec4(position,1.);
  vec3 n=normal;
  #ifdef USE_INSTANCING
   p=instanceMatrix*p;
@@ -46,7 +49,7 @@ void main(){
   #ifdef VEGETATION
    owner=0.;role=0.;originY=0.;partFloor=-1.;shade=paint*tone;crown=position.y;
   #else
-   pavement=roadway;owner=tag.x;role=tag.y;originY=tag.z;partFloor=tag.w;shade=paint;
+   pavement=roadway;owner=tag.x;role=floor(tag.y);finish=fract(tag.y);originY=tag.z;partFloor=tag.w;shade=paint;
   #endif
  #endif
  p=modelMatrix*p;
@@ -67,6 +70,7 @@ float cutHeight(vec2 p){
 }
 `
 const fragmentShader=`
+flat in float finish;
 #ifdef FACADE
  flat in vec4 tower;
 #endif
@@ -269,6 +273,25 @@ void main(){
     lit=mix(lit,albedo*.82,edge);
    }
   #endif
+  // Preserve the outdoor palette until a floor is actually cut.
+  if(house>.5){
+   if((selected||linked)&&!closed){
+    float rise=wp.y-(selected?baseY:slice.z);
+    if(rise<-.7&&abs(face.y)>.8)lit*=.847;
+    if(finish==.125)lit=vec3(.82,.504,.098)*(.68+.40*light);
+    else if(finish==.375){
+     float gray=dot(lit,vec3(.26,.62,.12));
+     lit=mix(vec3(.338,.332,.308),vec3(gray),.42)*(.8+.2*light);
+    }else if(role>.5){
+     if(abs(wp.y-(selected?ceiling:slice.x))<.06&&abs(face.y)>.67)lit=${charcoal};
+     else if(abs(rise)<.28&&abs(face.y)>.8)lit=mix(lit,vec3(.554,.536,.49)*(.86+.14*light),.87);
+     else if(finish==.25||abs(face.y)<.5)lit=mix(lit,vec3(.204,.225,.237)*light,.65);
+    }
+   }else if((abs(face.y)>.57||pavement>.5)&&wp.y<cutY+1.)lit*=vec3(.55,.595,.65);
+   if(lit.g>lit.r+.008&&lit.g>lit.b+.045&&
+      (selected||linked||(wp.y>baseY-.32&&wp.y<cutY&&floorDistance(wp.xz)<.1)))
+    lit=mix(lit,vec3(.217,.229,.235)*light,.47);
+  }
   if(closed)lit*=.58;
   // Unverified floor patches remain selectable and do not block the room.
   if(zone==3&&abs(face.y)>.65)lit=mix(lit,vec3(.025,.034,.039),.82);
@@ -468,8 +491,7 @@ const sectionVS=`
  }`
 const sectionFS=`
  varying vec3 wp;
- uniform float house,winter;
- uniform vec3 capPaint;
+ uniform float house;
  uniform sampler2D storeys;
  ${accessShader}
  ${profile}
@@ -483,16 +505,13 @@ const sectionFS=`
     float z=clamp(floor(4096.*log2(1.+1./gl_FragCoord.w)+.5),1.,65535.);
     gl_FragColor=vec4(mod(house,256.),floor(house/256.),mod(z,256.),floor(z/256.))/255.;
    #else
-    vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));
-    vec3 paint=mix(capPaint,vec3(.83,.97,1.14)*dot(capPaint,vec3(.24,.64,.12)),winter*.59);
-    gl_FragColor=vec4(paint*(.75+.07*abs(n.y)),1.);
+    gl_FragColor=vec4(${charcoal},1.);
     #include <colorspace_fragment>
    #endif
   #endif
  }`
 
-export function sectionPass(shared,color='#b6aa95',order=0){
- const uniforms={...shared,capPaint:{value:new T.Color(color)}}
+export function sectionPass(uniforms,order=0){
  function material(defines,params){
   return new T.ShaderMaterial({vertexShader:sectionVS,fragmentShader:sectionFS,
    uniforms,defines,stencilWrite:true,...params})

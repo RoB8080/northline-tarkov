@@ -37,7 +37,11 @@ function tag(i){
  // Structures never change visibility by ordinal. Their spare component
  // identifies the top of a neighbouring slab without a fifth attribute.
  const upper=role===1&&['floor','structure','road'].includes(i.category)?i.maxY:1e5
- return [i.building_id,role,Number.isFinite(i.cut_floor_y)?i.cut_floor_y:i.minY,
+ // Keep cut tests on the integer role. Fractional bits carry a finish
+ // through the existing attribute for both instanced and baked batches.
+ const finish=role===1&&i.category==='stairs'?0.125:
+  role===1&&i.category==='wall'?0.25:role===0&&i.category==='prop'?0.375:0
+ return [i.building_id,role+finish,Number.isFinite(i.cut_floor_y)?i.cut_floor_y:i.minY,
   role===1?upper:(Number.isInteger(i.cut_floor)?i.cut_floor:-1)]
 }
 function group(map,key,item){
@@ -731,7 +735,7 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
   const order=i.category==='door'?2:i.category==='window'?1:0
   colors.set(i.color,Math.max(order,colors.get(i.color)??0))
  }
- const passes=new Map([...colors].sort((a,b)=>a[1]-b[1]).map(([color],n)=>[color,sectionPass(u,color,n)]))
+ const passes=new Map([...colors].sort((a,b)=>a[1]-b[1]).map(([color],n)=>[color,sectionPass(u,n)]))
  for(const p of passes.values())nodes.push(...p.nodes)
  const dispose=layers=>{for(const layer of layers.values())layer.dispose()}
  let lastId,lastCut,lastBase,proxy,planes,turn
