@@ -53,8 +53,9 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
   assert.equal(header.revision,revision)
   const files=await unpack(bytes,id)
   assert.equal(files.size,13)
-  for(const [name,size,sha,length] of header.index){
+  for(const [name,size,sha,length,...codec] of header.index){
    const e=entries[name]
+   assert.deepEqual(codec,e.codec?[e.codec]:[])
    assert.deepEqual([size,sha,length],[e.compressed,e.sha256,e.bytes])
   }
   const json=name=>JSON.parse(new TextDecoder().decode(files.get(name)))
@@ -239,7 +240,8 @@ test('a local overhead panel within one centimetre of the cut clears without low
 // Rendering cost regressions. Compare raw typed arrays, not rounded screenshots.
 import {meshInput,meshTask,spatialIndex,residentCut} from '../ui/v3/model.mjs'
 import {meshJobs} from '../ui/v3/jobs.mjs'
-import {shaders} from '../ui/v3/shader.mjs'
+import {layout,restore} from '../ui/v3/delta.mjs'
+import {shaders,shadowTier} from '../ui/v3/shader.mjs'
 
 test('worker batches preserve transformed vertices, normal packing, road tags and source buffers',()=>{
  const g=new T.BufferGeometry(),mt=new T.Matrix4().makeRotationY(.4).scale(new T.Vector3(.7,2,1))
@@ -338,13 +340,73 @@ test('shadow map cache invalidates on caster change, light translation and retur
  const fx=shaders(),scene=new T.Scene(),aim=new T.Vector3()
  let calls=0
  const renderer={setRenderTarget(){},render(){calls++}}
- const draw=(dirty=false,range=65)=>fx.shadows(renderer,scene,aim,range,()=>dirty)
+ const draw=(dirty=false,range=65)=>fx.shadows(renderer,scene,aim,range,undefined,dirty)
  draw();draw()
  assert.equal(calls,1)
  draw(true)
- aim.x+=.01;draw()
+ aim.x+=.5;draw()
+ draw(false,66)
+ assert.equal(calls,2)
+ aim.x+=8;draw()
  assert.equal(calls,3)
  draw(false,500);draw()
  assert.equal(calls,4)
  fx.dispose(new Set())
+})
+
+test('DP1 restores signed wrapping, independent axes, indices and untouched padding',()=>{
+ const buf=new ArrayBuffer(34)
+ const table=layout([{position_offset:0,vertex_count:2,index_offset:28,index_count:3,index_type:'uint16'}],34)
+ const bytes=new Uint8Array(buf)
+ bytes.set([1,2],0)
+ bytes.set([2,2],8)
+ bytes.set([255,0,255,0,255,0,255,0],16)
+ bytes.set([17,34,51,68,1,2,4,0,0,0],24)
+ restore(buf,table)
+ assert.deepEqual([...new Uint32Array(buf,0,6)],[0xffffffff,1,0x80000000,0,2,0x80000000])
+ assert.deepEqual([...bytes.slice(24,28)],[17,34,51,68])
+ assert.deepEqual([...new Uint16Array(buf,28)],[65535,0,2])
+ const valid={position_offset:0,vertex_count:1,normal_offset:12,index_offset:20,index_type:'uint32',index_count:3}
+ for(const patch of [{position_offset:-1},{index_type:'float'},{index_count:4},{index_offset:16},{normal_offset:13}]){
+  assert.throws(()=>layout([{...valid,...patch}],32),/DP1/)
+ }
+})
+
+test('scene codec must be explicit, supported and restricted to binary streams',async()=>{
+ const bytes=read('labyrinth-v3.bin'),end=bytes.indexOf(10)
+ const header=JSON.parse(bytes.subarray(0,end))
+ const bad=codec=>Buffer.concat([Buffer.from(JSON.stringify({...header,index:header.index.map(r=>r[0]==='v3_meta.json'?[...r,codec]:r)})+'\n'),bytes.subarray(end+1)])
+ for(const c of ['dp1','raw',null])await assert.rejects(unpack(bad(c),'labyrinth'),/index/)
+})
+
+test('shadow tiers retain the hysteresis band and fade without extra depth draws',()=>{
+ assert.deepEqual([65,75,115,130,198,199,185,177,176,251,232,231,45].reduce((a,r)=>[...a,shadowTier(r,a.at(-1))],[]),
+  [0,0,0,0,0,1,1,1,0,2,2,1,0])
+ const fx=shaders(),scene=new T.Scene(),aim=new T.Vector3()
+ let calls=0
+ const renderer={setRenderTarget(){},render(){calls++}}
+ const draw=(r,t)=>fx.shadows(renderer,scene,aim,r,undefined,false,t)
+ assert.equal(draw(197,0),false)
+ assert.equal(draw(199,1),true)
+ assert.equal(draw(198,1.16),true)
+ assert.ok(Math.abs(fx.u.depthMix.value-.5)<.01)
+ assert.equal(draw(190,1.4),false)
+ assert.equal(calls,2)
+ fx.dispose()
+})
+
+test('size culling is exclusive to prop shadow streams, even inside a locked building',()=>{
+ const s=spatialIndex(),g=new T.BufferGeometry()
+ g.setIndex(Array.from({length:15},(_,i)=>i))
+ const mesh=new T.Mesh(g)
+ mesh.layers.enable(1)
+ s.add(mesh,[1.5,3.5,3.51,.2,1].map((x,i)=>({aabb_min:[0,0,0],aabb_max:[x,.2,.2],indices:3,
+   category:i===3?'vehicle':'prop',building_id:7,cut_role:i===4?'structure':'interior_prop'})))
+ const cam=new T.OrthographicCamera(-10,10,10,-10,.1,500)
+ cam.position.z=240;cam.updateMatrixWorld()
+ for(const tier of [0,1,2,1,0]){
+  const light=s.update(cam,cam.position,7,true,tier)
+  assert.equal(light.culledSmall,tier)
+  assert.equal(s.update(cam,cam.position,7).visible,5)
+ }
 })

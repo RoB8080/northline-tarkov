@@ -85,8 +85,16 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  u.terrainBox.value.set(minX,minZ,maxX-minX,maxZ-minZ)
  if(!land.queryOnly&&draw_terrain!==false){
   const ground=new T.Mesh(land.g,fx.ground)
+  ground.layers.enable(1)
+  ground.customDepthMaterial=fx.depthGround
   land.spatial=tileGround(ground)
+  attach(land.spatial)
   scene.add(ground)
+ }
+ // All light streams share the world's single Unity X reflection.
+ function attach(spatial){
+  spatial.casters.scale.x=1
+  world.spatial.casters.add(spatial.casters)
  }
  scene.add(fx.context,...world.nodes)
  const extent=extentLayer(play.extent,land.bounds,draw_terrain===false||land.queryOnly?()=>datum:height)
@@ -99,7 +107,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  u.storeys.value=table
  const access=accessIndex(buildings)
  u.accessTable.value=access.texture
- let trees,signature,last=0,dirty=true,previous='',lastPeel,active
+ let trees,signature,last=0,dirty=true,lastPlants=false,lastPeel,active
  const allowed=new Map(sites.map(b=>[b.id,b]))
  function setWinter(value){
   u.winter.value=Number(value)
@@ -225,23 +233,29 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   const plantsOn=!(frame.mode==='A'&&frame.floor<0)&&flags.includes('vegetation')&&plants.length>0
   if(plantsOn&&!trees){
    trees=vegetation(plants,fx.plants)
+   for(const mesh of trees.nodes){
+    mesh.layers.enable(1)
+    mesh.customDepthMaterial=fx.depthPlants
+   }
+   attach(trees.spatial)
    scene.add(...trees.nodes)
   }
   trees?.show(plantsOn)
+  if(trees)trees.spatial.casters.visible=plantsOn
   select(frame)
   nav.sync(flags.includes('ai-nav'),signature,navLevels)
   const focus=u.house.value
   const moving=world.reveal(focus,dt,camera)
   if(moving)invalidate()
   renderer.info.reset()
-  const stamp=[...camera.position.toArray(),...aim.toArray(),range,u.peel.value].join()
-  if(dirty||moving||stamp!==previous){
-   fx.shadows(renderer,world.spatial.casters,aim,range,light=>{
-    const {changed,viewDependent}=world.spatial.update(light,camera.position,focus,true)
-    return dirty||moving||changed||viewDependent||!!focus&&lastPeel!==u.peel.value
-   })
-   dirty=moving;previous=stamp;lastPeel=u.peel.value
-  }
+  const refresh=dirty||moving||lastPlants!==plantsOn||lastPeel!==u.peel.value
+  const fading=fx.shadows(renderer,world.spatial.casters,aim,range,(light,lod)=>{
+   world.spatial.update(light,camera.position,focus,true,lod)
+   land.spatial?.update(light,camera.position,0,true)
+   if(plantsOn)trees.spatial.update(light,camera.position,0,true)
+  },refresh,t)
+  if(fading)invalidate()
+  dirty=moving;lastPeel=u.peel.value;lastPlants=plantsOn
   land.spatial?.update(camera,camera.position,0)
   world.spatial.update(camera,camera.position,focus)
   if(plantsOn)trees.spatial.update(camera,camera.position,0)

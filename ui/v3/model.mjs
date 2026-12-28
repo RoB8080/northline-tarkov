@@ -292,7 +292,8 @@ export function spatialIndex(uniforms){
    }else g.setAttribute(name,a)
   }
   g.setIndex(inst?mesh.geometry.index:streams[0].attr)
-  const node=inst?new T.InstancedMesh(g,mesh.material,records.length):new T.Mesh(g,mesh.material)
+  const material=mesh.customDepthMaterial??mesh.material
+  const node=inst?new T.InstancedMesh(g,material,records.length):new T.Mesh(g,material)
   if(inst)node.instanceMatrix=streams[0].attr
   node.layers.set(1)
   node.frustumCulled=false
@@ -319,7 +320,9 @@ export function spatialIndex(uniforms){
    const box=new T.Box3(new T.Vector3(-X,y,z),new T.Vector3(-x,Y,Z))
    const extent=Math.max(X-x,Y-y,Z-z)
    const small=i.building_id>0&&i.cut_role==='interior_prop'&&extent<=3.25
-   const entry={box,first,count:inst?1:i.indices,stamp:0,owner:i.building_id,
+   // Shadow eligibility is independent of camera culling and building focus.
+   const tier=i.cut_role==='interior_prop'&&i.category!=='vehicle'?(extent<=1.5?1:extent<=3.5?2:0):0
+   const entry={box,tier,first,count:inst?1:i.indices,stamp:0,owner:i.building_id,
     deck:i.deck,role:i.role,storey:i.cut_floor??-1,origin:i.cut_floor_y??y,
     limit:small?Math.max(112,extent*113):Infinity,far:false}
    first+=entry.count
@@ -330,7 +333,7 @@ export function spatialIndex(uniforms){
   mesh.frustumCulled=false
   batches.push({mesh,records,streams,inst,prev:new Uint8Array(records.length).fill(1)})
  }
- function update(cam,eye,focus,shadow=false){
+ function update(cam,eye,focus,shadow=false,lod=0){
   stamp++
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
   let active=0,visible=0,culledSmall=0,culledLevel=0
@@ -351,29 +354,23 @@ export function spatialIndex(uniforms){
     )&&!zones?.some(({box:[x,z,X,Z],min,max})=>
       r.box.max.x>=-X&&r.box.min.x<=-x&&r.box.max.z>=z&&r.box.min.z<=Z&&r.box.max.y>=min&&r.box.min.y<=max
     )){culledLevel++;continue}
-    if(r.limit!==Infinity&&r.owner!==focus){
+    if(shadow&&r.tier&&r.tier<=lod){culledSmall++;continue}
+    if(!shadow&&r.limit!==Infinity&&r.owner!==focus){
      const distance=tmp.copy(eye).clamp(r.box.min,r.box.max).distanceToSquared(eye)
      // Keep an overlapping distance band between entry and exit to prevent flicker.
-     if(!shadow)r.far=distance>(r.limit*(r.far ? .91 : 1.06))**2
-     if(r.far||shadow&&distance>Math.min(125,r.limit)**2){culledSmall++;continue}
+     r.far=distance>(r.limit*(r.far ? .91 : 1.06))**2
+     if(r.far){culledSmall++;continue}
     }
     r.stamp=stamp;visible++
    }
   }
-  let changed=false,viewDependent=false
+  let changed=false
   for(const batch of batches){
    if(shadow&&!batch.mesh.layers.isEnabled(1))continue
    const {records,inst}=batch
    let count=0
    for(const r of records)if(r.stamp===stamp){
     count+=r.count
-    // Non-selected casters can be removed by the sight-line shader.
-    if(shadow&&cut&&r.owner!==focus&&!cut.storeys.value.image.data[4*r.owner+3]){
-     // Mirror only the necessary conditions of the depth shader. Always
-     // redraw local underground views, whose SDF depends on the eye ray.
-     if(cut.below.value?!cut.globalBelow.value:
-      r.box.max.y>cut.lowY.value&&(r.role>0||r.origin>cut.cutY.value))viewDependent=true
-    }
    }
    if(shadow&&!count&&!batch.light)continue
    if(shadow&&!batch.light)changed=true
@@ -407,7 +404,7 @@ export function spatialIndex(uniforms){
     attr.needsUpdate=true
    }
   }
-  return {active,total:cells.size,visible,culledSmall,culledLevel,changed,viewDependent}
+  return {active,total:cells.size,visible,culledSmall,culledLevel,changed}
  }
  return {add,update,casters}
 }
@@ -533,7 +530,8 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
  const spatial=spatialIndex(shaders.u),nodes=[]
  function add(mesh,rows){
   spatial.add(mesh,rows.map(({i,g})=>({aabb_min:i.aabb_min,aabb_max:i.aabb_max,indices:g.index.count,
-   building_id:i.building_id,deck:roadSurface(i)===5,role:cutRole(i),cut_role:i.cut_role,cut_floor:i.cut_floor,cut_floor_y:i.cut_floor_y})),rows.packet?.index)
+   building_id:i.building_id,category:i.category,deck:roadSurface(i)===5,role:cutRole(i),cut_role:i.cut_role,cut_floor:i.cut_floor,cut_floor_y:i.cut_floor_y})),rows.packet?.index)
+  mesh.customDepthMaterial=shaders.depth
   mesh.layers.enable(1)
   mesh.matrixAutoUpdate=false
   nodes.push(mesh)

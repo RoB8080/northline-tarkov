@@ -6,26 +6,67 @@ import {separatePlants} from './vegetation.mjs'
 import {planModel,bakeChunks} from './model.mjs'
 import {meshJobs} from './jobs.mjs'
 
+import {layout,expand} from './delta.mjs'
+
 const decoder=new TextDecoder()
 const json=buf=>JSON.parse(decoder.decode(buf))
-const digest=async buf=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),n=>n.toString(16).padStart(2,'0')).join('')
+const layouts=new Map([['v3.bin','v3_meta.json'],['v3_terrain.bin','v3_terrain.json']])
+
+async function binary(entry,metadata){
+ let worker
+ try{
+  if(typeof Worker==='function')worker=new Worker(new URL('./delta-worker.mjs',import.meta.url),{type:'module'})
+ }catch{/* Embedded browsers without module workers use the same decoder locally. */}
+ const offsets=async()=>{
+  if(!entry.codec)return
+  const meta=await metadata
+  return layout(entry.name==='v3.bin'?meta.prototypes:[meta],entry.size)
+ }
+ if(!worker)return expand(entry,await offsets())
+ try{
+  const result=new Promise((resolve,reject)=>{
+   worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.buffer)
+   worker.onerror=worker.onmessageerror=e=>{e.preventDefault();resolve(null)}
+   worker.postMessage(entry)
+  })
+  const send=offsets().then(table=>{if(table)worker.postMessage({table},[table.buffer])})
+  const [data]=await Promise.all([result,send])
+  return data??expand(entry,await offsets())
+ }finally{worker.terminate()}
+}
+
 export async function unpack(buffer,key){
  const bytes=new Uint8Array(buffer),end=bytes.indexOf(10)
  if(end<0||end>8192)throw Error('Invalid scene header')
  const {id,index,revision}=json(bytes.subarray(0,end))
  if(id!==key||!Array.isArray(index)||index.length!==13||!/^[a-f0-9]{64}$/.test(revision))throw Error('Wrong scene')
- const files=new Map()
+ const entries=new Map(),files=new Map()
  let start=end+1
- for(const [name,length,hash,rawLength] of index){
-  if(!Number.isSafeInteger(rawLength)||rawLength<0||rawLength>128*1024**2||files.has(name)||!Number.isSafeInteger(length)||length<0||length>buffer.byteLength-start)throw Error('Invalid scene index')
-  const stream=new Blob([bytes.subarray(start,start+length)]).stream().pipeThrough(new DecompressionStream('gzip'))
-  const data=await new Response(stream).arrayBuffer()
-  if(data.byteLength!==rawLength)throw Error('Scene entry length')
-  if(await digest(data)!==hash)throw Error('Scene checksum failed '+name)
-  files.set(name,data)
+ for(const row of index){
+  const [name,length,hash,size,codec]=row
+  if(!Array.isArray(row)||typeof name!=='string'||!(/^[a-f0-9]{64}$/.test(hash))||
+   row.length!==4&&!(row.length===5&&codec==='dp1'&&layouts.has(name))||
+   !Number.isSafeInteger(size)||size<0||size>128*1024**2||entries.has(name)||
+   !Number.isSafeInteger(length)||length<=0||length>bytes.length-start)throw Error('Invalid scene index')
+  entries.set(name,{blob:new Blob([bytes.subarray(start,start+length)]),name,hash,size,codec})
   start+=length
  }
  if(start!==bytes.length)throw Error('Unexpected scene bytes')
+ const other=Array.from(entries.keys()).filter(n=>!layouts.has(n)&&![...layouts.values()].includes(n))
+ async function read(name){
+  if(!entries.has(name))throw Error('Missing '+name)
+  const data=await expand(entries.get(name))
+  files.set(name,data)
+  return data
+ }
+ async function model([name,info]){
+  if(!entries.has(name))throw Error('Missing '+name)
+  const metadata=read(info).then(json)
+  const [data,meta]=await Promise.all([binary(entries.get(name),metadata),metadata])
+  if(name==='v3.bin')files.meta=meta
+  files.set(name,data)
+ }
+ await Promise.all([...Array.from(layouts,model),...other.map(read)])
  return Object.assign(files,{revision})
 }
 const packs=new WeakMap()
@@ -41,7 +82,7 @@ export async function loadScene(key){
   if(name.endsWith('.gz'))return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   return binary?data:json(data)
  }
- const bin=files.get('v3.bin'),raw=files.get('v3_meta.json'),meta=json(raw)
+ const bin=files.get('v3.bin'),raw=files.get('v3_meta.json'),meta=files.meta
  if(meta.map!==key||bin.byteLength!==meta.stats.bin_bytes||meta.stats.instances!==meta.instances.length)throw Error('Scene mismatch')
  const {primary:buildings,byId}=buildingIndex(meta.buildings)
  const title={icebreaker:['破冰船','Icebreaker'],terminal:['码头','Terminal'],labyrinth:['迷宫','Labyrinth']}[key]

@@ -2,7 +2,7 @@
 // fits the desktop override's flat, read-only filename policy.
 import {readFileSync as read,writeFileSync as write,renameSync} from 'node:fs'
 import {join} from 'node:path'
-import {gunzipSync} from 'node:zlib'
+import {unpack} from '../ui/v3/pack.mjs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const sha=b=>createHash('sha256').update(b).digest('hex')
@@ -18,18 +18,17 @@ const outputs=[]
 for(const [id,entries] of Object.entries(manifest.maps)){
  assert.equal(Object.keys(entries).sort().join(' '),assets)
  const index=[],buffers=[]
- for(const [name,{sha256,bytes,uri,compressed}] of Object.entries(entries)){
+ for(const [name,{sha256,bytes,uri,compressed,codec}] of Object.entries(entries)){
   assert.match(sha256,/^[a-f0-9]{64}$/)
   assert.equal(uri,'objects/'+sha256+'.gz')
-  const blob=read(join(root,uri)),data=gunzipSync(blob,{maxOutputLength:128*1024**2})
+  const blob=read(join(root,uri))
   assert.equal(blob.length,compressed)
-  assert.equal(data.length,bytes)
-  assert.equal(sha(data),sha256)
-  index.push([name,compressed,sha256,bytes])
+  index.push([name,compressed,sha256,bytes,...(codec===undefined?[]:[codec])])
   buffers.push(blob)
  }
  const result=Buffer.concat([Buffer.from(JSON.stringify({id,revision,index})+'\n'),...buffers])
  assert.ok(result.length<=128*1024**2)
+ await unpack(result,id)
  const file='maps/'+id+'-v3.bin'
  write(file+'.tmp',result)
  assert.equal(sha(read(file+'.tmp')),sha(result))

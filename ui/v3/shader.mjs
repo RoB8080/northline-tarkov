@@ -73,7 +73,8 @@ uniform float house,viewFloor,detailY,baseY,winter,below,globalBelow;
 uniform vec3 ice,deckColor;
 uniform vec3 eye,aim,sun;
 uniform vec4 region;
-uniform sampler2D groundTex,foot,shadowTex;
+uniform sampler2D groundTex,foot,shadowTex,priorDepth;
+uniform float depthMix;
 uniform vec4 terrainBox;
 vec3 soilTint(vec2 p){
  vec2 uv=(vec2(-p.x,p.y)-terrainBox.xy)/terrainBox.zw;
@@ -98,12 +99,21 @@ float visibility(vec3 n){
  float slope=sqrt(max(0.,1.-ndl*ndl))/ndl;
  float bias=(.013+sunSpan/2048.*min(2.,1.65*slope))/1100.;
  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
-  sum+=step(coord.z-bias,textureLod(shadowTex,coord.xy+vec2(float(i),float(j))/2048.,0.).x);
+  vec2 uv=coord.xy+vec2(float(i),float(j))/2048.;
+  float lit=step(coord.z-bias,textureLod(shadowTex,uv,0.).x);
+  if(depthMix<1.)lit=mix(step(coord.z-bias,textureLod(priorDepth,uv,0.).x),lit,depthMix);
+  sum+=lit;
  }
  float edge=max(abs(coord.x-.5),abs(coord.y-.5));
  return mix(1.,sum/9.,shadowWeight*(1.-smoothstep(.37,.498,edge)));
 }
 void main(){
+ // In the light pass the aperture follows the sunlight ray. Turning
+ // the viewing camera alone must never change the caster silhouette.
+ #ifdef DEPTH
+  vec3 lightEye=aim+sun*550.;
+  #define eye lightEye
+ #endif
  bool selected=house>.5&&abs(owner-house)<.25;
  // Extra active sites (global cuts and nearby tracked buildings).
  vec4 slice=texelFetch(storeys,ivec2(int(owner+.5),0),0);
@@ -284,11 +294,17 @@ void main(){
   #include <colorspace_fragment>
  #endif
 }`
+// Increasing tiers suppress only the corresponding small prop casters.
+export function shadowTier(range,previous=0){
+ if(range>250||previous===2&&range>=232)return 2
+ return range>198||previous>0&&range>=177?1:0
+}
 export function shaders(){
- const shadow=new T.WebGLRenderTarget(2048,2048,{depthTexture:new T.DepthTexture(2048,2048),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+ const target=()=>new T.WebGLRenderTarget(2048,2048,{format:T.RedFormat,depthTexture:new T.DepthTexture(2048,2048),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+ let shadow=target(),spare
  const u=Object.fromEntries(Object.entries({house:0,viewFloor:0,cutY:999,baseY:0,winter:0,globalBelow:0,below:0,peel:1,rear:new T.Vector4(0,1,0,0),lowY:.68,detailY:999,
   ice:new T.Color('#2C4454'),deckColor:new T.Color('#a09788'),frost:new T.Color('#384A4B'),eye:new T.Vector3(),aim:new T.Vector3(),sun:new T.Vector3(-.49,.84,.32).normalize(),region:new T.Vector4(),
-  extentMask:null,accessTable:null,storeys:null,hazards:0,hazardMap:null,hazardHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
+  extentMask:null,accessTable:null,storeys:null,hazards:0,hazardMap:null,hazardHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,priorDepth:shadow.depthTexture,depthMix:1,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
  // Only draw into untouched background pixels. The projected summer/winter
  // ground remains a muted reference, never a new floor, shadow or pick target.
  u.terrainBox={value:new T.Vector4()}
@@ -327,25 +343,45 @@ vec3 soilTint(vec2 p){
  const facade=make({FACADE:1,FADE_PASS:1},{transparent:true,depthWrite:false,depthTest:true,forceSinglePass:true})
  const plants=make({VEGETATION:1},{side:T.FrontSide})
  const depth=make({DEPTH:1},{colorWrite:false}),camera=new T.OrthographicCamera(-360,360,360,-360,.1,1100.1)
- let lastVP
- function shadows(renderer,scene,aim,range,select){
+ const depthGround=make({DEPTH:1,GROUND:1},{colorWrite:false})
+ const depthPlants=make({DEPTH:1,VEGETATION:1},{colorWrite:false,side:T.FrontSide})
+ const center=new T.Vector3()
+ let radius=0,tier=0,transition=-Infinity
+ function shadows(renderer,scene,aim,range,select,dirty=false,time=performance.now()/1000){
   u.shadowWeight.value=1-T.MathUtils.smoothstep(range,145,300)
-  if(!u.shadowWeight.value){lastVP=null;return}
-  const r=Math.min(90,Math.max(38,range*.87))
-  camera.left=camera.bottom=-r;camera.right=camera.top=r
-  camera.position.copy(aim).addScaledVector(u.sun.value,550)
-  camera.lookAt(aim);camera.updateProjectionMatrix();camera.updateMatrixWorld()
-  u.sunVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-  u.sunSpan.value=r*2
-  const changed=select?.(camera)
-  // Compare exactly the float values sent to WebGL. Rotating around a
-  // stationary target need not invalidate a view-independent depth pass.
-  const vp=u.sunVP.value.elements
-  if(changed===false&&lastVP&&vp.every((v,j)=>Math.fround(v)===lastVP[j]))return
-  lastVP=Float32Array.from(vp)
-  renderer.setRenderTarget(shadow);scene.overrideMaterial=depth
-  renderer.render(scene,camera)
-  scene.overrideMaterial=null;renderer.setRenderTarget(null)
+  const next=shadowTier(range,tier)
+  if(!u.shadowWeight.value){radius=0;tier=next;transition=-Infinity;return false}
+  const span=Math.min(90,Math.max(38,range*.87))
+  // Keep the same texel grid until the inner guard band is exhausted.
+  // Reserve 8% around the usable footprint for translation and zoom.
+  const shift=center.distanceTo(aim)
+  const recenter=!radius||shift+span>radius||shift>radius*.07||span<radius*.81
+  if(recenter||dirty||next!==tier){
+   const blend=!dirty&&next!==tier&&radius>0&&shift<radius*.07&&Math.abs(span-radius/1.08)<radius*.16
+   if(recenter&&!blend){
+    center.copy(aim);radius=span*1.08
+    camera.left=camera.bottom=-radius;camera.right=camera.top=radius
+    camera.position.copy(center).addScaledVector(u.sun.value,550)
+    camera.lookAt(center);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+    u.sunVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    u.sunSpan.value=radius*2
+   }
+   transition=blend?time:-Infinity
+   if(blend){
+    const old=shadow
+    shadow=spare??target()
+    spare=old
+   }
+   tier=next
+   select?.(camera,tier)
+   renderer.setRenderTarget(shadow)
+   try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(null)}
+   u.shadowTex.value=shadow.depthTexture
+  }
+  const mix=T.MathUtils.smoothstep(time-transition,0,.32)
+  u.depthMix.value=mix
+  u.priorDepth.value=mix<1?spare.depthTexture:shadow.depthTexture
+  return mix<1
  }
  camera.layers.set(1)
  const pickTarget=new T.WebGLRenderTarget(1,1,{stencilBuffer:true}),pixel=new Uint8Array(4)
@@ -369,11 +405,11 @@ vec3 soilTint(vec2 p){
   return {id:pixel[0]+pixel[1]*256,depth:2**((pixel[2]+pixel[3]*256)/4096)-1}
  }
  function dispose(materials=new Set()){
-  shadow.dispose();pickTarget.dispose()
-  for(const m of [depth,idMat,idGround,idFacade,facadeBase,facade,plants,solid,ground])materials.add(m)
+  shadow.dispose();spare?.dispose();pickTarget.dispose()
+  for(const m of [depth,depthGround,depthPlants,idMat,idGround,idFacade,facadeBase,facade,plants,solid,ground])materials.add(m)
   for(const m of materials)m.dispose()
  }
- return {dispose,u,context,ground,solid,facade,facadeBase,plants,shadows,pick}
+ return {dispose,u,depth,depthGround,depthPlants,context,ground,solid,facade,facadeBase,plants,shadows,pick}
 }
 // A ruled surface: along the facade the height is constant. Spend all
 // subdivisions across the bend instead of sampling empty space on a square grid.
