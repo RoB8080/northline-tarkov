@@ -17,7 +17,14 @@ export function ProfilePage({game,choose,reset,value:v,save,identity:i,log,sync}
  return <main className="consolePage scroll"><div className="accountGrid">
  <div><section><h2><Shield/>{uiText("基础档案")} <small>{uiText(i.side)}</small></h2>
  <label>{uiText("游戏模式")}</label><div className="seg">{modes.map(g=><Button key={g} aria-pressed={game===g} onClick={()=>choose(g)}>{modeName(g,en)}</Button>)}</div>
- <label>{uiText("PMC 阵营")}</label><div className="seg sides">{(['自动探测','BEAR','USEC','全部'] as Side[]).map(side=><Button key={side} aria-pressed={v.side===side} onClick={()=>save({...v,side})}>{uiText(side)}</Button>)}</div>
+ <label>{uiText("PMC 阵营")}</label>
+ <div className="factionRow">
+  <div className="seg sides">{(['BEAR','USEC'] as const).map(side=><Button key={side} data-side={side} aria-pressed={v.side===side} onClick={()=>save({...v,side})}>{side}</Button>)}</div>
+  <select aria-label={en?'Faction scope':'阵营范围'} value={v.side==='BEAR'||v.side==='USEC'?'':v.side} onChange={e=>save({...v,side:e.target.value as Side})}>
+   <option disabled value="">{en?'Manual':'手动指定'}</option>
+   {(['自动探测','全部'] as const).map(side=><option key={side} value={side}>{uiText(side)}</option>)}
+  </select>
+ </div>
  <div className="evidence">{uiText("专属任务")} <b>BEAR {i.bear}</b><b>USEC {i.usec}</b>{uiText(!!i.bear&&!!i.usec&&'记录冲突')}</div>
  <div className="numbers"><label>{uiText("PMC 等级")}<input aria-label={uiText("PMC 等级")} type="number" min="1" max="100" placeholder={uiText("未设")} value={v.pmc??''} onChange={e=>save({...v,pmc:e.target.value?Math.min(100,Math.max(1,Math.trunc(e.target.valueAsNumber))):undefined})}/></label>
  <label>{uiText("Fence 声望")}<input aria-label={uiText("Fence 声望")} type="number" step="any" placeholder={uiText("未设")} ref={standing} defaultValue={v.standing} onChange={e=>save({...v,standing:e.target.value?e.target.valueAsNumber:undefined})}/></label></div>

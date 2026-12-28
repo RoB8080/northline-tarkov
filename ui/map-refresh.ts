@@ -21,6 +21,10 @@ export function restoreSlice(prev:Slicer,sites:Site[]){
  remap(prev.auto,next.auto,v=>v)
  next.active=prev.active&&lookup.get(prev.active.id)
  if(next.active&&!undergroundOnly(next.active)&&!next.cuts.has(next.active.id))next.active=undefined
+ if(next.active&&undergroundOnly(next.active)){
+  next.closeCut=prev.closeCut&&next.cuts.has(next.active.id)
+  next.surfaceHold=prev.surfaceHold
+ }
  next.locked=!!next.active&&prev.locked
  next.preferred=lookup.get(prev.preferred)?.id??0
  next.player=prev.player

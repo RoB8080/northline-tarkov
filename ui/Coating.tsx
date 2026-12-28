@@ -21,6 +21,8 @@ function set(value:boolean){
 }
 export function Coating(){
  const ice=useWinter(),en=useLocale()==='en'
- const title=ice?(en?'Summer':'夏季涂装'):(en?'Winter snow':'冬季雪景')
- return <Button id="map-coating" title={title} aria-label={title} aria-pressed={ice} onClick={()=>set(!ice)}>{ice?<Snowflake/>:<Sun/>}</Button>
+ return <div className="seg seasons">
+  <Button aria-pressed={!ice} onClick={()=>set(false)}><Sun/>{en?'Summer':'夏季'}</Button>
+  <Button id="map-coating" aria-pressed={ice} onClick={()=>set(true)}><Snowflake/>{en?'Winter':'冬季'}</Button>
+ </div>
 }

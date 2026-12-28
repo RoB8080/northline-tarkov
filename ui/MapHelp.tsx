@@ -83,7 +83,7 @@ export function MapHelp({close,altReserved,hasBtr}:{hasBtr:boolean;close:()=>voi
   ...(hasBtr?[[['['],en?'BTR routes':'BTR 线路'] as Row]:[]),
   [['?'],en?'Guide':'操作说明'],
   [['Esc'],en?'Unlock / Close':'解锁 / 关闭'],
-  [altReserved?[en?'Pins button':'标记按钮']:['Alt','M'],en?'Toggle pins':'开关标记'],
+  [altReserved?[en?'Pins button':'标点按钮']:['Alt','M'],en?'Toggle pins':'开关标点'],
   [['Shift',left],en?'Place pin':'放置标记'],
   [[en?'Screenshot key':'游戏截图键'],en?'Locate (Borderless)':'无边框局内定位']
  ]

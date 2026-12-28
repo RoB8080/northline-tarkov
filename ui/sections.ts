@@ -128,6 +128,11 @@ export function sitesOf(data:World,meta:Sections|undefined=data.sections,undergr
  connect(sites,data.features,ringsOf,portals)
  return sites
 }
+function floorContains(footprint:unknown,p:XZ){
+ if(!Array.isArray(footprint))return true
+ if(typeof footprint[0]?.[0]==='number')return contains([p.x,p.z],footprint)
+ return inside(typeof footprint[0]?.[0]?.[0]==='number'?[footprint]:footprint,p)
+}
 export function distance(b:Site,p:XZ){
  let closest=Infinity
  const network=b.levels.every(l=>l.subsurface)&&b.terrainCut
@@ -243,7 +248,10 @@ export class Slicer{
   const hits=this.near(p,4).filter(({b})=>!sealedAt(b,p,this.cuts.get(b.id)))
   return hits.find(a=>a.d===0)?.b??hits.find(a=>undergroundOnly(a.b))?.b
  }
+ closeCut=false
+ surfaceHold=false
  reset(){
+  this.closeCut=this.surfaceHold=false
   this.preferred=0;this.active=undefined;this.locked=false;this.pending=0;this.cuts.clear();this.auto.clear();this.manual.clear();this.player=undefined
  }
  get linkedCount(){
@@ -255,10 +263,28 @@ export class Slicer{
  }
  lock(site?:Site){
   if(!site){this.reset();return}
+  this.closeCut=this.surfaceHold=false
   this.pending=0;this.locked=true;this.active=site
   this.sync(site,this.cuts.get(site.id)??initial(site))
  }
  free(p:XZ&{range:number;y?:number;eye?:XZ&{y:number}},now:number,onlyBelow=false){
+  const previous=this.active
+  this.focus(p,now,onlyBelow)
+  const b=this.active
+  if(previous!==b)this.closeCut=this.surfaceHold=false
+  if(!b||!p.eye||this.locked||this.surfaceHold||!undergroundOnly(b))return
+  if(!this.closeCut&&this.cuts.has(b.id))return
+  // Only enter an actual room under the target. Upper service rooms can be far away.
+  const top=b.levels.at(-1)!
+  // Slant distance in metres. Hold until farther out: cutting changes the aim height.
+  const near=this.closeCut?p.range<60:p.range<45&&p.eye.y<=localLevel(top,p).ceiling_y+13
+  const room=near&&distance(b,p)===0&&[...b.levels].reverse().find(l=>
+   floorContains(l.footprint,p)&&!l.sealedAt?.(p.x,p.z))
+  if(room&&this.cuts.get(b.id)!==room.ordinal)this.sync(b,room.ordinal)
+  if(!room&&this.closeCut)this.cuts.clear()
+  this.closeCut=!!room
+ }
+ private focus(p:XZ&{range:number;y?:number;eye?:XZ&{y:number}},now:number,onlyBelow:boolean){
   if(this.player)this.reset()
   if(this.locked)return
   const entering=p.range<focusDistance.enter
@@ -322,7 +348,7 @@ export class Slicer{
   const site=this.active
   if(!site?.levels.some(l=>l.ordinal===level))return
   if(this.player)this.manual.set(site.id,{level,origin:{...this.player}})
-  else return this.sync(site,level)
+  else {this.closeCut=this.surfaceHold=false;return this.sync(site,level)}
   this.expandFollow()
  }
  surface(){
@@ -331,7 +357,7 @@ export class Slicer{
   if(this.player){
    this.manual.set(b.id,{level:b.levels.at(-1)!.ordinal,surface:true,origin:{...this.player}})
    this.expandFollow()
-  }else this.cuts.clear()
+  }else {this.closeCut=false;this.surfaceHold=true;this.cuts.clear()}
  }
  step(by:number){
   const b=this.active

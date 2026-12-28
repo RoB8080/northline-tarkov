@@ -8,7 +8,9 @@ import {historicalPoints,ordinaryCount,documentGroups,docKey} from './seasonal'
 import {transitsFor,type TransitPack} from './transit'
 import {refreshKey} from './map-refresh'
 import {applyMapCopy} from './map-copy'
-import {History} from 'lucide-react'
+import {createPortal} from 'react-dom'
+import './atlas-controls.css'
+import {ChevronDown,History} from 'lucide-react'
 import {Archive,ReplayBar,useRecords,type Records} from './RaidHistory'
 import {MapHelp,useMapPanel} from './MapHelp'
 import {loadMapPrefs,saveCut,saveLayers} from './map-preferences'
@@ -16,7 +18,7 @@ import {Stash} from './Stash'
 import {Boxes,Package,House} from 'lucide-react'
 import {containerTypes,catalog as loadCatalog,type Catalog} from './item-index'
 import {Items} from './Items'
-import {Language,useLocale} from './Language'
+import {useLocale} from './Language'
 import {locale,taskName,uiText} from './i18n'
 import {loadRelief,reliefKey,reliefFor} from './relief.ts'
 import {hasUnderground} from './sections.ts'
@@ -84,6 +86,14 @@ function App(props:Initial){
 }
 function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:Initial&{page:string;setPage:(p:string)=>void;game:Game;chooseGame:(g:Game)=>void}){
  const language=useLocale()
+ const [archives,showArchives]=useState(false)
+ useEffect(()=>{
+  if(!archives)return
+  const dismiss=(e:PointerEvent)=>{if(!(e.target as Element).closest('.saveSwitcher'))showArchives(false)}
+  const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'){showArchives(false);e.stopImmediatePropagation()}}
+  document.addEventListener('pointerdown',dismiss);window.addEventListener('keydown',esc,true)
+  return ()=>{document.removeEventListener('pointerdown',dismiss);window.removeEventListener('keydown',esc,true)}
+ },[archives])
  const mirror=useMirror()
  const [profilesByMode,saveBook]=useState(()=>loadProgress(localStorage,game))
  const {profile,state:localState,hideout}=profilesByMode[game]
@@ -319,12 +329,11 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   {hud.mini&&!clock&&<span className="raidClock idleTimer">--:--</span>}
   <RaidClock names={names} go={entries.some(e=>e.key===clock?.raidMapId)?open:undefined}/>
   {!floating&&<>
-   <Language/>
-   <div className="headerGroup" role="group" aria-label={uiText('游戏模式')}>
-    {modes.map(g=><button key={g} data-game={g} aria-pressed={game===g} onClick={()=>chooseGame(g)}>{modeName(g,language==='en')}</button>)}
-   </div>
-   <div className="headerGroup" role="group" aria-label={uiText('PMC 阵营')}>
-    {(['BEAR','USEC'] as const).map(f=><button key={f} data-side={f} aria-pressed={side===f} onClick={()=>config({...profile,side:f})}>{f}</button>)}
+   <div className="saveSwitcher">
+    <button id="save-mode" aria-expanded={archives} title={language==='en'?'Switch save':'切换存档'} onClick={()=>showArchives(!archives)}>{modeName(game,language==='en')}<ChevronDown/></button>
+    {archives&&<div className="saveMenu" role="group" aria-label={uiText('游戏模式')}>
+     {modes.map(g=><button key={g} data-game={g} aria-pressed={game===g} onClick={()=>{chooseGame(g);showArchives(false)}}>{modeName(g,language==='en')}<small>{uiText(profilesByMode[g].profile.side)}</small>{game===g&&<Check/>}</button>)}
+    </div>}
    </div>
    <Feedback core={shell?.core} game={game} en={language==='en'} map={key} name={regionName(entries,key,language==='en')} visible={mapVisible} issue={loader?.snapshot().issue}/>
    <button id="settings-tab" aria-label={uiText('设置')} title={uiText('设置')} aria-pressed={page==='settings'} onClick={()=>setPage('settings')}><Settings/></button>
@@ -405,6 +414,7 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
  },[view.pois,view.trail,view.cutRadius])
  const update=(q:Partial<View>)=>setView(v=>({...v,...q}))
  const exits=useMemo(()=>bundle.pois.flatMap(p=>p.type==='extract'?[p]:[]),[bundle])
+ const [routeSlot,setRouteSlot]=useState<HTMLDivElement|null>(null)
  const sides=useMemo(()=>(['pmc','scav','shared','unknown'] as const).map(key=>({
   key,count:exits.filter(p=>p.exits?.some(e=>(e.faction||'unknown')===key)).length
  })).filter(s=>s.key!=='unknown'||s.count),[exits])
@@ -528,30 +538,25 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
  return <>
  <div className="viewport">
  {!replay&&routing&&next&&leg&&<div className="miniGoal"><strong>{uiText(next.name)}</strong><b>{Math.round(leg.meters)} m</b></div>}
- <MapCanvas globalCut={globalCut} keyNames={keyNames} load={pack.load} quests={quests} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} {...{bundle,binary,hidden}} {...(replay?{
+ <MapCanvas routeSlot={setRouteSlot} cameraControls={!replay&&<div className="cameraControls">
+ <Button title={english?'Locate me':'定位到我'} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,mode:'D',floor:0,exterior:performance.now(),range:Math.min(80,view.range)})}><LocateFixed/></Button>
+ <Button title={english?'Reset view':'重置视角'} onClick={()=>{focusPin(undefined);update({...home,mode:'D',floor:0,exterior:performance.now()})}}><ScanLine/></Button>
+ <Button id="map-help" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls  ?':'地图操作  ?'} aria-expanded={panel==='help'} onClick={()=>togglePanel('help')}>?</Button>
+ </div>} globalCut={globalCut} keyNames={keyNames} load={pack.load} quests={quests} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} {...{bundle,binary,hidden}} {...(replay?{
   routing:false,view:replayView??overview,update:(q:Partial<View>)=>pan(v=>({...v??overview,...q})),goals:archived,actor:samples.at(-1)??null,history:samples
  }:{routing,view:radar,update:mini?miniZoom:update,goals,route,pin,actor,history})}/>
  {replay?<ReplayBar raid={replay} tasks={tasks} exit={()=>book.play(undefined)} step={step} seek={seek}/>:<>
  <Presence exit={150}>{panel==='archive'&&<Archive book={book} close={()=>togglePanel('archive')} enter={raid=>{back.current={map:key,view,routing,pin};togglePanel('archive');book.play(raid)}}/>}</Presence>
  <div className="mapRegion"><Region current={key} entries={entries} en={english} open={open}/>
- {hud.state.enabled&&<button className="radarBadge" aria-label={english?'Minimap on':'小地图已开启'} title={english?'Minimap on':'小地图已开启'} onClick={()=>togglePanel('radar')}><RadarIcon/></button>}
- {!goalCount&&<Button id="map-tasks" title={uiText("任务标记")} aria-expanded={tasksOpen} onClick={()=>togglePanel('tasks')}><Flag/></Button>}</div>
- <div className="tool" role="group" aria-label={english?'Map tools':'地图工具'}>
- <Button id="raid-history" title={english?'Raid history':'战局历史'} aria-label={english?'Raid history':'战局历史'} aria-expanded={panel==='archive'} onClick={()=>togglePanel('archive')}><History/></Button>
- <Button id="dock" title={uiText("图层筛选")+'  ]'} aria-expanded={layers} onClick={()=>togglePanel('layers')}><Layers3/></Button>
- <Button id="map-radar" title={english?'Minimap / Trail':'小地图 / 历史足迹'} aria-expanded={panel==='radar'} onClick={()=>togglePanel('radar')}><RadarIcon/></Button>
- {network&&<Button id="map-btr" aria-label={english?'BTR routes':'BTR 线路'} title={english?'BTR routes  [':'BTR 线路  ['} data-active={!!btr.layer?.roads.length} aria-expanded={btrOpen} onClick={()=>togglePanel('btr')}><Truck/></Button>}
- <span className="toolRule"/>
- <Button title={uiText("显示全图")} onClick={()=>{focusPin(undefined);update({...home,mode:'D',floor:0,exterior:performance.now()})}}><ScanLine/></Button>
- <Button title={uiText("回到玩家")} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,mode:'D',floor:0,exterior:performance.now(),range:Math.min(80,view.range)})}><LocateFixed/></Button>
- <Button disabled={noGraph||!!data.raster} title={uiText(noGraph?"此地图暂无路线数据":data.raster?"瓦片底图缺少可通行边界":routing?'收起路线':'规划路线')} id="plan" onClick={()=>plan(!routing)} aria-pressed={routing}><Route/></Button>
- <span className="pinSlot"/>
- <span className="toolRule"/>
- <Coating/>
- <Button id="map-help" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls  ?':'地图操作  ?'} aria-expanded={panel==='help'} onClick={()=>togglePanel('help')}>?</Button>
  </div>
+ <div className="tool" role="group" aria-label={english?'Map tools':'地图工具'}>
+ <Button id="dock" title={uiText("图层筛选")+'  ]'} aria-expanded={layers} onClick={()=>togglePanel('layers')}><Layers3/>{english?'Layers':'图层'}</Button>
+ <span className="pinSlot" data-reserved={!!shell&&hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>
+ <Button id="raid-history" title={english?'Raid history':'战局历史'} aria-label={english?'Raid history':'战局历史'} aria-expanded={panel==='archive'} onClick={()=>togglePanel('archive')}><History/>{english?'History':'历史'}</Button>
+</div>
+ {routeSlot&&createPortal(<Button disabled={noGraph||!!data.raster} title={uiText(noGraph?"此地图暂无路线数据":data.raster?"瓦片底图缺少可通行边界":routing?'收起路线':'规划路线')} id="plan" onClick={()=>plan(!routing)} aria-pressed={routing}><Route/>{routing?(english?'Close route':'收起路线'):(english?'Plan route':'规划路线')}</Button>,routeSlot)}
  <Presence exit={130}>{panel==='help'&&<MapHelp hasBtr={!!network} close={()=>togglePanel('help')}
-  altReserved={!!shell&&hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>}</Presence>
+  altReserved={hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>}</Presence>
  <Presence exit={120}>{pin&&<div className="inspect"><Button onClick={()=>focusPin(undefined)} aria-label={uiText("关闭目标详情")}>×</Button><small>{uiText(goalLocation(pin))}{uiText(pin.candidate?'　候选':'')}</small><h2>{uiText(pin.name)}</h2>
  {pin.keys.length||pin.nearby.length?<p>{uiText(pin.keys.length?'需要 '+pin.keys.join('、'):'附近锁房 '+pin.nearby.join('、'))}</p>:null}
  <small>X {pin.x.toFixed(1)}　Z {pin.z.toFixed(1)}</small>{!mini&&<WikiGuide key={pin.task} link={tasks.find(t=>t.id===pin.task)?.wikiLink}/>}</div>}</Presence>
@@ -561,10 +566,11 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
  <p>{uiText(next&&goalLocation(next))}{next?.approachFloor?(english?' / Perimeter only':' / 仅引导至楼外'):''}　{uiText(turn?.kind==='bridge'?'经海关大桥':turn?'经楼梯换层':'')}</p>
  {pos&&<div className="metrics">{uiText("全程")} {Math.round(route?.direct.meters||0)} m <small>{uiText(route&&!route.exact?'近似排序 ':'')}{uiText(busy?'更新中':route?.blocked.length?'部分未连通':'')}</small></div>}
  </div>:null}
- {goalCount>0&&<Button id="map-tasks" className="questSummary" title={uiText("任务标记")} aria-expanded={tasksOpen} onClick={()=>togglePanel('tasks')}>
-  <Flag/>{goalCount} {english&&goalCount===1?"quest":uiText("个任务")}　{goals.length} {english&&goals.length===1?"location":uiText("个位置")}
- </Button>}
+ <Button id="map-tasks" className="questSummary" title={uiText("任务标记")} aria-expanded={tasksOpen} onClick={()=>togglePanel('tasks')}>
+  <Flag/>{!goalCount?(english?'No map quests':'暂无本图任务'):<>{goalCount} {english&&goalCount===1?"quest":uiText("个任务")}　{goals.length} {english&&goals.length===1?"location":uiText("个位置")}</>}
+ </Button>
  <Presence exit={130}>{panel==='radar'&&<div className="mapDock rail scroll" id="radar-panel">
+ <Button className="backLayers" onClick={()=>togglePanel('layers')}><ChevronRight/>{english?'Layers':'图层'}</Button>
  <OverlaySettings hud={hud} controls/>
  {shell&&<section><Button id="local-position" aria-pressed={live} onClick={toggle}><Radio/> {uiText("本地坐标")} / {uiText(live?'已开启':'已关闭')}</Button></section>}
  <section><div className="trailtools" data-samples={history.length} data-visible={view.trail}>
@@ -574,6 +580,8 @@ function MapPage({book,back,quests,items,side,sample,sync,hud,clock,target,sessi
  </div>}</Presence>
  <Presence exit={130}>{btrOpen&&network&&<div className="mapDock scroll" id="btr-panel" data-paired={layers}><BtrPanel data={network} control={btr} close={()=>togglePanel('btr')}/></div>}</Presence>
  <Presence exit={150}>{layers&&<div className="mapDock rail scroll" id="filter-panel">
+ <section className="mapExtras"><Coating/><div><Button id="map-radar" title={english?'Minimap / Trail':'小地图 / 历史足迹'} aria-expanded={panel==='radar'} onClick={()=>togglePanel('radar')}><RadarIcon/>{english?'Minimap / Trail':'小地图 / 足迹'}</Button>
+ {network&&<Button id="map-btr" aria-label={english?'BTR routes':'BTR 线路'} title={english?'BTR routes  [':'BTR 线路  ['} data-active={!!btr.layer?.roads.length} aria-expanded={btrOpen} onClick={()=>togglePanel('btr')}><Truck/>BTR</Button>}</div></section>
  {loot.filter.lookup&&<div className="lootFocus">
   <button aria-label={english?'Clear focus':'取消高亮'} onClick={()=>loot.set(f=>({...f,lookup:undefined}))}>×</button>
   <strong>{loot.filter.lookup.name[english?1:0]}</strong>

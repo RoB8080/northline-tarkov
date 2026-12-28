@@ -346,6 +346,21 @@ test('subsurface footprints respect courtyards, real hosts and display capabilit
  assert.equal(s.cuts.size,0)
 })
 
+test('manual surface and proximity hysteresis survive map refresh',()=>{
+ const b={...site,levels:site.levels.filter(l=>l.ordinal<0)}
+ const s=new Slicer([b])
+ const near={...point(5),range:12,eye:{x:5,z:5,y:4}}
+ s.free(near,0);s.free(near,200)
+ assert.equal(s.closeCut,true)
+ const fresh=restoreSlice(s,[b])
+ fresh.free({...near,range:100},400)
+ assert.equal(fresh.cuts.size,0)
+ s.surface()
+ const manual=restoreSlice(s,[b])
+ manual.free(near,500)
+ assert.equal(manual.cuts.size,0)
+})
+
 test('underground-only focus stays on surface until explicit descent',()=>{
  const b={...site,levels:site.levels.filter(l=>l.ordinal<0)}
  for(const ground of [true,false]){

@@ -77,6 +77,23 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
    assert.doesNotMatch(l.label,/-?\d+(?:\.\d+)?\s*m$/i)
    if(index.byId.get(s.id)?.below)assert.equal(l.label,'B'+(-l.ordinal))
   }
+  if(id==='end_of_line'){
+   const cut=new Slicer(floorSites)
+   const aim=(range,y)=>({x:-20.2,z:105.88,y:-27.266,range,eye:{x:-20.2,z:105.88+range*.53,y}})
+   cut.free(aim(130,83),0);cut.free(aim(130,83),200)
+   assert.equal(cut.active?.id,1)
+   assert.equal(cut.cuts.size,0)
+   cut.free(aim(30,-1.86),300)
+   assert.equal(cut.cuts.get(1),-6)
+   cut.free(aim(51,16),400)
+   assert.equal(cut.cuts.get(1),-6)
+   cut.free(aim(130,83),500)
+   assert.equal(cut.cuts.size,0)
+   cut.free(aim(17,-12.9),600)
+   assert.equal(cut.cuts.get(1),-6)
+   cut.surface();cut.free(aim(17,-12.9),700)
+   assert.equal(cut.cuts.size,0)
+  }
   if(id==='reserve'){
    const b=index.byId.get(41),l=b.levels[0]
    const [x,y,z]=levelTarget(b,l,[-17.9,l.y,-6.4],63)

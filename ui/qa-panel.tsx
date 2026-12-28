@@ -14,7 +14,7 @@ import {colors,temporaryPins,setTemporary,type TempPin} from './temp-pins'
 import './qa.css'
 import {desktop} from './wiki'
 const devServer=import.meta.env.DEV&&['127.0.0.1:5179','localhost:5179'].includes(location.host)
-type Params={c:HTMLCanvasElement;engine:Board;update:(v:Partial<View>)=>void;tool:HTMLElement}
+type Params={routeSlot:(el:HTMLDivElement|null)=>void;c:HTMLCanvasElement;engine:Board;update:(v:Partial<View>)=>void;tool:HTMLElement}
 function photo(a:Pin,op:'get'|'put'|'delete',image?:string){
  return new Promise<string|undefined>((resolve,reject)=>{
   const open=indexedDB.open('northline-pins',1)
@@ -29,14 +29,14 @@ function photo(a:Pin,op:'get'|'put'|'delete',image?:string){
   }
  })
 }
-export function mount(c:HTMLCanvasElement,engine:Board,update:Params['update']){
+export function mount(c:HTMLCanvasElement,engine:Board,routeSlot:Params['routeSlot'],update:Params['update']){
  const el=document.createElement('div'),tool=c.parentElement!.querySelector<HTMLElement>('.pinSlot')!
  el.className='qa-host';c.parentElement!.append(el)
  const root=createRoot(el)
- root.render(<Panel {...{c,engine,tool,update}}/>)
+ root.render(<Panel {...{c,engine,tool,update,routeSlot}}/>)
  return ()=>{engine.qa.onFrame=()=>{};queueMicrotask(()=>{root.unmount();el.remove()})}
 }
-function Panel({c,engine,tool,update}:Params){
+function Panel({c,engine,tool,update,routeSlot}:Params){
  const en=useLocale()==='en'
  const core=desktop()
  const [local,enable]=useState(!core&&devServer)
@@ -102,7 +102,7 @@ function Panel({c,engine,tool,update}:Params){
  useLayoutEffect(()=>{
   function keys(e:KeyboardEvent){
    if(!c.offsetWidth||busy)return
-   if(e.altKey&&e.code==='KeyM'&&!e.repeat){
+   if(tool.dataset.reserved!=='true'&&e.altKey&&e.code==='KeyM'&&!e.repeat){
     e.preventDefault();if(open)close();else toggle(true)
    }else if(open&&panelKey(e,e.target instanceof HTMLElement?e.target:document.activeElement as HTMLElement|null)==='close'){
     e.preventDefault();e.stopPropagation()
@@ -202,11 +202,12 @@ function Panel({c,engine,tool,update}:Params){
   }catch{failed()}finally{wait(false)}
  }
  return <>
- {createPortal(<button className="qa-toggle" title={pinLabel} aria-label={pinLabel} aria-pressed={open} onClick={()=>open?close():toggle(true)}><MapPin/></button>,tool)}
+ {createPortal(<button className="qa-toggle" title={pinLabel} aria-label={pinLabel} aria-pressed={open} onClick={()=>open?close():toggle(true)}><MapPin/>{en?'Pins':'标点'}</button>,tool)}
  <div className="qa-pins" ref={pins}>{shown.map(a=><button key={(a.color?'t':'p')+a.id} style={a.color?{backgroundColor:a.color,color:'#141618',borderColor:'#141618'}:undefined} title={uiText(a.tag)+' '+a.note} onClick={()=>{if(draft)return;if(a.color){toggle(true);switchTab(true);tint(a.color as TempPin['color']);edit(a)}else jump(a)}} aria-current={a.id===(draft?.id??focus)}>#{a.id}</button>)}</div>
  {open&&<>
  <section className="qa-box" onKeyDown={e=>e.stopPropagation()}>
  <div className="qa-line"><b>{temporary?(en?'Temporary pins':'临时标点'):uiText("地图标记")}</b><small>{uiText(names[mapId]??mapId)}　/　{rows.length}</small><button aria-label={uiText("关闭标记")} onClick={close}><X/></button></div>
+ <div className="routeSlot" ref={routeSlot}/>
  {!draft&&<div className="qa-actions pinModes">{[false,true].map(t=><button key={String(t)} disabled={busy} aria-pressed={temporary===t} onClick={()=>{switchTab(t);clear(false);notice('');setPath('')}}>{t?(en?'Temporary':'临时标点'):(en?'Saved pins':'常驻标记')}</button>)}</div>}
  {draft?<form onSubmit={e=>{e.preventDefault();void save()}}>
  <div className="qa-pos">#{draft.id}　{!temporary&&draft.kind}　{[draft.world.x,draft.world.y,draft.world.z].map(n=>n.toFixed(2)).join(' / ')}</div>
