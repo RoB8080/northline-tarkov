@@ -11,6 +11,7 @@ varying vec3 wp,shade,wn;
 varying vec2 st;
 varying float owner,role,originY,partFloor;
 flat out float finish;
+flat out float deckSlot;
 #ifndef GROUND
  #ifdef VEGETATION
   attribute float tone;
@@ -37,7 +38,7 @@ void main(){
    tower=readSlot(int(readSlot(offset+1).a));
   #endif
  #endif
- finish=0.;pavement=0.;vec4 p=vec4(position,1.);
+ deckSlot=0.;finish=0.;pavement=0.;vec4 p=vec4(position,1.);
  vec3 n=normal;
  #ifdef USE_INSTANCING
   p=instanceMatrix*p;
@@ -49,7 +50,7 @@ void main(){
   #ifdef VEGETATION
    owner=0.;role=0.;originY=0.;partFloor=-1.;shade=paint*tone;crown=position.y;
   #else
-   pavement=roadway;owner=tag.x;role=floor(tag.y);finish=fract(tag.y);originY=tag.z;partFloor=tag.w;shade=paint;
+   pavement=roadway;owner=tag.x;deckSlot=floor(tag.y*.25);role=floor(tag.y)-deckSlot*4.;finish=fract(tag.y);originY=tag.z;partFloor=tag.w;shade=paint;
   #endif
  #endif
  p=modelMatrix*p;
@@ -78,6 +79,7 @@ varying float pavement;
 uniform sampler2D hazardMap,hazardHeight;
 uniform float hazards;
 uniform sampler2D extentMask,storeys;
+flat in float deckSlot;
 ${accessShader}
 varying vec3 wp,shade,wn;
 varying vec2 st;
@@ -131,6 +133,13 @@ void main(){
   vec3 lightEye=aim+sun*550.;
   #define eye lightEye
  #endif
+ // Keep an instance's original owner and material. The extra cut only
+ // opens its local footprint, using the same test in all render passes.
+ if(deckSlot>0.&&house>.5){
+  vec4 deckLink=texelFetch(storeys,ivec2(int(deckSlot),0),0);
+  if(deckLink.w>0.&&wp.y>deckLink.x&&floorDistance(wp.xz)<.1&&
+     sectionZone(deckLink.w,wp,true)!=2)discard;
+ }
  bool selected=house>.5&&abs(owner-house)<.25;
  // Extra active sites (global cuts and nearby tracked buildings).
  vec4 slice=texelFetch(storeys,ivec2(int(owner+.5),0),0);
@@ -211,6 +220,9 @@ void main(){
     ceiling=cutHeight(wp.xz);
     if(pavement>4.5&&abs(originY-baseY)<.05)ceiling=max(ceiling,min(cutY,detailY));
     if(zone==2&&abs(face.y)>.65)ceiling=cutY;
+    // Keep continuous ramp decks and their medians below the real cut plane.
+    // The stepped survey rim is for walls, not load-bearing surfaces.
+    if(below>.5&&partFloor<1e4&&abs(face.y)>.75)ceiling=cutY;
     if(wp.y>ceiling)discard;
    }
   }
@@ -284,7 +296,8 @@ void main(){
      lit=mix(vec3(.338,.332,.308),vec3(gray),.42)*(.8+.2*light);
     }else if(role>.5){
      if(abs(wp.y-(selected?ceiling:slice.x))<.06&&abs(face.y)>.67)lit=${charcoal};
-     else if(abs(rise)<.28&&abs(face.y)>.8)lit=mix(lit,vec3(.554,.536,.49)*(.86+.14*light),.87);
+     else if(abs(face.y)>.8&&(abs(rise)<.28||(below>.5&&abs(pavement-1.)<.25&&rise>=-.28)))
+      lit=mix(lit,vec3(.554,.536,.49)*(.86+.14*light),.87);
      else if(finish==.25||abs(face.y)<.5)lit=mix(lit,vec3(.204,.225,.237)*light,.65);
     }
    }else if((abs(face.y)>.57||pavement>.5)&&wp.y<cutY+1.)lit*=vec3(.55,.595,.65);

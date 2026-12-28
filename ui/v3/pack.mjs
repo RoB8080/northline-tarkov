@@ -1,3 +1,4 @@
+import {indexDecks} from './co-cut.mjs'
 import {playLayers,sectionSites} from './play.mjs'
 import {terrain} from './terrain.mjs'
 import {buildingIndex,bindOverhead,entry} from './focus.mjs'
@@ -123,6 +124,7 @@ export async function loadScene(key,signal,report){
   if(!Number.isInteger(item.shell_parent)||!Number.isFinite(parent?.upper_shell_y))throw Error('Invalid shell link')
   item.shellRoot=parent
  }
+ const decks=indexDecks(meta,buildings)
  const base=await separatePlants(meta,raw,mask)
  signal?.throwIfAborted()
  files.delete('v3_meta.json')
@@ -131,8 +133,8 @@ export async function loadScene(key,signal,report){
  const complete=()=>{if(!signal?.aborted)report?.('assemble',++finished,total)}
  const landReady=terrain(asset).then(land=>{complete();return land})
  const model=bindOverhead(base,buildings)
- const sites=sectionSites(buildings)
  const plan=planModel(model,bin,buildings)
+ const sites=sectionSites(buildings)
  total+=plan.chunks.length+plan.facades.length
  const jobs=typeof Worker==='function'?meshJobs():null
  // Geometry preparation overlaps DEM decode and texture creation. If the
@@ -151,6 +153,6 @@ export async function loadScene(key,signal,report){
  if(play.map!==key||play.version!==1)throw Error('Invalid play data')
  const plants=await asset('v3_vegetation.json')
  files.clear()
- packs.set(bin,{revision:files.revision,sites,land,buildings,byId,plants,play:playLayers(play),base:model,plan})
+ packs.set(bin,{decks,revision:files.revision,sites,land,buildings,byId,plants,play:playLayers(play),base:model,plan})
  return bin
 }

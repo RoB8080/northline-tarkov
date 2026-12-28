@@ -1,9 +1,10 @@
+import {coCut,indexDecks,selectDecks} from '../ui/v3/co-cut.mjs'
 import * as T from 'three'
 import {doorFrames,finishes} from '../ui/v3/door-frames.mjs'
 import {Slicer,sealedAt,spawnLevel} from '../ui/sections.ts'
 import {focusRay} from '../ui/focus-ray.ts'
 import {accessIndex,closedRooms,closedAt,platforms} from '../ui/v3/access.mjs'
-import {roadSurface,upperGroups,slabLimits} from '../ui/v3/model.mjs'
+import {roadSurface,upperGroups,slabLimits,prototype} from '../ui/v3/model.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -71,6 +72,16 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
   assert.equal(mask.length,new Set(mask).size)
   assert.ok(mask.every(i=>Number.isInteger(i)&&meta.instances[i]))
   const index=buildingIndex(meta.buildings)
+  if(id==='streets'){
+   const bin=new Uint8Array(files.get('v3.bin')).buffer
+   const peers=[1,88,106,109].map(id=>index.byId.get(id))
+   for(const b of peers)slabLimits(b,meta.instances.filter(i=>i.building_id===b.id).map(i=>({
+    i:{...i,maxY:i.aabb_max[1]},g:prototype(meta.prototypes[i.prototype_id],bin),mt:new T.Matrix4().fromArray(i.matrix)
+   })))
+   const [main]=sectionSites(peers)
+   assert.deepEqual([...main.levels.find(l=>l.ordinal===1).links],[[1,1],[88,1]])
+   assert.deepEqual([...main.levels.find(l=>l.ordinal===2).links],[[1,2],[88,2],[106,1]])
+  }
   const floorSites=sectionSites(index.primary)
   assert.ok(floorSites.some(s=>s.levels.some(l=>l.ordinal===1)),id+' has a 1F view')
   for(const s of floorSites)for(const l of s.levels){
@@ -78,6 +89,28 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
    if(index.byId.get(s.id)?.below)assert.equal(l.label,'B'+(-l.ordinal))
   }
   if(id==='end_of_line'){
+   const decks=indexDecks(meta,index.primary)
+   assert.equal(meta.cut_links_v1.length,841)
+   assert.equal(meta.instances.filter(i=>i.deckSlot).length,645)
+   const texels=new Float32Array(decks.size*4)
+   for(let f=0;f<7;f++){
+    texels.fill(0)
+    texels.set([0,f,0,1],4)
+    selectDecks(texels,decks.groups,1)
+    const expected=new Set(meta.cut_links_v1.filter(row=>row[2]===f).map(row=>row[0]))
+    meta.instances.forEach((item,n)=>{
+     if(!item.deckSlot)return
+     const k=4*item.deckSlot
+     assert.equal(!!texels[k+3],expected.has(n))
+     if(expected.has(n))assert.equal(texels[k],Math.fround(index.byId.get(1).floor_cut_y[f]))
+    })
+   }
+   for(const upper of [false,true]){
+    texels.fill(0)
+    if(upper)texels.set([7,2,5,1],8)
+    selectDecks(texels,decks.groups,upper?2:0)
+    assert.ok(texels.slice(12).every(v=>!v))
+   }
    const cut=new Slicer(floorSites)
    const aim=(range,y)=>({x:-20.2,z:105.88,y:-27.266,range,eye:{x:-20.2,z:105.88+range*.53,y}})
    cut.free(aim(130,83),0);cut.free(aim(130,83),200)
@@ -695,4 +728,26 @@ test('cut finishes preserve owner, role and height across structural and clutter
  assert.equal(finishes.normal[2],'#3A8FB7')
  assert.equal(new Set(Object.values(finishes).map(v=>v[2])).size,4)
  table.dispose()
+})
+
+test('co-cut matches nearest height on direct neighbours without chained spread',()=>{
+ const site=(id,x,z,...heights)=>({id,bounds:[x,z,x+10,z+10],levels:heights.map((floor_y,i)=>({ordinal:i+1,floor_y}))})
+ const sites=coCut([site(1,0,0,0,3),site(2,16,0,1.8,3.3),site(3,32,0,0,3),site(4,15,15,0),site(5,0,3,2.9)])
+ const cut=new Slicer(sites)
+ cut.lock(sites[0])
+ assert.deepEqual([...cut.cuts],[[1,1],[2,1]])
+ cut.choose(2)
+ assert.deepEqual([...cut.cuts],[[1,2],[2,2],[5,1]])
+ cut.lock()
+ assert.equal(cut.cuts.size,0)
+})
+test('deck references retain original identity and reject aliases and invalid indices',()=>{
+ const b={id:7,levels:[{}],floor_cut_y:[-2]}
+ const meta={instances:[{building_id:0},{building_id:9}],cut_links_v1:[[1,7,0]]}
+ indexDecks(meta,[b])
+ assert.equal(meta.instances[0].deckSlot,undefined)
+ assert.equal(meta.instances[1].building_id,9)
+ for(const row of [[0,6,0],[1,7,-1],[2,7,0],[0,7,1],[0,7,0.1],[0,7]]){
+  assert.throws(()=>indexDecks({...meta,cut_links_v1:[row]},[b]))
+ }
 })

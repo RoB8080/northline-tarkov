@@ -17,7 +17,7 @@ function regions(zones,level,support,state='sealed'){
     box[0]=Math.min(x,box[0]);box[1]=Math.min(z,box[1])
     box[2]=Math.max(x,box[2]);box[3]=Math.max(z,box[3])
    }
-   rooms.push({min,max,support,shade:state==='unverified',box,footprint:[poly]})
+   rooms.push({min,max,deckMax:support?zone.top_y+.035:max,support,shade:state==='unverified',box,footprint:[poly]})
   }
  }
  return rooms
@@ -43,7 +43,7 @@ export function accessIndex(buildings){
   values.push(rooms.length,0,0,0)
   for(const room of rooms){
    const polygon=room.footprint[0]
-   values.push(...room.box,room.min,room.max,polygon.reduce((n,r)=>n+r.length,0),room.support?2:room.shade?3:1)
+   values.push(...room.box,room.min,room.deckMax,polygon.reduce((n,r)=>n+r.length,0),room.support?2:room.shade?3:1)
    for(const ring of polygon){
     let a=ring.at(-1)
     for(const p of ring){
@@ -70,7 +70,7 @@ vec4 accessRecord(int i){
  return texelFetch(accessTable,ivec2(i%1024,i/1024),0);
 }
 // Zero: ordinary geometry. One: confirmed enclosure. Two: raised support. Three: shade only.
-int sectionZone(float entry,vec3 world){
+int sectionZone(float entry,vec3 world,bool supportOnly){
  if(entry<2.)return 0;
  vec2 p=vec2(-world.x,world.z);
  int row=int(entry)-2;
@@ -81,7 +81,7 @@ int sectionZone(float entry,vec3 world){
   vec4 band=accessRecord(row+1);
   row+=2;
   int end=row+int(band.z);
-  if(world.y>=band.x&&world.y<=band.y&&all(greaterThanEqual(p,box.xy))&&all(lessThanEqual(p,box.zw))){
+  if((!supportOnly||band.w==2.)&&world.y>=band.x&&world.y<=band.y&&all(greaterThanEqual(p,box.xy))&&all(lessThanEqual(p,box.zw))){
    bool inside=false;
    for(int k=row;k<end;k++){
     vec4 edge=accessRecord(k);
@@ -92,4 +92,6 @@ int sectionZone(float entry,vec3 world){
   row=end;
  }
  return 0;
-}`
+}
+int sectionZone(float entry,vec3 world){return sectionZone(entry,world,false);}
+`

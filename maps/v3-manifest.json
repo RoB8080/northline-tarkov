@@ -123,10 +123,10 @@
         "codec": "dp1"
       },
       "v3_meta.json": {
-        "sha256": "2a95e0b06fea60148afba8d5daea5ec0a79a6c98a64b1d4eb337042a013b145d",
-        "bytes": 7792062,
-        "uri": "objects/2a95e0b06fea60148afba8d5daea5ec0a79a6c98a64b1d4eb337042a013b145d.gz",
-        "compressed": 1193706
+        "sha256": "45cb32f2baab12a3df876e5572288197219749c6c9b4c9182e4af6c60a3a708a",
+        "bytes": 7855602,
+        "uri": "objects/45cb32f2baab12a3df876e5572288197219749c6c9b4c9182e4af6c60a3a708a.gz",
+        "compressed": 1215071
       },
       "v3_terrain.bin": {
         "sha256": "d1d7620e560481ddb60e26643ccb8b8ee04a435b47e055190458074e6ca04e6d",

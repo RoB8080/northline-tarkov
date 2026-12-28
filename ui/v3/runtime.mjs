@@ -1,3 +1,4 @@
+import {selectDecks} from './co-cut.mjs'
 import {doorFrames} from './door-frames.mjs'
 import {accessIndex} from './access.mjs'
 import {navigation} from './navigation.mjs'
@@ -106,7 +107,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  u.extentMask.value=extent.tex
  const risk=play.hazards.length?hazardTexture(play.hazards,land.bounds,land.boundary,support):null
  if(risk){u.hazardMap.value=risk.tex;u.hazardHeight.value=risk.height}
- const selected=new Float32Array((Math.max(0,...buildings.map(b=>b.id))+1)*4)
+ const selected=new Float32Array(pack.decks.size*4)
  const table=new T.DataTexture(selected,selected.length/4,1,T.RGBAFormat,T.FloatType)
  u.storeys.value=table
  const access=accessIndex(buildings)
@@ -186,16 +187,21 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   const below=levels.filter(a=>a.ord<0)
   const candidates=below.length?below:levels
   const rank=a=>Math.hypot(a.b.x-view.x,a.b.z-view.z)-(has(a.l.shape??a.b,view.x,view.z)?10000:0)
-  active=candidates.find(a=>a.b.id===bid)??candidates.sort((a,b)=>rank(a)-rank(b))[0]
+  active=(global?undefined:levels.find(a=>a.b.id===bid))??candidates.sort((a,b)=>rank(a)-rank(b))[0]
   // In global underground view no unrelated upper storey may leak into a cut.
   const key=[active?.b.id,global,...levels.map(a=>a.b.id+'/'+a.i)].join(',')
   if(key===signature&&!pending)return
   pending=!world.prepare(active?.b.id??0,active?.l.cut,active?.l.low)
   if(pending||key===signature)return
   signature=key;dirty=true
-  navLevels=below.length?below:levels
+  navLevels=global&&below.length?below:levels
   selected.fill(0)
-  for(const a of levels)selected.set([a.l.cut,a.i,a.l.y,access.offsets.get(a.l)??1],4*a.b.id)
+  for(const a of levels){
+   // Keep trusses above a neighbouring cut out of the occupied layer.
+   const rim=!global&&a!==active&&a.ord>0?Math.min(a.l.cut,a.l.y+1.45):a.l.cut
+   selected.set([rim,a.i,a.l.y,access.offsets.get(a.l)??1],4*a.b.id)
+  }
+  selectDecks(selected,pack.decks.groups,active?.b.id)
   table.needsUpdate=true
   const {b,l,i}=active??{}
   u.house.value=b?.id??0
@@ -204,12 +210,12 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   u.cutY.value=l?.cut??999
   u.detailY.value=l?.detail??999
   u.viewFloor.value=i??-1
-  u.below.value=Number(!!below.length)
+  u.below.value=Number(active?.ord<0)
   u.globalBelow.value=Number(global&&!!below.length)
-  fx.context.visible=!!below.length
+  fx.context.visible=!!u.below.value
   u.foot.value?.dispose();u.foot.value=null
   if(l){
-   if(below.length>1){
+   if(active.ord<0&&below.length>1){
     const shapes=below.map(a=>a.l.shape??a.b)
     const box=[0,1,2,3].map(k=>(k<2?Math.min:Math.max)(...shapes.map(s=>s.box[k])))
     const shape={box,footprint:shapes.flatMap(s=>s.footprint)}

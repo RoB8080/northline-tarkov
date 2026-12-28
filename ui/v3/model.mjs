@@ -41,7 +41,7 @@ function tag(i){
  // through the existing attribute for both instanced and baked batches.
  const finish=role===1&&i.category==='stairs'?0.125:
   role===1&&i.category==='wall'?0.25:role===0&&i.category==='prop'?0.375:0
- return [i.building_id,role+finish,Number.isFinite(i.cut_floor_y)?i.cut_floor_y:i.minY,
+ return [i.building_id,4*(i.deckSlot??0)+role+finish,Number.isFinite(i.cut_floor_y)?i.cut_floor_y:i.minY,
   role===1?upper:(Number.isInteger(i.cut_floor)?i.cut_floor:-1)]
 }
 function group(map,key,item){
@@ -218,6 +218,7 @@ export function slabLimits(b,rows){
  if(b.below)return
  const area=b.footprint.reduce((sum,[ring])=>sum+Math.abs(T.ShapeUtils.area(ring.map(([x,z])=>new T.Vector2(x,z)))),0)
  const evidence=b.levels.map(()=>new Map())
+ const roof=b.levels.map(()=>0),deck=b.levels.map(()=>0)
  for(const {g,mt,i} of rows){
   if(i.cut_role==='interior_prop'||!/^(floor|structure|roof|wall|prop)$/.test(i.category))continue
   const [x,,z]=i.aabb_min,[X,,Z]=i.aabb_max
@@ -233,6 +234,8 @@ export function slabLimits(b,rows){
    if(size<.12)continue
    for(let k=0;k<b.levels.length;k++){
     const l=b.levels[k],h=a.y-l.y
+    if(Math.abs(h)<.25)deck[k]+=size
+    if(h>=2.15&&a.y<=(b.levels[k+1]?.y??l.y+12))roof[k]+=size
     if(h<2.15||a.y>l.cut+.16)continue
     const bin=Math.round(h*20),spans=evidence[k]
     spans.set(bin,(spans.get(bin)??0)+size)
@@ -240,6 +243,10 @@ export function slabLimits(b,rows){
   }
  }
  b.levels.forEach((l,k)=>{
+  // Broad surveyed pavement without a ceiling is not a neighbouring
+  // interior. Keep it independently selectable, but never whiten it by proximity.
+  l.openApron=deck[k]>Math.max(20,area*.25)&&roof[k]<Math.max(4,area*.05)&&
+   !rows.some(({i})=>(i.category==='roof'||i.cut_role==='overhead')&&i.maxY>l.y+1)
   // A local panel just grazing the cut needs the same clearance as a
   // broad ceiling. Ignore small props and surfaces well below the cut.
   const hits=[...evidence[k]].filter(([bin,size])=>size>6&&(
