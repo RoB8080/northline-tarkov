@@ -1,3 +1,4 @@
+import {MapPackages,type ManagerProps} from './MapPackages'
 import {Coating} from './Coating'
 import {locale,uiText} from './i18n'
 import {VersionPanel,type Updates} from './Updates'
@@ -10,7 +11,7 @@ import './paths.css'
 type Info={logs:string[];screens:string;manualLogs:boolean;manualScreens:boolean;logsReady:boolean;screensReady:boolean}
 type Invoke=<T>(command:string,args?:object)=>Promise<T>
 
-export function Paths({invoke,reset,hud,updates}:{updates:Updates;hud:Hud;invoke?:Invoke;reset:()=>void}){
+export function Paths({invoke,reset,hud,updates,...manager}:ManagerProps&{updates:Updates;hud:Hud;invoke?:Invoke;reset:()=>void}){
  const [screens,monitors]=useState<{id:string;width:number;height:number}[]>([])
  const [tray,setTray]=useState<boolean>()
  useEffect(()=>{if(invoke)void invoke<boolean>('close_preference').then(setTray).catch(()=>fail(uiText('读取失败')))},[invoke])
@@ -50,7 +51,7 @@ export function Paths({invoke,reset,hud,updates}:{updates:Updates;hud:Hud;invoke
     </section>
    })}
    <p role="status">{uiText(error||(busy?'读取中…':''))}</p></div>
-   <OverlaySettings hud={hud} windowOnly monitors={screens} closeOption={invoke&&<div>{locale()==='en'?'Minimize to tray on close':'关闭主窗时最小化到托盘'}<Button id="close-tray" aria-label={locale()==='en'?'Minimize to tray on close':'关闭主窗时最小化到托盘'} disabled={busy||tray===undefined} aria-pressed={!!tray} onClick={toggleTray}>{uiText(tray?'已开启':'已关闭')}</Button></div>}/><VersionPanel updates={updates}/></div>
+   <OverlaySettings hud={hud} windowOnly monitors={screens} closeOption={invoke&&<div>{locale()==='en'?'Minimize to tray on close':'关闭主窗时最小化到托盘'}<Button id="close-tray" aria-label={locale()==='en'?'Minimize to tray on close':'关闭主窗时最小化到托盘'} disabled={busy||tray===undefined} aria-pressed={!!tray} onClick={toggleTray}>{uiText(tray?'已开启':'已关闭')}</Button></div>}/><MapPackages {...manager}/><VersionPanel updates={updates}/></div>
    <OverlaySettings hud={hud}/>
   </div></main>
 }

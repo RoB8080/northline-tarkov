@@ -1,4 +1,25 @@
 fn main() {
+    println!("cargo:rerun-if-env-changed=NORTHLINE_SLIM_DIST");
+    println!("cargo:rerun-if-env-changed=NORTHLINE_CDN_BASE");
+    if cfg!(feature = "slim-maps") {
+        let root = std::path::PathBuf::from(
+            std::env::var_os("NORTHLINE_SLIM_DIST").expect("Run npm run export:cdn"),
+        );
+        let base = std::path::Path::new(".").canonicalize().unwrap();
+        let root = root.canonicalize().unwrap();
+        let stage = root
+            .strip_prefix(base.parent().unwrap().join(".local").join("map-release"))
+            .expect("Invalid staging directory");
+        assert!(root.join("packs.json").is_file() && stage.components().count() == 1);
+        let mut cfg: serde_json::Value =
+            serde_json::from_str(&std::env::var("TAURI_CONFIG").unwrap_or_else(|_| "{}".into()))
+                .unwrap();
+        cfg["build"]["frontendDist"] =
+            serde_json::json!(std::path::Path::new("../.local/map-release").join(stage));
+        std::env::set_var("TAURI_CONFIG", cfg.to_string());
+        println!("cargo:rustc-env=TAURI_CONFIG={cfg}");
+        println!("cargo:rerun-if-changed={}", root.display());
+    }
     cc::Build::new()
         .file("src/stash/ortbridge.c")
         .warnings(false)

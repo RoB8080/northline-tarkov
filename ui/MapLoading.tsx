@@ -1,5 +1,6 @@
 import {useEffect,useState,useSyncExternalStore} from 'react'
 import {Map as MapIcon,RefreshCw,TriangleAlert} from 'lucide-react'
+import {packMessage,transferLabel} from './packs'
 import type {MapLoad} from './map-load'
 import './map-loading.css'
 
@@ -18,7 +19,9 @@ const issue={
  upload:['无法显示地图，请重试或重新启动应用。','Could not draw the map. Retry or restart the app.'],
 }
 export function MapLoading({load,title,en,retry}:{load:MapLoad;title:string;en:boolean;retry:()=>void}){
- const {status,stage,percent}=useSyncExternalStore(load.subscribe,load.snapshot)
+ const state=useSyncExternalStore(load.subscribe,load.snapshot)
+ const {status,stage,download,cancel}=state
+ const percent=download?Math.floor(download.bytes*100/download.total):state.percent
  const [visible,show]=useState(false)
  useEffect(()=>{
   if(status==='error')return
@@ -28,17 +31,17 @@ export function MapLoading({load,title,en,retry}:{load:MapLoad;title:string;en:b
  const error=status==='error',done=status==='done'
  if(!error&&!visible)return null
  const lang=Number(en)
- const label=copy[error?'error':done?'ready':stage][lang]
+ const label=download&&status==='busy'?(en?'Downloading map':'下载地图')+'  '+transferLabel(download):copy[error?'error':done?'ready':stage][lang]
  return <div className="mapLoading" data-state={status} data-stage={stage}>
   <section aria-label={title} role={error?'alert':'status'}>
    <div className="loadHeading">{error?<TriangleAlert/>:<MapIcon/>}<strong>{title}</strong>
     {!error&&<b>{percent}<small>%</small></b>}
    </div>
-   {error?<><strong>{label}</strong><p>{issue[stage][lang]}</p>
+   {error?<><strong>{label}</strong><p>{state.issue?packMessage(state.issue,en):issue[stage][lang]}</p>
     <button type="button" onClick={retry}><RefreshCw/>{en?'Retry':'重新加载'}</button></>:
     <><div className="loadTrack" role="progressbar" aria-label={title} aria-valuetext={label+' '+percent+'%'} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
      <i style={{transform:'scaleX('+percent/100+')'}}/>
-    </div><span>{label}</span></>}
+    </div><span>{label}</span>{cancel&&<button style={{pointerEvents:'auto',float:'right'}} onClick={cancel}>{en?'Cancel':'取消'}</button>}</>}
   </section>
  </div>
 }

@@ -40,6 +40,7 @@ import {Switch} from '@base-ui/react/switch'
 import {Tasks} from './Tasks'
 import {Region,regionName} from './Region'
 import {mapLoad,type MapLoad} from './map-load'
+import {ensurePack} from './packs'
 import {MapLoading} from './MapLoading'
 import {primaryMap,mapModes} from './map-modes'
 import {Coating} from './Coating'
@@ -215,6 +216,9 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
    const progress=!floating&&(refresh||!existing)?mapLoad(key):undefined
    setLoader(progress)
    try{
+    await ensurePack(shell?.core,key,false,signal,p=>progress?.transfer(p,()=>controller?.abort()))
+    if(id!==revision)return
+    progress?.transfer()
     const manifest=refresh?await file<{maps:(MapEntry&{vertexCount:number})[]}>('manifest'):undefined
     const entry=manifest?.maps.find(m=>m.key===key)
     if(manifest&&!entry)throw Error('Missing map')
@@ -265,12 +269,12 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
     progress?.report('upload')
     loaded=true;setPack({bundle,binary,revision:id,load:progress})
     if(refresh)show(locale()==='en'?'Map updated':'地图已更新')
-   }catch{
+   }catch(reason){
     if(id!==revision)return
     controller.abort()
     if(loaded||existing)setLoader(undefined)
     if(!loaded&&existing){choose(existing.bundle.data.key);note(uiText('地图版本不一致'))}
-    else if(!loaded)progress?.fail()
+    else if(!loaded)progress?.fail(typeof reason==='string'?reason:undefined)
     else show(locale()==='en'?'Map update failed':'地图更新失败')
    }
   }
@@ -327,7 +331,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  </header>
  {!floating&&<Stash hidden={page!=='stash'} invoke={shell?.core.invoke}/>}
  {page==='profile'&&<ProfilePage key={game} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} log={log} sync={sync}/>}
- {page==='settings'&&<Paths updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);note('路径已更新');void readLogs(true)}}/>}
+ {page==='settings'&&<Paths entries={entries} core={shell?.core} updated={id=>{if((id==='*'||id===primaryMap(key))&&loader?.snapshot().status==='error')reload(n=>n+1)}} updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);note('路径已更新');void readLogs(true)}}/>}
  {!floating&&items&&<Items data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={home=>setPage(home?'hideout':'items')}
   levels={hideout} save={apply=>update(slot=>({...slot,hideout:apply(slot.hideout)}))}
   showTask={id=>{journal({id});setPage('tasks')}}

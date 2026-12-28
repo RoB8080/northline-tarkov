@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "export:cdn": "node scripts/map-distribution.mjs",
     "icons": "node scripts/icons.mjs",
     "import:map-pack": "node scripts/import-map-pack.mjs",
     "build:map-pack": "node scripts/sync.ts --pack-only",
@@ -10,7 +11,8 @@
     "map:sync": "node scripts/sync.ts",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
-    "test": "node --test --test-concurrency=1 tests/progress.mjs tests/door-keys.mjs tests/item-index.mjs tests/wiki.mjs tests/seasonal.mjs tests/map.mjs tests/nav.mjs tests/atlas.mjs tests/raid-clock.mjs tests/btr.mjs tests/terrain.mjs tests/lab.mjs tests/release.mjs tests/qa.mjs tests/pack.mjs tests/language-wall.mjs tests/sections.mjs tests/performance.mjs tests/map-prefs.mjs tests/hazard-boundary.mjs tests/camera-plane.mjs tests/v3.mjs tests/navmesh.mjs",
+    "test:cdn": "node scripts/test-cdn.mjs",
+    "test": "node --test --test-concurrency=1 tests/distribution.mjs tests/progress.mjs tests/door-keys.mjs tests/item-index.mjs tests/wiki.mjs tests/seasonal.mjs tests/map.mjs tests/nav.mjs tests/atlas.mjs tests/raid-clock.mjs tests/btr.mjs tests/terrain.mjs tests/lab.mjs tests/release.mjs tests/qa.mjs tests/pack.mjs tests/language-wall.mjs tests/sections.mjs tests/performance.mjs tests/map-prefs.mjs tests/hazard-boundary.mjs tests/camera-plane.mjs tests/v3.mjs tests/navmesh.mjs",
     "dev": "vite --host 127.0.0.1"
   },
   "dependencies": {

@@ -1,0 +1,41 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync,readdirSync} from 'node:fs'
+import {catalogue} from '../scripts/map-distribution.mjs'
+import {ensurePack,packMessage,transferLabel} from '../ui/packs.ts'
+import {mapLoad} from '../ui/map-load.ts'
+
+test('14 map packages cover 16 entries exactly once without progress or user files',()=>{
+ const {maps,version}=catalogue('maps')
+ assert.match(version,/^[a-f\d]{20}$/)
+ assert.equal(Object.keys(maps).length,14)
+ const keys=JSON.parse(readFileSync('maps/manifest.json','utf8')).maps.map(m=>m.key)
+ assert.deepEqual(Object.values(maps).flatMap(m=>m.keys).sort(),keys.sort())
+ const files=Object.values(maps).flatMap(m=>m.files.map(f=>f.name))
+ assert.deepEqual(files.sort(),readdirSync('maps').filter(n=>/\.bin(\.gz)?$/.test(n)||keys.some(k=>n===k+'.json'||n===k+'.loot.json')).sort())
+ for(const [id,pack] of Object.entries(maps)){
+  assert.equal(pack.files.filter(f=>f.name===id+'-v3.bin').length,1)
+  assert.equal(pack.files.filter(f=>f.name===id+'_v3_navmesh.bin.gz').length,1)
+ }
+})
+
+test('download channel is scoped to one request and stops accepting stale events after abort',async()=>{
+ const load=mapLoad('factory'),controller=new AbortController()
+ let finish,call,cancel
+ const core={Channel:class {},invoke:async(cmd,args)=>{
+  if(cmd==='pack_cancel'){cancel=args.id;return}
+  call=args
+  await new Promise(resolve=>{finish=resolve})
+ }}
+ const pending=ensurePack(core,'factory',false,controller.signal,p=>load.transfer(p,()=>controller.abort()))
+ call.progress.onmessage({bytes:5000000,total:10000000})
+ assert.equal(transferLabel(load.snapshot().download),'5.0 MB / 10.0 MB')
+ load.snapshot().cancel()
+ assert.equal(call.id,cancel)
+ call.progress.onmessage({bytes:9,total:10})
+ assert.equal(load.snapshot().download.bytes,5000000)
+ finish()
+ await assert.rejects(pending,e=>e==='cancel')
+ assert.match(packMessage('offline',true),/maps/)
+ assert.match(packMessage('hash',false),/校验/)
+})

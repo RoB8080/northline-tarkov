@@ -245,7 +245,7 @@ pub fn launch(){
         .manage(Missions::default())
         .manage(Arc::new(Mutex::new(MonitorState::new(Paths::load()))))
         .manage(Mutex::new(Mirror::default()))
-        .invoke_handler(tauri::generate_handler![crate::pin_export::qa_enabled,crate::pin_export::export_pins,close_preference,crate::stash_request,crate::credits::open_credit,crate::credits::wiki_api,crate::credits::document_icon,crate::credits::boss_portrait,crate::updates::update_info,crate::updates::check_update,crate::updates::install_update,publish_map,listen_map,crate::displays::displays,observe,mission_progress,raid_clock,subscribe_clock,path_settings,change_path,
+        .invoke_handler(tauri::generate_handler![crate::packs::pack_list,crate::packs::pack_get,crate::packs::pack_cancel,crate::packs::pack_delete,crate::packs::pack_folder,crate::pin_export::qa_enabled,crate::pin_export::export_pins,close_preference,crate::stash_request,crate::credits::open_credit,crate::credits::wiki_api,crate::credits::document_icon,crate::credits::boss_portrait,crate::updates::update_info,crate::updates::check_update,crate::updates::install_update,publish_map,listen_map,crate::displays::displays,observe,mission_progress,raid_clock,subscribe_clock,path_settings,change_path,
             crate::overlay::overlay_connect,crate::overlay::overlay_mode,
             crate::overlay::overlay_config,crate::overlay::overlay_drag,crate::overlay::overlay_record])
         .setup(|app|{
