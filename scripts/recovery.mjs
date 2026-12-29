@@ -50,11 +50,11 @@ code{font-size:13px;word-break:break-all;color:#c9cbd0}.hash button,.row nav,foo
 @media(prefers-reduced-motion:no-preference){button,.btn{transition:transform .14s cubic-bezier(.22,1,.36,1)}}
 footer .support{display:inline-flex;align-items:center;gap:5px;color:#dec18a}footer .support svg{width:16px;height:16px}
 </style><main><header>${logo}<strong>NORTHLINE<small>FIELD OPERATIONS</small></strong><nav><button id="lang">中 / EN</button><a class="btn" href="${github}">GitHub Releases</a></nav></header>
-<section class="hero"><div class="row"><h1>Northline Desktop</h1><b class="tag">${shortVersion(latest.release)}</b>${escape(latest.date||'')}　Windows 10/11 x64</div>
-<div class="row actions"><a class="btn primary" href="${url(latest.exe)}" download>${t('下载桌面版','Download desktop')}　${mb(latest.exe)}</a><a class="btn" href="${url(latest.zip)}" download>${t('便携 ZIP','Portable ZIP')}　${mb(latest.zip)}</a></div>
-${copy(latest.exe)}<ul>${notes}</ul></section>
-<section class="restore"><div class="row"><h2>${t('故障恢复','Recovery')}</h2>${previous?`<b class="tag">${shortVersion(previous.release)}</b><nav><a class="btn" href="${url(previous.exe)}" download>${t('下载上一稳定版','Previous release')}　${mb(previous.exe)}</a></nav>`:t('暂无上一稳定版','No previous release yet')}</div>
-${previous?copy(previous.exe):''}
+<section class="hero"><div class="row"><h1>Northline Desktop</h1><b class="tag">${latest.appVersion?escape('v'+latest.appVersion):shortVersion(latest.release)}</b>${escape(latest.date||'')}　Windows 10/11 x64</div>
+<div class="row actions"><a class="btn primary" href="${url((latest.setup??latest.exe))}" download>${latest.setup?t('下载安装版（支持自动更新）','Installer (auto-update)'):t('下载桌面版','Download desktop')}　${mb((latest.setup??latest.exe))}</a><a class="btn" href="${url(latest.zip)}" download>${t('便携 ZIP（需手动替换）','Portable ZIP (manual update)')}　${mb(latest.zip)}</a></div>
+${copy((latest.setup??latest.exe))}<ul>${notes}</ul></section>
+<section class="restore"><div class="row"><h2>${t('故障恢复','Recovery')}</h2>${previous?`<b class="tag">${shortVersion(previous.release)}</b><nav><a class="btn" href="${url((previous.setup??previous.exe))}" download>${t('下载上一稳定版','Previous release')}　${mb((previous.setup??previous.exe))}</a></nav>`:t('暂无上一稳定版','No previous release yet')}</div>
+${previous?copy((previous.setup??previous.exe)):''}
 <details><summary>${t('无法加载地图？　查看恢复步骤','Map unavailable? Recovery steps')}</summary>
 <ol><li>${t('退出应用，保留 NorthlineData 用户数据目录和本地进度。','Close Northline. Keep NorthlineData and local progress intact.')}</li><li>${t('仅清理地图缓存','Clear only the map cache')} <code>%LOCALAPPDATA%\\Northline\\maps</code></li><li>${t('重新打开，按需下载或导入下方地图包。','Reopen the app and download or import maps below.')}</li></ol></details></section>
 <section><div class="row"><h2>${t('离线地图包','Offline map packs')}</h2><nav><a href="packs/manifest.json">manifest.json</a><a href="SHA256SUMS">SHA256SUMS</a><a class="btn" href="${remote&&mirror(latest)||url(latest.all)}" download>${t('全部地图','All maps')}　${mb(latest.all)}</a></nav></div>

@@ -1,7 +1,6 @@
 name: Slim map distribution
 on:
-  push:
-    tags: ['v*']
+  workflow_call:
   workflow_dispatch:
     inputs:
       action:
@@ -37,7 +36,12 @@ jobs:
         env:
           NORTHLINE_RELEASE_NOTES: ${{ vars.NORTHLINE_RELEASE_NOTES }}
         run: |
-          if (!$env:NORTHLINE_CDN_BASE) { throw 'Set NORTHLINE_CDN_BASE' }
+          if ($env:NORTHLINE_CDN_BASE -and $env:NORTHLINE_CDN_BASE.TrimEnd('/') -ne 'https://dl.imsjj.xyz') { throw 'Unexpected production CDN' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $env:TAURI_UPDATER_PUBKEY = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).plugins.updater.pubkey
+            node scripts/release-config.mjs
+            if ($LASTEXITCODE) { throw 'Invalid tag' }
+          }
           npm ci
           if ($LASTEXITCODE) { throw 'Install failed' }
           npm run typecheck
@@ -46,8 +50,18 @@ jobs:
           if ($LASTEXITCODE) { throw 'Distribution tests failed' }
           cargo fetch --locked --manifest-path src-tauri/Cargo.toml
           if ($LASTEXITCODE) { throw 'Cargo fetch failed' }
-          npm run export:cdn
-      # Separate tag and non-latest release keep the signed updater draft and its latest.json isolated.
+          npm run build
+          if ($LASTEXITCODE) { throw 'Frontend build failed' }
+          node --test tests/release.mjs
+          if ($LASTEXITCODE) { throw 'Release tests failed' }
+          cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --features custom-protocol
+      - name: Export verified NSIS and updater manifest
+        if: env.OPERATION == 'sync'
+        env:
+          NORTHLINE_RELEASE_NOTES: ${{ vars.NORTHLINE_RELEASE_NOTES }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run export:cdn
       - name: Publish slim GitHub mirror
         if: env.OPERATION == 'sync' && !inputs.dry_run
         env:
@@ -65,6 +79,27 @@ jobs:
             if ($LASTEXITCODE) { throw 'Asset upload failed' }
           }
           gh release edit $tag --draft=false --latest=false
+          if ($LASTEXITCODE) { throw 'Map mirror failed' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $v = $env:GITHUB_REF_NAME
+            $meta = Get-Content .local/cdn/updater/latest.json -Raw | ConvertFrom-Json
+            $win = $meta.platforms.'windows-x86_64'
+            $win.url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$v/Northline-Setup.exe"
+            $meta | ConvertTo-Json -Depth 8 | Set-Content .local/latest.json -Encoding utf8NoBOM
+            $dir = ".local/cdn/releases/$($info.release)"
+            $assets = @("$dir/Northline-Setup.exe","$dir/Northline-Setup.exe.sig","$dir/Northline-win64.zip",".local/latest.json")
+            gh release view $v
+            if ($LASTEXITCODE) {
+              gh release create $v --verify-tag --draft --title "Northline $v" --generate-notes @assets
+            } else {
+              gh release upload $v @assets --clobber
+            }
+            if ($LASTEXITCODE) { throw 'Fallback upload failed' }
+            $verified = gh release download $v -p latest.json -O - | ConvertFrom-Json
+            if ($LASTEXITCODE -or $verified.platforms.'windows-x86_64'.url -cne $win.url -or $verified.platforms.'windows-x86_64'.signature -cne $win.signature) { throw 'Invalid fallback metadata' }
+            gh release edit $v --draft=false --latest
+            if ($LASTEXITCODE) { throw 'Fallback release failed' }
+          }
       - name: Update R2 and collect unreferenced objects
         env:
           R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}

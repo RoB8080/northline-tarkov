@@ -6,7 +6,7 @@ import {Button} from './components/ui/button'
 
 type Progress={bytes?:number;total?:number;verifying?:boolean}
 type Core={invoke:<T>(name:string,args?:object)=>Promise<T>;Channel?:new()=>{onmessage:(p:Progress)=>void}}
-type Info={version:string;configured:boolean}
+type Info={version:string;configured:boolean;portable?:boolean}
 type Phase='idle'|'checking'|'current'|'available'|'installing'|'finished'|'failed'
 declare const __APP_VERSION__:string
 
@@ -63,7 +63,7 @@ export function VersionPanel({updates:u}:{updates:Updates}){
  const {info,phase,progress,latest}=u
  const downloading=phase==='installing',ready=phase==='available'
  const percent=progress.total?Math.min(100,Math.floor((progress.bytes||0)*100/progress.total)):undefined
- const status=!info.configured?'尚未配置发布源':phase==='checking'?'检查中…':phase==='current'?'已是最新版本':
+ const status=info.portable?(locale()==='en'?'Portable: update manually':'便携版，请手动更新'):!info.configured?'尚未配置发布源':phase==='checking'?'检查中…':phase==='current'?'已是最新版本':
   phase==='failed'?'更新未完成，请重试':phase==='finished'?'已启动安装程序':downloading?
    (progress.verifying?'校验安装包…':percent===undefined?((progress.bytes||0)/1048576).toFixed(1)+' MiB':percent+'%'):''
  return <div className="versionPanel">

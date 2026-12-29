@@ -1,6 +1,6 @@
 {
   "productName": "Northline",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "local.northline.raidmap",
   "build": {
     "frontendDist": "../dist"
@@ -55,12 +55,14 @@
   "plugins": {
     "updater": {
       "endpoints": [
+        "https://dl.imsjj.xyz/updater/latest.json",
         "https://github.com/RoB8080/northline-tarkov/releases/latest/download/latest.json"
       ],
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVDOEI4NTFFNDUyMEUwRkUKUldUKzRDQkZIb1dMWEdjUU5lNkpwUnJJVmNrL3RSbFRRcCtENENZY2dvM0lENHp1dUxYY0VFK3EK",
       "windows": {
         "installMode": "passive"
-      }
+      },
+      "requireSignedVersion": true
     }
   }
 }

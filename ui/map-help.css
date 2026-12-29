@@ -138,13 +138,6 @@ html[lang=en] #filter-panel .poi button{font-size:11px}
 .viewport:has(#task-panel):has(#btr-panel[data-paired=true]) .inspect{max-width:calc(100% - 1100px);min-width:0}
 html[lang=en] .links>small{width:auto;min-width:106px;padding-right:8px;white-space:nowrap}
 
-.v3Controls .doorLegend{display:grid;grid-template-columns:1fr 1.25fr;width:100%;gap:7px;padding:8px 10px;border:1px solid #474339;border-radius:4px;background:#1c1e1e;font-size:12px;text-align:left;color:#c5c8c6}
-.doorLegend strong{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;font-weight:500;color:#dfc89c}
-.doorLegend strong:after{content:'';width:8px;height:8px;border-radius:50%;background:#cab58d}
-.doorLegend[aria-pressed=false]{opacity:.62}
-.doorLegend[aria-pressed=false] strong:after{background:#595b5a}
-.doorLegend span{display:flex;align-items:center;gap:6px;white-space:nowrap}
-.v3Controls .doorLegend i{width:12px;height:4px;border:0;border-radius:1px}
 
 #filter-panel .spawnOptions button:last-child:nth-child(odd){grid-column:1/-1}
 #filter-panel .spawnOptions button[aria-pressed=true]{color:var(--tint);border-color:color-mix(in srgb,var(--tint) 65%,transparent);background:color-mix(in srgb,var(--tint) 14%,transparent)}

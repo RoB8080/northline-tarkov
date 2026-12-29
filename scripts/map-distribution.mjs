@@ -1,3 +1,4 @@
+import {signedInstaller} from './signed-installer.mjs'
 import {exportAssets,hash,mapVersion} from './distribution-assets.mjs'
 import {readFileSync,writeFileSync,cpSync,mkdirSync,readdirSync} from 'node:fs'
 import {resolve} from 'node:path'
@@ -50,10 +51,12 @@ export function prepare(source,out){
  return manifest
 }
 function run(cmd,args,env=process.env){
+ env=Object.fromEntries(Object.entries(env).filter(([key])=>!key.startsWith("TAURI_SIGNING_")))
  const r=spawnSync(cmd,args,{stdio:'inherit',env})
  if(r.status!==0)throw Error(cmd+' failed')
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ process.env.NORTHLINE_CDN_BASE||='https://dl.imsjj.xyz'
  const base=resolve('.local/map-release')
  mkdirSync(base,{recursive:true})
  const stage=base+'/stage-'+Date.now()
@@ -67,6 +70,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  verifyEmbedded(exe,stage)
  if(bytes.length>50*1024*1024||bytes[0]!==77||bytes[1]!==90)throw Error('Unexpected slim executable')
  const dest=resolve(process.argv[2]||'.local/cdn')
- exportAssets(dest,'dist/maps',manifest,bytes)
+ exportAssets(dest,'dist/maps',manifest,bytes,process.env,signedInstaller(target))
  console.log(dest,manifest.version,bytes.length,hash(bytes))
 }

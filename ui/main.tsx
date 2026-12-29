@@ -3,7 +3,6 @@ import {taskPlace} from './places'
 import {locale as placeLocale} from './i18n'
 import {Presence,tabIndicator,nlToast} from './motion'
 import {DoorFilter} from './DoorFilter'
-import {finishes} from './v3/door-frames.mjs'
 import {type Selection,type Door,groupDoors,chosen,readKeys,saveKeys} from './door-keys'
 import {loadScene,prepared,sceneKey} from './v3/runtime.mjs'
 import {documentURL,useDocumentIcons} from './document-icons'
@@ -627,6 +626,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  {native&&<>
  {option('map-coating',english?'Winter':'冬季雪景',winter,setWinter)}
  {!!native.plants.length&&option('vegetation',english?'Vegetation':'植被',view.pois.includes('vegetation'),()=>showPoi('vegetation'),<kbd>V</kbd>)}
+ {option('door-frames',english?'Door colors':'门体着色',!view.pois.includes('hide-doors'),()=>showPoi('hide-doors'))}
  {option('wall-reveal',english?'Lower front walls':'前景墙让位',!view.pois.includes('no-peel'),()=>showPoi('no-peel'))}
  <div className="displayAdvanced" title={english?'Static AI navigation coverage. Unmarked areas are not guaranteed safe.':'静态 AI 导航覆盖，未标注区域不代表安全。'}>
  {option('ai-nav',english?'AI NavMesh':'AI 导航',view.pois.includes('ai-nav'),()=>showPoi('ai-nav'),<small>{navStatus==='loading'?(english?'Loading':'加载中'):navStatus==='error'?(english?'Unavailable':'暂不可用'):(english?'Adv':'进阶')}</small>)}
@@ -652,11 +652,6 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  <DoorFilter key={key+(target?.door??'')} groups={groups} keys={doorKeys} en={english} on={view.pois.includes('lock')} toggle={()=>showPoi('lock')}
   expanded={filter.expanded} expand={()=>setFilter({...filter,expanded:!filter.expanded})} select={selectKeys}/>
  {native&&<>
- <div className="layerGroup v3Controls">
- <button className="doorLegend" id="door-frames" aria-pressed={!view.pois.includes('hide-doors')} onClick={()=>showPoi('hide-doors')}>
-  <strong>{english?'Doors':'门体标注'}</strong>
-  {!view.pois.includes('hide-doors')&&Object.entries(finishes).map(([id,[zh,en,color]])=><span key={id}><i style={{background:color}}/>{english?en:zh}</span>)}
- </button></div>
  {!!native.play.spawns.length&&<div className="layerGroup v3Controls"><h3>{english?"Player Spawns":"玩家出生"}</h3>
  <div className="row poi spawnOptions">{(["spawn-pmc","spawn-scav"] as const).map(id=>{
  const count=native.play.spawns.filter(p=>p.type===id).length

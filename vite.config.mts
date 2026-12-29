@@ -33,7 +33,7 @@ function feedbackURL(){
   return url.protocol==='https:'&&url.hostname.includes('.')&&!/placeholder|^your[.-]|(^|\.)example\.(com|net|org)$|\.(test|example|invalid|local)$/.test(url.hostname)?url.href:''
  }catch{return ''}
 }
-export default defineConfig({define:{__ISSUES__:JSON.stringify(app.plugins.updater.endpoints[0].split("/releases/")[0]+"/issues/"),__FEEDBACK__:JSON.stringify(feedbackURL()),__PRODUCT_NAME__:JSON.stringify(app.productName),__APP_VERSION__:JSON.stringify(app.version),__RAID_MINUTES__:JSON.stringify(minutes)},base:'./',server:{host:'127.0.0.1',watch:{ignored:['**/maps/**','**/.qa-annotations/**','**/.local/**','**/preview/**','**/sources/**','**/src-tauri/**']},fs:{deny:['**/.qa-annotations/**','**/.env*','**/.git/**','**/.local/**','**/sources/**','**/preview/**','**/src-tauri/**','**/tests/**','**/scripts/**','**/*.{pem,crt,key,log}']}},
+export default defineConfig({define:{__ISSUES__:JSON.stringify(app.plugins.updater.endpoints.find((s:string)=>s.startsWith("https://github.com/"))!.split("/releases/")[0]+"/issues/"),__FEEDBACK__:JSON.stringify(feedbackURL()),__PRODUCT_NAME__:JSON.stringify(app.productName),__APP_VERSION__:JSON.stringify(app.version),__RAID_MINUTES__:JSON.stringify(minutes)},base:'./',server:{host:'127.0.0.1',watch:{ignored:['**/maps/**','**/.qa-annotations/**','**/.local/**','**/preview/**','**/sources/**','**/src-tauri/**']},fs:{deny:['**/.qa-annotations/**','**/.env*','**/.git/**','**/.local/**','**/sources/**','**/preview/**','**/src-tauri/**','**/tests/**','**/scripts/**','**/*.{pem,crt,key,log}']}},
  plugins:[tailwind(),{
   name:'local-atlas',
   transformIndexHtml(html){return html.replace(/<title>.*?<\/title>/,()=>'<title>'+app.productName+'</title>')},

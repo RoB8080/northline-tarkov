@@ -120,15 +120,12 @@
 #display-panel .radarOptions h2{font-weight:400}
 #display-panel #radar-panel .cutRadius{display:flex;align-items:center;gap:6px;font-size:12px;padding:0 12px 10px}
 #display-panel .cutRadius input{min-width:0;flex:1}
-#filter-panel .doorLegend[aria-pressed=false] strong{margin:0}
 #filter-panel .layerGroup+.layerGroup{margin-top:7px;padding-top:6px}
 #filter-panel .layerGroup h3{margin-bottom:5px}
-#filter-panel .doorLegend{padding:6px 8px;row-gap:3px}
 #filter-panel .tacticalKeys{margin:6px 0}
 @media(max-height:840px){
  #filter-panel .layerGroup+.layerGroup{margin-top:5px;padding-top:4px}
  #filter-panel .layerGroup .poi button,#filter-panel .layerGroup .exitOptions button{height:27px}
- #filter-panel .doorLegend{padding:4px 7px;row-gap:2px}
  .itemsPage .sourceGrid{gap:5px;padding:10px 12px}
  .itemsPage .sourceGrid button{height:33px}
  .itemsPage .decision{gap:8px;margin-top:10px;margin-bottom:10px}

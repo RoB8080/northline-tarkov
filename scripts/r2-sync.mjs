@@ -1,14 +1,14 @@
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {assets,hash,mapVersion,releaseId} from './distribution-assets.mjs'
+import {updaterManifest,assets,hash,mapVersion,releaseId} from './distribution-assets.mjs'
 import {recovery,mirror} from './recovery.mjs'
 import {store} from './r2-store.mjs'
 
 const immutable='public, max-age=31536000, immutable'
 const pointer='no-cache, max-age=0, must-revalidate'
 const valid=id=>/^[0-9a-f]{20}$/.test(id)
-const managed=/^(?:packs\/archives\/[a-f0-9]{64}\.zip|packs\/blobs\/[a-f0-9]{64}|releases\/[a-f0-9]{20}\/(?:release\.json|manifest\.json|使用说明\.txt|Northline(?:\.exe|-(?:win64|maps|map-[a-z0-9_-]+)\.zip)))$/
+const managed=/^(?:packs\/archives\/[a-f0-9]{64}\.zip|packs\/blobs\/[a-f0-9]{64}|releases\/[a-f0-9]{20}\/(?:release\.json|manifest\.json|使用说明\.txt|Northline(?:-Setup\.exe(?:\.sig)?|\.exe|-(?:win64|maps|map-[a-z0-9_-]+)\.zip)))$/
 
 async function snapshot(get,id){
  if(!valid(id))throw Error('Invalid release')
@@ -64,10 +64,13 @@ export async function sync(remote,{action='sync',dir='.local/cdn',dry=false,log=
  const after=JSON.stringify(latest)
  if(action!=='gc'){
   const page=recovery(latest,previous?.latest??null,true)
-  const sums=[...next.objects,['packs/manifest.json',hash(next.data)],['index.html',hash(page)],['latest.json',hash(after)]]
+  const update=updaterManifest(latest)
+  const sums=[...next.objects,...(update?[['updater/latest.json',hash(update)]]:[]),['packs/manifest.json',hash(next.data)],['index.html',hash(page)],['latest.json',hash(after)]]
   await put('packs/manifest.json',next.data,pointer)
   await put('SHA256SUMS',sums.map(([path,digest])=>digest+'  '+path+'\n').join(''),pointer)
   await put('index.html',page,pointer)
+  if(update)await put('updater/latest.json',update,pointer)
+  else if(current?.setup&&!dry)await remote.remove('updater/latest.json')
   await put('latest.json',after,pointer)
  }
  const stale=[]

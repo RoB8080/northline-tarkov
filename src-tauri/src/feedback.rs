@@ -31,8 +31,8 @@ pub fn issue_link(id: &str) -> Option<String> {
         return None;
     }
     let conf: Value = serde_json::from_str(include_str!("../tauri.conf.json")).ok()?;
-    let repo = conf["plugins"]["updater"]["endpoints"][0]
-        .as_str()?
+    let repo = conf["plugins"]["updater"]["endpoints"].as_array()?.iter()
+        .filter_map(Value::as_str).find(|s| s.starts_with("https://github.com/"))?
         .strip_suffix("/releases/latest/download/latest.json")?;
     repo.starts_with("https://github.com/")
         .then(|| format!("{repo}/issues/{id}"))

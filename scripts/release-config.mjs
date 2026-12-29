@@ -17,7 +17,7 @@ export function configure(config, env) {
  const next=structuredClone(config)
  next.version=tag.slice(1)
  next.productName=next.app.windows[0].title=name
- next.plugins.updater.endpoints=['https://github.com/'+repo+'/releases/latest/download/latest.json']
+ next.plugins.updater.endpoints=['https://dl.imsjj.xyz/updater/latest.json','https://github.com/'+repo+'/releases/latest/download/latest.json']
  next.plugins.updater.pubkey=pubkey
  return next
 }

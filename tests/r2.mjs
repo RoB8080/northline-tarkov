@@ -160,3 +160,27 @@ test('recovery page is standalone, escapes notes, and only uses a configured Git
  assert.doesNotMatch(html,/<script[^>]+src|@import|<link |<script>alert|\u00b7/i)
  assert.ok(!recovery(l,first).includes(mirror(l)))
 })
+
+test('signed installer and updater pointer follow publication and rollback independently of map version',async t=>{
+ const {dir,build}=fixture(t),objects=new Map(),writes=[]
+ const remote={get:k=>objects.get(k)?.toString(),head:k=>objects.has(k)?hash(objects.get(k)):null,
+  put(k,b){objects.set(k,b);writes.push(k)},remove:k=>objects.delete(k),list:p=>[...objects.keys()].filter(k=>k.startsWith(p))}
+ const publish=(action='sync')=>sync(remote,{action,dir,log:()=>{}})
+ build('legacy')
+ await publish()
+ const signed=exportAssets(dir,dir,catalogue(dir),Buffer.from('desktop'),{NORTHLINE_CDN_BASE:'https://dl.imsjj.xyz'},
+  {bytes:Buffer.from('setup'),version:'0.1.1',signature:'fixture'})
+ await publish()
+ const pointer='updater/latest.json',update=JSON.parse(remote.get(pointer))
+ assert.equal(update.version,'0.1.1')
+ assert.deepEqual(update.platforms['windows-x86_64'],{url:'https://dl.imsjj.xyz/'+signed.setup.path,signature:'fixture'})
+ assert.equal(remote.get(signed.sig.path),'fixture')
+ assert.equal(remote.get(signed.setup.path),'setup')
+ assert(remote.get('index.html').includes(signed.setup.sha256))
+ assert(remote.get('SHA256SUMS').includes(hash(remote.get(pointer))+'  '+pointer))
+ assert.equal(writes.at(-1),'latest.json')
+ await publish('rollback')
+ assert(!objects.has(pointer))
+ await publish('rollback')
+ assert.deepEqual(JSON.parse(remote.get(pointer)),update)
+})

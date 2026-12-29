@@ -20,23 +20,32 @@ impl Pending {
     }
 }
 
-fn configured(cfg:&Value)->bool{
-    let Some(url)=cfg["endpoints"][0].as_str() else{return false};
+const CDN: &str = "https://dl.imsjj.xyz";
+fn endpoint(url:&str)->bool{
+    if url==format!("{CDN}/updater/latest.json"){return true}
     let Some(path)=url.strip_prefix("https://github.com/").and_then(|p|p.strip_suffix("/releases/latest/download/latest.json")) else{return false};
     let Some((owner,repo))=path.split_once('/') else{return false};
     if owner.eq_ignore_ascii_case("OWNER")||repo.eq_ignore_ascii_case("REPO")||
         ![owner,repo].iter().all(|s|!s.is_empty()&&s.bytes().all(|c|c.is_ascii_alphanumeric()||b"._-".contains(&c))){return false}
+    true
+}
+fn configured(cfg:&Value)->bool{
+    let Some(urls)=cfg["endpoints"].as_array() else{return false};
+    if urls.is_empty() || !urls.iter().all(|v|v.as_str().is_some_and(endpoint)){return false}
     let Ok(bytes)=STANDARD.decode(cfg["pubkey"].as_str().unwrap_or("")) else{return false};
     let Ok(key)=std::str::from_utf8(&bytes) else{return false};
     key.starts_with("untrusted comment:") && key.lines().nth(1)
         .and_then(|line|STANDARD.decode(line).ok()).is_some_and(|v|v.len()==42&&v.starts_with(b"Ed"))
 }
+fn installed()->bool{
+    std::env::current_exe().ok().and_then(|p|p.parent().map(|d|d.join("uninstall.exe").is_file())).unwrap_or(false)
+}
 fn ready(window:&WebviewWindow)->bool{
-    window.label()=="main" && window.config().plugins.0.get("updater").is_some_and(configured)
+    window.label()=="main" && installed() && window.config().plugins.0.get("updater").is_some_and(configured)
 }
 #[tauri::command]
 pub fn update_info(window:WebviewWindow)->Value{
-    json!({"version":window.package_info().version.to_string(),"configured":ready(&window)})
+    json!({"version":window.package_info().version.to_string(),"configured":ready(&window),"portable":!installed()})
 }
 #[tauri::command]
 pub async fn check_update(window:WebviewWindow,state:tauri::State<'_,Pending>)->Result<Option<String>,String>{
@@ -53,7 +62,7 @@ pub async fn install_update(window:WebviewWindow,state:tauri::State<'_,Pending>,
     if !ready(&window){return Err("尚未配置发布源".into())}
     let _guard=state.acquire()?;
     let mut update=state.update.lock().map_err(|_|"更新状态不可用")?.take()
-        .filter(|u|u.version==version&&u.download_url.scheme()=="https"&&!u.signature.is_empty())
+        .filter(|u|u.version==version&&(u.download_url.as_str().starts_with(&format!("{CDN}/releases/")) || matches!(u.download_url.host_str(),Some("github.com"|"api.github.com"))&&u.download_url.scheme()=="https")&&!u.signature.is_empty())
         .ok_or("请重新检查更新")?;
     update.timeout=Some(Duration::from_secs(600));
     let mut bytes=0u64;
@@ -80,6 +89,15 @@ mod tests {
     assert!(configured(&cfg));
     cfg["endpoints"][0]=json!("https://github.com/OWNER/REPO/releases/latest/download/latest.json");
     assert!(!configured(&cfg));
+ }
+ #[test]
+ fn release_endpoints(){
+    let cfg:Value=serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    let u=&cfg["plugins"]["updater"];
+    assert!(configured(u));
+    assert_eq!(u["endpoints"][0],"https://dl.imsjj.xyz/updater/latest.json");
+    assert!(!endpoint("http://dl.imsjj.xyz/updater/latest.json"));
+    assert!(!endpoint("https://dl.imsjj.xyz.evil.example/updater/latest.json"));
  }
  #[test]
  fn update_jobs_are_serialized(){
