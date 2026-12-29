@@ -1,3 +1,4 @@
+import {surveyDepth} from '../ui/depth.ts'
 import {patchSet} from '../ui/v3/scene-revisions.mjs'
 import {coCut,indexDecks,selectDecks,selectShells,writeShells} from '../ui/v3/co-cut.mjs'
 import * as T from 'three'
@@ -57,6 +58,9 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
   const original=JSON.parse(manifest)
   const id=patchSet.id
   const digest=m=>createHash('sha256').update(JSON.stringify(m,null,2)+'\n').digest('hex')
+  assert.equal(digest({...original,maps:{customs:original.maps.customs}}),patchSet.customs)
+  original.maps.customs['v3_meta.json']={"sha256":"a908d92e6d44072ce165cb8f3cc91f5d5af0c681a0bf09662afe91168ef4ba37","bytes":14896868,"uri":"objects/a908d92e6d44072ce165cb8f3cc91f5d5af0c681a0bf09662afe91168ef4ba37.gz","compressed":2635195}
+  assert.equal(digest(original),patchSet.shellMerged)
   assert.equal(digest({...original,maps:{[id]:original.maps[id]}}),patchSet.source)
   assert.equal(digest({...original,maps:{streets:original.maps.streets}}),patchSet.streets)
   original.maps.streets['v3_meta.json']={"sha256":"474d6993a31023c984c72b980a6210172a59c087a7eb0ba75a7959409e841647","bytes":22856375,"uri":"objects/474d6993a31023c984c72b980a6210172a59c087a7eb0ba75a7959409e841647.gz","compressed":3908048}
@@ -72,7 +76,7 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
  for(const [id,entries] of Object.entries(JSON.parse(manifest).maps)){
   const bytes=read(id+'-v3.bin')
   const header=JSON.parse(bytes.subarray(0,bytes.indexOf(10)))
-  assert.equal(header.revision,patched?(id===patchSet.id?patchSet.source:id==='streets'?patchSet.streets:patchSet.base):revision)
+  assert.equal(header.revision,patched?(id===patchSet.id?patchSet.source:id==='streets'?patchSet.streets:id==='customs'?patchSet.customs:patchSet.base):revision)
   const files=await unpack(bytes,id)
   assert.equal(files.size,13)
   members+=files.size
@@ -150,6 +154,10 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
    const [x,y,z]=levelTarget(b,l,[-17.9,l.y,-6.4],63)
    assert.ok(has(l.shape,x,z))
    assert.deepEqual(levelTarget(b,l,[x,y,z],63),[x,l.y,z])
+  }
+  if(id==='customs'&&patched){
+   const road=meta.instances[146]
+   assert.deepEqual([road.category,road.building_id,road.cut_floor,road.cut_floor_y],['road',0,null,null])
   }
   if(id==='streets'&&patched){
    assert.deepEqual(meta.shell_cuts_v1,[[9437,97,0],[9437,98,0]])
@@ -910,6 +918,31 @@ test('indoor culling releases immediately for cuts, focus, near views and obliqu
  assert.equal(at(8,10).visible,1)
  assert.equal(at(105,0).visible,0)
  assert.equal(at(105,310).visible,1)
+})
+
+test('90 to 230 m zoom reuses full cells despite near-plane focal roundoff',()=>{
+ const cam=new T.PerspectiveCamera(42,2560/1384),s=spatialIndex(),g=new T.BufferGeometry()
+ g.setIndex([0,1,2])
+ s.add(new T.Mesh(g),[{category:'wall',cut_role:'structure',building_id:1,
+  aabb_min:[0,0,0],aabb_max:[2,2,2],indices:3}])
+ const samples=new Set()
+ let rescans=0
+ function at(range){
+  Object.assign(cam,surveyDepth(range,0,0,[[-500,-500],[500,500]]))
+  cam.position.z=range
+  cam.updateProjectionMatrix()
+  cam.updateMatrixWorld()
+  samples.add(cam.projectionMatrix.elements[5]*422)
+  const result=s.update(cam,cam.position,0,false,0,1384)
+  assert.equal(result.visible,1)
+  return result.scanned
+ }
+ assert.equal(at(90),1)
+ for(let i=1;i<=144;i++)rescans+=at(230-Math.abs(i-72)*140/72)
+ assert.ok(samples.size>1)
+ assert.equal(rescans,0)
+ cam.zoom=1.01
+ assert.equal(at(90),1)
 })
 
 test('mixed cells reuse up to the nearest threshold, not beyond accumulated motion',()=>{

@@ -148,6 +148,9 @@ test('a metadata patch does not authorize unrelated navigation revisions',()=>{
  if(revision!==patchSet.merged)return
  assert.deepEqual(navEntry(manifest,patchSet.id,patchSet.source),manifest.maps[patchSet.id])
  assert.deepEqual(navEntry(manifest,'streets',patchSet.streets),manifest.maps.streets)
+ assert.deepEqual(navEntry(manifest,'customs',patchSet.customs),manifest.maps.customs)
+ assert.throws(()=>navEntry(manifest,'streets',patchSet.customs))
+ assert.throws(()=>navEntry(manifest,'customs',patchSet.streets))
  assert.throws(()=>navEntry(manifest,patchSet.id,patchSet.streets))
  assert.throws(()=>navEntry(manifest,'streets',patchSet.source))
  assert.throws(()=>navEntry(manifest,'reserve',patchSet.source))

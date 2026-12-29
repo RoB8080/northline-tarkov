@@ -437,9 +437,15 @@ export function spatialIndex(uniforms,solid){
     owners.clear()
     if(linked)for(const id of linked.keys())owners.add(id)
    }
-   if(changed||focus!==lastFocus||focal!==lastFocal||section!==lastSection||cover!==lastCover)generation++
+   // A varying near plane introduces a few ULPs in the projection scale.
+   // Compare against the generation's baseline, never round the LOD threshold.
+   const refocused=lastFocal===undefined||Math.abs(focal-lastFocal)>8*Number.EPSILON*focal
+   if(changed||focus!==lastFocus||refocused||section!==lastSection||cover!==lastCover){
+    generation++
+    lastFocal=focal
+   }
    lastCover=cover
-   lastFocus=focus;lastFocal=focal;lastSection=section
+   lastFocus=focus;lastSection=section
    stationary=lastMatrix.equals(matrix)
    lastMatrix.copy(matrix)
   }
