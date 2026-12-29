@@ -6,6 +6,7 @@ import {Slicer,sealedAt,spawnLevel} from '../ui/sections.ts'
 import {focusRay} from '../ui/focus-ray.ts'
 import {accessIndex,closedRooms,closedAt,platforms} from '../ui/v3/access.mjs'
 import {roadSurface,upperGroups,slabLimits,prototype} from '../ui/v3/model.mjs'
+import {prepareInteriors} from '../ui/v3/indoor.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -817,6 +818,66 @@ test('full screen keeps reference detail ranges, including hysteresis and owner 
  assert.equal(reference[5],4)
  assert.equal(reference.at(-1),5)
  assert.equal(run(500)[3],4)
+})
+
+async function sheltered({open=false,hole=false,above=false,owner=1,fade=false,ord=1,category='prop'}={}){
+ const site={id:owner,box:[0,-12,24,12],footprint:[[[[0,-12],[24,-12],[24,12],[0,12]]]],levels:[{ord,y:0}]}
+ const prop={i:{category,cut_role:'interior_prop',building_id:owner,cut_floor:0,indices:3,
+  aabb_min:[11,above?6:0,-1],aabb_max:[13,above?7:1,1]}}
+ const g=new T.BufferGeometry(),positions=[],indices=[]
+ function rect(x,z,X,Z){
+  const n=positions.length/3
+  positions.push(x,0,z,X,0,z,X,0,Z,x,0,Z)
+  indices.push(n,n+1,n+2,n,n+2,n+3)
+ }
+ if(hole){
+  rect(-12,-12,-2,12);rect(2,-12,12,12);rect(-2,-12,2,-2);rect(-2,2,2,12)
+ }else rect(-12,-12,12,12)
+ g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ g.setIndex(indices)
+ const lid={g,mt:new T.Matrix4().makeTranslation(12,5,0),anchor:fade,
+  i:{category:'roof',cut_role:'overhead',building_id:owner,aabb_min:[0,5,-12],aabb_max:[24,5,12]}}
+ await prepareInteriors([site],{repeated:[[prop]],chunks:open?[]:[[lid]],facades:[]})
+ return {...prop.i,cover:prop.cover}
+}
+
+test('only actual opaque coverage can hide a surveyed interior prop',async()=>{
+ assert.ok((await sheltered()).cover)
+ await assert.rejects(prepareInteriors([],{},AbortSignal.abort()),{name:'AbortError'})
+ for(const opt of [{owner:0},{open:true},{hole:true},{above:true},{fade:true},{ord:-1},
+  {category:'door'},{category:'window'},{category:'wall'},{category:'vehicle'}]){
+  assert.equal((await sheltered(opt)).cover,undefined,JSON.stringify(opt))
+ }
+})
+
+test('indoor culling releases immediately for cuts, focus, near views and oblique sight lines',async()=>{
+ const s=spatialIndex(),g=new T.BufferGeometry(),cam=new T.PerspectiveCamera(42,1,.1,1500)
+ g.setIndex([0,1,2])
+ const mesh=new T.Mesh(g),links=new Map()
+ mesh.layers.enable(1)
+ s.add(mesh,[await sheltered()])
+ function at(y,z,focus=0,exterior=true,light=false){
+  cam.position.set(-12,y,z);cam.lookAt(-12,0,0);cam.updateMatrixWorld()
+  return s.update(cam,cam.position,focus,light,0,1384,links,exterior)
+ }
+ assert.equal(at(140,40).culledIndoor,1)
+ assert.equal(mesh.visible,false)
+ assert.equal(at(140,40).scanned,0)
+ assert.equal(at(140,40,0,true,true).visible,1)
+ assert.equal(at(140,40).visible,0)
+ assert.equal(at(140,40,1).visible,1)
+ assert.equal(at(140,40).visible,0)
+ links.set(1,2)
+ assert.equal(at(140,40).visible,1)
+ links.clear()
+ assert.equal(at(140,40).visible,0)
+ assert.equal(at(140,40,0,false).visible,1)
+ assert.equal(at(100,0).visible,0)
+ assert.equal(at(94,0).scanned,0)
+ assert.equal(at(89,0).visible,1)
+ assert.equal(at(8,10).visible,1)
+ assert.equal(at(105,0).visible,0)
+ assert.equal(at(105,310).visible,1)
 })
 
 test('mixed cells reuse up to the nearest threshold, not beyond accumulated motion',()=>{

@@ -1,5 +1,6 @@
 import {facadePlanes,rearFace,turnRear} from './focus.mjs'
 import {sectionPass} from './shader.mjs'
+import {coverMargin} from './indoor.mjs'
 import * as T from 'three'
 
 export function prototype(p,bin,mirror=false){
@@ -332,6 +333,9 @@ function depthShift(cell,x,y,z,d){
  return Math.abs(mid)+.5*(Math.abs(a)*(max.x-min.x)+Math.abs(b)*(max.y-min.y)+Math.abs(c)*(max.z-min.z))
 }
 function cellKey(x,z,size=160){return Math.floor(x/size)+','+Math.floor(z/size)}
+// Hold a conservative subset over small pans. A prop may be omitted only
+// if the slab covers every viewpoint within this radius of the sample.
+const eyeBuffer=8
 export function spatialIndex(uniforms,solid){
  const cells=new Map(),batches=[]
  // Light and eye can select different subsets even when neither moves.
@@ -367,7 +371,7 @@ export function spatialIndex(uniforms,solid){
  }
  const frustum=new T.Frustum(),matrix=new T.Matrix4()
  const lastMatrix=new T.Matrix4(),owners=new Set()
- let stamp=0,generation=0,lastFocus,lastFocal,lastSection
+ let stamp=0,generation=0,lastFocus,lastFocal,lastSection,lastCover
  function add(mesh,items,originalIndex){
   const inst=mesh.isInstancedMesh
   const g=mesh.geometry
@@ -389,7 +393,7 @@ export function spatialIndex(uniforms,solid){
    const pixels=detailPixels(i,extent)
    // Shadow eligibility is independent of camera culling and building focus.
    const tier=i.cut_role==='interior_prop'&&i.category!=='vehicle'?(extent<=1.5?1:extent<=3.5?2:0):0
-   const entry={box,tier,first,tower:i.tower,count:inst?1:i.indices,stamp:0,owner:i.building_id,
+   const entry={box,tier,first,tower:i.tower,cover:i.cover,count:inst?1:i.indices,stamp:0,owner:i.building_id,
     deck:i.deck,role:i.role,storey:i.cut_floor??-1,origin:i.cut_floor_y??y,
     batch,shown:false,ratio:pixels?extent/pixels:0,far:false}
    first+=entry.count
@@ -406,14 +410,19 @@ export function spatialIndex(uniforms,solid){
   batch.prev=new Uint8Array(records.length).fill(1)
   batches.push(batch)
  }
- function update(cam,eye,focus,shadow=false,lod=0,height=900,linked){
+ function update(cam,eye,focus,shadow=false,lod=0,height=900,linked,exterior=true){
   const focal=cam.isPerspectiveCamera?detailHeight(height)*cam.projectionMatrix.elements[5]*.5:0
   const m=cam.matrixWorldInverse.elements,ax=-m[2],ay=-m[6],az=-m[10]
   const depth=b=>ax*(ax<0?b.max.x:b.min.x)+ay*(ay<0?b.max.y:b.min.y)+az*(az<0?b.max.z:b.min.z)-m[14]
   let scanned=0
   stamp++
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
-  let active=0,visible=0,culledSmall=0,culledLevel=0
+  let active=0,visible=0,culledSmall=0,culledLevel=0,culledIndoor=0
+  // Any section can also pierce a neighbouring lid via foreground relief.
+  // Keep the light pass independent. The near plane must precede the lid.
+  const proj=cam.projectionMatrix.elements
+  const cover=!shadow&&focal&&exterior&&!focus&&!linked?.size&&!proj[8]&&!proj[9]?
+   Math.max(85,cam.near*Math.hypot(1,1/proj[0],1/proj[5])+1):0
   const cut=focus&&uniforms?.house.value===focus?uniforms:null
   const zones=cut?.accessTable?.value?.userData.bounds.get(cut.storeys.value.image.data[4*focus+3])
   let stationary=false
@@ -428,7 +437,8 @@ export function spatialIndex(uniforms,solid){
     owners.clear()
     if(linked)for(const id of linked.keys())owners.add(id)
    }
-   if(changed||focus!==lastFocus||focal!==lastFocal||section!==lastSection)generation++
+   if(changed||focus!==lastFocus||focal!==lastFocal||section!==lastSection||cover!==lastCover)generation++
+   lastCover=cover
    lastFocus=focus;lastFocal=focal;lastSection=section
    stationary=lastMatrix.equals(matrix)
    lastMatrix.copy(matrix)
@@ -445,12 +455,17 @@ export function spatialIndex(uniforms,solid){
    active++
    const full=!shadow&&insideFrustum(frustum,box)
    if(!shadow&&cell.generation===generation&&cell.zones===zones&&
-      (stationary||full&&cell.full&&depthShift(cell,ax,ay,az,-m[14])<cell.margin)){
-    visible+=cell.visible;culledSmall+=cell.small;culledLevel+=cell.level;continue
+      (stationary||full&&cell.full&&depthShift(cell,ax,ay,az,-m[14])<cell.margin&&
+       (cell.travel===Infinity||cell.eye.distanceToSquared(eye)<cell.travel**2))){
+    visible+=cell.visible;culledSmall+=cell.small;culledLevel+=cell.level;culledIndoor+=cell.indoor;continue
    }
-   let margin=Infinity
+   let margin=Infinity,travel=Infinity
+   // Depth/edge tests may rescan a cell between cover samples. Keep using
+   // the same witness to avoid repacking an entire index tail per small move.
+   const reuse=cover&&cell.generation===generation&&cell.eye&&cell.eye.distanceToSquared(eye)<eyeBuffer**2
+   const witness=reuse?cell.eye:eye
    scanned+=entries.length
-   const before=visible,small=culledSmall,level=culledLevel
+   const before=visible,small=culledSmall,level=culledLevel,indoor=culledIndoor
    for(const r of entries){
     if(!full&&!frustum.intersectsBox(r.box))continue
     // Mirror only definite whole-object discards, in both shadow and colour passes.
@@ -471,12 +486,19 @@ export function spatialIndex(uniforms,solid){
      margin=Math.min(margin,r.far?distance-threshold*.9:threshold*1.1-distance)
      if(r.far){culledSmall++;continue}
     }
+    if(cover&&r.cover){
+     const gap=coverMargin(r.cover,witness,cover)
+     travel=Math.min(travel,Math.max(eyeBuffer,Math.abs(gap)))
+     if(gap>eyeBuffer){culledIndoor++;continue}
+    }
     r.stamp=stamp;visible++
    }
    if(!shadow){
     cell.outside=false;cell.generation=generation;cell.zones=zones;cell.full=full
     cell.x=ax;cell.y=ay;cell.z=az;cell.d=-m[14];cell.margin=margin
     cell.visible=visible-before;cell.small=culledSmall-small;cell.level=culledLevel-level
+    cell.indoor=culledIndoor-indoor;cell.travel=travel
+    if(travel!==Infinity&&!reuse)(cell.eye??=new T.Vector3()).copy(eye)
     for(const r of entries)if(r.shown!==(r.stamp===stamp)){r.shown=!r.shown;r.batch.dirty=true}
    }
   }
@@ -551,7 +573,7 @@ export function spatialIndex(uniforms,solid){
     attr.needsUpdate=true
    }
   }
-  return {active,scanned,total:cells.size,visible,culledSmall,culledLevel,changed}
+  return {active,scanned,total:cells.size,visible,culledSmall,culledLevel,culledIndoor,changed}
  }
  return {add,update,casters}
 }
@@ -822,7 +844,7 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
     for(const [key,attr] of Object.entries(g.attributes))attr.array=arrays[key]
    })
   }
-  spatial.add(mesh,rows.map(({i,g,tower})=>({tower,aabb_min:i.aabb_min,aabb_max:i.aabb_max,indices:g.index.count,
+  spatial.add(mesh,rows.map(({i,g,tower,cover})=>({tower,cover,aabb_min:i.aabb_min,aabb_max:i.aabb_max,indices:g.index.count,
    building_id:i.building_id,category:i.category,deck:roadSurface(i)===5,role:cutRole(i),cut_role:i.cut_role,cut_floor:i.cut_floor,cut_floor_y:i.cut_floor_y})),rows.packet?.index)
   rows.packet=undefined
   mesh.customDepthMaterial=shaders.depth
