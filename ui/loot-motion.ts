@@ -30,28 +30,32 @@ function ghostPose(g:Ghost,target:Chip,now:number):Pose{
 // camera movement and distinguishes candidates sharing the same coordinate.
 export class LootMotion{
  private nodes=new Map<Match,Node>()
- private owners=new Map<Match,Match>()
  private ghosts=new Map<Match,Ghost>()
  clear(){
-  this.nodes.clear();this.owners.clear();this.ghosts.clear()
+  this.nodes.clear();this.ghosts.clear()
  }
  layout(chips:Chip[],now:number,reduce=false,levelChanged=true){
   if(reduce||!chips.length)this.clear()
   // Panning and turning can bring seeds into or out of view. They must never
   // start a transition, even when the set of projected chips changes.
-  const next=new Map<Match,Node>(),owners=new Map<Match,Match>()
+  // Only transitions need a reverse index. The previous frame's chip
+  // references suffice to reconstruct it on a level change.
+  const next=new Map<Match,Node>()
   for(const chip of chips){
    const key=chip.group.points[0]
-   for(const item of chip.group.points)owners.set(item,key)
    const previous=this.nodes.get(key)
-   next.set(key,previous?{...previous,chip}:{chip})
+   if(previous&&!levelChanged){previous.chip=chip;next.set(key,previous)}
+   else next.set(key,{chip,slide:previous?.slide,pulse:previous?.pulse})
   }
-  if(!levelChanged){
-   this.nodes=next;this.owners=owners
+  if(!levelChanged||reduce){
+   this.nodes=next
    return
   }
+  const owners=new Map<Match,Match>(),prior=new Map<Match,Match>()
+  for(const [key,node] of next)for(const item of node.chip.group.points)owners.set(item,key)
+  for(const [key,node] of this.nodes)for(const item of node.chip.group.points)prior.set(item,key)
   for(const [key,node] of next){
-   const origin=this.owners.get(key)
+   const origin=prior.get(key)
    const parent=origin&&this.nodes.get(origin)
    if(!parent||parent.chip.group.points.length<=node.chip.group.points.length)continue
    const ghost=this.ghosts.get(key)
@@ -70,7 +74,7 @@ export class LootMotion{
    if(key===to&&Math.hypot(from.x-target.chip.sx,from.y-target.chip.sy)<1)continue
    this.ghosts.set(key,{chip:old.chip,to,slide:offset(from,target.chip,now,from.opacity)})
   }
-  this.nodes=next;this.owners=owners
+  this.nodes=next
  }
  sample(now:number){
   const poses:Pose[]=[]
@@ -78,11 +82,13 @@ export class LootMotion{
   for(const [key,g] of this.ghosts){
    const target=this.nodes.get(g.to)
    if(!target||now-g.slide.start>=duration){this.ghosts.delete(key);continue}
+   if(g.chip.alpha===0)continue
    poses.push(ghostPose(g,target.chip,now));merges++
   }
   for(const node of this.nodes.values()){
    if(node.slide&&now-node.slide.start>=duration)node.slide=undefined
    if(node.pulse!==undefined&&now-node.pulse>=duration)node.pulse=undefined
+   if(node.chip.alpha===0)continue
    if(node.slide)splits++
    if(node.pulse!==undefined)pulses++
    poses.push(pose(node,now))

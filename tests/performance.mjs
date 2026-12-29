@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,Vector3,Frustum,Matrix4} from 'three'
+import {Box3,Vector3,PerspectiveCamera,Frustum,Matrix4} from 'three'
 import {clusterIndex,demandFrames,detailVisible,intersects,pixelRatio} from '../ui/performance.ts'
 import {hitGrid,measure,winterIcon} from '../ui/overlay-cache.ts'
 
@@ -91,4 +91,98 @@ test('Projection threshold has hysteresis; mini caps at 1 while the main view ca
  for(const [distance,shown,result] of [[400,true,false],[300,true,true],[300,false,false],[230,false,true]])
   assert.equal(detailVisible(new Vector3(0,0,distance),1,view,shown),result)
  assert.deepEqual([pixelRatio(2),pixelRatio(2,true),pixelRatio(.9,true)],[1.5,1,.9])
+})
+
+import {LootLevels,pyramid} from '../ui/loot-levels.ts'
+import {LootMotion} from '../ui/loot-motion.ts'
+import {projectLoot} from '../ui/loot-projection.ts'
+import {markerAtlas,stamp} from '../ui/marker-atlas.ts'
+
+test('lazy zoom tiers preserve full hierarchy order, stable objects and membership invalidation',()=>{
+ const points=Array.from({length:160},(_,i)=>({x:i%10,z:i%9,count:i%4+1,group:i%2?'tools':'loose',floor:i%3,bid:i%5}))
+ const eager=pyramid(points),levels=new LootLevels()
+ const pick=(level,input=points)=>levels.select(input,16*2**(level/2),1024,'D',1,null,0)
+ const initial=pick(2)
+ assert.equal(initial.level,2)
+ assert.equal(levels.strata.tiers.length,3)
+ for(const i of [0,5,3,18,2])assert.deepEqual(pick(i).clusters,eager[i])
+ assert.equal(pick(2).clusters,initial.clusters)
+ assert.equal(pick(2,points.slice(1)).revision,initial.revision+1)
+})
+
+test('transparent loot keeps split origins without allocating draw poses',()=>{
+ const motion=new LootMotion()
+ const a={},b={}
+ const chip=(sx,alpha,...points)=>({sx,sy:20,w:10,h:10,alpha,group:{points}})
+ motion.layout([chip(40,0,a,b)],0,true)
+ assert.equal(motion.sample(0).poses.length,0)
+ motion.layout([chip(20,1,a),chip(60,0,b)],1,false,true)
+ const poses=motion.sample(1).poses
+ assert.equal(poses.length,1)
+ assert.equal(poses[0].x,40)
+ motion.layout([chip(20,1,a),chip(60,1,b)],201,false,false)
+ assert.deepEqual(motion.sample(201).poses.map(p=>p.x),[20,60])
+})
+
+test('cached cluster projection matches Three, including mirrored X, camera changes and resize',()=>{
+ const camera=new PerspectiveCamera(42,2,1,1500)
+ let reads=0
+ const e={qa:{camera},size:{x:2000,y:1000},measured:true,surfaceY(f,x,z,y){reads++;return y}}
+ const groups=Array.from({length:500},(_,i)=>({x:i%23*18-200,z:i%37*11-187,points:[{y:1},{y:3}]}))
+ for(const x of [10,-70,-70]){
+  camera.position.set(x,60,-20);camera.lookAt(0,0,0);camera.updateMatrixWorld()
+  const result=projectLoot(e,groups)
+  const {x:w,y:h}=e.size
+  let n=0
+  groups.forEach((p,i)=>{
+   const v=new Vector3(-p.x,2.35,p.z).project(camera)
+   const sx=(1+v.x)*w/2,sy=(1-v.y)*h/2
+   if(Math.abs(v.z)>1||sx< -60||sy< -30||sx>w+60||sy>h+30)return
+   assert.equal(result.indices[n],i)
+   assert.ok(Math.abs(sx-result.xs[n])+Math.abs(sy-result.ys[n])<1e-8)
+   n++
+  })
+  assert.equal(n,result.count)
+  assert.equal(projectLoot(e,groups),result)
+  assert.equal(reads,1000)
+  e.size.x-=200
+ }
+})
+
+test('sprite atlas reuses moving markers, bounds pages and invalidates at DPR changes',()=>{
+ const old=globalThis.document
+ let pages=0,bakes=0
+ globalThis.document={createElement(){
+  pages++
+  return {getContext(){return {save(){},beginPath(){},rect(){},clip(){},setTransform(){},restore(){},clearRect(){}}}}
+ }}
+ try{
+  const ctx={drawImage(){}},a=markerAtlas(ctx,1.5)
+  const render=(id,x)=>stamp(ctx,a,id,x,15,60,30,()=>bakes++)
+  for(let i=0;i<100;i++)render('floor',i/7)
+  assert.equal(bakes,1)
+  for(let i=0;i<500;i++)render('glyph/'+i,0)
+  assert.equal(pages,3)
+  render('floor',0)
+  assert.equal(bakes,502)
+  assert.notEqual(markerAtlas(ctx,1),a)
+ }finally{if(old===undefined)delete globalThis.document;else globalThis.document=old}
+})
+
+test('dense moving 2D overlay uses cached art and keeps transparent clusters out of the grid',async t=>{
+ const {benchmark}=await import('./overlay-bench.mjs')
+ // Per-frame means from the matching de905fb8 path, same fixture and DPR.
+ for(const [map,winter,baseline] of [
+  ['customs',false,{filter:90,blur:119,save:482,zero:316}],
+  ['streets-of-tarkov',false,{filter:224,blur:217,save:920,zero:588}],
+  ['streets-of-tarkov',true,{filter:224,blur:240,save:1264,zero:588}]
+ ]){
+  const r=benchmark(map,1.5,400,winter)
+  t.diagnostic(JSON.stringify({baseline,r}))
+  assert.ok(r.points>1000&&r.hits>250&&r.images>200)
+  assert.deepEqual([r.filter,r.blur,r.zero],[0,0,0])
+  assert.ok(r.save<baseline.save*.3)
+  assert.ok(r.bakedFilter<baseline.filter*.1)
+  assert.ok(Number.isFinite(r.ms+r.p95))
+ }
 })

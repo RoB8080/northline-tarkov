@@ -5,6 +5,8 @@ import {across,levelTag,shorten,type Emphasis} from './marker-level'
 import {bossPortrait} from './boss-icons'
 import {pixelRatio} from './performance.ts'
 import {hitGrid,measure,winterIcon} from './overlay-cache'
+import {markerAtlas,stamp} from './marker-atlas'
+import {projectLoot} from './loot-projection'
 import {clusterTasks,taskFootprint,type TaskProjection,type TaskSource} from './task-clusters'
 import {estimate,left,type Layer} from './btr'
 import {formatTime} from './raid-clock'
@@ -152,9 +154,10 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  ctx.font=countFont;ctx.textAlign='left'
  const halfWidth=badgeWidths(ctx)
  let points=0
- for(const c of clusters){
-  const [sx,sy]=project(c.x,(engine.measured?c.points.reduce((h,p)=>h+engine.surfaceY(p.floor,p.x,p.z,p.y),0)/c.points.length:engine.surfaceY(c.floor,c.x,c.z))+.35,c.z)
-  if(sx< -60||sy< -30||sx>width+60||sy>height+30)continue
+ const visible=projectLoot(engine,clusters)
+ const chips:Chip[]=[]
+ for(let i=0;i<visible.count;i++){
+  const c=clusters[visible.indices[i]],sx=visible.xs[i],sy=visible.ys[i]
   const badge=c.pinned&&c.count>1
   const w=badge?6+countWidth(c.count):halfWidth(c.count),h=badge?15:c.count>1?chipHalf:12
   points+=c.points.length
@@ -165,16 +168,22 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    alpha=Math.min(alpha,ramp((Math.max(dx,dy)+2)/11))
   }
   if(actor)avoid(Math.abs(sx-actor[0])-w-14,Math.abs(sy-actor[1])-h-14)
-  for(const b of blocks)avoid(Math.max(b.left-sx,sx-b.right)-w,Math.max(b.top-sy,sy-b.bottom)-h)
-  for(const m of nearby(sx,sy,w+9,h+9)){
-   if(m.alpha!==undefined&&m.alpha<=0)continue
+  for(const b of blocks){
+   if(alpha<=0)break
+   avoid(Math.max(b.left-sx,sx-b.right)-w,Math.max(b.top-sy,sy-b.bottom)-h)
+  }
+  if(alpha>0)for(const m of nearby(sx,sy,w+9,h+9)){
    const dx=Math.abs(sx-m.sx)-w-m.w,dy=Math.abs(sy-m.sy)-h-m.h
    if(dx>=9||dy>=9)continue
    const overlap=ramp((9-Math.max(dx,dy))/10)
    alpha=Math.min(alpha,1-overlap*ramp((m.alpha??1)*2.5))
    if(alpha<=0)break
   }
-  add({sx:Math.round(sx*ratio)/ratio,sy:Math.round(sy*ratio)/ratio,w,h,group:c,alpha:Math.max(0,alpha)})
+  const chip={sx:Math.round(sx*ratio)/ratio,sy:Math.round(sy*ratio)/ratio,w,h,group:c,alpha:Math.max(0,alpha)}
+  // Keep split/merge destinations even when fully hidden. They cannot
+  // occlude a later chip or receive a pointer event.
+  chips.push(chip)
+  if(alpha>0)add(chip)
  }
  ctx.restore()
  for(const a of anchors)if(a.type==='site')place(a)
@@ -202,12 +211,14 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  }
  const fixed=hits.filter(m=>m.anchor).sort((a,b)=>order(a)-order(b))
 
- motion.layout(hits.filter((m):m is Chip=>!!m.group),t,reduce||rebuilt,changed)
- function icon(tile:HTMLCanvasElement,x:number,y:number,w:number,h:number){
-  if(!winter)return ctx.drawImage(tile,x,y,w,h)
-  winterIcon(ctx,tile,x,y,w,ratio)
- }
- function body({sx,sy,w,h,anchor:a,group:g}:Hit){
+ motion.layout(chips,t,reduce||rebuilt,changed)
+ const atlas=markerAtlas(ctx,ratio)
+ function body(ctx:CanvasRenderingContext2D,{w,h,anchor:a,group:g}:Hit,sx:number,sy:number){
+  function icon(tile:HTMLCanvasElement,x:number,y:number,w:number,h:number){
+   if(!winter)return ctx.drawImage(tile,x,y,w,h)
+   ctx.save();ctx.shadowColor='rgba(12,15,20,0.90)';ctx.shadowBlur=3*ratio
+   ctx.drawImage(tile,x,y,w,h);ctx.restore()
+  }
   const type=a?.type||g!.group,pin=type==='highlight',site=type==='site'
   if(a?.members){
    const n=a.members.length,bw=taskFootprint(n).width
@@ -301,6 +312,33 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    ctx.restore()
   }
  }
+ // Artwork may arrive asynchronously after the fallback has been cached.
+ function drawBody(hit:Hit,hover:boolean,u:number){
+  const {anchor:a,group:g,sx,sy,w,h,ghost}=hit
+  if(g&&!ghost&&!winter&&g.count===1){
+   ctx.drawImage(mapSprite(g.needed&&!g.pinned?'needs':g.group),sx-iconSize/2,sy-iconSize/2,iconSize,iconSize)
+   return
+  }
+  function render(c:CanvasRenderingContext2D){
+   if(ghost){
+    const scale=.88+(hover ? .10*u : 0)
+    c.scale(scale,scale)
+    c.globalAlpha*=.45+(hover ? .4*u : 0)
+    c.filter='saturate(.35)'
+    c.shadowColor='#0e101273';c.shadowBlur=2
+   }
+   body(c,hit,0,0)
+  }
+  if(hover&&ghost){
+   ctx.save();ctx.translate(sx,sy);render(ctx);ctx.restore()
+   return
+  }
+  const loaded=a?.type==='spawn-boss'?!!bossPortrait(a.icon):a?.type==='seasonal'&&documentTile(a.icon)!==mapSprite('loose')
+  const id=g?g.group+'/'+g.count+'/'+Number(g.pinned)+'/'+Number(g.needed):
+   [a!.type,a!.badge,a!.icon,loaded,a!.tint,a!.members?.length,a!.priority,a!.preview,a!.matched,a!.highlighted,a!.label].join('/')
+  const key=(winter?'w':'s')+(ghost?'g':'n')+w+'/'+h+'/'+id
+  stamp(ctx,atlas,key,sx,sy,w+14,h+15,render)
+ }
  // Reuse the projected layout on tween-only frames. No DOM measurements,
  // terrain redraw or projection work is required once the camera stops.
  function redraw(now:number){
@@ -312,16 +350,11 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    if(hover&&u<1)animating=true
    const pulse=fx?.pulse
    const elapsed=pulse&&p?.x===pulse.x&&p.z===pulse.z&&!reduce?now-pulse.t:Infinity
-   ctx.save()
+   const alpha=ctx.globalAlpha
    if(a?.badge&&marks?.excluded.includes(spotKey(a)))ctx.globalAlpha=.35
-   if(hit.ghost){
-    const scale=.88+(hover ? .10*u : 0)
-    ctx.translate(sx,sy);ctx.scale(scale,scale);ctx.translate(-sx,-sy)
-    ctx.globalAlpha*=.45+(hover ? .4*u : 0)
-    ctx.filter='saturate(.35)'
-    ctx.shadowColor='#0e101273';ctx.shadowBlur=2
-   }else if(elapsed<160)ctx.globalAlpha*=.45+.55*Math.max(0,elapsed/160)
-   body(hit);ctx.restore()
+   if(!hit.ghost&&elapsed<160)ctx.globalAlpha*=.45+.55*Math.max(0,elapsed/160)
+   drawBody(hit,hover,u)
+   if(ctx.globalAlpha!==alpha)ctx.globalAlpha=alpha
    if(!a?.members&&a?.total&&a.total>1){
     ctx.save();ctx.fillStyle='#141618';ctx.strokeStyle='#d4af6a';ctx.font='700 10px monospace'
     ctx.beginPath();ctx.roundRect(sx+w-6,sy-h-8,22,14,4);ctx.fill();ctx.stroke()
@@ -329,14 +362,17 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    }
    if(p?.bid&&p.floor&&(hit.ghost||a?.uid)){
     const tag=hit.tag??levelTag(p.floor)
-    ctx.save();ctx.font='700 9px monospace';ctx.textAlign='center';ctx.textBaseline='middle'
-    const bw=Math.max(18,Math.ceil(measure(ctx,tag).width)+6)
     const stacked=a?.type==='seasonal'&&(a.matched??0)>1
-    const x=Math.round(a?.members?sx-bw/2:sx+w+2-bw)+.5,y=Math.round(a?.members?sy+10:sy+h-12+(a?.uid?8:stacked?14:0))+.5
-    ctx.globalAlpha*=hit.ghost&&!hover ? .88 : 1
-    ctx.fillStyle='#141618e6';ctx.strokeStyle=hover||!hit.ghost?'#D4AF6A':'#94a3b86b';ctx.lineWidth=1
-    ctx.beginPath();ctx.roundRect(x,y,bw,14,3);ctx.fill();ctx.stroke()
-    ctx.fillStyle='#DCE1E7';ctx.fillText(tag,x+bw/2,y+7.5);ctx.restore()
+    const muted=hit.ghost&&!hover
+    const x=Math.round(a?.members?sx:sx+w+2),y=Math.round(a?.members?sy+10:sy+h-12+(a?.uid?8:stacked?14:0))
+    stamp(ctx,atlas,'floor/'+Number(muted)+'/'+Number(!!a?.members)+'/'+tag,x,y,Math.max(42,tag.length*10+10),18,c=>{
+     c.font='700 9px monospace'
+     const bw=Math.max(18,Math.ceil(measure(c,tag).width)+6),left=(a?.members?Math.round(-bw/2):-bw)+.5
+     if(muted)c.globalAlpha=.88
+     c.fillStyle='#141618e6';c.strokeStyle=muted?'#94a3b86b':'#D4AF6A';c.lineWidth=1
+     c.beginPath();c.roundRect(left,.5,bw,14,3);c.fill();c.stroke()
+     c.fillStyle='#DCE1E7';c.fillText(tag,left+bw/2,8)
+    })
    }
    // A direct jump may already be at its destination. Keep the overlay awake
    // until the delayed arrival pulse starts, without redrawing WebGL.
@@ -371,13 +407,15 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   for(const {chip,x,y,opacity,scale,ghost} of poses){
    const fade=(chip.alpha??1)*opacity
    if(fade<=0)continue
-   const transformed=x!==chip.sx||y!==chip.sy||scale!==1||fade!==1
+   const transformed=x!==chip.sx||y!==chip.sy||scale!==1
    if(transformed){
-    ctx.save();ctx.globalAlpha=fade
+    ctx.save()
     ctx.translate(x,y);ctx.scale(scale,scale);ctx.translate(-chip.sx,-chip.sy)
    }
+   if(fade!==1)ctx.globalAlpha=fade
    draw(chip)
    if(transformed)ctx.restore()
+   else if(fade!==1)ctx.globalAlpha=1
    if(!ghost&&fade>.35)interactive.push(transformed?{...chip,sx:x,sy:y,w:chip.w*scale,h:chip.h*scale}:chip)
   }
   // Task and extraction labels stay in front even while chips converge.
@@ -397,7 +435,8 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    const near=vehicle&&Math.abs(vehicle[0]-sx)<49&&Math.abs(vehicle[1]-sy)<22
    const showEta=eta!==undefined&&upcoming.has(id)&&!near
    const x=sx
-   icon(mapSprite('btr'),x-9,sy-9,18,18)
+   if(winter)winterIcon(ctx,mapSprite('btr'),x-9,sy-9,18,ratio)
+   else ctx.drawImage(mapSprite('btr'),x-9,sy-9,18,18)
    ctx.fillStyle='#fff';ctx.font='bold 10px system-ui';ctx.fillText(String(id),x,sy)
    if(showEta){
     ctx.font=countFont

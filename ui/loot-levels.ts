@@ -28,11 +28,14 @@ function parents(nodes:Cluster[],radius:number){
    }
   }
   if(!target){
-   target={...node,points:[],children:[],count:0}
+   target={...node,children:[node]}
    const key=ix*65536+iz
    if(!bins.has(key))bins.set(key,[])
    bins.get(key)!.push(target);next.push(target)
+   continue
   }
+  // Singleton clusters share the immutable member array until a merge.
+  if(target.children.length===1)target.points=target.points.slice()
   target.children.push(node)
   target.points.push(...node.points)
   target.count+=node.count
@@ -46,14 +49,24 @@ function parents(nodes:Cluster[],radius:number){
  }
  return next
 }
+// Keep seed order independent of drawing order. Build ancestors only as far
+// as the requested zoom and rank only levels actually visited by the camera.
+class Hierarchy {
+ private tiers:Cluster[][]=[]
+ private ranked:Cluster[][]=[]
+ private points:Match[]
+ constructor(points:Match[]){this.points=points}
+ at(i:number){
+  while(this.tiers.length<=i){
+   const seeds=this.tiers.at(-1)??this.points.map(leaf)
+   this.tiers.push(parents(seeds,radii[this.tiers.length]))
+  }
+  return this.ranked[i]??=this.tiers[i].slice().sort((a,b)=>Number(b.pinned)-Number(a.pinned)||Number(b.fir)-Number(a.fir)||Number(b.needed)-Number(a.needed)||b.count-a.count)
+ }
+}
 export function pyramid(points:Match[]){
- let level=points.map(leaf)
- // Rank badges once per tier, independently of their projected coverage.
- // Do not reorder the children used as seeds for the next tier.
- return radii.map(radius=>{
-  level=parents(level,radius)
-  return level.slice().sort((a,b)=>Number(b.pinned)-Number(a.pinned)||Number(b.fir)-Number(a.fir)||Number(b.needed)-Number(a.needed)||b.count-a.count)
- })
+ const tree=new Hierarchy(points)
+ return radii.map((_,i)=>tree.at(i))
 }
 export function levelFor(range:number,height:number,previous=-1){
  const meters=32*range/Math.max(1,height)
@@ -67,7 +80,7 @@ export function levelFor(range:number,height:number,previous=-1){
 export class LootLevels{
  private source?:Match[]
  private mask?:Match[]
- private strata:Cluster[][]=[]
+ private strata=new Hierarchy([])
  private level=-1
  private cut=''
  private revision=0
@@ -79,7 +92,7 @@ export class LootLevels{
   if(points!==this.source||cut!==this.cut){
    const mask=points.filter(p=>visible(p,mode,floor,player,radius))
    if(!this.mask||this.mask.length!==mask.length||mask.some((p,i)=>this.mask![i]!==p)){
-    this.strata=pyramid(mask)
+    this.strata=new Hierarchy(mask)
     this.mask=mask
     this.revision++;rebuilt=true
    }
@@ -88,6 +101,6 @@ export class LootLevels{
   const level=levelFor(range,height,this.level)
   const changed=!rebuilt&&level!==this.level
   this.level=level
-  return {clusters:this.strata[level],level,changed,rebuilt,revision:this.revision}
+  return {clusters:this.strata.at(level),level,changed,rebuilt,revision:this.revision}
  }
 }
