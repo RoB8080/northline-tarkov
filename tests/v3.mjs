@@ -780,11 +780,106 @@ test('small unowned props use projected hysteresis, reuse full cells and keep st
  assert.equal(at(110).visible,3)
  assert.equal(at(130).visible,3)
  assert.equal(at(155).visible,1)
- assert.equal(at(155,0,1800).visible,3)
+ assert.equal(at(155,0,1800).visible,1)
  assert.equal(at(500).visible,1)
  cam.rotation.y=Math.PI
  assert.equal(at(500).visible,0)
  cam.rotation.y=0
  assert.equal(at(500).visible,1)
  assert.equal(mesh.geometry.index.array[0],6)
+})
+
+test('full screen keeps reference detail ranges, including hysteresis and owner exemptions',()=>{
+ const run=h=>{
+  const s=spatialIndex(),g=new T.BufferGeometry(),cam=new T.PerspectiveCamera(42,1,.1,3000)
+  g.setIndex(Array.from({length:15},(_,i)=>i))
+  const mesh=new T.Mesh(g)
+  s.add(mesh,['prop','prop','wall','vehicle','floor'].map((category,i)=>({
+   category,indices:3,cut_role:'interior_prop',building_id:i+1,aabb_min:[0,0,0],aabb_max:[1,1,1]
+  })))
+  const linked=new Map([[2,1]])
+  return [60,100,110,135,160,200,140,115,105,80].map(d=>{
+   cam.position.z=d;cam.updateMatrixWorld()
+   return s.update(cam,cam.position,0,false,0,h,linked).visible
+  })
+ }
+ const reference=run(844)
+ assert.deepEqual(run(1384),reference)
+ assert.deepEqual(run(2160),reference)
+ assert.equal(reference[5],4)
+ assert.equal(reference.at(-1),5)
+ assert.equal(run(500)[3],4)
+})
+
+test('mixed cells reuse up to the nearest threshold, not beyond accumulated motion',()=>{
+ const cam=new T.PerspectiveCamera(42,1,.1,3000),s=spatialIndex(),g=new T.BufferGeometry()
+ g.setIndex([0,1,2,3,4,5])
+ const mesh=new T.Mesh(g),linked=new Map()
+ s.add(mesh,[0,40].map((z,i)=>({category:'prop',cut_role:'interior_prop',building_id:i+1,
+  aabb_min:[0,0,z],aabb_max:[1,1,z+1],indices:3})))
+ function at(z,h=1384){
+  cam.position.z=z;cam.updateMatrixWorld()
+  return s.update(cam,cam.position,0,false,0,h,linked)
+ }
+ assert.equal(at(165).visible,1)
+ const version=g.index.version
+ for(let z=166;z<=174;z++)assert.equal(at(z).scanned,0)
+ assert.equal(g.index.version,version)
+ assert.equal(at(176).visible,0)
+ linked.set(1,1)
+ assert.equal(at(176).visible,1)
+ assert.equal(g.index.array[0],0)
+ linked.clear();linked.set(2,1)
+ assert.equal(at(176).visible,1)
+ assert.equal(g.index.array[0],3)
+ linked.clear()
+ assert.equal(at(176).visible,0)
+ assert.equal(at(148).visible,1)
+ assert.equal(at(153).visible,1)
+ assert.equal(at(153,500).visible,0)
+ cam.rotation.y=Math.PI
+ assert.equal(at(80).active,0)
+ cam.rotation.y=0
+ assert.equal(at(80).visible,2)
+})
+
+test('camera cache survives a light pass and invalidates on cut and frustum changes',()=>{
+ const fx=shaders(),u=fx.u,s=spatialIndex(u),cam=new T.PerspectiveCamera(42,1,.1,500)
+ const g=new T.BufferGeometry(),mesh=new T.Mesh(g)
+ g.setIndex([0,1,2]);mesh.layers.enable(1)
+ s.add(mesh,[{indices:3,building_id:3,role:1,aabb_min:[-5,2,0],aabb_max:[5,3,1]}])
+ u.house.value=3;u.cutY.value=3.6;u.lowY.value=.68;u.peel.value=0
+ u.rear.value.set(0,0,1,0)
+ cam.position.z=10;cam.updateMatrixWorld()
+ const draw=()=>s.update(cam,cam.position,3)
+ assert.equal(draw().visible,1)
+ s.update(cam,cam.position,3,true)
+ assert.equal(draw().scanned,0)
+ u.peel.value=1
+ assert.equal(draw().visible,0)
+ assert.equal(draw().culledLevel,1)
+ u.rear.value.set(0,0,0,1)
+ assert.equal(draw().visible,1)
+ cam.position.x=20;cam.updateMatrixWorld()
+ assert.equal(draw().visible,0)
+ cam.position.x=0;cam.updateMatrixWorld()
+ assert.equal(draw().visible,1)
+ fx.dispose()
+})
+
+test('opaque sort follows the visible depth bounds without changing reserved passes',()=>{
+ const solid=new T.MeshBasicMaterial(),s=spatialIndex(undefined,solid),cam=new T.PerspectiveCamera(42,1,.1,900)
+ function add(z,order=0){
+  const g=new T.BufferGeometry(),mesh=new T.Mesh(g,solid)
+  g.setIndex([0,1,2]);mesh.renderOrder=order
+  s.add(mesh,[{indices:3,aabb_min:[0,0,z],aabb_max:[1,1,z+1]}])
+  return mesh
+ }
+ const a=add(0),b=add(150),pass=add(20,1001)
+ cam.position.z=300;cam.updateMatrixWorld();s.update(cam,cam.position,0)
+ assert.ok(b.renderOrder<a.renderOrder)
+ cam.position.z=-300;cam.rotation.y=Math.PI;cam.updateMatrixWorld()
+ assert.equal(s.update(cam,cam.position,0).scanned,0)
+ assert.ok(a.renderOrder<b.renderOrder)
+ assert.equal(pass.renderOrder,1001)
 })

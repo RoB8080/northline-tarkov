@@ -76,7 +76,9 @@ test('sync feedback distinguishes missing paths, empty sessions, modes and read 
  }
 })
 
-import {atPoint,cardPosition,description,effectiveLog,materials,toggleObjective} from '../ui/objectives.ts'
+import {cardPosition,description,effectiveLog,materials,toggleObjective} from '../ui/objectives.ts'
+import {clusterTasks,coversMarker,taskChoices,taskFootprint,taskPoints} from '../ui/task-clusters.ts'
+import {hitGrid} from '../ui/overlay-cache.ts'
 import {selected} from '../ui/atlas.ts'
 test('live map and journal share objective checks in one slot, verified checks cannot be undone',()=>{
  const log={active:['q'],done:[],objectives:['verified'],at:1}
@@ -100,9 +102,42 @@ test('every base objective has both translations and quest-only items have real 
   assert.ok(!materials(goal,false,String).includes('未知物品'))
  }
 })
-test('coincident task pins can be selected separately without crossing storeys',()=>{
- const a={x:1,y:2,z:3,floor:1,uid:'a'},b={...a,uid:'b'}
- assert.deepEqual(atPoint(a,[a,b,{...b,floor:2},{...b,x:9}]),[a,b])
+const pin=(uid,sx,extra={},sy=60)=>({sx,sy,bx:sx,by:sy+15,anchor:uid,
+ point:{uid,task:'q',name:'Name',objectives:[uid],bid:1,floor:1,...extra}})
+test('same-task pins cluster across grid seams, inherit priority and separate on zoom',()=>{
+ const a=pin('a',63),b=pin('b',90,{priority:true})
+ const groups=clusterTasks([a,b])
+ assert.equal(groups.length,1)
+ assert.deepEqual(groups[0].rows,[a,b])
+ assert.equal(groups[0].priority,true)
+ assert.equal(clusterTasks([a,{...b,sx:91}]).length,2)
+ assert.equal(clusterTasks([a,{...b,sx:117}]).length,2)
+ assert.equal(clusterTasks([a,{...b,sy:78}]).length,2)
+ assert.equal(clusterTasks([a,b,pin('c',102)]).length,2)
+})
+test('coincident pins respect task, preview, storey and current floor visibility',()=>{
+ const a=pin('a',60),b=pin('b',60,{bid:2})
+ for(const extra of [{task:'other'},{floor:-1},{floor:2},{preview:true}]){
+  assert.equal(clusterTasks([a,pin('c',60,extra)]).length,2)
+ }
+ assert.equal(clusterTasks([a,b],new Map([[1,1],[2,2]])).length,2)
+ assert.equal(clusterTasks([a,b],new Map([[1,1]]),1).length,1)
+ assert.equal(clusterTasks([a,b],new Map([[1,2]]),2).length,1)
+})
+test('cluster badge uses the collision grid and both menus keep every location UID',()=>{
+ const [group]=clusterTasks([pin('a',63,{objectives:['one','one','done']}),pin('b',66,{objectives:['one','two']})])
+ const members=group.rows.map(r=>r.point)
+ const hit={sx:63,sy:60,...taskFootprint(2),anchor:{goal:members[0],members,total:3}}
+ const grid=hitGrid()
+ grid.add(hit)
+ const badge=grid.nearby(84,50,0,0).find(t=>coversMarker(t,84,50))
+ assert.equal(badge,hit)
+ assert.equal(coversMarker(hit,63+hit.w+1,60),false)
+ assert.deepEqual(taskPoints(badge.anchor),members)
+ const choices=taskChoices(taskPoints(badge.anchor),{objectives:['q:done']},name=>name)
+ assert.deepEqual(choices.map(a=>[a.point.uid,a.id]),[['a','one'],['b','one'],['b','two']])
+ assert.deepEqual(taskPoints({goal:members[1]}),[members[1]])
+ assert.deepEqual(taskPoints(),[])
 })
 test('popover stays between floor controls and dock at screen edges',()=>{
  for(const width of [1280,1440])for(const height of [800,900]){

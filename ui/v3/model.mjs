@@ -312,6 +312,10 @@ export function detailPixels(i,extent){
  if(i.category==='window'||i.category==='door')return 2.5
  return 0
 }
+// Detail distances use the reference viewport, independent of the backing
+// buffer. Leave projection, MSAA, silhouettes and the focused building alone.
+export const detailHeight=height=>Math.min(height,844)
+
 function insideFrustum(f,box){
  for(const p of f.planes){
   const {x,y,z}=p.normal,{min,max}=box
@@ -319,8 +323,16 @@ function insideFrustum(f,box){
  }
  return true
 }
+// Bound the change in view-space depth at ANY point of the cell since its
+// last scan. Using the last frame instead would accumulate drift on slow pans.
+function depthShift(cell,x,y,z,d){
+ const a=x-cell.x,b=y-cell.y,c=z-cell.z,t=d-cell.d
+ const {min,max}=cell.box
+ const mid=t+.5*(a*(min.x+max.x)+b*(min.y+max.y)+c*(min.z+max.z))
+ return Math.abs(mid)+.5*(Math.abs(a)*(max.x-min.x)+Math.abs(b)*(max.y-min.y)+Math.abs(c)*(max.z-min.z))
+}
 function cellKey(x,z,size=160){return Math.floor(x/size)+','+Math.floor(z/size)}
-export function spatialIndex(uniforms){
+export function spatialIndex(uniforms,solid){
  const cells=new Map(),batches=[]
  // Light and eye can select different subsets even when neither moves.
  // Share immutable vertices, never the compacted indices or instance streams.
@@ -354,7 +366,8 @@ export function spatialIndex(uniforms){
   return {mesh:node,records,streams,inst,prev:new Uint8Array(records.length).fill(1)}
  }
  const frustum=new T.Frustum(),matrix=new T.Matrix4()
- let stamp=0
+ const lastMatrix=new T.Matrix4(),owners=new Set()
+ let stamp=0,generation=0,lastFocus,lastFocal,lastSection
  function add(mesh,items,originalIndex){
   const inst=mesh.isInstancedMesh
   const g=mesh.geometry
@@ -363,7 +376,8 @@ export function spatialIndex(uniforms){
    attr.setUsage(T.DynamicDrawUsage)
    return {attr,source:!inst&&originalIndex?originalIndex:attr.array.slice()}
   })
-  const batch={mesh,streams,inst,dirty:true}
+  const bounds=solid&&mesh.material===solid&&mesh.renderOrder===0?new T.Box3():null
+  const batch={mesh,streams,inst,dirty:true,bounds}
   let first=0
   const records=items.map(i=>{
    const [x,y,z]=i.aabb_min,[X,Y,Z]=i.aabb_max
@@ -379,46 +393,64 @@ export function spatialIndex(uniforms){
     deck:i.deck,role:i.role,storey:i.cut_floor??-1,origin:i.cut_floor_y??y,
     batch,shown:false,ratio:pixels?extent/pixels:0,far:false}
    first+=entry.count
-   cell.box.union(box);cell.entries.push(entry);cell.cached=false
+   cell.box.union(box);cell.entries.push(entry);cell.generation=-1;cell.outside=false
    return entry
   })
   if(first!==(inst?mesh.count:g.index.count))throw Error('区块几何范围不一致')
   mesh.frustumCulled=false
   batch.records=records
+  if(mesh.userData.facade){
+   batch.towers=[...new Set(records.map(r=>r.tower).filter(Boolean))]
+   batch.blending=new Uint8Array(batch.towers.length)
+  }
   batch.prev=new Uint8Array(records.length).fill(1)
   batches.push(batch)
  }
  function update(cam,eye,focus,shadow=false,lod=0,height=900,linked){
-  const focal=cam.isPerspectiveCamera?height*cam.projectionMatrix.elements[5]*.5:0
+  const focal=cam.isPerspectiveCamera?detailHeight(height)*cam.projectionMatrix.elements[5]*.5:0
   const m=cam.matrixWorldInverse.elements,ax=-m[2],ay=-m[6],az=-m[10]
   const depth=b=>ax*(ax<0?b.max.x:b.min.x)+ay*(ay<0?b.max.y:b.min.y)+az*(az<0?b.max.z:b.min.z)-m[14]
-  const farDepth=b=>ax*(ax<0?b.min.x:b.max.x)+ay*(ay<0?b.min.y:b.max.y)+az*(az<0?b.min.z:b.max.z)-m[14]
-  const reuse=!shadow&&!focus&&!linked?.size
   let scanned=0
   stamp++
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
   let active=0,visible=0,culledSmall=0,culledLevel=0
   const cut=focus&&uniforms?.house.value===focus?uniforms:null
   const zones=cut?.accessTable?.value?.userData.bounds.get(cut.storeys.value.image.data[4*focus+3])
+  let stationary=false
+  if(!shadow){
+   // A cuts Map may be edited in place. Membership exempts linked owners
+   // from distance culling, while the active section also affects whole parts.
+   const section=cut?[cut.cutY.value,cut.lowY.value,cut.peel.value,cut.baseY.value,cut.detailY.value,
+    cut.viewFloor.value,cut.below.value,...cut.rear.value.toArray()].join('/'):null
+   let changed=owners.size!==(linked?.size??0)
+   if(!changed&&linked)for(const id of owners)if(!linked.has(id)){changed=true;break}
+   if(changed){
+    owners.clear()
+    if(linked)for(const id of linked.keys())owners.add(id)
+   }
+   if(changed||focus!==lastFocus||focal!==lastFocal||section!==lastSection)generation++
+   lastFocus=focus;lastFocal=focal;lastSection=section
+   stationary=lastMatrix.equals(matrix)
+   lastMatrix.copy(matrix)
+  }
   for(const cell of cells.values()){
    const {box,entries}=cell
    if(!frustum.intersectsBox(box)){
     if(!shadow&&!cell.outside){
      for(const r of entries)if(r.shown){r.shown=false;r.batch.dirty=true}
-     cell.outside=true;cell.cached=false
+     cell.outside=true;cell.generation=-1
     }
     continue
    }
    active++
    const full=!shadow&&insideFrustum(frustum,box)
-   // A wholly contained cell stays valid while every hidden detail is beyond
-   // its restore plane and every visible detail remains inside its hide plane.
-   if(reuse&&full&&cell.cached&&cell.focal===focal&&depth(box)>cell.restore&&farDepth(box)<cell.hide){
-    visible+=cell.visible;culledSmall+=entries.length-cell.visible;continue
+   if(!shadow&&cell.generation===generation&&cell.zones===zones&&
+      (stationary||full&&cell.full&&depthShift(cell,ax,ay,az,-m[14])<cell.margin)){
+    visible+=cell.visible;culledSmall+=cell.small;culledLevel+=cell.level;continue
    }
-   if(!shadow){cell.outside=false;cell.cached=full&&reuse;cell.focal=focal;cell.hide=Infinity;cell.restore=-Infinity}
+   let margin=Infinity
    scanned+=entries.length
-   const before=visible
+   const before=visible,small=culledSmall,level=culledLevel
    for(const r of entries){
     if(!full&&!frustum.intersectsBox(r.box))continue
     // Mirror only definite whole-object discards, in both shadow and colour passes.
@@ -434,27 +466,41 @@ export function spatialIndex(uniforms){
     if(shadow&&r.tier&&r.tier<=lod){culledSmall++;continue}
     if(!shadow&&focal&&r.ratio&&!(r.owner&&(focus===r.owner||linked?.has(r.owner)))){
      const threshold=Math.max(100,focal*r.ratio)
-     r.far=depth(r.box)>threshold*(r.far ? .9 : 1.1)
-     if(r.far){cell.restore=Math.max(cell.restore,threshold*.9);culledSmall++;continue}
-     cell.hide=Math.min(cell.hide,threshold*1.1)
+     const distance=depth(r.box)
+     r.far=distance>threshold*(r.far ? .9 : 1.1)
+     margin=Math.min(margin,r.far?distance-threshold*.9:threshold*1.1-distance)
+     if(r.far){culledSmall++;continue}
     }
     r.stamp=stamp;visible++
    }
    if(!shadow){
-    cell.visible=visible-before
+    cell.outside=false;cell.generation=generation;cell.zones=zones;cell.full=full
+    cell.x=ax;cell.y=ay;cell.z=az;cell.d=-m[14];cell.margin=margin
+    cell.visible=visible-before;cell.small=culledSmall-small;cell.level=culledLevel-level
     for(const r of entries)if(r.shown!==(r.stamp===stamp)){r.shown=!r.shown;r.batch.dirty=true}
    }
   }
   let changed=false
   for(const batch of batches){
    if(shadow&&!batch.mesh.layers.isEnabled(1))continue
+   const bounds=!shadow&&batch.bounds
    if(!shadow){
-    if(!batch.dirty&&!batch.mesh.userData.facade)continue
+    // Do not repack the facade unless a tower entered or left its blend span.
+    if(batch.towers)for(let i=0;i<batch.towers.length;i++){
+     const a=batch.towers[i].alpha,blend=Number(a>0&&a<1)
+     if(batch.blending[i]!==blend){batch.dirty=true;batch.blending[i]=blend}
+    }
+    if(!batch.dirty){
+     if(bounds&&batch.mesh.visible)orderOpaque(batch.mesh,depth(bounds))
+     continue
+    }
+    if(bounds)bounds.makeEmpty()
     batch.dirty=false
    }
    const {records,inst}=batch
    let count=0,firstFade=Infinity,lastFade=0
    for(const r of records)if(shadow?r.stamp===stamp:r.shown){
+    if(bounds)bounds.union(r.box)
     if(r.tower&&r.tower.alpha>0&&r.tower.alpha<1){
      firstFade=Math.min(firstFade,count)
      lastFade=count+r.count
@@ -478,6 +524,7 @@ export function spatialIndex(uniforms){
    if(mesh.visible!==!!count)changed=true
    mesh.visible=count>0
    if(!count)continue
+   if(bounds)orderOpaque(mesh,depth(bounds))
    let offset=0,start=Infinity,end=0,old=0
    for(let j=0;j<records.length;j++){
     const r=records[j],hit=shadow?r.stamp===stamp:r.shown,was=prev[j]
@@ -507,6 +554,13 @@ export function spatialIndex(uniforms){
   return {active,scanned,total:cells.size,visible,culledSmall,culledLevel,changed}
  }
  return {add,update,casters}
+}
+
+// Three's default sort uses the centre of the entire (often map-wide) batch.
+// Bucket by its nearest visible bound. Only solid colour meshes participate;
+// leave the shadow scene, terrain bias, stencil sequence and glass untouched.
+function orderOpaque(mesh,near){
+ mesh.renderOrder=-1/(1+Math.floor(Math.max(0,near)/32))
 }
 
 export function planModel(meta,bin,sites=[]){
@@ -753,7 +807,7 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
  const {walls,repeated,chunks,facades,faces,mirrored,instanced,paintFaces}=plan
  const {table,fade,restore}=materialTable([...chunks,...facades])
  shaders.u.objectData.value=table
- const spatial=spatialIndex(shaders.u),nodes=[],recover=[]
+ const spatial=spatialIndex(shaders.u,shaders.solid),nodes=[],recover=[]
  function add(mesh,rows){
   if(!mesh.isInstancedMesh){
    const g=mesh.geometry

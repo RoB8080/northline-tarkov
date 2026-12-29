@@ -76,7 +76,8 @@ export function TaskPeek({quests:q,placement,close,locate,anchor}:{
   <div className="peekHeading">
    {task?<><TraderAvatar name={task.trader}/><div><strong>{task.name}</strong>
     <small>{task.trader}　{modeName(q.game,en)}　<b>{uiText(({pending:'未接取',active:'进行中',done:'已完成'})[q.get(task.id)])}</b></small></div></>
-   :<strong>{en?'Tasks here':'此处任务'}　{points.length}</strong>}
+   :<div><strong>{q.tasks.find(t=>t.id===points[0].task)?.name??uiText(points[0].name)}</strong>
+    <small>{en?'Locations':'任务点位'}　{points.length}</small></div>}
    <button aria-label={en?'Close':'关闭'} className="peekClose" onClick={close}><X size={17}/></button>
   </div>
   <div className="peekBody scroll">
@@ -87,8 +88,8 @@ export function TaskPeek({quests:q,placement,close,locate,anchor}:{
      {more?(en?'Show less':'收起'):(en?'All objectives':'全部目标')}　{task.goals.length}<ChevronDown size={15}/></button>
      {more&&<>{rest.map(row)}{keyList(additional)}</>}</>}
    </>:points.map((g,i)=><button className="peekChoice" key={g.uid} onClick={()=>choose(i)}>
-    <strong>{q.tasks.find(t=>t.id===g.task)?.name??uiText(g.name)}</strong>
-    <small>{description(g.objectives[0],en)??uiText(taskPlace(g,placeLocale()==='en'))}</small>
+    <strong>{g.priority?'★ ':''}{i+1}　{uiText(taskPlace(g,en))}　{uiText(g.floor_label||floorName(g.floor))}</strong>
+    <small>{g.objectives.map(id=>description(id,en)).filter(Boolean).join(' / ')||uiText(g.name)}</small>
    </button>)}
   </div>
   {task&&<div className="peekActions">

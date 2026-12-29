@@ -4,12 +4,15 @@ import type {Goal} from './types'
 import {useEffect,useRef,useState} from 'react'
 import {Check,FileText,ChevronRight} from 'lucide-react'
 import {description,goalDone} from './objectives'
+import {taskPlace} from './places'
+import {levelTag} from './marker-level'
 import type {Journal} from './TaskPeek'
 export type Action={point?:Goal;task:string;id:string;name:string}
 export type Menu={x:number;y:number;items:Action[]}
 export function ObjectiveMenu({menu,q,close,en,done,tools,report}:{tools:RaidTools;report:(a:Action)=>void;menu:Menu;q:Journal;close:(value:undefined)=>void;en:boolean;done:(a:Action)=>void}){
  const ref=useRef<HTMLDivElement>(null)
  const multi=menu.items.length>1
+ const locations=menu.items.some(a=>a.point?.uid!==menu.items[0].point?.uid)
  const [choice,select]=useState(multi?-1:0)
  const [top,move]=useState(0)
  useEffect(()=>{
@@ -28,8 +31,9 @@ export function ObjectiveMenu({menu,q,close,en,done,tools,report}:{tools:RaidToo
  {multi&&<div className="goalChoice" onScroll={()=>select(-1)}><small>{en?'Select objective':'选择目标'}</small>
  {menu.items.map((a,i)=>{
   const pick=(el:HTMLElement)=>{select(i);move(Math.min(el.getBoundingClientRect().top-y,innerHeight-y-176))}
-  return <button key={a.task+':'+a.id} title={a.name+' / '+summary(a)} aria-expanded={choice===i} onFocus={e=>pick(e.currentTarget)} onMouseEnter={e=>pick(e.currentTarget)} onClick={e=>pick(e.currentTarget)}>
-  <b>{a.name}</b><span>{summary(a)}</span><ChevronRight size={14}/></button>
+  const location=a.point&&locations?taskPlace(a.point,en)+' '+levelTag(a.point.floor):''
+  return <button key={JSON.stringify([a.point?.uid,a.task,a.id])} title={[a.name,location,summary(a)].filter(Boolean).join(' / ')} aria-expanded={choice===i} onFocus={e=>pick(e.currentTarget)} onMouseEnter={e=>pick(e.currentTarget)} onClick={e=>pick(e.currentTarget)}>
+  <b>{location?(a.point?.priority?'★ ':'')+(i+1)+' '+location:a.name}</b><span>{summary(a)}</span><ChevronRight size={14}/></button>
  })}</div>}
  {action&&<div className="goalAction" style={multi?{position:'absolute',top,[x+532>innerWidth?'right':'left']:'100%'}:{}}>
  {!multi&&<small title={summary(action)}>{summary(action)}</small>}
