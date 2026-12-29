@@ -271,6 +271,13 @@ void main(){
  #elif defined(DEPTH)
   gl_FragColor=vec4(1.);
  #else
+  bool interior=false;
+  if(owner>.5&&slice.w>0.&&!closed){
+   vec4 paintMask=texelFetch(storeys,ivec2(int(owner+.5),1),0);
+   int surface=pavement>3.5?0:int(pavement+.5);
+   interior=paintMask[surface]>.5;
+   if(interior&&surface==1)interior=below>.5&&floorDistance(wp.xz)<.1;
+  }
   vec3 n=face;
   if(length(wn)>.5)n=normalize(mix(face,faceforward(normalize(wn),-face,normalize(wn)),.12));
   #ifdef GROUND
@@ -281,7 +288,7 @@ void main(){
   #else
    vec3 albedo=shade;
    // A roof can double as the walkable slab of the next floor.
-   if(selected&&abs(pavement-4.)<.25&&abs(wp.y-baseY)<.15&&abs(face.y)>.97)albedo=deckColor;
+   if(interior&&selected&&abs(pavement-4.)<.25&&abs(wp.y-baseY)<.15&&abs(face.y)>.97)albedo=deckColor;
    if(winter>.5){
     #ifdef VEGETATION
     float snow=smoothstep(.72,.996,crown)*mix(.48,1.,smoothstep(.04,.65,n.y));
@@ -289,7 +296,7 @@ void main(){
     #else
     float l=dot(shade,vec3(.24,.64,.12));
     albedo=mix(shade,vec3(.83,.97,1.14)*l,.59);
-    bool indoorDeck=(selected||linked)&&role>.5&&(abs(wp.y-(selected?baseY:slice.z))<.35||(pavement>4.5&&abs(originY-(selected?baseY:slice.z))<.05))&&abs(face.y)>.8;
+    bool indoorDeck=interior&&role>.5&&(abs(wp.y-(selected?baseY:slice.z))<.35||(pavement>4.5&&abs(originY-(selected?baseY:slice.z))<.05))&&abs(face.y)>.8;
     if(indoorDeck)albedo=mix(vec3(.069,.080,.098),vec3(.085,.091,.102),below);
     else albedo=mix(albedo,vec3(.60,.69,.75),smoothstep(.74,.97,n.y)*.68);
     #endif
@@ -309,7 +316,7 @@ void main(){
   #endif
   // Preserve the outdoor palette until a floor is actually cut.
   if(house>.5){
-   if((selected||linked)&&!closed){
+   if(interior){
     float rise=wp.y-(selected?baseY:slice.z);
     if(rise<-.7&&abs(face.y)>.8)lit*=.847;
     if(finish==.125)lit=vec3(.82,.504,.098)*(.68+.40*light);
@@ -323,8 +330,7 @@ void main(){
      else if(finish==.25||abs(face.y)<.5)lit=mix(lit,vec3(.204,.225,.237)*light,.65);
     }
    }else if((abs(face.y)>.57||pavement>.5)&&wp.y<cutY+1.)lit*=vec3(.55,.595,.65);
-   if(lit.g>lit.r+.008&&lit.g>lit.b+.045&&
-      (selected||linked||(wp.y>baseY-.32&&wp.y<cutY&&floorDistance(wp.xz)<.1)))
+   if(interior&&lit.g>lit.r+.008&&lit.g>lit.b+.045)
     lit=mix(lit,vec3(.217,.229,.235)*light,.47);
   }
   if(closed)lit*=.58;

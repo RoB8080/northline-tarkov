@@ -92,6 +92,24 @@ export function writeShells(table,gates){
  }
 }
 
+// Row 0 drives clipping and picking. Row 1 permits indoor paint only for
+// the actual storey owner. Channels follow roadSurface: solid, road,
+// water, outdoor skin. Walkable roofs and raised floors use solid.
+export function writeStoreys(table,levels,offsets){
+ table.fill(0)
+ const paint=table.length/2
+ for(const {b,l,i,rim,ord} of levels){
+  if(!(b.id>0))continue
+  const slot=4*b.id
+  table.set([rim,i,l.y,offsets.get(l)??1],slot)
+  if(l.openApron)continue
+  table[paint+slot]=1
+  // Underground ramps use road geometry. Surface roads never inherit
+  // indoor paint just because the owning building has been cut.
+  if(ord<0)table[paint+slot+1]=1
+ }
+}
+
 // Called after clearing/rebuilding the table, only on a change of selection.
 export function selectDecks(table,groups,focus){
  for(const {slot,targets} of groups){

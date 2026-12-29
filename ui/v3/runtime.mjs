@@ -1,4 +1,4 @@
-import {selectDecks,selectShells,writeShells} from './co-cut.mjs'
+import {writeStoreys,selectDecks,selectShells,writeShells} from './co-cut.mjs'
 import {doorFrames} from './door-frames.mjs'
 import {accessIndex} from './access.mjs'
 import {navigation} from './navigation.mjs'
@@ -107,8 +107,8 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  u.extentMask.value=extent.tex
  const risk=play.hazards.length?hazardTexture(play.hazards,land.bounds,land.boundary,support):null
  if(risk){u.hazardMap.value=risk.tex;u.hazardHeight.value=risk.height}
- const selected=new Float32Array(pack.decks.size*4)
- const table=new T.DataTexture(selected,selected.length/4,1,T.RGBAFormat,T.FloatType)
+ const selected=new Float32Array(pack.decks.size*8)
+ const table=new T.DataTexture(selected,pack.decks.size,2,T.RGBAFormat,T.FloatType)
  u.storeys.value=table
  const access=accessIndex(buildings)
  u.accessTable.value=access.texture
@@ -199,10 +199,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   if(pending||key===signature)return
   signature=key;dirty=true
   navLevels=global&&below.length?below:levels
-  selected.fill(0)
-  for(const a of levels){
-   selected.set([a.rim,a.i,a.l.y,access.offsets.get(a.l)??1],4*a.b.id)
-  }
+  writeStoreys(selected,levels,access.offsets)
   shellCuts=gates
   writeShells(selected,gates)
   selectDecks(selected,pack.decks.groups,active?.b.id)

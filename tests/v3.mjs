@@ -1,6 +1,6 @@
 import {surveyDepth} from '../ui/depth.ts'
 import {patchSet} from '../ui/v3/scene-revisions.mjs'
-import {coCut,indexDecks,selectDecks,selectShells,writeShells} from '../ui/v3/co-cut.mjs'
+import {writeStoreys,coCut,indexDecks,selectDecks,selectShells,writeShells} from '../ui/v3/co-cut.mjs'
 import * as T from 'three'
 import {doorFrames,finishes} from '../ui/v3/door-frames.mjs'
 import {Slicer,sealedAt,spawnLevel} from '../ui/sections.ts'
@@ -100,6 +100,11 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
    for(const b of peers)slabLimits(b,meta.instances.filter(i=>i.building_id===b.id).map(i=>({
     i:{...i,maxY:i.aabb_max[1]},g:prototype(meta.prototypes[i.prototype_id],bin),mt:new T.Matrix4().fromArray(i.matrix)
    })))
+   const table=new Float32Array(110*8)
+   writeStoreys(table,peers.map(b=>({b,l:b.levels[0],i:0,rim:b.levels[0].cut,ord:1})),new Map())
+   assert.equal(table[109*4+3],1,'open apron still participates in global clipping')
+   assert.equal(table[110*4+109*4],0,'open apron receives no interior paint')
+   assert.equal(table[110*4+88*4],1)
    const [main]=sectionSites(peers)
    assert.deepEqual([...main.levels.find(l=>l.ordinal===1).links],[[1,1],[88,1]])
    assert.deepEqual([...main.levels.find(l=>l.ordinal===2).links],[[1,2],[88,2],[106,1]])
@@ -353,6 +358,36 @@ import {meshInput,meshTask,spatialIndex,residentCut} from '../ui/v3/model.mjs'
 import {meshJobs} from '../ui/v3/jobs.mjs'
 import {layout,restore} from '../ui/v3/delta.mjs'
 import {shaders,shadowTier} from '../ui/v3/shader.mjs'
+
+test('cut paint follows owned interiors, never the shared 1F elevation',()=>{
+ const table=new Float32Array(4*8)
+ const level=(id,ord=1)=>({b:{id},l:{y:12},i:0,rim:14,ord})
+ const a=level(1),b=level(2),apron=level(3)
+ apron.l.openApron=true
+ const paint=(id,category='floor')=>{
+  const surface=roadSurface({building_id:id,category,cut_role:'structure',cut_floor_y:12})
+  return table[table.length/2+4*id+(surface>3?0:surface)]
+ }
+ for(const levels of [[a,b,apron],[a],[a,b],[level(1,-1),level(2,-1)],[]]){
+  writeStoreys(table,levels,new Map())
+  assert.equal(paint(0),0)
+  assert.equal(paint(0,'road'),0)
+  assert.equal(paint(1),Number(levels.length>0))
+  assert.equal(paint(2),Number(levels.length>1))
+  assert.equal(paint(3),0)
+  assert.equal(paint(1,'road'),Number(levels[0]?.ord<0))
+  assert.equal(paint(1,'water'),0)
+ }
+ const fx=shaders()
+ try{
+  const shader=fx.solid.fragmentShader
+  assert.ok(shader.includes('owner>.5&&slice.w>0.&&!closed'))
+  assert.ok(shader.includes('interior=paintMask[surface]>.5'))
+  const indoor=shader.split('if(interior){')[1].split('}else if((abs(face.y)')[0]
+  assert.ok(indoor.includes('abs(rise)<.28'))
+  assert.ok(shader.includes('bool indoorDeck=interior&&'))
+ }finally{fx.dispose()}
+})
 
 test('worker batches preserve transformed vertices, normal packing, road tags and source buffers',()=>{
  const g=new T.BufferGeometry(),mt=new T.Matrix4().makeRotationY(.4).scale(new T.Vector3(.7,2,1))
