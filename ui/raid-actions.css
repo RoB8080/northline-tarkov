@@ -1,8 +1,13 @@
 .atlas .viewport .raidButtons{position:absolute;bottom:16px;left:16px;display:flex;gap:8px;z-index:10}
 .atlas .viewport .raidButtons button{position:static;display:flex;align-items:center;gap:7px;height:32px;padding:0 11px;border:1px solid #484944;background:#141618f5;border-radius:5px;font-size:12px;white-space:nowrap}
 .raidButtons small,.clearRaid{color:#d4af6a;font-variant-numeric:tabular-nums}
-.atlas .viewport #task-panel{top:auto;left:16px;bottom:56px;width:316px;max-height:min(440px,calc(100vh - 220px),calc(100% - 128px));transform-origin:bottom left;--nl-from:translateY(8px);display:flex;flex-direction:column;padding:10px 12px}
-.atlas .viewport:has(#task-panel) .localFloors{left:344px}
+.atlas .viewport #task-panel{top:auto;left:16px;bottom:56px;width:316px;max-height:min(520px,calc(100% - var(--rail-bottom,56px) - 68px));transform-origin:bottom left;--nl-from:translateY(6px) scale(.985);display:flex;flex-direction:column;padding:10px 12px}
+.atlas #task-panel .mapSync{margin:0;flex-direction:row;align-items:center;justify-content:space-between}
+.atlas #task-panel .mapSync button{min-height:26px;height:26px;font-size:12px;white-space:nowrap}
+.atlas #task-panel .mapSync .logCount{font-size:11px}
+.atlas #task-panel .mapSync code{max-height:36px;overflow:auto}
+.viewport .localFloors>div{max-height:max(68px,min(336px,calc(100vh - 620px)))}
+@media(max-height:680px){.viewport .localFloors{max-height:160px}}
 .atlas .viewport #task-panel>section{padding:0;min-height:0;display:flex;flex-direction:column;gap:6px}
 #task-panel h2{margin:0;font-size:13px}
 #task-panel .search{display:flex;gap:3px;height:28px;flex:none}

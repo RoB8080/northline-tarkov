@@ -1,3 +1,4 @@
+import {LootCard,type LootSelection} from './LootCard'
 import {hasMotion} from './controls'
 import {forceRows,factions} from './hostiles'
 import {levelTag,shortPress,type Emphasis} from './marker-level'
@@ -47,7 +48,7 @@ import {visibleTrail} from './trail'
 import type {Actor,Goal,Fix,Bundle,Result} from './types'
 
 export type View={door?:Door;cutRadius?:number;exterior?:number;replayCuts?:[number,number][];x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode:string;floor:number;trail:boolean;pois:string[]}
-type Props={tools:RaidTools;calibrate:(depart:boolean,id:number)=>void;routeSlot:(el:HTMLDivElement|null)=>void;cameraControls:React.ReactNode;globalCut:(floor:number)=>void;keyNames:ReadonlyMap<string,string>;replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
+type Props={lootEntries:Map<string,import('./item-index').Entry>;firNotes:Map<string,string[]>;tools:RaidTools;calibrate:(depart:boolean,id:number)=>void;routeSlot:(el:HTMLDivElement|null)=>void;cameraControls:React.ReactNode;globalCut:(floor:number)=>void;keyNames:ReadonlyMap<string,string>;replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
 const translations:Record<string,string>={Silos:'筒仓区','Blue Containers':'蓝色集装箱',Rafters:'高架走道',Maze:'迷宫','Big Red':'大红仓库',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'骷髅楼','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'要塞',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
 
 function buildingTitle(site:{name:string;en:string},en:boolean){
@@ -65,6 +66,9 @@ export function MapCanvas(props:Props){
  const fx=useRef<Emphasis>({since:0}),repaint=useRef(()=>{})
  const flight=useRef(0)
  const {tools}=props,{menu,show:showMenu}=tools
+ const [lootCard,setLootCard]=useState<LootSelection>()
+ const leaveLoot=useRef(0)
+ useEffect(()=>{setLootCard(undefined);return ()=>clearTimeout(leaveLoot.current)},[props.hidden,props.bundle,props.loot,props.mini])
  const [spot,showSpot]=useState<Spot>()
  const [undo,setUndo]=useState<Action>()
  const handled=useRef(false)
@@ -467,16 +471,18 @@ export function MapCanvas(props:Props){
   // HUD geometry only changes on resize, sidebar changes or mounting a panel.
   const viewport=c.parentElement!
   const observer=new ResizeObserver(()=>{
+   const rail=viewport.querySelector<HTMLElement>('.localFloors')
+   viewport.style.setProperty('--rail-bottom',(rail?rail.offsetTop+Math.ceil(rail.getBoundingClientRect().height):56)+'px')
    blocks=Array.from(viewport.children).flatMap(item=>{
-    if(!(item instanceof HTMLElement)||item===tip.current||item.matches('.taskPeek,.goalMenu,.goalUndo')||item.classList.contains('replayPins')||item instanceof HTMLCanvasElement)return []
-    const left=item.offsetLeft,top=item.offsetTop-(item.classList.contains("localFloors")?item.offsetHeight/2:0)
+    if(!(item instanceof HTMLElement)||item===tip.current||item.matches('.taskPeek,.goalMenu,.goalUndo,.lootCard')||item.classList.contains('replayPins')||item instanceof HTMLCanvasElement)return []
+    const left=item.offsetLeft,top=item.offsetTop
     return [{left,top,right:left+item.offsetWidth,bottom:top+item.offsetHeight}]
    })
    invalidate()
   })
   const observePanels=()=>{
    observer.disconnect()
-   for(const item of Array.from(viewport.children))if(item!==tip.current&&!item.matches('.taskPeek,.goalMenu,.goalUndo'))observer.observe(item)
+   for(const item of Array.from(viewport.children))if(item!==tip.current&&!item.matches('.taskPeek,.goalMenu,.goalUndo,.lootCard'))observer.observe(item)
   }
   const changes=new MutationObserver(observePanels)
   changes.observe(viewport,{childList:true})
@@ -538,14 +544,22 @@ export function MapCanvas(props:Props){
   return hits.current.find(covers)??doorTargets.current.find(covers)??null
  }
  function hint(h:Hit|null){
+  if(!lootCard?.locked&&!props.mini){
+   clearTimeout(leaveLoot.current)
+   if(h?.group){
+    if(hover.current!==h)setLootCard({group:h.group,x:h.sx,y:h.sy,tag:h.tag,locked:false})
+   }else if(lootCard)leaveLoot.current=window.setTimeout(()=>{
+    if(!canvas.current?.parentElement?.querySelector('.lootCard:hover'))setLootCard(undefined)
+   },160)
+  }
   if(hover.current===h)return
   hover.current=h
   fx.current.hover=h?.anchor??h?.group;fx.current.since=performance.now();repaint.current()
   const box=tip.current!
-  box.hidden=!h
+  box.hidden=!h||!!h.group||!!lootCard?.locked
   canvas.current!.style.cursor=h?.anchor?.uid||h?.anchor?.type==='transit'||h?.anchor?.type==='seasonal'?'pointer':h?'zoom-in':''
-  if(!h)return
-  const tag=h.tag??levelTag(h.anchor?.floor??h.group?.floor??1)
+  if(!h||h.group)return
+  const tag=h.tag??levelTag(h.anchor?.floor??1)
   const content=(describe(h,props.required,en)+(h.ghost?'\n'+(en?'Click to view ':'点击切换至 ')+tag:'')).split('\n').map(line=>uiText(line)).join('\n')
   box.classList.toggle('exitTip',!!h.anchor?.badge)
   const docs=h.anchor?.type==='seasonal'
@@ -568,12 +582,6 @@ export function MapCanvas(props:Props){
     el.dataset.side=line.startsWith('PMC')?'pmc':line.startsWith('SCAV')?'scav':'shared'
     return el
    }))
-  }else if(h.group?.pinned){
-   const [title,first,...rest]=content.split('\n')
-   const mark=document.createElement('strong')
-   mark.className='pinnedItems'
-   mark.textContent=first
-   box.replaceChildren(title,mark,rest.join('\n'))
   }else box.textContent=content
   const x=h.sx+330>canvas.current!.clientWidth?h.sx-320:h.sx+18
   box.style.left=Math.max(0,x)+'px'
@@ -693,6 +701,7 @@ export function MapCanvas(props:Props){
    if(props.mini||moved.current)return
    if(picking){const end=ground(e.clientX,e.clientY)?.world;if(end)tools.patch({measure:{...measure,end,fixed:true}});return}
    const h=hit(e.nativeEvent)
+   if(h?.group){clearTimeout(leaveLoot.current);setLootCard({group:h.group,x:h.sx,y:h.sy,tag:h.tag,locked:true})}
    const dest=h?.anchor??h?.group?.points[0]
    if(!props.replay&&h&&dest){
     if(h.ghost&&dest.bid&&dest.floor){
@@ -716,6 +725,7 @@ export function MapCanvas(props:Props){
    }
    if(h?.anchor?.type==='door-frame'||h?.anchor?.type==='transit'||h?.anchor?.type==='seasonal'){hint(h);return}
    if(h?.anchor?.station){props.station(h.anchor.station);return}
+   if(h?.group&&h.group.points.length===1)return
    const target=h?.group??h?.anchor
    if(h?.anchor?.type==='site'&&clickSite.current(0,0,h.anchor)){
     update({x:h.anchor.x,z:h.anchor.z,range:Math.min(92,view.range)})
@@ -768,6 +778,7 @@ export function MapCanvas(props:Props){
    update({x:p.x,z:p.z,range:Math.min(54,view.range),follow:false,door:undefined,
     mode:target.bid?'D':'A',floor:target.bid?0:p.floor,replayCuts:target.bid?[[target.bid,target.floor]]:undefined})
   }}/>}</Presence>
+ {lootCard&&<LootCard selection={lootCard} entries={props.lootEntries} notes={props.firNotes} en={en} close={()=>setLootCard(undefined)}/>}
  <div className="lootTip" ref={tip} role="tooltip" hidden/>
  </>
 }

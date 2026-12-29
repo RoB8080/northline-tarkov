@@ -92,7 +92,7 @@ test('312 supply items agree with every map and mode after seasonal exclusion an
   for(const [id,i] of looseCatalog(points)){
    ;(locations[id]??=[]).push([key,i.count])
    const matches=filterLoot(points,{...off,pins:[id]},new Map())
-   assert.ok(matches.length===i.count&&matches.every(p=>p.pinned.length))
+   assert.ok(matches.filter(p=>p.group==='loose').length===i.count&&matches.every(p=>p.pinned.length))
   }
  }
  for(const rows of Object.values(locations))rows.sort((a,b)=>b[1]-a[1])
@@ -127,13 +127,47 @@ test('two material rows allow exact fits and make space for +N only when needed'
  assert.equal(materialFit([100,100,156,150],206,6,38),3)
 })
 
-import {containerTypes} from '../ui/item-index.ts'
-test('item focus isolates exact loose loot and suggests containers without marking them as task drops',()=>{
- const types=containerTypes({category:['','Electronics'],group:['','Barter']})
- const lookup={id:'cpu',name:['处理器','CPU'],types}
- const points=['safe','pc-block','toolbox','loose','loose'].map((type,i)=>({type,group:type,items:[{itemId:i===3?'cpu':'other'}]}))
- const hits=filterLoot(points,{...off,lookup},new Map())
- assert.deepEqual(hits.map(p=>p.type),['pc-block','toolbox','loose'])
- assert.ok(hits.every(p=>p.pinned.length&&!p.needed&&!p.fir))
+import {templatesFor,tables,locations,addContainers} from '../ui/loot-index.ts'
+import {parsePage} from '../scripts/loot-wiki.mjs'
+test('Wiki uses an exact Infobox node, only item templates inside the loot section, no weights',()=>{
+ const id='a'.repeat(24),item='b'.repeat(24),other='c'.repeat(24)
+ const content=['{{Infobox item','|node = '+id,'}}','{{'+other+'}}','==Loot Table==','{{'+item+'}}','<!--{{'+other+'}}-->','==Trivia==','{{'+other+'}}'].join('\n')
+ const row=parsePage({title:'Crate',pageid:2,revisions:[{revid:3,timestamp:'2026-12-01',slots:{main:{content}}}]})
+ assert.deepEqual(row,{title:'Crate',pageid:2,revid:3,timestamp:'2026-12-01',id,items:[item],weight:null})
+ assert.equal(Object.keys(tables).length,43)
+ assert.ok(Object.values(tables).filter(Boolean).length>=30)
+ for(const table of Object.values(tables).filter(Boolean)){
+  assert.ok(table.pageid&&table.revid&&Date.parse(table.timestamp))
+  assert.equal(table.weight,null)
+  assert.ok(table.items.every(i=>/^[a-f0-9]{24}$/.test(i)))
+ }
+})
+test('map and inventory share precise loose and template sources with independent switches',()=>{
+ const index=locations(data.spots)
+ const items=new Map(data.items.map(i=>[i.id,i]))
+ const cable='5d0375ff86f774186372f685',gas=data.items.find(i=>i.name[1]==='Gas analyzer').id
+ const pc=Object.keys(tables).find(id=>tables[id]?.title==='PC block')
+ assert(!templatesFor(cable).includes(pc))
+ const boxes=Object.keys(tables).filter(id=>tables[id]?.title.startsWith('Weapon box'))
+ assert.equal(boxes.length,4)
+ assert.equal(boxes.filter(k=>templatesFor(cable).includes(k)).length,1)
+ for(const {key} of read('manifest').maps){
+  const points=ordinaryLoot(read(key+'.loot').points)
+  assert.ok(points.every(p=>p.group==='loose'||Object.hasOwn(tables,p.templateId)))
+  const entries=addContainers(looseCatalog(points),points,items,true)
+  for(const [id,row] of entries){
+   const expected=index[id].find(r=>r[0]===key)
+   assert.deepEqual([key,row.count,row.containers??0],expected)
+  }
+ }
+ const points=ordinaryLoot(read('customs.loot').points)
+ for(const [id,n,m] of [[cable,4,308],[gas,0,285]]){
+  const lookup={id,name:items.get(id).name}
+  const hits=filterLoot(points,{...off,lookup},new Map())
+  assert.deepEqual(hits,filterLoot(points,{...off,pins:[id]},new Map()).map(h=>({...h,pinned:h.pinned.map(i=>i.name===id?{...i,name:lookup.name[0]}:i)})))
+  assert.equal(hits.length,n+m)
+  assert.ok(hits.every(p=>p.pinned.length&&!p.needed&&!p.fir))
+  for(const [mask,count] of [[1,m],[2,n],[3,0]])assert.equal(filterLoot(points,{...off,lookup,disabled:{[id]:mask}},new Map()).length,count)
+ }
  assert.equal(filterLoot(points,off,new Map()).length,0)
 })

@@ -86,7 +86,7 @@ dialog:not([open])::backdrop{opacity:0;transition-duration:var(--nl-exit);transi
 
 /* Retain the floor selector's existing translateY(-50%). */
 .localFloors{animation:nl-floors var(--nl-base) var(--nl-ease-out)}
-@keyframes nl-floors{from{translate:-10px 0;opacity:0}}
+@keyframes nl-floors{from{translate:0 -6px;opacity:0}}
 .localFloors button[aria-pressed=true]{animation:nl-highlight var(--nl-exit) var(--nl-ease-out)}
 @keyframes nl-highlight{from{opacity:.52}}
 

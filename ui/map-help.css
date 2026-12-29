@@ -15,7 +15,7 @@
  background:rgba(20,22,24,.86);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.09);
  border-radius:8px;color:#e5dfd2;box-shadow:0 5px 16px #0003
 }
-.viewport .localFloors{left:16px;top:50%;max-height:calc(100% - 160px);overflow:auto}
+.viewport .localFloors{left:16px;top:68px;transform:none;max-height:min(480px,calc(100% - 408px));overflow:auto}
 .mapRegion{position:absolute;left:16px;top:16px;display:flex;gap:8px;align-items:center}
 .mapCapsule{position:relative;height:40px;display:flex;align-items:center;padding:0 12px;gap:10px;min-width:160px;max-width:240px}
 .mapCapsule strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin-right:auto}
@@ -132,7 +132,7 @@ html[lang=en] #filter-panel .poi button{font-size:11px}
 .scenePaused button{border:1px solid #826f4b;padding:8px 14px;border-radius:5px}
 .viewport #task-panel{left:16px;right:auto;width:min(328px,calc(100% - 32px))}
 .viewport:has(.navbox) #task-panel{max-height:calc(100% - var(--panelTop) - 234px)}
-.viewport:has(#task-panel) .localFloors{left:356px}
+
 .viewport:has(#task-panel) .inspect{left:356px}
 .viewport:has(#task-panel):has(.localFloors) .inspect{left:488px}
 .viewport:has(#task-panel):has(#btr-panel[data-paired=true]) .inspect{max-width:calc(100% - 1100px);min-width:0}

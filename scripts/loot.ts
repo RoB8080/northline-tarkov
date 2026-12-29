@@ -18,7 +18,7 @@ export interface LootSource{
  lootContainers:{position:Position;lootContainer:string}[]
  lootLoose:{position:Position;items:string[]}[]
 }
-export type ContainerNames=Record<string,{normalizedName:string}>
+export type ContainerNames=Record<string,{id?:string;normalizedName:string}>
 export function compileLoot(data:World,world:LootSource,containers:ContainerNames,names:Record<string,string>):LootPack{
  const geo=model(data),counts=Object.fromEntries(categories.map(k=>[k,0])) as Counts
  const points:LootPoint[]=[],seen=new Map<string,LootPoint>()
@@ -28,11 +28,12 @@ export function compileLoot(data:World,world:LootSource,containers:ContainerName
  }
  for(const {lootContainer,position:p} of world.lootContainers){
   const type=containers[lootContainer]?.normalizedName||lootContainer
-  const id=[type,p.x,p.y,p.z].join('/')
+  const templateId=containers[lootContainer]?.id??lootContainer
+  const id=[templateId,p.x,p.y,p.z].join('/')
   const prev=seen.get(id)
   if(prev){prev.count++;continue}
   const [group,name]=labels[type]??['other',type]
-  const point={...position(p),group,type,name,items:[],count:1}
+  const point={...position(p),group,type,templateId,name,items:[],count:1}
   seen.set(id,point);points.push(point);counts[group]++
  }
  for(const {position:p,items} of world.lootLoose){

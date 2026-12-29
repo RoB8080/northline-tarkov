@@ -106,18 +106,6 @@ export function photo(i:Entry){
  const key=i.icon??i.id
  return /^[a-zA-Z0-9_-]+$/.test(key)?'https://assets.tarkov.dev/'+key+'-base-image.webp':undefined
 }
-export function containerRefs(i:Entry):Pair[]{
- const c=i.category[1]+' '+i.group[1]
- if(/medic|medkit|pills|injector|trauma/i.test(c))return [['医疗包','Med bags'],['医疗物资箱','Medical crates']]
- if(/valuable|money|note|document|map/i.test(c))return [['保险箱','Safes'],['文件柜','Filing cabinets']]
- if(/key/i.test(c))return [['夹克','Jackets'],['文件柜','Filing cabinets']]
- if(/electronic|energy element/i.test(c))return [['电脑机箱','PC blocks'],['工具箱','Toolboxes']]
- if(/material|tool|fuel|flammable/i.test(c))return [['工具箱','Toolboxes'],['技术物资箱','Technical crates']]
- if(/weapon|ammo|magazine|gear|round/i.test(c))return [['武器箱','Weapon boxes'],['补给箱','Supply crates']]
- if(/food|provision|drink/i.test(c))return [['食品箱','Ration crates'],['旅行包','Duffel bags']]
- if(/task item|pass document/i.test(c))return []
- return [['旅行包','Duffel bags'],['埋藏点','Caches']]
-}
 async function load(name:string){
  const res=await fetch('./catalog/'+name+'.pack')
  if(!res.ok||!res.body)throw Error('Catalog unavailable')
@@ -128,12 +116,3 @@ export async function catalog(game:Game):Promise<Catalog>{
  const [shared,mode]=await Promise.all([sharedPack??=load('shared').catch(e=>{sharedPack=undefined;throw e}),load(game)])
  return {...shared,...mode}
 }
-
-const sources:Record<string,string[]>={
- 'Med bags':['medbag','medcase'],'Medical crates':['medical-supply-crate'],Safes:['safe'],
- 'Filing cabinets':['drawer'],Jackets:['jacket'],'PC blocks':['pc-block'],Toolboxes:['toolbox'],
- 'Technical crates':['technical-supply-crate'],'Weapon boxes':['weapon-box','wooden-ammo-box'],
- 'Supply crates':['wooden-crate'],'Ration crates':['ration-supply-crate'],'Duffel bags':['duffle-bag'],
- Caches:['ground-cache','buried-barrel-cache']
-}
-export function containerTypes(item:Entry){return containerRefs(item).flatMap(pair=>sources[pair[1]]??[])}

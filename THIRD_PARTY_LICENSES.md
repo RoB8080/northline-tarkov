@@ -21,3 +21,9 @@
 - 应用依赖以 `package-lock.json` 与 `src-tauri/Cargo.lock` 为版本清单，Tauri、Three.js、React 等依赖仍适用各自许可。
 
 - [Escape from Tarkov Wiki](https://escapefromtarkov.fandom.com/) 社区指引由用户展开时在线读取。节选、图片及图注保留原来源，详见各任务原文、页面历史与图片说明。安装包不含这些内容。
+
+## EFT Wiki
+
+[Escape from Tarkov Wiki contributors](https://escapefromtarkov.fandom.com/wiki/Category:Loot_Containers), [CC BY-NC-SA](https://www.fandom.com/licensing). The adapted container-to-item index in `ui/loot-tables.json` retains the same license. Each matched record lists its title, page ID, revision ID and timestamp. To view a revision, substitute its revid in `https://escapefromtarkov.fandom.com/index.php?oldid=REVISION`. Each article's history credits its contributors.
+
+Run `node scripts/loot-wiki.mjs` after syncing the map packs to extract template IDs and item IDs from the English MediaWiki API. Repeat with `--offline` to rebuild from the ignored local response cache. The index omits prose, images, probabilities and estimates.

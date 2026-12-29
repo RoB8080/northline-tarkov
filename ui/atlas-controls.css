@@ -33,7 +33,7 @@ header.flex .right:has(#save-mode){gap:8px}
  .atlas .viewport:has(#btr-panel[data-paired=true]):has(#map-guide):has(.localFloors):has(#task-panel){
   --task-width:min(328px,calc(100% - var(--guide-clearance) - 448px));
   & #task-panel{width:var(--task-width)}
-  & .localFloors{left:calc(28px + var(--task-width))}
+
  }
 }
 .viewport #filter-panel .mapExtras>div{display:flex;gap:6px}

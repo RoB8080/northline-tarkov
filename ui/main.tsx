@@ -20,7 +20,7 @@ import {MapHelp,useMapPanel} from './MapHelp'
 import {loadMapPrefs,saveCut,saveLayers} from './map-preferences'
 import {Stash} from './Stash'
 import {Boxes,Package,House} from 'lucide-react'
-import {containerTypes,catalog as loadCatalog,type Catalog} from './item-index'
+import {catalog as loadCatalog,type Catalog} from './item-index'
 import {Items} from './Items'
 import {useLocale} from './Language'
 import {locale,taskName,uiText} from './i18n'
@@ -36,7 +36,7 @@ import {BtrPanel,useBtr} from './BtrPanel'
 import {RaidClock,RaidProvider,useRaidClock} from './RaidClock'
 import {loadIcons} from './sprites'
 import {LegendIcon} from './LegendIcon'
-import {LootFilters,useLoot} from './LootFilters'
+import {LootPins,LootFilters,useLoot} from './LootFilters'
 import type {Journal} from './TaskPeek'
 import {effectiveLog,toggleObjective,outstanding} from './objectives'
 import {useState,useEffect,useMemo,useRef} from 'react'
@@ -408,7 +408,7 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
  const native=prepared(binary)
  const btr=useBtr(bundle.btr,clock?.raidMapId===key?clock:null,key,scope)
  const network=btr.data
- const loot=useLoot(key,tasks,log,get,pack.revision)
+ const loot=useLoot(key,tasks,log,get,pack.revision,items?.items)
  const [[a,b],[c,d]]=data.bounds
  const home=key==='the-labyrinth'?{x:0,z:26,range:116,pitch:62,yaw:Math.PI,follow:false}:key==='the-lab'?{x:-180,z:-312,range:276,pitch:58,yaw:Math.PI,follow:false}:{x:(a+c)/2,z:(b+d)/2+Math.abs(b-d)*.135,range:Math.max(Math.abs(c-a)*.9,Math.abs(d-b)*1.1),pitch:45,yaw:Math.PI,follow:false}
  const underground=useMemo(()=>native?native.sites.some(s=>s.levels.some(l=>l.ordinal<0)):hasUnderground(data,reliefFor(data.relief)?.m),[data,native])
@@ -524,7 +524,7 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
    const entry=items?.items.find(i=>i.id===item)
    if(!entry){lastLookup.current=null;return}
    if(!layers)togglePanel('layers')
-   loot.set(prev=>({...prev,lookup:{id:item,name:[entry.name[0],entry.name[1]],types:containerTypes(entry)}}))
+   loot.set(prev=>({...prev,disabled:{},pins:[],query:'',lookup:{id:item,name:[entry.name[0],entry.name[1]]}}))
    focusPin(undefined)
    update({...home,mode:'D',floor:0,replayCuts:undefined,exterior:performance.now()})
    return
@@ -563,7 +563,7 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
  <Button title={english?'Locate me':'定位到我'} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,mode:'D',floor:0,exterior:performance.now(),range:Math.min(80,view.range)})}><LocateFixed/></Button>
  <Button title={english?'Reset view':'重置视角'} onClick={()=>{focusPin(undefined);update({...home,mode:'D',floor:0,exterior:performance.now()})}}><ScanLine/></Button>
  <Button id="map-help" aria-controls="map-guide" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls  ?':'地图操作  ?'} aria-expanded={helpOpen} onClick={()=>togglePanel('help')}>?</Button>
- </div>} globalCut={globalCut} keyNames={keyNames} load={pack.load} quests={quests} tools={tools} calibrate={btr.mark} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} {...{bundle,binary,hidden}} {...(replay?{
+ </div>} globalCut={globalCut} keyNames={keyNames} load={pack.load} quests={quests} tools={tools} calibrate={btr.mark} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} lootEntries={loot.entries} firNotes={loot.firNotes} {...{bundle,binary,hidden}} {...(replay?{
   routing:false,view:replayView??overview,update:(q:Partial<View>)=>pan(v=>({...v??overview,...q})),goals:archived,actor:samples.at(-1)??null,history:samples
  }:{routing,view:radar,update:mini?miniZoom:update,goals:visibleGoals,route,pin:taskPins?pin:undefined,actor,history})}/>
  {replay?<ReplayBar raid={replay} tasks={tasks} exit={leave} step={step} seek={seek}/>:<>
@@ -602,13 +602,9 @@ function MapPage({exit:leave,book,back,quests,items,side,sample,sync,hud,clock,t
  </div>}</Presence>
  <Presence exit={130}>{btrOpen&&network&&<div className="mapDock scroll" id="btr-panel" data-paired={layers}><BtrPanel data={network} control={btr} close={()=>togglePanel('btr')}/></div>}</Presence>
  <Presence exit={150}>{layers&&<div className="mapDock rail scroll" id="filter-panel">
+ {loot.filter.lookup&&<LootPins control={loot} focused/>}
  <section className="mapExtras"><Coating/><div><Button id="map-radar" title={english?'Minimap / Trail':'小地图 / 历史足迹'} aria-expanded={radarOpen} onClick={()=>togglePanel('radar')}><RadarIcon/>{english?'Minimap / Trail':'小地图 / 足迹'}</Button>
  {network&&<Button id="map-btr" aria-label={english?'BTR routes':'BTR 线路'} title={english?'BTR routes  [':'BTR 线路  ['} data-active={!!btr.layer?.roads.length} aria-expanded={btrOpen} onClick={()=>togglePanel('btr')}><Truck/>BTR</Button>}</div></section>
- {loot.filter.lookup&&<div className="lootFocus">
-  <button aria-label={english?'Clear focus':'取消高亮'} onClick={()=>loot.set(f=>({...f,lookup:undefined}))}>×</button>
-  <strong>{loot.filter.lookup.name[english?1:0]}</strong>
-  {loot.ready?<span>{english?'Loose':'散落点'} {loot.matches.filter(p=>p.pinned.length&&p.group==='loose').length} / {english?'Suggested containers':'推荐容器'} {loot.matches.filter(p=>p.pinned.length&&p.group!=='loose').length}</span>:null}
- </div>}
  <section><h2><Layers3/>{uiText("楼层剖切")}</h2>
  <div className="seg cutChoices">
   <Button aria-pressed={!view.follow&&view.mode==='D'} onClick={()=>globalCut(0)}>{english?'Exterior':'完整外观'}</Button>

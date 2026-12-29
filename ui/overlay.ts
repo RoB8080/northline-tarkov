@@ -52,7 +52,7 @@ export function describe(hit:Hit,required:Needs,en=false){
  }
  const title=c.points.length===1?c.points[0].name:groups[c.group]
  const label=([id,n]:[string,string])=>n+(required.has(id)?required.get(id)?' [FIR]':' [任务]':'')
- const first=!pins.size?'':c.group!=='loose'?(en?'\nSuggested container':'\n推荐容器'):(en?'\nPinned  ':'\n已钉选  ')+[...pins].map(label).join(en?', ':'、')
+ const first=!pins.size?'':c.group!=='loose'?(en?'\nWiki container':'\nWiki 容器'):(en?'\nPinned  ':'\n已钉选  ')+[...pins].map(label).join(en?', ':'、')
  const list=c.group==='loose'?[...items].filter(([id])=>!pins.has(id)).sort(([a],[b])=>Number(required.has(b))-Number(required.has(a))).map(label):
   [...names].map(([n,count])=>n+' ×'+count)
  const limit=c.points.length===1?list.length:8
@@ -215,20 +215,21 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    }
    return
   }
+  const accent=g?.group==='loose'?'#E5B85C':'#5EC2E6'
   const tile=g?mapSprite(g.pinned?(g.group==='loose'?'pinned':g.group):g.needed?'needs':g.group):type==='lock'?mapSprite(type):null
   if(tile&&(!g||g.count===1)){
    if(a?.highlighted){
     ctx.save();ctx.beginPath();ctx.arc(sx,sy,13,0,Math.PI*2)
     ctx.fillStyle='#161810dd';ctx.fill();ctx.strokeStyle='#f1ca80';ctx.lineWidth=1.6;ctx.stroke();ctx.restore()
    }
-   if(g?.pinned){ctx.save();ctx.shadowColor='#68ffce';ctx.shadowBlur=7}
+   if(g?.pinned){ctx.save();ctx.shadowColor=accent;ctx.shadowBlur=5;ctx.beginPath();ctx.arc(sx,sy,iconSize/2+1,0,Math.PI*2);ctx.strokeStyle=accent;ctx.lineWidth=1.6;ctx.stroke()}
    icon(tile,sx-iconSize/2,sy-iconSize/2,iconSize,iconSize)
    if(g?.pinned)ctx.restore()
    return
   }
-  const ink=a?.preview?'#5ec2e6':pin?'#181710':g?(g.pinned?'#68ffce':g.needed?'#ffcf54':type==='medical'?'#ffac90':type==='loose'?'#c3d4df':'#ecd4a4'):
+  const ink=a?.preview?'#5ec2e6':pin?'#181710':g?(g.pinned?accent:g.needed?'#ffcf54':type==='medical'?'#ffac90':type==='loose'?'#c3d4df':'#ecd4a4'):
    type==='extract'?'#b6e092':type==='task'?'#ffce5b':site?'#f2ecdf':'#ecc896'
-  ctx.fillStyle=a?.preview?'#0d2029fa':pin?'#ffda7a':site?'#131411ce':g?.pinned?'#103f34':g?.needed?'#48391a':'#111510f2'
+  ctx.fillStyle=a?.preview?'#0d2029fa':pin?'#ffda7a':site?'#131411ce':g?.pinned?(g.group==='loose'?'#40321b':'#133441'):g?.needed?'#48391a':'#111510f2'
   if(g){ctx.beginPath();ctx.roundRect(sx-w+.5,sy-h+.5,w*2-1,h*2-1,10);ctx.fill()}
   else ctx.fillRect(sx-w,sy-h,w*2,h*2)
   ctx.strokeStyle=ink

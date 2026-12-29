@@ -6,7 +6,8 @@ import {useLocale} from './Language'
 import {uiText} from './i18n'
 import type {Log,Status,Task} from './types'
 import {modeName,type Game} from './profile'
-import {balance,compactCost,materialFit,containerRefs,itemSubtitle,materialLabel,listSlice,normalize,perSlot,photo,reference,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
+import {locations} from './loot-index'
+import {balance,compactCost,materialFit,itemSubtitle,materialLabel,listSlice,normalize,perSlot,photo,reference,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
 import './items.css'
 
 type Props={home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(apply:(levels:Record<string,number>)=>Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string,door?:boolean)=>void}
@@ -107,7 +108,8 @@ export function Items({data,game,home,tab,levels,save,hidden,tasks,log,get,names
  const index=useSearch(hidden||home),modules=useSearch(hidden||!home||reset)
  const modal=useRef<HTMLDialogElement>(null),detail=useRef<HTMLDivElement>(null)
  const list=useList()
- const {items,stations,spots}=data
+ const {items,stations}=data
+ const spots=useMemo(()=>locations(data.spots),[data.spots])
  const byId=useMemo(()=>new Map(items.map(i=>[i.id,i])),[items])
  const materials=useMemo(()=>{
   const groups=new Map<string,Material[]>()
@@ -186,7 +188,7 @@ export function Items({data,game,home,tab,levels,save,hidden,tasks,log,get,names
    <aside className="stock">
     <div className="indexFilters">
      {filterBox(index,q,query,t('搜索名称 / 简称 / 英文','Search name or short name'))}
-     <div className="quickTags">{(['fir','spots'] as const).map((k,n)=><button key={k} data-filter={k} aria-pressed={flags[k]} onClick={()=>filter({...flags,[k]:!flags[k]})}>{[t('需 FIR','FIR only'),t('有散落点','Loose loot')][n]}</button>)}</div>
+     <div className="quickTags">{(['fir','spots'] as const).map((k,n)=><button key={k} data-filter={k} aria-pressed={flags[k]} onClick={()=>filter({...flags,[k]:!flags[k]})}>{[t('需 FIR','FIR only'),t('有点位','On map')][n]}</button>)}</div>
      <div className="stockSort"><select aria-label={t('分类','Category')} value={cat} onChange={e=>category(e.target.value)}><option value="">{t('全部分类','All categories')}</option>{groups.map(g=><option key={g[1]} value={g[1]}>{g[lang]}</option>)}</select>
       <select aria-label={t('排序','Sort')} value={sort} onChange={e=>order(e.target.value)}>
        {['rank','name','need','price','slot'].map((s,i)=><option key={s} value={s}>{[t('推荐排序','Recommended'),t('名称','Name'),t('缺口优先','Most needed'),t('参考价','Reference price'),t('单格价','Per slot')][i]}</option>)}</select></div>
@@ -203,7 +205,7 @@ export function Items({data,game,home,tab,levels,save,hidden,tasks,log,get,names
      </div>
     </div>
    </aside>
-   <div className="itemScroll" ref={detail}>{current?<Decision {...{data,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust}}/>:<div className="itemEmpty"><PackageOpen/>{t('没有符合条件的物品','No matches')}</div>}</div>
+   <div className="itemScroll" ref={detail}>{current?<Decision {...{data,spots,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust}}/>:<div className="itemEmpty"><PackageOpen/>{t('没有符合条件的物品','No matches')}</div>}</div>
   </div>
   {home&&<div className="homeSplit">
    <div className="stations">
@@ -237,9 +239,9 @@ export function Items({data,game,home,tab,levels,save,hidden,tasks,log,get,names
     <div className="buySummary">{t('全部未建等级','Unbuilt levels')}<b>{shoppingList.length} {t('种','items')}</b></div>
     <div>{shoppingList.map(([key,b])=>{
      const i=byId.get(key)!
-     const best=spots[key]?.slice().sort((a,b)=>b[1]-a[1])[0]
+     const best=spots[key]?.[0]
      return <div key={key} className="buyRow"><button title={i.name[lang]} onClick={()=>inspect(key)}><Art item={i}/><span>{i.name[lang]}</span>{!!b.homeFir&&<em>FIR {num(b.homeFir)}</em>}<b>×{num(b.needed)}</b><ChevronRight/></button>
-     {best&&<button className="buyMap" title={uiText(names[best[0]])+' / '+t('散落点','Loose loot')+' '+best[1]} aria-label={t('前往地图','Show on map')} onClick={()=>showMap(best[0],key)}><MapPinned/></button>}</div>
+     {best&&<button className="buyMap" title={uiText(names[best[0]])+' / '+t('散落','Loose')+' '+best[1]+' / '+t('容器','Containers')+' '+best[2]} aria-label={t('前往地图','Show on map')} onClick={()=>showMap(best[0],key)}><MapPinned/></button>}</div>
     })}{!shoppingList.length&&<p>{t('已全部建成','All built')}</p>}</div>
    </aside>
   </div>}
@@ -250,14 +252,14 @@ export function Items({data,game,home,tab,levels,save,hidden,tasks,log,get,names
  </main>
 }
 
-type Details=Pick<Props,'data'|'names'|'showTask'|'showMap'>&{item:Entry;b?:Balance;lang:0|1;t:Tr;adjust:(key:string)=>void}
-function Decision({data,item:i,b,lang,t,showTask,showMap,names,adjust}:Details){
- const sources=data.spots[i.id]??[]
+type Details=Pick<Props,'data'|'names'|'showTask'|'showMap'>&{spots:ReturnType<typeof locations>;item:Entry;b?:Balance;lang:0|1;t:Tr;adjust:(key:string)=>void}
+function Decision({data,spots,item:i,b,lang,t,showTask,showMap,names,adjust}:Details){
+ const sources=spots[i.id]??[]
  const doors=new Map<string,number>()
  for(const [map] of data.doors?.[i.id]??[])doors.set(map,(doors.get(map)??0)+1)
  const mapName=(map:string)=>map==='factory'?t('工厂 / 日','Factory / Day'):map==='night-factory'?t('工厂 / 夜','Factory / Night'):uiText(names[map])
  const [avg,sell]=data.prices[i.id]??[]
- const refs=containerRefs(i)
+
  const subtitle=itemSubtitle(i,lang)
  const need=b?.total??0
  const satisfied=b&&b.tasks.length+b.home.length===b.built
@@ -295,10 +297,10 @@ function Decision({data,item:i,b,lang,t,showTask,showMap,names,adjust}:Details){
      <span>{mapName(map)}</span><b>×{n}</b><small>{t('定位 3D','3D map')}<ArrowUpRight/></small>
     </button>)}</div>
    </>}
-   <h2><MapPinned/>{t('散落点分布','Loose loot')}<small>{sources.length} {t('张地图','maps')} / {num(sources.reduce((s,r)=>s+r[1],0))} {t('处候选','candidate locations')}</small></h2>
-   {sources.length?<div className="sourceGrid">{sources.map(([map,n])=><button key={map} data-item-map={map} onClick={()=>showMap(map,i.id)}>
-    <span>{mapName(map)}</span><b>{n}</b><small>{t('定位 3D','3D map')}<ArrowUpRight/></small></button>)}</div>:<p className="noSpots">{t('暂无已知散落点','No known loose locations')}</p>}
-   <footer><PackageOpen/>{t('常见容器参考','Typical containers')}{refs.map(pair=><span key={pair[1]}>{pair[lang]}</span>)}{refs.length?t('按类别推测','By category'):'—'}</footer>
+   <h2><MapPinned/>{t('物资点位','Loot locations')}<small>{sources.length} {t('张地图','maps')} / {num(sources.reduce((s,r)=>s+r[1]+r[2],0))} {t('处候选','candidate locations')}</small></h2>
+   {sources.length?<div className="sourceGrid">{sources.map(([map,n,c])=><button key={map} data-item-map={map} onClick={()=>showMap(map,i.id)}>
+    <span>{mapName(map)}</span><b className="sourceCounts" title={t('散落 / 容器','Loose / Containers')}>{n} <em>/ {c}</em></b><small><ArrowUpRight/></small></button>)}</div>:<p className="noSpots">{t('暂无已知点位','No known locations')}</p>}
+   <footer><PackageOpen/>{t('散落 / 容器　容器参考：EFT Wiki','Loose / Containers　Container ref: EFT Wiki')}</footer>
   </article>
  </div>
 }

@@ -68,6 +68,8 @@ npm run build:reserve-pack
 
 ## 数据与底图致谢
 
+- 容器候选物品表来自 [Escape from Tarkov Wiki 社区贡献者](https://escapefromtarkov.fandom.com/wiki/Category:Loot_Containers)，按 [CC BY-NC-SA](https://www.fandom.com/licensing) 署名并以相同许可提供改编索引。仅提取 Infobox node 与 Loot Table 的物品 ID，不提供概率或权重。未匹配的模板保持空缺。详见 [数据来源与修订记录](THIRD_PARTY_LICENSES.md#eft-wiki)。
+
 - [tarkov.dev](https://tarkov.dev) 的 GraphQL API 与静态数据提供地图元数据、任务、撤离点、物资与图标来源。感谢项目维护者与社区贡献者。
 - 14 张主图均采用 Northline 独立底图。8 个室外独立包通过清单和逐文件 SHA-256 校验，灯塔和街区分别使用实测地形与分层街面网格。
 

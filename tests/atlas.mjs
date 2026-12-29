@@ -150,7 +150,7 @@ test('loot packets preserve coordinates, quantities, item IDs and normalized con
  }
  const position={x:12,y:7,z:8}
  const world={lootContainers:['A','A','B'].map(lootContainer=>({position,lootContainer})),lootLoose:[]}
- assert.deepEqual(compileLoot(data.data,world,{A:{normalizedName:'drawer'},B:{normalizedName:'pc-block'}},{}).points.map(p=>[p.group,p.count]),[['drawer',2],['computer',1]])
+ assert.deepEqual(compileLoot(data.data,world,{A:{normalizedName:'drawer'},B:{normalizedName:'drawer'}},{}).points.map(p=>[p.templateId,p.count]),[['A',2],['B',1]])
 })
 import {pyramid,levelFor,LootLevels} from '../ui/loot-levels.ts'
 test('world hierarchy preserves category, floor, weighted center, counts and unique ancestry',()=>{
