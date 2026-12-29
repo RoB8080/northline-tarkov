@@ -57,6 +57,9 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
   const id=patchSet.id
   const digest=m=>createHash('sha256').update(JSON.stringify(m,null,2)+'\n').digest('hex')
   assert.equal(digest({...original,maps:{[id]:original.maps[id]}}),patchSet.source)
+  assert.equal(digest({...original,maps:{streets:original.maps.streets}}),patchSet.streets)
+  original.maps.streets['v3_meta.json']={"sha256":"aec95990a79878788379e3879a4d663f9f78502e65b8c2ad95d54d3f539f9da6","bytes":23450512,"uri":"objects/aec95990a79878788379e3879a4d663f9f78502e65b8c2ad95d54d3f539f9da6.gz","compressed":3810506}
+  assert.equal(digest(original),patchSet.factoryMerged)
   // Only the floor metadata may differ from the navigation release.
   original.maps[id]['v3_meta.json']={"sha256":"60a3659ba4098bdf4fdbb93e8011dfad7ec25c4d86cbcd89e530c7483cc95c2c","bytes":4800188,"uri":"objects/60a3659ba4098bdf4fdbb93e8011dfad7ec25c4d86cbcd89e530c7483cc95c2c.gz","compressed":705110}
   assert.equal(digest(original),patchSet.base)
@@ -65,7 +68,7 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
  for(const [id,entries] of Object.entries(JSON.parse(manifest).maps)){
   const bytes=read(id+'-v3.bin')
   const header=JSON.parse(bytes.subarray(0,bytes.indexOf(10)))
-  assert.equal(header.revision,patched?(id===patchSet.id?patchSet.source:patchSet.base):revision)
+  assert.equal(header.revision,patched?(id===patchSet.id?patchSet.source:id==='streets'?patchSet.streets:patchSet.base):revision)
   const files=await unpack(bytes,id)
   assert.equal(files.size,13)
   members+=files.size
@@ -144,6 +147,11 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
    assert.ok(has(l.shape,x,z))
    assert.deepEqual(levelTarget(b,l,[x,y,z],63),[x,l.y,z])
   }
+  if(id==='streets'&&patched){
+   const wing=[709,740,746,749,766].map(i=>meta.doors_v1[i])
+   assert.ok(wing.every(d=>d.canonical_id===97&&d.ordinal===1))
+   assert.deepEqual(wing.map(d=>d.kind),['keyed','normal','normal','normal','static_blocked'])
+  }
   for(const d of meta.doors_v1){
    doors++
    assert.ok([...d.center,...d.size,d.axis_deg].every(Number.isFinite))
@@ -181,7 +189,7 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
   boxes+=layer.hazards.length
   mines+=layer.mines.length
  }
- assert.deepEqual([members,doors,classified,located],[182,3537,3434,2783])
+ assert.deepEqual([members,doors,classified,located],[182,3537,3434,2788])
  assert.deepEqual([pmc,scav,boxes,mines],[1166,1035,160,137])
 })
 test('wrong, truncated and mismatched scenes fail closed',async()=>{

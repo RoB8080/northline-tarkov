@@ -147,6 +147,9 @@ test('64m navigation keeps crossing triangles and sorts vertical bands in one me
 test('a metadata patch does not authorize unrelated navigation revisions',()=>{
  if(revision!==patchSet.merged)return
  assert.deepEqual(navEntry(manifest,patchSet.id,patchSet.source),manifest.maps[patchSet.id])
+ assert.deepEqual(navEntry(manifest,'streets',patchSet.streets),manifest.maps.streets)
+ assert.throws(()=>navEntry(manifest,patchSet.id,patchSet.streets))
+ assert.throws(()=>navEntry(manifest,'streets',patchSet.source))
  assert.throws(()=>navEntry(manifest,'reserve',patchSet.source))
  assert.throws(()=>navEntry(manifest,patchSet.id,'0'.repeat(64)))
 })

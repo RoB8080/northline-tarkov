@@ -779,10 +779,10 @@
         "codec": "dp1"
       },
       "v3_meta.json": {
-        "sha256": "aec95990a79878788379e3879a4d663f9f78502e65b8c2ad95d54d3f539f9da6",
-        "bytes": 23450512,
-        "uri": "objects/aec95990a79878788379e3879a4d663f9f78502e65b8c2ad95d54d3f539f9da6.gz",
-        "compressed": 3810506
+        "sha256": "474d6993a31023c984c72b980a6210172a59c087a7eb0ba75a7959409e841647",
+        "bytes": 22856375,
+        "uri": "objects/474d6993a31023c984c72b980a6210172a59c087a7eb0ba75a7959409e841647.gz",
+        "compressed": 3908048
       },
       "v3_terrain.bin": {
         "sha256": "606a6d350010364d986d9446486496411747b53db6de331b42073c998cc58e9f",
