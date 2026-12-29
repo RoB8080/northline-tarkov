@@ -12,8 +12,8 @@
 .lootRows{overflow-y:auto;max-height:min(320px,55vh);overscroll-behavior:contain}
 .lootRow{height:34px;padding:0 10px;border-left:2px solid transparent;border-top:1px solid #ffffff09}
 .lootRow:hover{background:#ffffff08}
-.lootRow[data-match=true]{background:#5ec2e615;border-left-color:#5ec2e6;color:#96ddf6}
-.lootCard[data-kind=loose] .lootRow[data-match=true]{background:#e5b85c15;border-left-color:#e5b85c;color:#ecd090}
+.lootRow[data-match=true]{background:rgba(255,255,255,.04);border-left-color:#6FA3B8;color:#F2EFE9}
+.lootCard[data-kind=loose] .lootRow[data-match=true]{border-left-color:#C7B289}
 .lootRow b{display:flex;color:#f2c14e}
 .lootArt{position:relative;display:grid;place-items:center;flex:none;width:24px;height:24px;color:#928774;background:#101214;border:1px solid #2c3138;border-radius:4px}
 .lootArt img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0}
@@ -21,14 +21,14 @@
 .lootArt:has(.loaded) svg{visibility:hidden}
 #loose-results .lootArt{width:20px;height:20px}
 #loose-results [role=option]{gap:5px;padding-inline:6px}
-#loose-results [role=option] small{font:10px system-ui;color:#e5b85c;font-variant-numeric:tabular-nums}
-#loose-results [role=option] small.boxCount,.sourceCounts em{font-style:normal;color:#5ec2e6}
+#loose-results [role=option] small{font:10px system-ui;color:#C7B289;font-variant-numeric:tabular-nums}
+#loose-results [role=option] small.boxCount,.sourceCounts em{font-style:normal;color:#6FA3B8}
 #filter-panel .lootFocus{position:sticky;top:0;z-index:5;padding:10px 12px 8px;border:0;background:#141618}
 #filter-panel .itemPin{display:grid;grid-template-columns:minmax(0,1fr);width:100%;gap:6px;background:#191c1f;border:1px solid #42494d;color:#e3e6e8;padding:6px;border-radius:5px}
 #filter-panel .itemPin section{margin:0;padding:0;border:0;min-width:0}
 #filter-panel .itemPin>div button{flex:1;float:none;height:26px;font-size:11px;padding:0 3px;border-radius:4px;border:1px solid #41454a;color:#a5aab1;font-variant-numeric:tabular-nums}
-#filter-panel .itemPin>div button[aria-pressed=true]{color:#e5b85c;background:#e5b85c12;border-color:#e5b85c85}
-#filter-panel .itemPin>div button:last-child[aria-pressed=true]{color:#5ec2e6;background:#5ec2e612;border-color:#5ec2e685}
+#filter-panel .itemPin>div button[aria-pressed=true]{color:#C7B289;background:#141618;border-color:currentColor}
+#filter-panel .itemPin>div button:last-child[aria-pressed=true]{color:#6FA3B8}
 #filter-panel .itemPin button:disabled{opacity:.45}
 .sourceGrid .sourceCounts{white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
 

@@ -139,7 +139,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  for(const c of clusters){
   const [sx,sy]=project(c.x,(engine.measured?c.points.reduce((h,p)=>h+engine.surfaceY(p.floor,p.x,p.z,p.y),0)/c.points.length:engine.surfaceY(c.floor,c.x,c.z))+.35,c.z)
   if(sx< -60||sy< -30||sx>width+60||sy>height+30)continue
-  const w=halfWidth(c.count),h=c.count>1?chipHalf:12
+  const w=halfWidth(c.count)-(c.pinned&&c.count>1?3:0),h=c.count>1&&!c.pinned?chipHalf:12
   points+=c.points.length
   // Occlusion affects alpha only. Never snap the anchor to another row,
   // move members across groups, or drop children from an offscreen parent.
@@ -215,27 +215,29 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    }
    return
   }
-  const accent=g?.group==='loose'?'#E5B85C':'#5EC2E6'
+  const accent=g?.group==='loose'?'#C7B289':'#6FA3B8'
   const tile=g?mapSprite(g.pinned?(g.group==='loose'?'pinned':g.group):g.needed?'needs':g.group):type==='lock'?mapSprite(type):null
-  if(tile&&(!g||g.count===1)){
+  if(tile&&!g?.pinned&&(!g||g.count===1)){
    if(a?.highlighted){
     ctx.save();ctx.beginPath();ctx.arc(sx,sy,13,0,Math.PI*2)
     ctx.fillStyle='#161810dd';ctx.fill();ctx.strokeStyle='#f1ca80';ctx.lineWidth=1.6;ctx.stroke();ctx.restore()
    }
-   if(g?.pinned){ctx.save();ctx.shadowColor=accent;ctx.shadowBlur=5;ctx.beginPath();ctx.arc(sx,sy,iconSize/2+1,0,Math.PI*2);ctx.strokeStyle=accent;ctx.lineWidth=1.6;ctx.stroke()}
    icon(tile,sx-iconSize/2,sy-iconSize/2,iconSize,iconSize)
-   if(g?.pinned)ctx.restore()
    return
   }
   const ink=a?.preview?'#5ec2e6':pin?'#181710':g?(g.pinned?accent:g.needed?'#ffcf54':type==='medical'?'#ffac90':type==='loose'?'#c3d4df':'#ecd4a4'):
    type==='extract'?'#b6e092':type==='task'?'#ffce5b':site?'#f2ecdf':'#ecc896'
-  ctx.fillStyle=a?.preview?'#0d2029fa':pin?'#ffda7a':site?'#131411ce':g?.pinned?(g.group==='loose'?'#40321b':'#133441'):g?.needed?'#48391a':'#111510f2'
-  if(g){ctx.beginPath();ctx.roundRect(sx-w+.5,sy-h+.5,w*2-1,h*2-1,10);ctx.fill()}
+  ctx.fillStyle=a?.preview?'#0d2029fa':pin?'#ffda7a':site?'#131411ce':g?.pinned?'rgba(20,22,24,0.90)':g?.needed?'#48391a':'#111510f2'
+  if(g){
+   const inset=g.pinned ? .75:.5
+   ctx.beginPath();ctx.roundRect(sx-w+inset,sy-h+inset,w*2-inset*2,h*2-inset*2,g.pinned?5:10);ctx.fill()
+  }
   else ctx.fillRect(sx-w,sy-h,w*2,h*2)
   ctx.strokeStyle=ink
-  if(!site){
+  if(g?.pinned){ctx.lineWidth=1.5;ctx.stroke()}
+  else if(!site){
    const alpha=ctx.globalAlpha
-   ctx.globalAlpha=alpha*(g&&!g.needed&&!g.pinned ? .65 : .92)
+   ctx.globalAlpha=alpha*(g&&!g.needed ? .65 : .92)
    if(g)ctx.stroke()
    else ctx.strokeRect(sx-w+.5,sy-h+.5,w*2-1,h*2-1)
    ctx.globalAlpha=alpha
@@ -247,10 +249,11 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   }
   if(a?.label)ctx.fillText(a.label,sx+(a.preview?7:0),sy+.5)
   else if(g&&tile){
-   const left=sx-w+padX
+   const left=g.count===1?sx-iconSize/2:sx-w+(g.pinned?4:padX)
    icon(tile,left,sy-iconSize/2,iconSize,iconSize)
-   ctx.save();ctx.font=countFont;ctx.textAlign='left'
-   ctx.fillText('×'+g.count,left+iconSize+gap,sy+.5)
+   if(g.count===1)return
+   ctx.save();ctx.font=g.pinned?'600 11px monospace':countFont;ctx.textAlign='left'
+   ctx.fillText('×'+g.count,left+iconSize+(g.pinned?4:gap),sy+.5)
    ctx.restore()
   }
  }
