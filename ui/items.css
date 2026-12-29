@@ -143,6 +143,3 @@ header nav button{min-width:105px;padding-inline:15px}
 .buyList .buyRow>button:first-child{flex:1;min-width:0}
 .buyList .buyRow>.buyMap{width:36px;padding:0;justify-content:center}
 .buyList .buyMap>svg{width:16px;color:var(--gold)}
-.lootFocus{background:#162922;border:1px solid #31594b;padding:10px 12px;border-radius:6px;color:#94dabb;font-size:12px}
-.lootFocus strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e7ece8;margin-bottom:4px}
-.lootFocus button{float:right;font-size:18px;width:24px;height:24px}

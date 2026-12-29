@@ -163,24 +163,6 @@ section{padding-block:15px}
 .layerFilters .lootOptions button,.layerFilters .loose button{padding:4px 7px}
 .layerGroup h3{border-left:2px solid #a48e67;padding-left:8px;line-height:16px}
 
-.itemPicker{position:relative}
-.itemPicker .search:focus-within{border-color:#ad9769}
-#loose-results{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:8;max-height:212px;overflow:auto;overscroll-behavior:contain;background:#141617;border:1px solid #69604c;box-shadow:0 8px 22px #0009;font-size:12px}
-#loose-results.above{top:auto;bottom:calc(100% + 4px)}
-#loose-results [role=option],.emptyItem{display:flex;align-items:center;gap:7px;min-height:34px;padding:6px 10px;border-bottom:1px solid #ffffff0d}
-#loose-results [role=option]{cursor:pointer}
-#loose-results [aria-selected=true]{background:#393426;box-shadow:inset 2px 0 #ddbc77}
-#loose-results [role=option]:hover{background:#47402f}
-#loose-results em{font:11px var(--mono);color:#ffce72;white-space:nowrap}
-#loose-results small{white-space:nowrap}
-.itemPins,.itemPin{display:flex;align-items:center;gap:5px;font-size:12px}
-.itemPins{flex-wrap:wrap;margin-top:7px}
-.itemPin{min-width:0;max-width:100%;padding-left:5px;background:#132c25;border:1px solid #366352;color:#99ebcf;border-radius:3px}
-.itemPin .legendIcon{width:16px;height:16px}
-.itemPin span,#loose-results span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.itemPin b{font:11px var(--mono)}
-.itemPin button{width:24px;height:24px;font-size:16px}
-.itemPin button:hover{background:#245343}
 .clearPins{margin-left:auto;color:var(--color-sand);padding:4px}
 .lootTip .pinnedItems{display:block;color:#73ffd2;font-weight:600}
 

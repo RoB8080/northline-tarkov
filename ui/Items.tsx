@@ -1,3 +1,6 @@
+import {browseLabels} from './loot-taxonomy'
+import {LootCommandExplorer} from './LootCommandExplorer'
+import {needs} from './loot'
 import {LegendIcon} from './LegendIcon'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {Flame,Power,Fan,ShieldCheck,ShowerHead,Droplets,HeartPulse,Armchair,Radio,BookOpen,Lightbulb,Trophy,Wind,Sun,Beer,Bitcoin,TreePine,Dumbbell,BrickWall,Shirt,CircleDot} from 'lucide-react'
@@ -7,10 +10,10 @@ import {uiText} from './i18n'
 import type {Log,Status,Task} from './types'
 import {modeName,type Game} from './profile'
 import {locations} from './loot-index'
-import {balance,compactCost,materialFit,itemSubtitle,materialLabel,listSlice,normalize,perSlot,photo,reference,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
+import {balance,compactCost,materialFit,itemSubtitle,materialLabel,normalize,perSlot,photo,reference,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
 import './items.css'
 
-type Props={home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(apply:(levels:Record<string,number>)=>Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string,door?:boolean)=>void}
+type Props={map:string;home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(apply:(levels:Record<string,number>)=>Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string,door?:boolean)=>void}
 type Tr=(zh:string,en:string)=>string
 const num=(n:number)=>n.toLocaleString('en-US')
 const cash=(n?:number|null)=>n!=null&&n>0?'₽ '+num(n):'—'
@@ -21,7 +24,6 @@ const stationIcons:Record<string,typeof Layers3>={
  'hall-of-fame':Trophy,'air-filtering-unit':Wind,'solar-power':Sun,'booze-generator':Beer,'bitcoin-farm':Bitcoin,
  'christmas-tree':TreePine,gym:Dumbbell,'defective-wall':BrickWall,'weapon-rack':Crosshair,'gear-rack':Shirt,'cultist-circle':CircleDot
 }
-const clean={need:false,fir:false,spots:false}
 function Art({item}:{item:Entry}){
  const [missing,fail]=useState(false)
  const kind=item.category[1]+' '+item.group[1]
@@ -71,17 +73,6 @@ function Materials({rows,name,lang,inspect}:{rows:Material[];name:string;lang:0|
  </>
 }
 function Chips({children}:{children:ReactNode}){return <div className="itemSegment">{children}</div>}
-function useList(){
- const ref=useRef<HTMLDivElement>(null)
- const [size,resize]=useState(620),[offset,set]=useState(0)
- useEffect(()=>{
-  const el=ref.current!
-  const observe=new ResizeObserver(()=>{if(el.clientHeight)resize(el.clientHeight)})
-  observe.observe(el)
-  return ()=>observe.disconnect()
- },[])
- return {ref,size,offset,set}
-}
 function useSearch(hidden:boolean){
  const ref=useRef<HTMLInputElement>(null)
  useEffect(()=>{
@@ -98,16 +89,14 @@ function useSearch(hidden:boolean){
 function filterBox(ref:ReturnType<typeof useSearch>,q:string,set:(value:string)=>void,placeholder:string){
  return <label className="itemSearch"><Search/><input type="search" ref={ref} placeholder={placeholder} aria-label={placeholder} value={q} onChange={e=>set(e.target.value)}/><kbd>/</kbd></label>
 }
-export function Items({data,game,home,tab,levels,save,hidden,tasks,log,get,names,showTask,showMap}:Props){
+export function Items({map,data,game,home,tab,levels,save,hidden,tasks,log,get,names,showTask,showMap}:Props){
  const lang=useLocale()==='en'?1:0
  const t:Tr=(zh,en)=>lang?en:zh
  const [drawer,expand]=useState(false)
  const [reset,confirm]=useState(false)
- const [q,query]=useState(''),[sort,order]=useState('rank'),[cat,category]=useState(''),[flags,filter]=useState(clean)
  const [hq,search]=useState(''),[state,choose]=useState(0),[station,jump]=useState('')
- const index=useSearch(hidden||home),modules=useSearch(hidden||!home||reset)
+ const modules=useSearch(hidden||!home||reset)
  const modal=useRef<HTMLDialogElement>(null),detail=useRef<HTMLDivElement>(null)
- const list=useList()
  const {items,stations}=data
  const spots=useMemo(()=>locations(data.spots),[data.spots])
  const byId=useMemo(()=>new Map(items.map(i=>[i.id,i])),[items])
@@ -121,32 +110,14 @@ export function Items({data,game,home,tab,levels,save,hidden,tasks,log,get,names
   return groups
  },[data.rows,byId])
  const termsById=useMemo(()=>new Map(items.map(i=>[i.id,terms(i)])),[items])
- const groups=useMemo(()=>[...new Map(items.map(i=>[i.group[1],i.group])).values()].sort((a,b)=>a[lang].localeCompare(b[lang],lang?'en':'zh')),[items,lang])
  const available=useMemo(()=>new Set(tasks.map(i=>i.id)),[tasks])
  const status=tasks.map(i=>get(i.id)).join(',')
  const totals=useMemo(()=>balance(data,levels,get,log.objectives,available),[levels,data,status,log.objectives,available])
  const shoppingList=useMemo(()=>shopping(totals),[totals])
  const [id,select]=useState(()=>items.find(i=>spots[i.id]&&totals.get(i.id)?.homeFir&&totals.get(i.id)?.tasks.length)?.id??items[0].id)
- const results=useMemo(()=>{
-  const key=normalize(q)
-  const score=(i:Entry)=>{
-   const b=totals.get(i.id)
-   if(sort==='price')return reference(data,i.id)??-1
-   if(sort==='slot')return perSlot(data,i)??-1
-   if(sort==='need')return b?.total??0
-   if(sort==='name')return 0
-   return Number(!!spots[i.id])*8+Number(!!b?.fir)*4+Number(!!b?.needed)*2+Number(!!b?.tasks.length)
-  }
-  const matches=items.filter(i=>{
-   const b=totals.get(i.id)
-   return (!cat||i.group[1]===cat)&&(!key||termsById.get(i.id)!.includes(key))&&(!flags.need||!!b?.total)&&(!flags.spots||!!spots[i.id])&&
-    (!flags.fir||!!b&&[...b.tasks,...b.home].some(d=>d.fir&&!d.done))
-  })
-  const collator=new Intl.Collator(lang?'en':'zh',{numeric:true})
-  return matches.sort((a,b)=>score(b)-score(a)||collator.compare(a.name[lang],b.name[lang]))
- },[q,sort,cat,flags,items,totals,lang,termsById,spots,data])
- const current=results.find(i=>i.id===id)??results[0]
- const [start,end]=listSlice(list.offset,list.size,results.length)
+ const current=byId.get(id)
+ const [revision,resetList]=useState(0)
+ const fir=useMemo(()=>new Set([...needs(tasks,get,log.objectives)].filter(([,v])=>v).map(([id])=>id)),[tasks,status,log.objectives])
  const stationList=Object.entries(stations)
  const achieved=stationList.reduce((n,[key,m])=>n+(m.levels.includes(levels[key])?levels[key]:0),0)
  const maximum=stationList.reduce((s,[,m])=>s+m.levels.length,0)
@@ -158,53 +129,25 @@ export function Items({data,game,home,tab,levels,save,hidden,tasks,log,get,names
   window.addEventListener('keydown',close)
   return ()=>window.removeEventListener('keydown',close)
  },[hidden,reset])
- useEffect(()=>{if(list.ref.current)list.ref.current.scrollTop=0;list.set(0)},[q,sort,flags,cat])
  useEffect(()=>{if(detail.current)detail.current.scrollTop=0},[current?.id])
  useEffect(()=>{
   if(home&&station)document.getElementById('station-'+station)?.scrollIntoView({block:'center'})
  },[home,station])
  function inspect(item:string){
-  tab(false);expand(false);query('');category('');filter(clean);select(item)
+  tab(false);expand(false);resetList(n=>n+1);select(item)
  }
- useEffect(()=>{
-  if(hidden||home||!list.ref.current)return
-  const i=results.findIndex(r=>r.id===current?.id)
-  if(i<0)return
-  const el=list.ref.current
-  if(i*56<el.scrollTop||(i+1)*56>el.scrollTop+el.clientHeight)el.scrollTop=Math.max(0,(i-2)*56)
- },[home,hidden,id,results])
  function adjust(key:string){
   search('');choose(0);jump(key);tab(true)
  }
  return <main hidden={hidden} className="itemsPage">
-  <div className="itemBar">
-   {home?<strong>{t('藏身处进度','Hideout progress')}</strong>:
-    <button className="itemTool" id="global-needs" aria-pressed={flags.need} onClick={()=>filter({...flags,need:!flags.need})}><ClipboardList/>{t('全局待筹（任务 + 藏身处）','All needs (tasks + hideout)')}</button>}
-   <span className="itemMetric">{home?<>{t('已建','Built')} <b>{achieved}</b> / {maximum} {t('级','levels')}</>:<><b>{num(results.length)}</b> {t('件物品','items')}</>}</span>
+  {home&&<div className="itemBar">
+   <strong>{t('藏身处进度','Hideout progress')}</strong>
+   <span className="itemMetric">{t('已建','Built')} <b>{achieved}</b> / {maximum} {t('级','levels')}</span>
    {home&&<><button className="itemTool" id="shopping" aria-expanded={drawer} onClick={()=>expand(!drawer)}><ShoppingBasket/>{t('待筹总清单','Shopping list')} <b>{shoppingList.length}</b></button>
     <button className="itemTool" id="reset-hideout" onClick={()=>confirm(true)}><RotateCcw/>{t('重置','Reset')}</button></>}
-  </div>
+  </div>}
   <div className="itemSplit" hidden={home}>
-   <aside className="stock">
-    <div className="indexFilters">
-     {filterBox(index,q,query,t('搜索名称 / 简称 / 英文','Search name or short name'))}
-     <div className="quickTags">{(['fir','spots'] as const).map((k,n)=><button key={k} data-filter={k} aria-pressed={flags[k]} onClick={()=>filter({...flags,[k]:!flags[k]})}>{[t('需 FIR','FIR only'),t('有点位','On map')][n]}</button>)}</div>
-     <div className="stockSort"><select aria-label={t('分类','Category')} value={cat} onChange={e=>category(e.target.value)}><option value="">{t('全部分类','All categories')}</option>{groups.map(g=><option key={g[1]} value={g[1]}>{g[lang]}</option>)}</select>
-      <select aria-label={t('排序','Sort')} value={sort} onChange={e=>order(e.target.value)}>
-       {['rank','name','need','price','slot'].map((s,i)=><option key={s} value={s}>{[t('推荐排序','Recommended'),t('名称','Name'),t('缺口优先','Most needed'),t('参考价','Reference price'),t('单格价','Per slot')][i]}</option>)}</select></div>
-    </div>
-    <div className="stockList" ref={list.ref} onScroll={e=>list.set(Math.floor(e.currentTarget.scrollTop/56)*56)}>
-     <div style={{height:results.length*56,paddingTop:start*56}}>
-      {results.slice(start,end).map(i=>{
-       const b=totals.get(i.id)
-       return <button key={i.id} data-item={i.id} aria-pressed={current?.id===i.id} onClick={()=>select(i.id)}>
-        <Art item={i}/><span title={i.name[lang]}><strong>{i.name[lang]}</strong><small>{i.category[lang]}</small></span>
-        <span className="stockPrice" title={data.prices[i.id]?.[0]!=null?t('跳蚤均价','Flea average'):t('商人最高收购','Best trader offer')}>{!!b?.total&&<small>{t('缺 ','Need ')}{num(b.total)} {!!b.fir&&<em>FIR</em>}</small>}{cash(reference(data,i.id))}</span>
-       </button>
-      })}
-     </div>
-    </div>
-   </aside>
+   <LootCommandExplorer key={revision} mode="items-tab" {...{map,data,spots,fir,totals,names,showMap}} hidden={hidden||home} selected={id} select={select}/>
    <div className="itemScroll" ref={detail}>{current?<Decision {...{data,spots,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust}}/>:<div className="itemEmpty"><PackageOpen/>{t('没有符合条件的物品','No matches')}</div>}</div>
   </div>
   {home&&<div className="homeSplit">
@@ -275,7 +218,7 @@ function Decision({data,spots,item:i,b,lang,t,showTask,showMap,names,adjust}:Det
  return <div className="decision" key={i.id}>
   <article className="summaryCard">
    <div className="briefItem"><Art item={i}/>
-    <div><h1>{i.name[lang]}</h1>{subtitle&&<p>{subtitle}</p>}<div className="itemMeta">{i.category[lang]}<span>{i.w} × {i.h}</span><span>{t('单格','Per slot')} {cash(perSlot(data,i))}</span></div></div>
+    <div><h1>{i.name[lang]}</h1>{subtitle&&<p>{subtitle}</p>}<div className="itemMeta">{browseLabels(i).category[lang]}<span>{i.w} × {i.h}</span><span>{t('单格','Per slot')} {cash(perSlot(data,i))}</span></div></div>
     <div className={'keepMark'+(need?' needed':'')}><Package/>{need?t('需留 '+num(need)+' 个','Keep '+num(need)):satisfied?t('进度已满','Complete'):t('可出售','Can sell')}{!!b?.fir&&<em>FIR {num(b.fir)}</em>}</div>
    </div>
    <div className="market"><Coins/>{t('跳蚤均价','Flea average')} <small>24H</small><b>{cash(avg)}</b><span/>{t('商人最高收购','Best trader offer')}<b>{cash(sell)}</b></div>

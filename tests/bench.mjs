@@ -107,22 +107,24 @@ try{
  await delay(800)
  console.log('tree nodes',await run('document.querySelectorAll(".qnode").length'))
  await sample('tree')
- if(await run('!!document.querySelector("#loot-status")')){
+ if(await run('!!document.querySelector("#search-loot")')){
    await click('#map-tab');await waitFor('!!document.querySelector("#loot-loose")')
    await click('#loot-loose');await waitFor('!!document.querySelector("[data-loot-ready=true]")')
    await delay(500);await sample('drag')
    await click('button[title=显示全图]')
-   await run('document.querySelectorAll(".lootOptions button").forEach(b=>b.click())')
-   await waitFor('document.querySelectorAll(".lootOptions button[aria-pressed=true]").length===10 && document.querySelector("#loot-loose").getAttribute("aria-pressed")==="true"')
+   await run('document.querySelectorAll(".lootFilter .lootOptions button[aria-pressed=false]").forEach(b=>b.click())')
+   await waitFor('document.querySelectorAll(".lootFilter .lootOptions button[aria-pressed=true]").length===11')
    if(process.argv.includes('--pins')){
     // Same viewport and all categories enabled. Reverse the order on round two.
     for(const [i,pinned] of [false,true,true,false].entries()){
      if(i===1){
-      await click('#loot-search')
-      await waitFor('!!document.querySelector("#loose-item-0")')
-      await run('Array.from(document.querySelectorAll("#loose-results [role=option]")).find(el=>el.innerText.includes("比特币")).click()')
-     }else if(i===3)await click('.clearPins')
-     assert.equal(await run('!!document.querySelector(".itemPin")'),pinned)
+      await click('#search-loot')
+      await waitFor('!!document.querySelector(".lootDialog .cmdRow")')
+      await run('(()=>{const el=document.querySelector("#loot-search");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,"比特币");el.dispatchEvent(new Event("input",{bubbles:true}))})()')
+      await waitFor('document.querySelector(".lootDialog .cmdRow")?.innerText.includes("比特币")')
+      await click('.lootDialog [data-item]')
+     }else if(i===3)await click('.pinTray>button')
+     assert.equal(await run('!!document.querySelector(".pinTray")'),pinned)
      await click('button[title=显示全图]')
      await delay(900)
      console.log('pinned',pinned)

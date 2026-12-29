@@ -1,3 +1,4 @@
+import {browseLabels} from '../ui/loot-taxonomy.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -10,6 +11,14 @@ const load=k=>JSON.parse(gunzipSync(readFileSync('public/catalog/'+k+'.pack')))
 const base=load('shared'),data={...base,...load('pve')}
 const read=k=>JSON.parse(readFileSync('maps/'+k+'.json'))
 const idle=()=> 'pending'
+test('loot browser keeps all entries under ten localized families',()=>{
+ const labels=data.items.map(browseLabels)
+ assert.equal(new Set(labels.map(i=>i.group[1])).size,10)
+ for(const {group,category} of labels){
+  assert.match(group[0],/\p{Script=Han}/u)
+  assert.ok(![...group,...category].join('').includes('[!]'))
+ }
+})
 test('bilingual item packs cover the catalog and journal without embedded images',()=>{
  assert.equal(data.items.length,5779)
  assert.equal(new Set(data.items.map(i=>i.id)).size,5779)
@@ -161,6 +170,9 @@ test('map and inventory share precise loose and template sources with independen
   }
  }
  const points=ordinaryLoot(read('customs.loot').points)
+ const union=filterLoot(points,{...off,pins:[cable,gas],enabled:['loose']},new Map())
+ assert.equal(union.length,384)
+ assert.equal(union.filter(h=>h.pinned.length===2).length,213)
  for(const [id,n,m] of [[cable,4,308],[gas,0,285]]){
   const lookup={id,name:items.get(id).name}
   const hits=filterLoot(points,{...off,lookup},new Map())

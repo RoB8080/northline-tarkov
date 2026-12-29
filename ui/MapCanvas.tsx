@@ -48,7 +48,7 @@ import {visibleTrail} from './trail'
 import type {Actor,Goal,Fix,Bundle,Result} from './types'
 
 export type View={door?:Door;cutRadius?:number;exterior?:number;replayCuts?:[number,number][];x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode:string;floor:number;trail:boolean;pois:string[]}
-type Props={lootEntries:Map<string,import('./item-index').Entry>;firNotes:Map<string,string[]>;tools:RaidTools;calibrate:(depart:boolean,id:number)=>void;routeSlot:(el:HTMLDivElement|null)=>void;cameraControls:React.ReactNode;globalCut:(floor:number)=>void;keyNames:ReadonlyMap<string,string>;replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
+type Props={lootEntries:Map<string,import('./item-index').Entry>;firNotes:Map<string,string[]>;tools:RaidTools;calibrate:(depart:boolean,id:number)=>void;routeSlot:(el:HTMLDivElement|null)=>void;cameraControls:React.ReactNode;underground:boolean;globalCut:(floor:number)=>void;keyNames:ReadonlyMap<string,string>;replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
 const translations:Record<string,string>={Silos:'筒仓区','Blue Containers':'蓝色集装箱',Rafters:'高架走道',Maze:'迷宫','Big Red':'大红仓库',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'骷髅楼','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'要塞',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
 
 function buildingTitle(site:{name:string;en:string},en:boolean){
@@ -140,7 +140,7 @@ export function MapCanvas(props:Props){
  const ctrl=state.current,site=ctrl?.active,en=language==='en'
  function restore(){ctrl?.reset();wake.current()}
  function step(by:number){ctrl?.step(by);wake.current()}
- const pools=useMemo(()=>selectedPools(bundle.seasonal??[],view.pois),[bundle,view.pois])
+ const pools=useMemo(()=>selectedPools(props.quests.game==='pvp-season'?bundle.seasonal??[]:[],view.pois),[bundle,view.pois,props.quests.game])
  const iconVersion=useDocumentIcons([...new Set(pools.map(p=>p.icon))])
  const bossVersion=useBossIcons(view.pois.includes('spawn-boss')?(bundle.bosses??[]).map(p=>bossSlug(p[3])||''):[])
  useEffect(()=>{wake.current()},[iconVersion,bossVersion])
@@ -264,7 +264,7 @@ export function MapCanvas(props:Props){
    Object.assign(gesture.current,advance(base,keys,dt))
   }
   function press(e:KeyboardEvent){
-   if(frame.current.hidden||frame.current.mini||drag.current)return
+   if(frame.current.hidden||frame.current.mini||drag.current||document.querySelector('dialog[open]'))return
    if(e.code==='KeyV'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.repeat&&prepared(binary)?.plants.length&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]'))){
     const {view,update}=frame.current
     update({pois:view.pois.includes('vegetation')?view.pois.filter(x=>x!=='vegetation'):[...view.pois,'vegetation']})
@@ -754,9 +754,10 @@ export function MapCanvas(props:Props){
     <path d="M9 0 17 16 9 12 1 16Z" fill="currentColor"/><path d="M9 26 16 17 9 14 2 17Z" fill="#827967"/>
    </svg></span>
  </button></div>}
- {!props.mini&&!props.replay&&!view.follow&&hasGround&&(!panel||!site)&&<div className="localFloors" data-global="true">
+ {!props.mini&&!props.replay&&!view.follow&&(hasGround||props.underground)&&(!panel||!site)&&<div className="localFloors" data-global="true">
   <strong>{en?'Map view':'全图视角'}</strong>
-  <div><button aria-pressed={view.mode==='A'&&view.floor===1} onClick={()=>props.globalCut(1)}>{en?'All 1F':'全图 1F'}</button>
+  <div>{hasGround&&<button aria-pressed={view.mode==='A'&&view.floor===1} onClick={()=>props.globalCut(1)}>{en?'All 1F':'全图 1F'}</button>}
+   {props.underground&&<button id="global-underground" aria-pressed={view.mode==='A'&&view.floor<0} onClick={()=>props.globalCut(-1)}>{en?'Underground':'全图地下'}</button>}
    <button aria-pressed={view.mode==='D'} onClick={()=>props.globalCut(0)}>{en?'Exterior':'全景'}</button></div>
  </div>}
  {!props.mini&&panel&&site&&ctrl&&<div className="localFloors" data-deck={!!deckTitle(bundle.data.key,1,en)} data-count={ctrl.cuts.size}>

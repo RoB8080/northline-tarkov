@@ -25,7 +25,6 @@ header.flex .right:has(#save-mode){gap:8px}
 /* Leave 12px between the camera guide and the innermost open dock. */
 .atlas .viewport:has(#filter-panel){--guide-clearance:328px}
 .atlas .viewport:has(.qa-box){--guide-clearance:353px}
-.atlas .viewport:has(#radar-panel){--guide-clearance:364px}
 .atlas .viewport:has(#btr-panel){--guide-clearance:292px}
 @media(min-width:1200px){
  .atlas .viewport:has(#btr-panel[data-paired=true]){--guide-clearance:604px}

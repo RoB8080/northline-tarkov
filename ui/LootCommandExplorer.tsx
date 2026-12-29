@@ -1,0 +1,145 @@
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
+import {CheckCircle2,ChevronRight,Search,X,MapPin} from 'lucide-react'
+import {useLocale} from './Language'
+import {uiText} from './i18n'
+import {LootArt} from './LootCard'
+import {normalize,terms,perSlot,reference,type Catalog,type Entry,type Balance} from './item-index'
+import {browseLabels} from './loot-taxonomy'
+import {locations} from './loot-index'
+import './loot-command.css'
+
+type Props={data:Catalog;map:string;names:Record<string,string>;totals:Map<string,Balance>;fir:ReadonlySet<string>;spots:ReturnType<typeof locations>} & (
+ {mode:'map-modal';pins:string[];apply:(ids:string[])=>void;close:()=>void}|
+ {mode:'items-tab';selected:string;select:(id:string)=>void;showMap:(key:string,id:string)=>void;hidden:boolean})
+const height=46
+export function LootCommandExplorer(p:Props){
+ const {data,spots,totals,fir,names}=p,modal=p.mode==='map-modal',en=useLocale()==='en',lang=en?1:0
+ const [q,query]=useState(''),[filter,setFilter]=useState(''),[map,setMap]=useState(p.map),[local,restrict]=useState(modal)
+ const [group,category]=useState(''),[sub,child]=useState(''),[expanded,expand]=useState('Barter items'),[sort,order]=useState('rank')
+ const [draft,pick]=useState(modal?p.pins:[]),[cursor,focus]=useState(0)
+ const [top,scroll]=useState(0),[size,resize]=useState(600)
+ const box=useRef<HTMLDivElement>(null),input=useRef<HTMLInputElement>(null),dialog=useRef<HTMLDialogElement>(null)
+ const hidden=!modal&&p.hidden
+ useLayoutEffect(()=>{
+  const el=box.current!,d=dialog.current
+  d?.showModal()
+  if(d)input.current?.focus()
+  const ro=new ResizeObserver(()=>resize(el.clientHeight))
+  ro.observe(el)
+  return ()=>{ro.disconnect();d?.close()}
+ },[])
+ useEffect(()=>{if(!modal)setMap(p.map)},[p.map])
+ useEffect(()=>{
+  if(hidden||modal)return
+  function key(e:KeyboardEvent){
+   if(e.key==='/'&&!document.querySelector('dialog[open]')&&!(e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable]')){
+    e.preventDefault();input.current?.focus();input.current?.select()
+   }
+  }
+  window.addEventListener('keydown',key)
+  return ()=>window.removeEventListener('keydown',key)
+ },[hidden,modal])
+ const lookup=useMemo(()=>new Map(data.items.map(i=>[i.id,i])),[data])
+ const index=useMemo(()=>data.items.map(raw=>{
+  const i={...raw,...browseLabels(raw)}
+  return {i,text:terms(raw)+' '+normalize([...i.group,...i.category].join(' '))}
+ }),[data])
+ const {rows,tree,total}=useMemo(()=>{
+  const key=normalize(q),tree=new Map<string,{title:string;n:number;children:Map<string,{title:string;n:number}>}>()
+  const rows:{i:Entry;n:number;m:number;score:number}[]=[]
+  let total=0
+  for(const {i,text} of index){
+   if(key&&!text.includes(key))continue
+   const b=totals.get(i.id),source=spots[i.id]?.find(r=>r[0]===map)
+   if(local&&!source||filter==='fir'&&!fir.has(i.id)||filter==='home'&&!b?.needed||filter==='need'&&!b?.total)continue
+   total++
+   const g=i.group[1],s=i.category[1]
+   let root=tree.get(g)
+   if(!root){root={title:i.group[lang],n:0,children:new Map()};tree.set(g,root)}
+   root.n++
+   const leaf=root.children.get(s)??{title:i.category[lang],n:0}
+   leaf.n++;root.children.set(s,leaf)
+   if(group&&(group!==g||sub&&sub!==s))continue
+   const score=sort==='price'?reference(data,i.id)??-1:sort==='slot'?perSlot(data,i)??-1:sort==='name'?0:sort==='need'?b?.total??0:
+    Number(!!source)*4+Number(fir.has(i.id))*8+Number(!!b?.needed)*2+Number(!!spots[i.id]?.length)
+   rows.push({i,n:source?.[1]??0,m:source?.[2]??0,score})
+  }
+  const cmp=new Intl.Collator(en?'en':'zh',{numeric:true}).compare
+  rows.sort((a,b)=>b.score-a.score||cmp(a.i.name[lang],b.i.name[lang]))
+  return {rows,total,tree:[...tree].sort((a,b)=>cmp(a[1].title,b[1].title))}
+ },[q,index,lang,local,map,filter,sort,group,sub,totals,spots,fir])
+ const selected=modal?'':p.selected
+ useLayoutEffect(()=>{
+  if(hidden)return
+  const idx=rows.findIndex(r=>r.i.id===selected)
+  const i=Math.max(0,idx)
+  if(idx<0&&!modal&&selected!==(rows[0]?.i.id??''))p.select(rows[0]?.i.id??'')
+  focus(i)
+  const el=box.current!
+  if(!i||i*height<el.scrollTop||(i+1)*height>el.scrollTop+el.clientHeight)el.scrollTop=Math.max(0,(i-2)*height)
+  scroll(el.scrollTop)
+ },[rows,hidden,selected])
+ const start=Math.max(0,Math.floor(top/height)-4),end=Math.ceil((top+size)/height)+5
+ function toggle(id:string){pick(last=>last.includes(id)?last.filter(k=>k!==id):[...last,id])}
+ function choose(id:string){if(modal)p.apply([id]);else p.select(id)}
+ function resetTree(){category('');child('')}
+ const body=<div className="lootExplorer" data-mode={p.mode} onKeyDown={e=>{
+  if((e.target as HTMLElement).closest('select,button,input[type=checkbox]')||e.nativeEvent.isComposing)return
+  const row=rows[cursor]
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault()
+   const i=Math.max(0,Math.min(rows.length-1,cursor+(e.key==='ArrowDown'?1:-1)))
+   focus(i)
+   const el=box.current!
+   if(i*height<el.scrollTop)el.scrollTop=i*height
+   if((i+1)*height>el.scrollTop+size)el.scrollTop=(i+1)*height-size
+  }else if(row&&e.key==='Enter'){e.preventDefault();choose(row.i.id)}
+  else if(row&&modal&&e.key===' '&&(!q||rows.length===1||e.ctrlKey||document.activeElement!==input.current||e.currentTarget.dataset.moved==='1')){
+   e.preventDefault();toggle(row.i.id)
+  }
+  if(e.key.startsWith('Arrow'))e.currentTarget.dataset.moved='1'
+  else if(e.key!==' ')delete e.currentTarget.dataset.moved
+ }}>
+  <div className="cmdHead">
+   <label className="cmdSearch"><Search size={17}/><input ref={input} id={modal?'loot-search':'items-search'} value={q} onChange={e=>{query(e.target.value);resetTree()}} placeholder={en?'Search name, short name or category':'搜索名称、简称或分类'}/>
+    {q&&<button aria-label={en?'Clear search':'清空搜索'} onClick={()=>{query('');input.current?.focus()}}><X size={15}/></button>}
+    {modal&&<button onClick={p.close}><kbd>Esc</kbd></button>}
+   </label>
+   <div className="cmdQuick">
+    {(['','fir','home',...(!modal?['need']:[])]).map((f,i)=><button key={f} data-filter={f} id={f==='need'?'global-needs':undefined} aria-pressed={filter===f} onClick={()=>{setFilter(filter===f?'':f);resetTree()}}>
+     {f==='fir'&&<CheckCircle2 size={14}/>} {(en?['All','Task FiR','Hideout','All needs']:['全部','任务 FiR','藏身处待筹','全局待筹'])[i]}</button>)}
+    {modal?<span className="cmdScope"><button aria-pressed={local} data-filter="local" onClick={()=>{restrict(!local);resetTree()}}>{en?'This map':'仅本图产出'}</button></span>:<select aria-label={en?'Map':'地图'} value={local?map:''} onChange={e=>{setMap(e.target.value||p.map);restrict(!!e.target.value);resetTree()}}><option value="">{en?'All maps':'全部地图'}</option>{Object.entries(names).map(([k,v])=><option key={k} value={k}>{uiText(v)}</option>)}</select>}
+    <select aria-label={en?'Sort':'排序'} value={sort} onChange={e=>order(e.target.value)}>{['rank','name','need','price','slot'].map((s,i)=><option key={s} value={s}>{(en?['Relevance','Name','Most needed','Price','Per slot']:['推荐排序','名称','缺口优先','参考价','单格价'])[i]}</option>)}</select>
+   </div>
+  </div>
+  <div className="cmdSplit">
+   <div className="cmdTree scroll"><button aria-pressed={!group} onClick={()=>{resetTree();expand('')}}>{en?'All items':'全部物品'}<small>{total}</small></button>
+    {tree.map(([g,r])=><div key={g}><button aria-expanded={r.children.size>1?expanded===g:undefined} aria-pressed={group===g&&!sub} onClick={()=>{category(g);child('');expand(expanded===g?'':g)}}>{r.children.size>1&&<ChevronRight size={13}/>}<span title={r.title}>{r.title}</span><small>{r.n}</small></button>
+     {r.children.size>1&&expanded===g&&[...r.children].map(([s,v])=><button className="cmdSub" key={s} aria-pressed={group===g&&sub===s} onClick={()=>{category(g);child(s)}}><span title={v.title}>{v.title}</span><small>{v.n}</small></button>)}
+    </div>)}
+   </div>
+   <div className="cmdList scroll" tabIndex={0} ref={box} onScroll={e=>scroll(e.currentTarget.scrollTop)}>
+    {!rows.length&&<p>{en?'No matching items':'没有符合条件的物品'}</p>}
+    <div style={{height:rows.length*height,paddingTop:start*height}}>
+     {rows.slice(start,end).map(({i,n,m},j)=>{
+      const b=totals.get(i.id),best=spots[i.id]?.find(r=>r[0]===map)??spots[i.id]?.[0]
+      return <div className="cmdRow" key={i.id} data-focus={cursor===start+j}>
+       {modal&&<input type="checkbox" aria-label={i.name[lang]} checked={draft.includes(i.id)} onChange={()=>{toggle(i.id);focus(start+j);input.current?.focus()}}/>}
+       <button data-item={i.id} title={i.name[lang]} onClick={()=>choose(i.id)} aria-pressed={modal?draft.includes(i.id):selected===i.id}>
+        <LootArt item={i}/><span title={i.name[lang]}>{i.name[lang]}<small>{i.category[lang]}</small></span>
+        {fir.has(i.id)&&<CheckCircle2 className="cmdFir" size={16}/>}
+        {!!b?.needed&&<em title={en?'Hideout':'藏身处待筹'}>⌂{(modal||local)&&' '+b.needed}</em>}
+        {modal||local?<>{!!n&&<small className="cmdGold">{en?'Loose':'散落'} {n}</small>}{!!m&&<small className="cmdBlue">{en?'Containers':'容器'} {m}</small>}</>:<small>{!!b?.total&&(en?'Need ':'缺 ')+b.total+' / '}{spots[i.id]?.length??0} {en?'maps':'图'}</small>}
+       </button>
+       {!modal&&best&&<button className="cmdMap" title={uiText(names[best[0]])} onClick={()=>p.showMap(best[0],i.id)}><MapPin size={13}/>{en?'Map':'地图查看'}</button>}
+      </div>
+     })}
+    </div>
+   </div>
+  </div>
+  {modal&&<div className="cmdFoot">{!draft.length?<span className="cmdHint">{en?'Click to filter　 Space or check for multi-select　 ↑↓ Navigate　 Esc Close':'点击直接筛选　 空格或勾选多选　 ↑↓ 切换　 Esc 关闭'}</span>:<><div>{draft.map(id=><button key={id} onClick={()=>toggle(id)}>{lookup.get(id)?.name[lang]} ×</button>)}</div>
+   <button onClick={()=>pick([])}>{en?'Clear':'清空'}</button><button className="cmdApply" onClick={()=>p.apply(draft)}>{en?'Apply filters':'应用筛选'} ({draft.length})</button></>}
+  </div>}
+ </div>
+ return modal?<dialog ref={dialog} className="lootDialog" aria-label={en?'Search loot':'搜索物资'} onCancel={p.close} onClick={e=>{if(e.target===dialog.current)p.close()}}>{body}</dialog>:body
+}

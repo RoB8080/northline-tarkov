@@ -1,7 +1,4 @@
 import {useSyncExternalStore} from 'react'
-import {Sun,Snowflake} from 'lucide-react'
-import {Button} from './components/ui/button'
-import {useLocale} from './Language'
 
 const key='northline.coating.v1'
 function read(){try{return localStorage.getItem(key)==='winter'}catch{return false}}
@@ -14,15 +11,8 @@ function subscribe(fn:()=>void){
  return ()=>{changes.delete(fn);window.removeEventListener('storage',sync)}
 }
 export function useWinter(){return useSyncExternalStore(subscribe,()=>winter)}
-function set(value:boolean){
+export function setWinter(value:boolean){
  winter=value
  try{localStorage.setItem(key,value?'winter':'summer')}catch{}
  for(const fn of changes)fn()
-}
-export function Coating(){
- const ice=useWinter(),en=useLocale()==='en'
- return <div className="seg seasons">
-  <Button aria-pressed={!ice} onClick={()=>set(false)}><Sun/>{en?'Summer':'夏季'}</Button>
-  <Button id="map-coating" aria-pressed={ice} onClick={()=>set(true)}><Snowflake/>{en?'Winter':'冬季'}</Button>
- </div>
 }

@@ -9,7 +9,7 @@ type Panel='help'|'tasks'|'radar'
 export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
  const [tasksOpen,setTasks]=useState(false)
  const [helpOpen,setHelp]=useState(()=>!mini&&helpInitiallyOpen())
- const [radarOpen,setRadar]=useState(false)
+ const [display,setDisplay]=useState<'main'|'mini'>()
  const [stack,arrange]=useState<Dock[]>(()=>!mini&&loadDock()?['layers']:[])
  const [wide,resize]=useState(()=>window.innerWidth>=1200)
  useEffect(()=>{
@@ -23,7 +23,12 @@ export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
  },[wide])
  function togglePanel(next:Panel|Dock){
   // Help belongs to the camera controls and never takes the right dock.
+  if(next==='radar'){
+   if(helpOpen){dismissHelp();setHelp(false)}
+   setDisplay(old=>old?undefined:'main');return
+  }
   if(next==='help'){
+   setDisplay(undefined)
    if(helpOpen)dismissHelp()
    setHelp(v=>!v)
    return
@@ -34,26 +39,29 @@ export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
   }
   window.dispatchEvent(new Event('northline-open-dock'))
   if(next==='layers'||next==='btr'){
-   // A temporary popup can cover the saved filter panel. Reveal it on the first click.
-   const updated=radarOpen&&stack.includes(next)?stack:toggleDock(stack,next,wide)
-   setRadar(false);arrange(updated)
+   const updated=toggleDock(stack,next,wide)
+   arrange(updated)
    if(next==='layers'||!wide)saveDock(updated.includes('layers'))
-  }else setRadar(v=>!v)
+  }
  }
  useEffect(()=>{
   if(hidden||mini)return
   function hide(){
-   setRadar(false);arrange([])
+   arrange([])
   }
   function canvasClick(e:MouseEvent){
-   if(helpOpen&&e.target instanceof Element&&e.target.matches('.viewport,.viewport > canvas'))togglePanel('help')
+   if(e.target instanceof Element&&e.target.matches('.viewport,.viewport > canvas')){
+    if(helpOpen)togglePanel('help')
+    setDisplay(undefined)
+   }
   }
   window.addEventListener('click',canvasClick,true)
   function keys(e:KeyboardEvent){
-   if(e.key==='Escape'&&document.querySelector('.taskPeek,.goalMenu'))return
+   if(document.querySelector('dialog[open]')||e.key==='Escape'&&document.querySelector('.taskPeek,.goalMenu,.spotMenu'))return
+   if(e.key==='Escape'&&display){e.preventDefault();e.stopImmediatePropagation();setDisplay(undefined);return}
    const action=panelKey(e,e.target instanceof HTMLElement?e.target:document.activeElement as HTMLElement|null)
    if(!action||e.repeat||(action==='btr'&&!hasBtr))return
-   const next=action==='close'?escapePanel(helpOpen,radarOpen,stack,tasksOpen):action
+   const next=action==='close'?escapePanel(helpOpen,false,stack,tasksOpen):action
    if(!next)return
    e.preventDefault()
    e.stopImmediatePropagation()
@@ -66,8 +74,8 @@ export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
    window.removeEventListener('keydown',keys,true)
    window.removeEventListener('northline-open-pins',hide)
   }
- },[helpOpen,radarOpen,stack,wide,hidden,mini,hasBtr,tasksOpen])
- return {helpOpen,radarOpen,togglePanel,tasksOpen,layers:!radarOpen&&stack.includes('layers'),btrOpen:!radarOpen&&stack.includes('btr')}
+ },[helpOpen,display,stack,wide,hidden,mini,hasBtr,tasksOpen])
+ return {helpOpen,display,setDisplay,togglePanel,tasksOpen,layers:stack.includes('layers'),btrOpen:stack.includes('btr')}
 }
 
 type Row=[string[],string]

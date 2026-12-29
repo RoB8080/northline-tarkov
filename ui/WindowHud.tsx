@@ -1,3 +1,4 @@
+import {useLocale} from './Language'
 import {uiText} from './i18n'
 import {floating} from './mirror'
 import {freshness,recordKey,keyLabel,clampRange,type Radar} from './radar'
@@ -102,6 +103,7 @@ function Freshness({capturedAt}:{capturedAt?:number}){
 }
 
 export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false,closeOption}:{closeOption?:React.ReactNode;hud:Hud;controls?:boolean;windowOnly?:boolean;monitors?:{id:string;width:number;height:number}[]}){
+ const en=useLocale()==='en'
 
  const {state,save,record}=hud
  const [armed,arm]=useState<number|null>(null)
@@ -159,18 +161,17 @@ export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false
   commit({...draft,keys})
  }
  return <section className={'hudOptions '+(controls?'radarOptions':windowOnly?'windowRules':'keyBindings')}>
-  {controls?<><h2>{uiText("小地图控制")} <Button id="radar-switch" aria-expanded={state.enabled} aria-label={uiText("小地图独立窗")} aria-pressed={state.enabled} onClick={()=>hud.mode(state.enabled?'off':'mini')}>{uiText(state.enabled?'已开启':'已关闭')}<i/></Button></h2>
-  {state.enabled&&<>
+  {controls?<><h2>{en?'Enable':'启用'} <Button id="radar-switch" aria-expanded={state.enabled} aria-label={uiText("小地图独立窗")} aria-pressed={state.enabled} onClick={()=>hud.mode(state.enabled?'off':'mini')}>{uiText(state.enabled?'已开启':'已关闭')}<i/></Button></h2>
   <div>{uiText("朝向")}<select aria-label={uiText("小地图朝向")} value={draft.camera} onChange={e=>commit({...draft,camera:e.target.value as Radar['camera']})}>
     <option value="north">{uiText("指北固定")}</option><option value="heading">{uiText("随视角")}</option>
   </select></div>
   <div>{uiText("贴边停靠")}<span>{(['left','center','right'] as const).map((dock,i)=><Button key={dock} aria-pressed={draft.dock===dock} onClick={()=>commit({...draft,dock},true)}>{uiText(['左上','中上','右上'][i])}</Button>)}</span></div>
   <div>{uiText("楼层剖切")}<span>{(['A','B','C'] as const).map((cut,i)=><Button key={cut} aria-pressed={draft.cut===cut} onClick={()=>commit({...draft,cut})}>{uiText(['全局','透视圈','当前楼栋'][i])}</Button>)}</span></div>
-  <label>{uiText("小地图缩放")}<input type="range" min="40" max="800" value={840-draft.zoom} onChange={e=>set({...draft,zoom:840-Number(e.target.value)})} onPointerUp={()=>commit(draft)} onKeyUp={()=>commit(draft)}/><b>{draft.zoom} m</b></label>
-  <label>{uiText("小地图透明度")}
+  <label>{en?'Zoom':'缩放'}<input type="range" min="40" max="800" value={840-draft.zoom} onChange={e=>set({...draft,zoom:840-Number(e.target.value)})} onPointerUp={()=>commit(draft)} onKeyUp={()=>commit(draft)}/><b>{draft.zoom} m</b></label>
+  <label>{en?'Opacity':'透明度'}
    <input type="range" min="45" max="100" value={draft.opacity[0]} onChange={e=>{
     const opacity:Config['opacity']=[...draft.opacity];opacity[0]=Number(e.target.value);set({...draft,opacity})
-   }} onPointerUp={()=>commit(draft)} onKeyUp={()=>commit(draft)}/><b>{draft.opacity[0]}%</b></label></>}
+   }} onPointerUp={()=>commit(draft)} onKeyUp={()=>commit(draft)}/><b>{draft.opacity[0]}%</b></label>
   {feedback&&<p role="status">{feedback}</p>}</>:windowOnly?<>
   <h2>{uiText("小地图窗口")}</h2>
   <div>{uiText("目标显示器")}<select aria-label={uiText("目标显示器")} value={state.monitor} onChange={e=>commit({...draft,monitor:e.target.value},true)}>
