@@ -158,3 +158,84 @@ test('spline indices distinguish duplicate names, reverse and follow 3D mileage;
  assert.equal(disabled.reserved,true)
  assert.equal(observe(disabled,clock,0,1,true),undefined)
 })
+import {existsSync} from 'node:fs'
+import {patrolPlan} from '../ui/btr.ts'
+import {directionSamples} from '../ui/btr-network.ts'
+
+const distance=edges=>edges.reduce((sum,[[x,z],[X,Z]])=>sum+Math.hypot(X-x,Z-z),0)
+const lines=roads=>roads.flatMap(({path})=>path.slice(1).map((p,i)=>[path[i],p]))
+function checkUnion(roads){
+ const edges=uniqueEdges(roads)
+ const keys=edges.map(edge=>edge.map(([x,z,,y])=>[x,z,y].join(',')).sort().join('|'))
+ assert.equal(new Set(keys).size,edges.length)
+ assert.ok(distance(edges)<distance(lines(roads))*.95)
+ assert.ok(edges.every(([a,b])=>Math.hypot(a[0]-b[0],a[1]-b[1])>0))
+ return edges
+}
+
+test('partial trunks merge across reverse sampling without eating side roads or overpasses',()=>{
+ const trunk={path:[[0,0,0,2],[3,0,3,2],[10,0,10,2]]}
+ const other={path:[[15,.2,0,2],[8,.2,7,2],[2,.2,13,2]]}
+ const shared=checkUnion([trunk,other])
+ assert.equal(shared.length,3)
+ assert.deepEqual(shared.at(-1),[other.path[0],trunk.path.at(-1)])
+ const crossing={path:[[5,-4,0,2],[5,4,8,2]]}
+ const bridge={path:[[0,0,0,7],[10,0,10,7]]}
+ const parallel={path:[[0,4,0,2],[10,4,10,2]]}
+ assert.equal(distance(uniqueEdges([trunk,crossing,bridge,parallel])),38)
+ const long={path:[[-10,0],[20,0]]}
+ assert.equal(distance(uniqueEdges([trunk,long])),30)
+})
+
+test('single and calibrated patrols keep the chosen direction without changing timed legs',()=>{
+ const path=Array.from({length:121},(_,i)=>[i,0,i,1])
+ const forward={from:1,to:2,spline:0,path,seconds:20}
+ const reverse={from:2,to:1,spline:0,path:path.map(([x,z,d,y])=>[120-x,z,d,y]),seconds:20}
+ const a={name:'R1',segments:['f']},b={name:'R2',segments:['r']}
+ const net={...data,legs:{f:forward,r:reverse},routes:[a,b]}
+ const before=JSON.stringify(net)
+ const all=patrolPlan(net,net.routes)
+ assert.equal(all.route,undefined)
+ assert.equal(all.roads.length,1)
+ const single=patrolPlan(net,[b])
+ assert.equal(single.route,b)
+ assert.equal(estimate({...single,data:net,clock},0),undefined)
+ for(const departure of [false,true]){
+  const sight=observe(net,clock,0,2,departure)
+  const chosen=patrolPlan(net,net.routes,sight)
+  assert.deepEqual(chosen,single)
+  assert.equal(estimate({...chosen,data:net,clock,sight},0).from,2)
+  const arrows=directionSamples(uniqueEdges(chosen.roads))
+  assert.equal(arrows.length,2)
+  assert.ok(arrows.every(([p,q])=>p[0]>q[0]))
+ }
+ assert.equal(JSON.stringify(net),before)
+})
+
+const staged='public/btr-local/btr-routes.json'
+for(const key of ['woods','streets-of-tarkov','lighthouse']){
+ test(key+' fallback shares unordered grid edges',()=>{
+  const d=alignRoads(load(key).btr)
+  const {route,roads}=patrolPlan(d,d.routes)
+  assert.equal(route,undefined)
+  assert.equal(new Set(roads.map(r=>pairKey(r.from,r.to))).size,roads.length)
+  checkUnion(roads)
+ })
+ test(key+' native splines merge distinct ids sharing the same corridor',{skip:!existsSync(staged)},()=>{
+  const d=fromSplines(JSON.parse(readFileSync(staged)),key,load(key).btr)
+  const {route,roads}=patrolPlan(d,d.routes)
+  assert.equal(route,undefined)
+  assert.equal(new Set(roads.map(l=>l.spline)).size,roads.length)
+  const edges=checkUnion(roads)
+  assert.deepEqual(uniqueEdges(edges.map(path=>({path}))),edges)
+  if(d.reserved){
+   assert.equal(d.routes.length,0)
+   assert.equal(observe(d,clock,0,1,true),undefined)
+  }else for(const loop of d.routes){
+   const single=patrolPlan(d,[loop])
+   assert.equal(single.route,loop)
+   assert.ok(directionSamples(uniqueEdges(single.roads)).length>0)
+   assert.ok(single.roads.every(l=>loop.segments.some(k=>d.legs[k]===l)))
+  }
+ })
+}

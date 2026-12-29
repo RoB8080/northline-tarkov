@@ -39,21 +39,21 @@ export function visibleRoads(data:BtrData,routes:Loop[]){
  const roads=new Map<string,Leg>()
  for(const r of routes)for(const k of r.segments){
   const leg=data.legs[k]
-  roads.set(leg.spline===undefined?pairKey(leg.from,leg.to):String(leg.spline),leg)
+  const id=leg.spline===undefined?pairKey(leg.from,leg.to):String(leg.spline)
+  if(!roads.has(id))roads.set(id,leg)
  }
  return [...roads.values()]
 }
 
-// Split into the actual shared centreline edges, independent of station pairs.
-export function uniqueEdges(roads:Pick<Leg,'path'>[]){
- const seen=new Set<string>(),edges:[Vec,Vec][]=[]
- for(const {path} of roads)for(let i=1;i<path.length;i++){
-  const p=path[i-1],q=path[i],a=p[0]+','+p[1],b=q[0]+','+q[1]
-  const key=a<b?a+'|'+b:b+'|'+a
-  if(a===b||seen.has(key))continue
-  seen.add(key);edges.push([p,q])
- }
- return edges
+export {roadUnion as uniqueEdges} from './btr-network.ts'
+
+// Use the same candidate for the estimated vehicle, its ETA and the route.
+// A manual single selection alone never creates a sighting.
+export function patrolPlan(data:BtrData,routes:Loop[],sight?:Sighting){
+ if(data.reserved)return {roads:visibleRoads(data,[{name:'',segments:Object.keys(data.legs)}]),route:undefined}
+ const route=sight?routes.find(r=>r.segments.some(k=>data.legs[k].from===sight.stop)):
+  routes.length===1?routes[0]:undefined
+ return {route,roads:visibleRoads(data,route?[route]:routes)}
 }
 
 export function toggleRoute(visible:Loop[],route:Loop){

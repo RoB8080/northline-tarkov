@@ -3,6 +3,7 @@ import {nativeScene,prepared,retire} from './v3/runtime.mjs'
 import {snow,winterBuilding,frost} from './snow.ts'
 import {vehicle} from './btr-vehicle'
 import {uniqueEdges,anchoredRoads} from './btr'
+import {directionSamples} from './btr-network'
 import {cameraAim,planeTarget,settleY} from './camera-plane.ts'
 import {pixelRatio} from './performance.ts'
 import {cutRegion,clipGroundStoreys} from './sections.ts'
@@ -30,13 +31,14 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
   const surfaceY=native?.surfaceY??model(data).height
   const truck=vehicle(scene,camera,invalidate)
   const patrol=new LineSegments2(new LineSegmentsGeometry(),new LineMaterial({
-    color:0x74d9f3,linewidth:2.4,dashed:true,dashSize:10,gapSize:6,
-    transparent:true,opacity:.92,depthTest:false,depthWrite:false
+    color:0x82b5c5,linewidth:1.6,
+    transparent:true,opacity:1,depthTest:false,depthWrite:false
   }))
   patrol.renderOrder=3;patrol.frustumCulled=false;patrol.visible=false;scene.add(patrol)
   const outline=new LineSegments2(patrol.geometry,patrol.material.clone())
-  outline.material.linewidth=4.4;outline.material.color.set('#121519')
+  outline.material.linewidth=3.2;outline.material.color.set('#121519')
   outline.renderOrder=2.99;outline.frustumCulled=false;outline.visible=false;scene.add(outline)
+  const arrows:[number[],number[]][]=[]
   let roads:Layer['roads']|undefined
   const pathOverlay=ribbonLayer(scene,surfaceY)
   const mask=document.createElement('canvas');mask.width=mask.height=256
@@ -447,19 +449,26 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
     truck.draw(patrol.visible&&!([...s.cuts?.values()??[]].some(f=>f<0))?btr:undefined,t*1000,(x,z)=>surfaceY(1,x,z))
     if(btr?.roads.length&&btr.roads!==roads){
       roads=btr.roads
+      const single=!!btr.route
+      patrol.material.color.setHex(single?0x89d8f1:0x82b5c5)
+      patrol.material.linewidth=single?2.6:1.6
+      outline.material.linewidth=single?4.6:3.2
       const vertices:number[]=[]
-      // Disconnected legs must not acquire straight connectors across the map.
-      for(const edge of uniqueEdges(native&&!btr.data.native?anchoredRoads(roads,btr.data.stops):roads))for(const [x,z,,y] of edge){
-        vertices.push(-x,y!=null?y+.22:native?native.height(x,z)+.55:surfaceY(1,x,z)+.28,z)
+      const edges=uniqueEdges(native&&!btr.data.native?anchoredRoads(roads,btr.data.stops):roads)
+      function position([x,z,,y]:number[]){
+        return [x,y!=null?y+.22:native?native.height(x,z)+.55:surfaceY(1,x,z)+.28,z]
       }
+      for(const edge of edges)for(const p of edge){
+        const [x,y,z]=position(p)
+        vertices.push(-x,y,z)
+      }
+      arrows.length=0
+      if(single)for(const [a,b] of directionSamples(edges))arrows.push([position(a),position(b)])
       patrol.geometry.dispose()
       patrol.geometry=new LineSegmentsGeometry().setPositions(vertices)
-      patrol.computeLineDistances()
       outline.geometry=patrol.geometry
     }
-    if(btr)patrol.material.dashScale=12/Math.max(1,s.view.range/size.y*10)
     outline.visible=patrol.visible&&(!!native||uniforms.winter.value)
-    outline.material.dashScale=patrol.material.dashScale
     const {player:pose,view:v,mode,floor,bid,radius}=s
     const underground=mode==='D'?[...s.cuts?.values()??[]].some(v=>v<0):floor<0
     if(bunker)bunker.visible=underground
@@ -608,5 +617,5 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
       if(isNative)retire(binary)
     }
   }
-  return {native,renderer,updateMarks,setWinter,retain,freeAim,pivot:()=>pivotY,sites,qa,project,surfaceY,groundCut,measured:!!native||!!relief,size,draw,dispose,stats:()=>renderer.info.render}
+  return {patrolArrows:()=>patrol.visible?arrows:[],native,renderer,updateMarks,setWinter,retain,freeAim,pivot:()=>pivotY,sites,qa,project,surfaceY,groundCut,measured:!!native||!!relief,size,draw,dispose,stats:()=>renderer.info.render}
 }

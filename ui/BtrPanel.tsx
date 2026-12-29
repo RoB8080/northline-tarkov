@@ -3,7 +3,7 @@ import {useEffect,useMemo,useState} from 'react'
 import {Button} from './components/ui/button'
 import {X,RotateCcw} from 'lucide-react'
 import {loadBtr,saveBtr} from './map-preferences'
-import {alignRoads,visibleRoads,toggleRoute,candidates,estimate,left,observe,phase,type BtrData,type Layer,type Sighting} from './btr'
+import {alignRoads,patrolPlan,toggleRoute,candidates,estimate,left,observe,phase,type BtrData,type Layer,type Loop,type Sighting} from './btr'
 import {formatTime,type Clock} from './raid-clock'
 import './btr.css'
 
@@ -12,7 +12,11 @@ export function useBtr(raw:BtrData|undefined,live:Clock|null,key:string,scope:st
  const [pack,loaded]=useState<{raw:BtrData;value:BtrData}>()
  useEffect(()=>{
   let active=true
-  if(raw)loadSplines(key,raw).then(value=>{if(active)loaded({raw,value})}).catch(()=>{if(active&&key!=='lighthouse')loaded({raw,value:alignRoads(raw)})})
+  if(raw)loadSplines(key,raw).then(value=>{if(active)loaded({raw,value})}).catch(()=>{
+   if(!active)return
+   const fallback=alignRoads(raw)
+   loaded({raw,value:key==='lighthouse'?{...fallback,reserved:true,routes:[]}:fallback})
+  })
   return ()=>{active=false}
  },[raw,key])
  const data=raw&&pack?.raw===raw?pack.value:undefined
@@ -24,12 +28,9 @@ export function useBtr(raw:BtrData|undefined,live:Clock|null,key:string,scope:st
  const [last,set]=useState<Sighting>()
  useEffect(()=>{show(data?.routes??[]);select(0);set(undefined);start(null)},[data,live?.id,scope])
  const sight=last&&last.raid===clock?.id?last:undefined
- const roads=useMemo(()=>data&&on?data.reserved?Object.values(data.legs):visibleRoads(data,routes):[],[data,routes,on])
- const layer=useMemo<Layer|undefined>(()=>{
-  if(!data||!on)return
-  const route=sight?routes.find(r=>r.segments.some(k=>data.legs[k].from===sight.stop)):undefined
-  return {data,roads,routes,route,clock,sight,selected:stop}
- },[data,roads,routes,on,clock,sight,stop])
+ const plan=useMemo(()=>data&&on?patrolPlan(data,routes,sight):undefined,[data,routes,on,sight])
+ const layer=useMemo<Layer|undefined>(()=>data&&plan?
+  {data,...plan,routes,clock,sight,selected:stop}:undefined,[data,plan,routes,clock,sight,stop])
  function toggle(value:boolean){
   saveBtr(value)
   setOn(value)
@@ -48,10 +49,18 @@ export function useBtr(raw:BtrData|undefined,live:Clock|null,key:string,scope:st
   if(!sample)return
   if(!live)start(timer)
   if(!on){saveBtr(true);setOn(true)}
-  if(stop!==id||!routes.some(r=>r.segments.some(k=>data.legs[k].from===id)))choose(id)
+  const available=candidates(data,id)
+  const preferred=routes.find(r=>available.includes(r))
+  select(id)
+  show([preferred??available[0]])
   set(sample)
  }
- return {data,layer,choose,mark,toggle,show,reset,clear(){
+ function filter(next:Loop[]){
+  // Explicitly reopening the network must not leave one hidden, timed route.
+  if(sight&&data&&(next.length!==1||!candidates(data,sight.stop).includes(next[0])))set(undefined)
+  show(next)
+ }
+ return {data,layer,choose,mark,toggle,show:filter,reset,clear(){
   reset()
   return ()=>{show(routes);select(stop);set(last)}
  }}

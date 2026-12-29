@@ -126,7 +126,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
     leaders.push([sx,sy,sy+dy])
    }
    // Keep surveyed pins in place. A neutral leader identifies a road snap,
-   // never a drivable extension of the dotted patrol route.
+   // never a drivable extension of the patrol route.
    if(a.station&&btr&&!engine.native){
     const leg=btr.roads.find(l=>l.from===a.station||l.to===a.station)
     const node=leg&&(leg.from===a.station?leg.path[0]:leg.path.at(-1))
@@ -190,6 +190,15 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   const p=source(h)
   h.ghost=across(p,cuts,mode==='A'?floor:undefined)
   if(p?.bid&&p.floor)h.tag=floors.get(p.bid)?.find(l=>l.ordinal===p.floor)?.label||levelTag(p.floor)
+ }
+ const arrows:number[][]=[]
+ if(btr?.route&&!mini&&![...cuts?.values()??[]].some(f=>f<0)){
+  for(const [[x,y,z],[X,Y,Z]] of engine.patrolArrows()){
+   const [a,b]=project(x,y,z),[u,v]=project(X,Y,Z)
+   if(u<0||v<0||crowded(a,b,15,15)||Math.hypot(u-a,v-b)<.1)continue
+   if(arrows.some(([px,py])=>(px-a)**2+(py-b)**2<112**2))continue
+   arrows.push([a,b,Math.atan2(v-b,u-a)])
+  }
  }
  const fixed=hits.filter(m=>m.anchor).sort((a,b)=>order(a)-order(b))
 
@@ -341,6 +350,18 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   const {poses,moving,splits,merges,pulses}=motion.sample(now)
   const interactive=fixed.slice()
   ctx.clearRect(0,0,width,height)
+  if(arrows.length){
+   ctx.save()
+   ctx.lineJoin='round';ctx.lineCap='round'
+   for(const [x,y,angle] of arrows){
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle)
+    ctx.beginPath();ctx.moveTo(-4,-4);ctx.lineTo(2,0);ctx.lineTo(-4,4)
+    ctx.strokeStyle='#121519';ctx.lineWidth=4;ctx.stroke()
+    ctx.strokeStyle='#bcecff';ctx.lineWidth=2;ctx.stroke()
+    ctx.restore()
+   }
+   ctx.restore()
+  }
   ctx.strokeStyle='#dfdcc9ad'
   for(const [x,y,end,u] of leaders){
    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u??x,end);ctx.stroke()
