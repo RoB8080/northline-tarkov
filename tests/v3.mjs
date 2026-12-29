@@ -1,3 +1,4 @@
+import {perimeter,rimGeometry,surveyOutline,waterline} from '../ui/v3/rim.mjs'
 import {surveyDepth} from '../ui/depth.ts'
 import {patchSet} from '../ui/v3/scene-revisions.mjs'
 import {writeStoreys,coCut,indexDecks,selectDecks,selectShells,writeShells} from '../ui/v3/co-cut.mjs'
@@ -1051,4 +1052,103 @@ test('opaque sort follows the visible depth bounds without changing reserved pas
  assert.equal(s.update(cam,cam.position,0).scanned,0)
  assert.ok(a.renderOrder<b.renderOrder)
  assert.equal(pass.renderOrder,1001)
+})
+
+test('table follows concave survey edges and disjoint components, only rejects fully outside mirrored boxes',()=>{
+ const grid=perimeter([[[10,0],[60,0],[60,12],[21,12],[21,50],[10,50]],
+  [[72,30],[72,38],[81,38],[81,30]]],()=>3)
+ const outside=(x,z,margin=2,r=.1)=>grid.outside(new T.Box3(
+  new T.Vector3(-x-r,-100,z-r),new T.Vector3(-x+r,50,z+r)),margin)
+ assert.equal(outside(15,24),false)
+ assert.equal(outside(-15,24),true)
+ assert.equal(outside(45,30),true)
+ assert.equal(outside(76,32),false)
+ assert.equal(outside(62,3),false)
+ assert.equal(outside(64,5,5),false)
+ assert.equal(outside(58,24,2,14),false)
+ const lines=surveyOutline(grid,()=>3,2)
+ assert.ok(lines.length&&lines.length%6===0)
+ assert.ok(lines.every(Number.isFinite))
+ for(let i=0;i<lines.length;i+=6)assert.ok(Math.hypot(lines[i]-lines[i+3],lines[i+2]-lines[i+5])<grid.step*1.5)
+})
+
+test('sloping ground reaches one horizontal rim with a four-segment roundover and common base below the basement',()=>{
+ const grid=perimeter([[[2,0],[35,0],[35,22],[2,22],[2,0]]],(x,z)=>x*.5-z*.25)
+ for(const rimElevation of [-3,0,5]){
+  const {g,base,top,outer}=rimGeometry(grid,{margin:2,rimWidth:7,skirtDepth:16,bevel:.7,rimElevation},-24)
+  assert.equal(top,grid.level+rimElevation)
+  assert.equal(base,-40)
+  assert.equal(outer,9)
+  const {position:p,rim:r,arc}=g.attributes
+  const arcLengths=new Set()
+  for(let i=0;i<arc.count;i++)if(arc.getY(i)>0){
+   assert.ok(arc.getX(i)>=0&&arc.getX(i)<=arc.getY(i))
+   arcLengths.add(arc.getY(i))
+  }
+  assert.ok([...arcLengths].some(len=>len>150))
+  for(let i=0;i<g.index.count;i+=3){
+   const a=g.index.array.slice(i,i+3)
+   if(r.getY(a[0])<0){
+    assert.ok(a.every(j=>r.getX(j)===2),'vertical cap only, no synthetic soil in the margin')
+    assert.ok(a.some(j=>r.getY(j)===-2))
+   }
+  }
+  const heights=new Set(),strata=new Set()
+  const bands=Array.from({length:5},(_,i)=>outer-.7*(1-Math.sin(i*Math.PI/8)))
+  for(const d of bands)assert.ok(g.index.array.some(i=>Math.abs(r.getX(i)-d)<.00001))
+  let bottom=0
+  for(const i of g.index.array){
+   const y=p.getY(i),v=r.getY(i)
+   assert.ok(Number.isFinite(y))
+   if(v===1||v===-2)heights.add(y)
+   if(v===-1)strata.add(y)
+   if(v===0){bottom++;assert.equal(y,base)}
+
+  }
+  assert.deepEqual([...heights],[Math.fround(top)])
+  assert.ok(bottom&&strata.size>50)
+  g.dispose()
+ }
+})
+
+test('moving a cut margin invalidates stationary visibility in both shadow and colour streams',()=>{
+ const scene=spatialIndex(),cam=new T.PerspectiveCamera(42,1,.1,900)
+ const mesh=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial())
+ mesh.geometry.setIndex([0,1,2])
+ scene.add(mesh,[{indices:3,aabb_min:[0,0,0],aabb_max:[1,1,1]}])
+ cam.position.z=10;cam.updateMatrixWorld()
+ for(const reject of [undefined,()=>true,()=>false,()=>true,undefined]){
+  scene.setBoundary(reject)
+  for(const shadow of [false,true,false]){
+   const result=scene.update(cam,cam.position,0,shadow)
+   assert.equal(result.visible,reject?.()?0:1)
+  }
+ }
+})
+
+test('sand table respects sloped water, land above water and dry islands',()=>{
+ const water=waterline([{plane_y_xz:[.25,.5,1],footprint:[[
+  [[0,-8],[12,-8],[12,9],[0,9]],
+  [[2,-3],[3,-3],[3,3],[2,3]]
+ ]]}])
+ assert.equal(water(6,-1,-4),2)
+ assert.equal(water(6,-1,8),8)
+ assert.equal(water(2.5,-1,-4),-4)
+ assert.equal(water(18,-1,null),null)
+})
+
+test('walnut grain is a shared, tileable 1024 surface with variable normals and roughness',async()=>{
+ const {walnutMap}=await import('../ui/v3/walnut.mjs')
+ const a=walnutMap(),b=walnutMap()
+ assert.equal(a.image.width,1024)
+ assert.equal(a.image.height,1024)
+ assert.equal(a.wrapS,T.RepeatWrapping)
+ assert.equal(a.wrapT,T.RepeatWrapping)
+ assert.equal(a.image.data,b.image.data)
+ for(let i=0;i<4;i++){
+  const samples=new Set()
+  for(let j=i;j<a.image.data.length;j+=1028)samples.add(a.image.data[j])
+  assert.ok(samples.size>25)
+ }
+ a.dispose();b.dispose()
 })

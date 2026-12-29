@@ -74,7 +74,7 @@ export function navLayer(data,u){
   if(count){stream.addUpdateRange(0,count);stream.needsUpdate=true}
  }
  let dirty=true
- const uniforms={terrainBox:u.terrainBox,extentMask:u.extentMask,
+ const uniforms={boardField:u.boardField,boardCut:u.boardCut,boardBox:u.boardBox,terrainBox:u.terrainBox,extentMask:u.extentMask,
   winter:u.winter,foot:u.foot,storeys:{value:null},region:{value:new T.Vector4()},
   owners:{value:null},band:{value:new T.Vector2()},scope:{value:0}}
  const material=new T.ShaderMaterial({
@@ -88,7 +88,9 @@ export function navLayer(data,u){
    }`,
   fragmentShader:`
    varying vec3 survey;
-   uniform vec4 region,terrainBox;
+   uniform vec4 boardBox,region,terrainBox;
+   uniform sampler2D boardField;
+   uniform float boardCut;
    uniform vec2 band;
    uniform float winter;
    uniform int scope;
@@ -99,6 +101,7 @@ export function navLayer(data,u){
     vec2 mapUV=(survey.xz-terrainBox.xy)/terrainBox.zw;
     if(any(lessThan(mapUV,vec2(0.)))||any(greaterThan(mapUV,vec2(1.))))discard;
     if(textureLod(extentMask,mapUV,0.).g<.5)discard;
+    if(boardCut>=0.&&textureLod(boardField,(survey.xz-boardBox.xy)/boardBox.zw,0.).r*25.5>boardCut)discard;
     if(scope!=0){
      vec2 uv=(survey.xz-region.xy)/region.zw;
      if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))discard;

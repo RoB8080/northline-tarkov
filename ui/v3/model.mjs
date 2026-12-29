@@ -473,7 +473,7 @@ export function spatialIndex(uniforms,solid){
    scanned+=entries.length
    const before=visible,small=culledSmall,level=culledLevel,indoor=culledIndoor
    for(const r of entries){
-    if(!full&&!frustum.intersectsBox(r.box))continue
+    if(r.outside||(!full&&!frustum.intersectsBox(r.box)))continue
     // Mirror only definite whole-object discards, in both shadow and colour passes.
     // Lower storeys remain visible through atria. Never clip a prop on its top Y.
     if(cut&&r.owner===focus&&(
@@ -581,7 +581,11 @@ export function spatialIndex(uniforms,solid){
   }
   return {active,scanned,total:cells.size,visible,culledSmall,culledLevel,culledIndoor,changed}
  }
- return {add,update,casters}
+ function setBoundary(reject){
+  for(const {entries} of cells.values())for(const r of entries)r.outside=reject?.(r.box)
+  generation++
+ }
+ return {add,update,casters,setBoundary}
 }
 
 // Three's default sort uses the centre of the entire (often map-wide) batch.

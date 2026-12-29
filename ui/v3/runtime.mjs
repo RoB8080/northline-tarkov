@@ -1,3 +1,5 @@
+import {waterline} from './rim.mjs'
+import {sandTable} from './diorama.mjs'
 import {writeStoreys,selectDecks,selectShells,writeShells} from './co-cut.mjs'
 import {doorFrames} from './door-frames.mjs'
 import {accessIndex} from './access.mjs'
@@ -59,7 +61,19 @@ function extentLayer(extent,bounds,height){
    lines.add(line)
   }
  }
- return {tex,lines}
+ let survey=points,lastMin=-Infinity
+ return {tex,lines,outline(minY,positions){
+  if(positions)survey=positions
+  if(minY===-Infinity)survey=points
+  if(lastMin===minY&&!positions)return
+  lastMin=minY
+  // Never project the HUD line through a low inlet onto the wooden fascia.
+  const visible=survey.map((v,i)=>i%3===1?Math.max(v,minY):v)
+  if(!visible.length)return
+  lines.children[0]?.geometry.dispose()
+  const g=new LineSegmentsGeometry().setPositions(visible)
+  for(const line of lines.children)line.geometry=g
+ }}
 }
 
 export function nativeScene(bin,renderer,overlay,invalidate){
@@ -102,7 +116,8 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   world.spatial.casters.add(spatial.casters)
  }
  scene.add(fx.context,...world.nodes)
- const extent=extentLayer(play.extent,land.bounds,draw_terrain===false||land.queryOnly?()=>datum:height)
+ const water=waterline(land.water.surfaces)
+ const extent=extentLayer(play.extent,land.bounds,draw_terrain===false||land.queryOnly?()=>datum:(x,z)=>water(x,z,height(x,z)))
  overlay.add(extent.lines)
  u.extentMask.value=extent.tex
  const risk=play.hazards.length?hazardTexture(play.hazards,land.bounds,land.boundary,support):null
@@ -113,6 +128,16 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  const access=accessIndex(buildings)
  u.accessTable.value=access.texture
  let trees,signature,last=0,dirty=true,lastPlants=false,lastPeel,active
+ let mounting=true
+ const plinth=sandTable({scene,u,land,water,buildings,datum,extent:play.extent,id:base.map,canvas:renderer.domElement,outline:extent.outline,
+  change(filter,refresh){
+   if(refresh){
+    for(const index of [world.spatial,land.spatial,trees?.spatial])index?.setBoundary(filter)
+    dirty=true
+   }
+   if(!mounting)invalidate()
+  }})
+ mounting=false
  const allowed=new Map(sites.map(b=>[b.id,b]))
  function setWinter(value){
   u.winter.value=Number(value)
@@ -249,6 +274,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
     mesh.customDepthMaterial=fx.depthPlants
    }
    attach(trees.spatial)
+   plinth?.attach(trees.spatial)
    scene.add(...trees.nodes)
   }
   trees?.show(plantsOn)
@@ -292,6 +318,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   if(released)return
   released=true
   renderer.domElement?.removeEventListener("webglcontextrestored",restore)
+  plinth?.dispose()
   nav.dispose()
   access.texture?.dispose()
   const geometries=new Set(),materials=new Set()

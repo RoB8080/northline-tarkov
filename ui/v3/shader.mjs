@@ -87,7 +87,17 @@ float shellHeight(int slot,vec3 p,bool support){
  return limit;
 }
 `
+const boardClip=`
+ uniform sampler2D boardField;
+ uniform vec4 boardBox;
+ uniform float boardCut;
+ bool offBoard(vec2 p){
+  if(boardCut<0.)return false;
+  vec2 uv=(vec2(-p.x,p.y)-boardBox.xy)/boardBox.zw;
+  return textureLod(boardField,uv,0.).r*25.5>boardCut;
+ }`
 const fragmentShader=`
+${boardClip}
 flat in float finish;
 #ifdef FACADE
  flat in vec4 tower;
@@ -145,6 +155,7 @@ float visibility(vec3 n){
  return mix(1.,sum/9.,shadowWeight*(1.-smoothstep(.37,.498,edge)));
 }
 void main(){
+ if(offBoard(wp.xz))discard;
  // In the light pass the aperture follows the sunlight ray. Turning
  // the viewing camera alone must never change the caster silhouette.
  #ifdef DEPTH
@@ -342,7 +353,7 @@ void main(){
   #else
    bool drape=(abs(pavement-1.)<.25||abs(pavement-3.)<.25)&&abs(face.y)>.56;
   #endif
-  {
+  if(boardCut<0.){
    // Dim scenery beyond the surveyed extent too. UV clamp must not extend the last valid texel.
    vec2 uv=(vec2(-wp.x,wp.z)-terrainBox.xy)/terrainBox.zw;
    float coverage=texture2D(extentMask,uv).r;
@@ -386,6 +397,9 @@ export function shaders(){
   objectData:null,extentMask:null,accessTable:null,storeys:null,hazards:0,hazardMap:null,hazardHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,priorDepth:shadow.depthTexture,depthMix:1,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
  // Only draw into untouched background pixels. The projected summer/winter
  // ground remains a muted reference, never a new floor, shadow or pick target.
+ u.boardBox={value:new T.Vector4()}
+ u.boardCut={value:-1}
+ u.boardField={value:null}
  u.terrainBox={value:new T.Vector4()}
  const context=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
   uniforms:u,side:T.DoubleSide,depthWrite:false,
@@ -396,6 +410,7 @@ export function shaders(){
     gl_Position=vec4(position.xy,1.,1.);
    }`,
   fragmentShader:`
+   ${boardClip}
    varying vec3 ray;
    uniform sampler2D groundTex;
    uniform float baseY;
@@ -409,6 +424,7 @@ vec3 soilTint(vec2 p){
 }
    void main(){
     vec2 at=cameraPosition.xz+ray.xz*(cameraPosition.y-baseY)/max(.001,-ray.y);
+    if(offBoard(at))discard;
     gl_FragColor=vec4(soilTint(at),1.);
     #include <colorspace_fragment>
    }`
@@ -480,7 +496,7 @@ vec3 soilTint(vec2 p){
   const restore=scene.children.map(o=>[o,o.material,o.visible])
   for(const [o,m] of restore){
    if(o.userData.sectionPass){if(o.userData.pick)o.material=o.userData.pick;continue}
-   if(o===context||o.userData.vegetation)o.visible=false
+   if(o===context||o.userData.vegetation||o.userData.plinth)o.visible=false
    else if(o.userData.facade)o.material=idFacade
    else o.material=m===ground?idGround:idMat
   }
@@ -544,6 +560,7 @@ const sectionVS=`
   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
  }`
 const sectionFS=`
+ ${boardClip}
  varying vec3 wp;
  uniform float house;
  uniform sampler2D storeys;
@@ -563,6 +580,7 @@ const sectionFS=`
    #endif
    gl_FragColor=vec4(0.);
   #else
+   if(offBoard(wp.xz))discard;
    #ifdef SHARED_WALL
     if(shellHeight(wallSlot,wp,false)>=1e6)discard;
    #else

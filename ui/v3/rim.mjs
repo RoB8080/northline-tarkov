@@ -1,0 +1,294 @@
+import * as T from 'three'
+
+// Keep a lake or sloping river above its bed at a shoreline cut. Index
+// crossings by Z, so a map with many water planes needs no full polygon scan.
+export function waterline(surfaces){
+ const rows=new Map()
+ for(const {footprint,y,plane_y_xz} of surfaces)for(const polygon of footprint){
+  const plane=plane_y_xz?[...plane_y_xz]:[0,0,y]
+  for(const ring of polygon){
+   let [a,b]=ring.at(-1)
+   for(const [x,z] of ring){
+    if(z!==b){
+     const edge={lo:Math.min(z,b),hi:Math.max(z,b),a,b,slope:(x-a)/(z-b)}
+     for(let j=Math.floor(edge.lo/4);j<=Math.floor(edge.hi/4);j++){
+      let row=rows.get(j)
+      if(!row)rows.set(j,row=new Map())
+      if(!row.has(plane))row.set(plane,[])
+      row.get(plane).push(edge)
+     }
+    }
+    a=x;b=z
+   }
+  }
+ }
+ return (x,z,ground)=>{
+  const row=rows.get(Math.floor(z/4))
+  if(row)for(const [[u,v,y],edges] of row){
+   let inside=false
+   for(const e of edges)if(z>=e.lo&&z<e.hi&&x<e.a+(z-e.b)*e.slope)inside=!inside
+   if(inside)ground=Math.max(ground??-Infinity,u*x+v*z+y)
+  }
+  return ground
+ }
+}
+
+// Metric distance to the union of the surveyed outer rings. Interior courtyards
+// are part of the model. Round offsets can merge nearby islands without mitres,
+// self intersections or a convex hull stretching over concave bays.
+const band=22
+export function perimeter(rings,surface){
+ const points=rings.flat()
+ const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
+ const x0=Math.min(...xs)-band-4,z0=Math.min(...zs)-band-4
+ const width=Math.max(...xs)+band+4-x0,depth=Math.max(...zs)+band+4-z0
+ const step=Math.max(.56,Math.max(width,depth)/1580)
+ const w=Math.ceil(width/step)+1,h=Math.ceil(depth/step)+1
+ const field=new Uint8Array(w*h).fill(255)
+ const heights=new Float32Array(w*h)
+ const near=new Uint8Array(w*h).fill(255)
+ const atX=i=>x0+i*step,atZ=j=>z0+j*step
+ const samplesY=[]
+ let low=Infinity
+ for(const ring of rings){
+  const rows=Array.from({length:h},()=>[])
+  let [a,b]=ring.at(-1)
+  for(const [x,z] of ring){
+   const dx=x-a,dz=z-b,len=Math.hypot(dx,dz)
+   if(!len)continue
+   for(let j=Math.ceil((Math.min(b,z)-z0)/step);atZ(j)<Math.max(b,z);j++)
+    rows[j].push((a+(atZ(j)-b)*dx/dz-x0)/step)
+   // Limit the temporary work even for long diagonal survey edges.
+   const pieces=Math.ceil(len/band),samples=Math.ceil(len/step)
+   const tops=Array.from({length:samples+1},(_,i)=>{
+    const y=surface(a+dx*i/samples,b+dz*i/samples)
+    samplesY.push(y)
+    low=Math.min(low,y)
+    return y
+   })
+   for(let k=0;k<pieces;k++){
+    const ax=a+dx*k/pieces,bz=b+dz*k/pieces
+    const start=Math.ceil((Math.min(ax,ax+dx/pieces)-band-x0)/step)
+    const end=Math.floor((Math.max(ax,ax+dx/pieces)+band-x0)/step)
+    const bottom=Math.floor((Math.max(bz,bz+dz/pieces)+band-z0)/step)
+    for(let j=Math.ceil((Math.min(bz,bz+dz/pieces)-band-z0)/step);j<=bottom;j++){
+     const v=atZ(j)-b
+     for(let i=start;i<=end;i++){
+      const u=atX(i)-a,t=Math.min(1,Math.max(0,(u*dx+v*dz)/(len*len)))
+      const ds=(u-t*dx)**2+(v-t*dz)**2,p=j*w+i
+      if(ds>band*band||ds>=(near[p]*.1+.05)**2)continue
+      const d=Math.round(Math.sqrt(ds)*10)
+      if(d>=near[p])continue
+      near[p]=d
+      const l=Math.min(samples-1,Math.floor(t*samples))
+      heights[p]=T.MathUtils.lerp(tops[l],tops[l+1],t*samples-l)
+     }
+    }
+   }
+   a=x;b=z
+  }
+  rows.forEach((row,j)=>{
+   row.sort((a,b)=>a-b)
+   for(let i=1;i<row.length;i+=2)field.fill(0,j*w+Math.ceil(row[i-1]),j*w+Math.ceil(row[i]))
+  })
+ }
+ const stride=Math.ceil(w/8),tiles=new Uint8Array(stride*Math.ceil(h/8)).fill(255)
+ const edge=[]
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const p=j*w+i,t=(j>>3)*stride+(i>>3)
+  if(field[p])field[p]=near[p]
+  if(field[p]<tiles[t])tiles[t]=field[p]
+  if(i&&j&&i<w-1&&j<h-1&&near[p]<band*10&&(field[p]||near[p]<=step*16))edge.push(p)
+ }
+ // Reject only boxes whose entire footprint lies outside. Scene X is reflected.
+ function outside({min,max},margin){
+  const left=Math.max(0,Math.floor((-max.x-x0)/step-1)>>3)
+  const right=Math.min(stride-1,Math.ceil((-min.x-x0)/step+1)>>3)
+  const top=Math.max(0,Math.floor((min.z-z0)/step-1)>>3)
+  const bottom=Math.min((h-1)>>3,Math.ceil((max.z-z0)/step+1)>>3)
+  for(let z=top;z<=bottom;z++)for(let x=left;x<=right;x++)
+   if(tiles[z*stride+x]<=margin*10+1)return false
+  return true
+ }
+ // Use a low shoreline quantile, robust to a stray missing DEM sample.
+ samplesY.sort((a,b)=>a-b)
+ const level=samplesY[Math.floor(.035*samplesY.length)]-.45
+ const box=new T.Vector4(x0-step/2,z0-step/2,w*step,h*step)
+ return {field,w,h,step,box,low,level,heights,edge:Int32Array.from(edge),outside}
+}
+
+// Intersect every perimeter cell with a metric contour. Non-overlapping
+// triangles share a diagonal, including in narrow bays and disconnected islands.
+function walkBand({edge,w,field,step},min,max,visit){
+ function tri(a,b,c){
+  const lo=Math.min(field[a],field[b],field[c])/10,hi=Math.max(field[a],field[b],field[c])/10
+  if(hi>=min&&lo<max)visit(a,b,c,lo,hi)
+ }
+ for(const p of edge){
+  if(field[p]>10*(max+step*1.5))continue
+  tri(p,p+w,p+1);tri(p+1,p+w,p+w+1)
+ }
+}
+
+export function surveyOutline(grid,height,margin){
+ const {w,box,step,field}=grid,points=[],cut=margin*10
+ // Ignore pockets entirely surrounded by merged survey regions.
+ const open=new Uint8Array(field.length),queue=new Int32Array(field.length)
+ let next=0,last=0
+ function add(i){
+  if(!open[i]&&field[i]>=cut){queue[last++]=i;open[i]=1}
+ }
+ add(0)
+ while(next<last){
+  const i=queue[next++]
+  if(i%w)add(i-1)
+  if(i%w<w-1)add(i+1)
+  if(i>=w)add(i-w)
+  if(i+w<field.length)add(i+w)
+ }
+ // Follow the union instead of bridging gaps between disconnected surveys.
+ walkBand(grid,margin,margin,(a,b,c)=>{
+  if(!open[a]&&!open[b]&&!open[c])return
+  function cross(i,j){
+   if((field[i]<cut)===(field[j]<cut))return
+   const f=(cut-field[i])/(field[j]-field[i])
+   const x=box.x+(T.MathUtils.lerp(i%w,j%w,f)+.5)*step
+   const z=box.y+(T.MathUtils.lerp(i/w|0,j/w|0,f)+.5)*step
+   points.push(-x,height(x,z)+.25,z)
+  }
+  cross(a,b);cross(b,c);cross(c,a)
+ })
+ return points
+}
+
+// Walk complete outer loops instead of projecting a planar UV over a corner.
+// Endpoints are duplicated by triangle clipping. Give each side segment its
+// own UV pair, including the two sides of the texture seam at the origin.
+function unwrap(positions,walls){
+ const uv=new Float32Array(positions.length/3*2),links=new Map()
+ function key(i){
+  return Math.round(positions[3*i]*1e4)+','+Math.round(positions[3*i+2]*1e4)
+ }
+ for(const wall of walls){
+  for(const i of [wall[0],wall[1]]){
+   const k=key(i)
+   if(!links.has(k))links.set(k,[])
+   links.get(k).push(wall)
+  }
+ }
+ for(const first of walls){
+  if(first.done)continue
+  const ids=[]
+  let wall=first,start=key(first[0]),length=0
+  while(wall){
+   wall.done=true
+   const i=key(wall[0])===start?0:1
+   const a=wall[i],b=wall[1-i]
+   uv[2*a]=uv[2*wall[2+i]]=length
+   length+=Math.hypot(positions[3*a]-positions[3*b],positions[3*a+2]-positions[3*b+2])
+   uv[2*b]=uv[2*wall[3-i]]=length
+   ids.push(...wall)
+   start=key(b)
+   wall=links.get(start).find(edge=>!edge.done)
+  }
+  for(const i of ids)uv[i*2+1]=length
+ }
+ return new T.BufferAttribute(uv,2)
+}
+
+// Topology is independent of elevation: surveyed earth above/below a level
+// shoulder, a four-segment fillet, then a fascia down to a common base.
+export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation},floor,surface){
+ const {box,w,step,field,heights}=grid
+ const top=grid.level+rimElevation,outer=margin+rimWidth
+ const base=Math.min(grid.low,floor,top)-skirtDepth
+ // Equal angle samples round the upper edge through a full quarter circle.
+ const breaks=Array.from({length:4},(_,i)=>outer-bevel*(1-Math.sin(i*Math.PI/8)))
+ const positions=[],profile=[],indices=[],walls=[],vertices=new Map()
+ function vertex(x,y,z,d,v){
+  const id=positions.length/3
+  positions.push(x,y,z)
+  profile.push(d,v)
+  return id
+ }
+ function point(p){
+  let id=vertices.get(p)
+  if(id===undefined){
+   const d=field[p]/10
+   id=vertex(box.x+(p%w+.5)*step,top,box.y+((p/w|0)+.5)*step,d,1)
+   vertices.set(p,id)
+  }
+  return id
+ }
+ const distance=i=>profile[2*i]
+ function soil(id,y){
+  const x=positions[id*3],z=positions[id*3+2]
+  return vertex(x,(surface?.(x,z)??y)-.06,z,distance(id),-1)
+ }
+ function clip(poly,d,keepOuter,wall=false){
+  const out=[],ends=[]
+  let a=poly.at(-1)
+  for(const b of poly){
+   if((distance(a)<d)!==(distance(b)<d)){
+    const f=(d-distance(a))/(distance(b)-distance(a))
+    const coord=k=>T.MathUtils.lerp(positions[3*a+k],positions[3*b+k],f)
+    const id=vertex(coord(0),top,coord(2),d,1)
+    out.push(id);ends.push(id)
+   }
+   if((distance(b)>=d)===keepOuter)out.push(b)
+   a=b
+  }
+  if(wall&&ends.length===2){
+   const [l,r]=ends
+   const bottom=i=>vertex(positions[i*3],base,positions[i*3+2],d,0)
+   const L=bottom(l),R=bottom(r)
+   walls.push([l,r,L,R])
+   indices.push(l,r,L,r,R,L)
+  }
+  return out
+ }
+ function face(poly){
+  for(let i=2;i<poly.length;i++)indices.push(poly[0],poly[i-1],poly[i])
+ }
+ // Only cap the vertical section. Never add horizontal ground beyond
+ // the terrain in the game package, even in the adjustable margin.
+ function cutEarth(a,b,c){
+  const ends=[]
+  let i=c
+  for(const j of [a,b,c]){
+   const da=field[i]/10,db=field[j]/10
+   if((da<margin)!==(db<margin)){
+    const f=(margin-da)/(db-da)
+    const l=point(i),r=point(j)
+    const coord=k=>T.MathUtils.lerp(positions[3*l+k],positions[3*r+k],f)
+    const end=vertex(coord(0),top,coord(2),margin,-2)
+    const start=soil(end,T.MathUtils.lerp(heights[i],heights[j],f))
+    ends.push(start,end)
+   }
+   i=j
+  }
+  if(ends.length){
+   const [l,L,r,R]=ends
+   indices.push(l,L,r,r,L,R)
+  }
+ }
+ walkBand(grid,margin,outer,(a,b,c,lo,hi)=>{
+  if(hi<margin)return
+  if(lo<margin)cutEarth(a,b,c)
+  let poly=[point(a),point(b),point(c)]
+  if(lo<margin)poly=clip(poly,margin,true)
+  if(hi>=outer)poly=clip(poly,outer,false,true)
+  if(hi>=breaks[0])for(const limit of breaks){
+   if(lo>=limit||hi<limit)continue
+   face(clip(poly,limit,false))
+   poly=clip(poly,limit,true)
+  }
+  face(poly)
+ })
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ g.setAttribute('rim',new T.Float32BufferAttribute(profile,2))
+ g.setAttribute('arc',unwrap(positions,walls))
+ g.setIndex(indices)
+ return {g,base,outer,top}
+}
