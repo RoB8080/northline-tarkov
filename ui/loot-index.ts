@@ -1,5 +1,5 @@
 import snapshot from './loot-tables.json' with {type:'json'}
-import type {Entry} from './item-index.ts'
+import type {Entry,Balance} from './item-index.ts'
 import type {LootPoint,Listing} from './loot.ts'
 
 type Table={title:string;items:string[];pageid:number;revid:number;timestamp:string;weight:null}
@@ -12,6 +12,19 @@ for(const [template,t] of Object.entries(tables))for(const id of t?.items??[]){
 }
 export const templatesFor=(id:string)=>byItem.get(id)??[]
 export const contents=(template?:string)=>template?tables[template]?.items??[]:[]
+export function matchesDemand(filter:string,task:boolean,b?:Balance){
+ if(filter==='tasks')return task
+ if(filter==='home')return !!b?.needed
+ if(filter==='need')return !!b?.total
+ return true
+}
+
+// In the map dialog, source tiers outrank any combination of demand bonuses.
+export function lootRank(modal:boolean,source:[string,number,number]|undefined,task:boolean,home:boolean,anyMap:boolean){
+ const tier=modal?(source?.[1]?2:source?1:0):0
+ return tier*16+Number(task)*8+Number(!!source)*4+Number(home)*2+Number(anyMap)
+}
+
 export function locations(spots:Record<string,[string,number][]>){
  const result:Record<string,[string,number,number][] >={}
  for(const [id,list] of Object.entries(spots))result[id]=list.map(([key,n])=>[key,n,0])

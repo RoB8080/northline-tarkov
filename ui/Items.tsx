@@ -117,7 +117,7 @@ export function Items({map,data,game,home,tab,levels,save,hidden,tasks,log,get,n
  const [id,select]=useState(()=>items.find(i=>spots[i.id]&&totals.get(i.id)?.homeFir&&totals.get(i.id)?.tasks.length)?.id??items[0].id)
  const current=byId.get(id)
  const [revision,resetList]=useState(0)
- const fir=useMemo(()=>new Set([...needs(tasks,get,log.objectives)].filter(([,v])=>v).map(([id])=>id)),[tasks,status,log.objectives])
+ const required=useMemo(()=>needs(tasks,get,log.objectives),[tasks,status,log.objectives])
  const stationList=Object.entries(stations)
  const achieved=stationList.reduce((n,[key,m])=>n+(m.levels.includes(levels[key])?levels[key]:0),0)
  const maximum=stationList.reduce((s,[,m])=>s+m.levels.length,0)
@@ -147,7 +147,7 @@ export function Items({map,data,game,home,tab,levels,save,hidden,tasks,log,get,n
     <button className="itemTool" id="reset-hideout" onClick={()=>confirm(true)}><RotateCcw/>{t('重置','Reset')}</button></>}
   </div>}
   <div className="itemSplit" hidden={home}>
-   <LootCommandExplorer key={revision} mode="items-tab" {...{map,data,spots,fir,totals,names,showMap}} hidden={hidden||home} selected={id} select={select}/>
+   <LootCommandExplorer key={revision} mode="items-tab" {...{map,data,spots,required,totals,names,showMap}} hidden={hidden||home} selected={id} select={select}/>
    <div className="itemScroll" ref={detail}>{current?<Decision {...{data,spots,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust}}/>:<div className="itemEmpty"><PackageOpen/>{t('没有符合条件的物品','No matches')}</div>}</div>
   </div>
   {home&&<div className="homeSplit">

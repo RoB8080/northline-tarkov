@@ -4,13 +4,28 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {ordinaryLoot} from '../ui/seasonal.ts'
-import {looseCatalog,filterLoot,off} from '../ui/loot.ts'
+import {lootRank,matchesDemand} from '../ui/loot-index.ts'
+import {looseCatalog,filterLoot,off,needs} from '../ui/loot.ts'
 import {balance,compactCost,materialFit,itemSubtitle,materialLabel,shopping,levelKey,readLevels,listSlice,perSlot,photo,normalize,terms} from '../ui/item-index.ts'
 
 const load=k=>JSON.parse(gunzipSync(readFileSync('public/catalog/'+k+'.pack')))
 const base=load('shared'),data={...base,...load('pve')}
 const read=k=>JSON.parse(readFileSync('maps/'+k+'.json'))
 const idle=()=> 'pending'
+test('task search includes non-FiR needs without giving them a FiR check',()=>{
+ const goals=[{id:'buy',itemIds:['a','b']},{id:'find',fir:true,itemIds:['b']},{id:'done',itemIds:['c']}]
+ const required=needs([{id:'open',goals},{id:'closed',goals:[{id:'x',itemIds:['d']}]}],id=>id==='open'?'active':'done',['open:done'])
+ assert.deepEqual(['a','b','c','d'].filter(id=>matchesDemand('tasks',required.has(id))),['a','b'])
+ assert.equal(required.get('a'),false)
+ assert.equal(required.get('b'),true)
+})
+test('map recommendations put real loose spawns first, then rank demand within tiers',()=>{
+ const loose=['customs',1,0],box=['customs',0,380]
+ assert.ok(lootRank(true,loose,false,false,true)>lootRank(true,box,true,true,true))
+ assert.ok(lootRank(true,box,false,false,true)>lootRank(true,undefined,true,true,true))
+ assert.ok(lootRank(true,loose,true,false,true)>lootRank(true,loose,false,false,true))
+ assert.equal(lootRank(false,loose,false,false,true),lootRank(false,box,false,false,true))
+})
 test('loot browser keeps all entries under ten localized families',()=>{
  const labels=data.items.map(browseLabels)
  assert.equal(new Set(labels.map(i=>i.group[1])).size,10)

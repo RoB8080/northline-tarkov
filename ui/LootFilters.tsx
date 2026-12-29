@@ -105,6 +105,5 @@ export function LootModal({map,data,names,levels,control,close,apply,tasks,get,l
  const spots=useMemo(()=>locations(data.spots),[data])
  const status=tasks.map(t=>get(t.id)).join(',')
  const totals=useMemo(()=>balance(data,levels,get,log.objectives,new Set(tasks.map(t=>t.id))),[data,levels,status,tasks,log.objectives])
- const fir=useMemo(()=>new Set(control.firNotes.keys()),[control.firNotes])
- return <LootCommandExplorer mode="map-modal" pins={control.filter.pins} {...{map,data,names,totals,spots,fir,close,apply}}/>
+ return <LootCommandExplorer mode="map-modal" pins={control.filter.pins} {...{map,data,names,totals,spots,required:control.required,close,apply}}/>
 }

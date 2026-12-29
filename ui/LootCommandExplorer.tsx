@@ -5,15 +5,15 @@ import {uiText} from './i18n'
 import {LootArt} from './LootCard'
 import {normalize,terms,perSlot,reference,type Catalog,type Entry,type Balance} from './item-index'
 import {browseLabels} from './loot-taxonomy'
-import {locations} from './loot-index'
+import {locations,lootRank,matchesDemand} from './loot-index'
 import './loot-command.css'
 
-type Props={data:Catalog;map:string;names:Record<string,string>;totals:Map<string,Balance>;fir:ReadonlySet<string>;spots:ReturnType<typeof locations>} & (
+type Props={data:Catalog;map:string;names:Record<string,string>;totals:Map<string,Balance>;required:ReadonlyMap<string,boolean>;spots:ReturnType<typeof locations>} & (
  {mode:'map-modal';pins:string[];apply:(ids:string[])=>void;close:()=>void}|
  {mode:'items-tab';selected:string;select:(id:string)=>void;showMap:(key:string,id:string)=>void;hidden:boolean})
 const height=46
 export function LootCommandExplorer(p:Props){
- const {data,spots,totals,fir,names}=p,modal=p.mode==='map-modal',en=useLocale()==='en',lang=en?1:0
+ const {data,spots,totals,required,names}=p,modal=p.mode==='map-modal',en=useLocale()==='en',lang=en?1:0
  const [q,query]=useState(''),[filter,setFilter]=useState(''),[map,setMap]=useState(p.map),[local,restrict]=useState(modal)
  const [group,category]=useState(''),[sub,child]=useState(''),[expanded,expand]=useState('Barter items'),[sort,order]=useState('rank')
  const [draft,pick]=useState(modal?p.pins:[]),[cursor,focus]=useState(0)
@@ -51,7 +51,7 @@ export function LootCommandExplorer(p:Props){
   for(const {i,text} of index){
    if(key&&!text.includes(key))continue
    const b=totals.get(i.id),source=spots[i.id]?.find(r=>r[0]===map)
-   if(local&&!source||filter==='fir'&&!fir.has(i.id)||filter==='home'&&!b?.needed||filter==='need'&&!b?.total)continue
+   if(local&&!source||!matchesDemand(filter,required.has(i.id),b))continue
    total++
    const g=i.group[1],s=i.category[1]
    let root=tree.get(g)
@@ -61,13 +61,13 @@ export function LootCommandExplorer(p:Props){
    leaf.n++;root.children.set(s,leaf)
    if(group&&(group!==g||sub&&sub!==s))continue
    const score=sort==='price'?reference(data,i.id)??-1:sort==='slot'?perSlot(data,i)??-1:sort==='name'?0:sort==='need'?b?.total??0:
-    Number(!!source)*4+Number(fir.has(i.id))*8+Number(!!b?.needed)*2+Number(!!spots[i.id]?.length)
+    lootRank(modal,source,modal?required.has(i.id):!!required.get(i.id),!!b?.needed,!!spots[i.id]?.length)
    rows.push({i,n:source?.[1]??0,m:source?.[2]??0,score})
   }
   const cmp=new Intl.Collator(en?'en':'zh',{numeric:true}).compare
   rows.sort((a,b)=>b.score-a.score||cmp(a.i.name[lang],b.i.name[lang]))
   return {rows,total,tree:[...tree].sort((a,b)=>cmp(a[1].title,b[1].title))}
- },[q,index,lang,local,map,filter,sort,group,sub,totals,spots,fir])
+ },[q,index,lang,local,map,filter,sort,group,sub,totals,spots,required,modal])
  const selected=modal?'':p.selected
  useLayoutEffect(()=>{
   if(hidden)return
@@ -106,8 +106,8 @@ export function LootCommandExplorer(p:Props){
     {modal&&<button onClick={p.close}><kbd>Esc</kbd></button>}
    </label>
    <div className="cmdQuick">
-    {(['','fir','home',...(!modal?['need']:[])]).map((f,i)=><button key={f} data-filter={f} id={f==='need'?'global-needs':undefined} aria-pressed={filter===f} onClick={()=>{setFilter(filter===f?'':f);resetTree()}}>
-     {f==='fir'&&<CheckCircle2 size={14}/>} {(en?['All','Task FiR','Hideout','All needs']:['全部','任务 FiR','藏身处待筹','全局待筹'])[i]}</button>)}
+    {(['','tasks','home',...(!modal?['need']:[])]).map((f,i)=><button key={f} data-filter={f} id={f==='need'?'global-needs':undefined} aria-pressed={filter===f} onClick={()=>{setFilter(filter===f?'':f);resetTree()}}>
+     {(en?['All','Tasks','Hideout','All needs']:['全部','任务需要','藏身处待筹','全局待筹'])[i]}</button>)}
     {modal?<span className="cmdScope"><button aria-pressed={local} data-filter="local" onClick={()=>{restrict(!local);resetTree()}}>{en?'This map':'仅本图产出'}</button></span>:<select aria-label={en?'Map':'地图'} value={local?map:''} onChange={e=>{setMap(e.target.value||p.map);restrict(!!e.target.value);resetTree()}}><option value="">{en?'All maps':'全部地图'}</option>{Object.entries(names).map(([k,v])=><option key={k} value={k}>{uiText(v)}</option>)}</select>}
     <select aria-label={en?'Sort':'排序'} value={sort} onChange={e=>order(e.target.value)}>{['rank','name','need','price','slot'].map((s,i)=><option key={s} value={s}>{(en?['Relevance','Name','Most needed','Price','Per slot']:['推荐排序','名称','缺口优先','参考价','单格价'])[i]}</option>)}</select>
    </div>
@@ -127,7 +127,7 @@ export function LootCommandExplorer(p:Props){
        {modal&&<input type="checkbox" aria-label={i.name[lang]} checked={draft.includes(i.id)} onChange={()=>{toggle(i.id);focus(start+j);input.current?.focus()}}/>}
        <button data-item={i.id} title={i.name[lang]} onClick={()=>choose(i.id)} aria-pressed={modal?draft.includes(i.id):selected===i.id}>
         <LootArt item={i}/><span title={i.name[lang]}>{i.name[lang]}<small>{i.category[lang]}</small></span>
-        {fir.has(i.id)&&<CheckCircle2 className="cmdFir" size={16}/>}
+        {required.get(i.id)&&<CheckCircle2 className="cmdFir" size={16}/>}
         {!!b?.needed&&<em title={en?'Hideout':'藏身处待筹'}>⌂{(modal||local)&&' '+b.needed}</em>}
         {modal||local?<>{!!n&&<small className="cmdGold">{en?'Loose':'散落'} {n}</small>}{!!m&&<small className="cmdBlue">{en?'Containers':'容器'} {m}</small>}</>:<small>{!!b?.total&&(en?'Need ':'缺 ')+b.total+' / '}{spots[i.id]?.length??0} {en?'maps':'图'}</small>}
        </button>
