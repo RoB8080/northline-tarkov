@@ -5,6 +5,7 @@ import {across,levelTag,shorten,type Emphasis} from './marker-level'
 import {bossPortrait} from './boss-icons'
 import {pixelRatio} from './performance.ts'
 import {hitGrid,measure,winterIcon} from './overlay-cache'
+import {clusterTasks,taskFootprint,type TaskProjection,type TaskSource} from './task-clusters'
 import {estimate,left,type Layer} from './btr'
 import {formatTime} from './raid-clock'
 import type {LootLevels} from './loot-levels'
@@ -18,7 +19,7 @@ import {groups,type Match,type Cluster,type Needs} from './loot'
 import type {Actor} from './types'
 import type {board} from './scene'
 
-type Anchor={preview?:boolean;priority?:boolean;total?:number;tint?:string;uid?:string;bid?:number;highlighted?:boolean;floor_label?:string;icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
+type Anchor=TaskSource&{preview?:boolean;priority?:boolean;total?:number;tint?:string;uid?:string;bid?:number;highlighted?:boolean;floor_label?:string;icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
 export type Hit={ghost?:boolean;tag?:string;sx:number;sy:number;w:number;h:number;anchor?:Anchor;group?:Cluster;alpha?:number}
 export type Exclusion={left:number;right:number;top:number;bottom:number}
 type Engine=ReturnType<typeof board>
@@ -44,6 +45,7 @@ function badgeWidths(ctx:CanvasRenderingContext2D){
 }
 export function describe(hit:Hit,required:Needs,en=false){
  const c=hit.group
+ if(hit.anchor?.members)return hit.anchor.title+'\n'+(en?'Locations ':'点位数 ')+hit.anchor.members.length
  if(!c)return hit.anchor?.title||''
  const pins=new Map<string,string>()
  const names=new Map<string,number>(),items=new Map<string,string>()
@@ -85,22 +87,34 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   if(actor&&Math.abs(sx-actor[0])<w+14&&Math.abs(sy-actor[1])<h+14)return true
   return nearby(sx,sy,w+2,h+12).some(t=>(t.alpha??1)>.5&&Math.abs(t.sx-sx)<w+t.w+2&&Math.abs(t.sy-sy)<h+t.h+(t.anchor?.uid?12:2))
  }
+ const projected:TaskProjection<Anchor>[]=[]
+ const groups=new Map<Anchor,{rows:TaskProjection<Anchor>[];priority:boolean}>()
+ for(const a of anchors)if(a.goal){
+  const level=a.goal.floor
+  const marker=beacon(level,range,engine.surfaceY(level,a.x,a.z,a.y??undefined)+.04)
+  const [sx,sy]=project(a.x,marker.tip,a.z),[bx,by]=project(a.x,marker.base,a.z)
+  const row={sx,sy,bx,by,point:a.goal,anchor:a}
+  if(sx>=0&&sy>=0&&sx<=width&&sy<=height)projected.push(row)
+  else groups.set(a,{rows:[row],priority:!!a.priority})
+ }
+ for(const g of clusterTasks(projected,cuts,mode==='A'?floor:undefined))groups.set(g.rows[0].anchor,g)
  // Reserve task and exit boxes before allocating space for loot.
  function place(a:Anchor){
   const task=a.type==='task'||a.type==='highlight'
-  const level=a.floor??1
-  // Label placement may be suppressed by a nearby label. The 3D ring stays clickable.
-  const marker=task?beacon(level,range,engine.surfaceY(level,a.x,a.z,a.y??undefined)+.04):undefined
-  if(marker){
-   const [sx,sy]=project(a.x,marker.base,a.z)
+  const group=groups.get(a),rows=group?.rows
+  if(task&&!rows)return
+  const cluster=rows&&rows.length>1?taskFootprint(rows.length):null
+  if(cluster&&rows)a={...a,members:rows.map(r=>r.point),priority:group?.priority}
+  // Keep every original world ring interactive, even if its label is displaced.
+  if(rows)for(const {bx:sx,by:sy} of rows){
    if(sx>=0&&sy>=0&&sx<=width&&sy<=height)rings.push({sx,sy,w:11,h:11,anchor:a})
   }
-  const [x,y]=project(a.x,a.station&&engine.native?engine.native.height(a.x,a.z)+.55:(a.type==='transit'||a.type==='seasonal'||a.type==='lock')&&a.y!=null?a.y:marker?marker.tip:engine.surfaceY(level,a.x,a.z,a.y??undefined)+.4,a.z)
+  const [x,y]=rows?[rows[0].sx,rows[0].sy]:project(a.x,a.station&&engine.native?engine.native.height(a.x,a.z)+.55:(a.type==='transit'||a.type==='seasonal'||a.type==='lock')&&a.y!=null?a.y:engine.surfaceY(a.floor??1,a.x,a.z,a.y??undefined)+.4,a.z)
   if(x<0||x>width||y<0||y>height)return
-  if(task)a={...a,label:shorten(a.label,s=>measure(ctx,s).width+(a.preview?16:0))}
+  if(task&&!cluster)a={...a,label:shorten(a.label,s=>measure(ctx,s).width+(a.preview?16:0))}
   const badge=a.type==='seasonal'&&documentBadge(a.matched)
-  const w=a.type==='spawn-boss'?15:a.type==='seasonal'?(badge?badge.x+badge.w:iconSize/2+2):a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(measure(ctx,a.label).width/2)+padX+(a.preview?8:0):12
-  const h=task?11:a.type==='spawn-boss'?15:a.type==='seasonal'?12:a.type==='site'?10:a.badge||a.type==='transit'?15:12
+  const w=cluster?cluster.w:a.type==='spawn-boss'?15:a.type==='seasonal'?(badge?badge.x+badge.w:iconSize/2+2):a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(measure(ctx,a.label).width/2)+padX+(a.preview?8:0):12
+  const h=cluster?cluster.h:task?11:a.type==='spawn-boss'?15:a.type==='seasonal'?12:a.type==='site'?10:a.badge||a.type==='transit'?15:12
   const stopOffset=a.station&&btr?.sight?.stop===a.station&&range<180?Math.min(88,3200/range):0
   const sx=Math.round(x+stopOffset),sy=Math.round(y)-(task?h:0)
   if(stopOffset)leaders.push([sx,sy,sy,x])
@@ -186,6 +200,22 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  }
  function body({sx,sy,w,h,anchor:a,group:g}:Hit){
   const type=a?.type||g!.group,pin=type==='highlight',site=type==='site'
+  if(a?.members){
+   const n=a.members.length,bw=taskFootprint(n).width
+   icon(mapSprite('needs'),sx-iconSize/2,sy-iconSize/2,iconSize,iconSize)
+   ctx.save()
+   ctx.font='600 10px monospace';ctx.textAlign='center';ctx.textBaseline='middle'
+   ctx.fillStyle='#101418f2'
+   ctx.beginPath();ctx.roundRect(sx+5,sy-17,bw,14,3);ctx.fill()
+   ctx.fillStyle='#ffda7a'
+   ctx.fillText('×'+n,sx+5+bw/2,sy-10)
+   if(a.priority||a.preview){
+    ctx.font='bold 13px system-ui';ctx.fillStyle='#ffda7a';ctx.shadowColor='#101418';ctx.shadowBlur=3
+    ctx.fillText(a.priority?'★':'?',sx-11,sy-12)
+   }
+   ctx.restore()
+   return
+  }
   if(type==='mine'){
    ctx.save();ctx.fillStyle='#ff503a';ctx.strokeStyle='#101518';ctx.lineWidth=2
    ctx.beginPath();ctx.arc(sx,sy,4,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.restore();return
@@ -268,7 +298,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   let animating=false
   function draw(hit:Hit){
    const {sx,sy,w,h,anchor:a}=hit,p=source(hit)
-   const hover=!!fx?.hover&&fx.hover===(a??hit.group)
+   const hover=!!fx?.hover&&fx.hover===(a?.goal??a??hit.group)
    const u=hover&&!reduce?Math.min(1,Math.max(0,(now-fx!.since)/120)):1
    if(hover&&u<1)animating=true
    const pulse=fx?.pulse
@@ -283,7 +313,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
     ctx.shadowColor='#0e101273';ctx.shadowBlur=2
    }else if(elapsed<160)ctx.globalAlpha*=.45+.55*Math.max(0,elapsed/160)
    body(hit);ctx.restore()
-   if(a?.total&&a.total>1){
+   if(!a?.members&&a?.total&&a.total>1){
     ctx.save();ctx.fillStyle='#141618';ctx.strokeStyle='#d4af6a';ctx.font='700 10px monospace'
     ctx.beginPath();ctx.roundRect(sx+w-6,sy-h-8,22,14,4);ctx.fill();ctx.stroke()
     ctx.fillStyle='#d4af6a';ctx.fillText('+'+(a.total-1),sx+w+5,sy-h-1);ctx.restore()
@@ -293,7 +323,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
     ctx.save();ctx.font='700 9px monospace';ctx.textAlign='center';ctx.textBaseline='middle'
     const bw=Math.max(18,Math.ceil(measure(ctx,tag).width)+6)
     const stacked=a?.type==='seasonal'&&(a.matched??0)>1
-    const x=Math.round(sx+w+2-bw)+.5,y=Math.round(sy+h-12+(a?.uid?8:stacked?14:0))+.5
+    const x=Math.round(a?.members?sx-bw/2:sx+w+2-bw)+.5,y=Math.round(a?.members?sy+10:sy+h-12+(a?.uid?8:stacked?14:0))+.5
     ctx.globalAlpha*=hit.ghost&&!hover ? .88 : 1
     ctx.fillStyle='#141618e6';ctx.strokeStyle=hover||!hit.ghost?'#D4AF6A':'#94a3b86b';ctx.lineWidth=1
     ctx.beginPath();ctx.roundRect(x,y,bw,14,3);ctx.fill();ctx.stroke()

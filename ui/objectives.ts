@@ -26,11 +26,6 @@ export function effectiveLog(log:Log,checked?:string[]){
  return checked?.length?{...log,objectives:[...new Set([...log.objectives,...checked])]}:log
 }
 
-export function atPoint(point:Goal,goals:Goal[]){
- return [point,...goals.filter(g=>g.uid!==point.uid&&g.floor===point.floor&&
-  Math.hypot(g.x-point.x,g.z-point.z,g.y-point.y)<=2)]
-}
-
 export function cardPosition(x:number,y:number,half:number,width:number,height:number,left:number,right:number,bottom:number){
  const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(n,max))
  const near=x+half+12,far=x-half-width-12
