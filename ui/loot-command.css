@@ -39,6 +39,8 @@
 .cmdFoot{border-top:1px solid #35393e;padding:12px 16px}
 .cmdFoot>div,.pinTray>div{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px;max-height:62px;overflow:auto}
 .cmdFoot button{height:30px}
+.cmdFoot .cmdBatch{flex:none;color:#dac49b;border-color:#675b44;background:#c7b2890a}
+.cmdFoot .cmdHint{margin-left:auto}
 .cmdFoot>div button{height:26px;max-width:100%;overflow:hidden}
 .cmdFoot .cmdApply{color:#151719;background:#d4b77f;font-weight:600;padding:0 15px}
 #filter-panel .lootBar{position:sticky;top:0;z-index:4;padding:11px 12px;background:#151719;border-bottom:1px solid #323538}

@@ -15,8 +15,22 @@ export const contents=(template?:string)=>template?tables[template]?.items??[]:[
 export function matchesDemand(filter:string,task:boolean,b?:Balance){
  if(filter==='tasks')return task
  if(filter==='home')return !!b?.needed
- if(filter==='need')return !!b?.total
+ if(filter==='need')return task||!!b?.needed
  return true
+}
+
+// Explicit demand lists can exceed 60 even without any active tasks.
+export function canSelectResults(count:number,filter:string){
+ return count>0&&count<=(filter?500:60)
+}
+export function toggleResults(draft:string[],ids:string[]){
+ const selected=new Set(draft)
+ const remove=ids.every(id=>selected.has(id))
+ for(const id of ids){
+  if(remove)selected.delete(id)
+  else selected.add(id)
+ }
+ return [...selected]
 }
 
 // In the map dialog, source tiers outrank any combination of demand bonuses.

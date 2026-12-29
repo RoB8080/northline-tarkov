@@ -17,7 +17,10 @@ export function toggleObjective(state:State,verified:Log,id:string,task?:string)
  const key=task?task+':'+id:id
  return {...state,checked:checked.includes(id)||checked.includes(key)?checked.filter(v=>v!==id&&v!==key):[...checked,key]}
 }
-export const goalDone=(log:Log,task:string,id:string)=>log.objectives.includes(id)||log.objectives.includes(task+':'+id)
+export function goalDone(log:{objectives:string[]|ReadonlySet<string>},task:string,id:string){
+ const ids=log.objectives,key=task+':'+id
+ return Array.isArray(ids)?ids.includes(id)||ids.includes(key):ids.has(id)||ids.has(key)
+}
 export const outstanding=(log:Log,p:Goal)=>!p.objectives.length||p.objectives.some(id=>!goalDone(log,p.task,id))
 export function effectiveLog(log:Log,checked?:string[]){
  return checked?.length?{...log,objectives:[...new Set([...log.objectives,...checked])]}:log

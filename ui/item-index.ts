@@ -1,3 +1,4 @@
+import {goalDone} from './objectives.ts'
 import type {Task,Status} from './types.ts'
 import type {Game} from './profile.ts'
 
@@ -57,7 +58,7 @@ export function materialFit(widths:number[],space:number,gap:number,more:number)
 export type Demand={key:string;owner:string;count:number;fir:boolean;done:boolean;alternatives?:number;level?:number;findOnly?:boolean}
 export type Balance={tasks:Demand[];home:Demand[];total:number;fir:number;possible:number;built:number;needed:number;homeFir:number}
 export function balance(data:Catalog,levels:Levels,get:(id:string)=>Status,objectives:string[],available:Set<string>){
- const completed=new Set(objectives)
+ const completed={objectives:new Set(objectives)}
  const totals=new Map<string,Balance>()
  const seen=new Set<string>()
  function add(id:string,r:Demand){
@@ -78,7 +79,7 @@ export function balance(data:Catalog,levels:Levels,get:(id:string)=>Status,objec
   if(!objective||objective.optional||!available.has(q.taskId)||seen.has(objective.id))continue
   seen.add(objective.id)
   const ids=new Set(q.itemIds)
-  const done=get(q.taskId)==='done'||completed.has(objective.id)
+  const done=get(q.taskId)==='done'||goalDone(completed,q.taskId,objective.id)
   for(const id of ids)add(id,{owner:q.taskId,key:objective.id,done,count:q.give?q.consumeCount:q.count,findOnly:!q.give,
    alternatives:ids.size>1?ids.size:undefined,fir:!!q.foundInRaid})
  }

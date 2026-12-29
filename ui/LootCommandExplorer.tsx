@@ -5,7 +5,7 @@ import {uiText} from './i18n'
 import {LootArt} from './LootCard'
 import {normalize,terms,perSlot,reference,type Catalog,type Entry,type Balance} from './item-index'
 import {browseLabels} from './loot-taxonomy'
-import {locations,lootRank,matchesDemand} from './loot-index'
+import {locations,lootRank,matchesDemand,canSelectResults,toggleResults} from './loot-index'
 import './loot-command.css'
 
 type Props={data:Catalog;map:string;names:Record<string,string>;totals:Map<string,Balance>;required:ReadonlyMap<string,boolean>;spots:ReturnType<typeof locations>} & (
@@ -80,7 +80,10 @@ export function LootCommandExplorer(p:Props){
   scroll(el.scrollTop)
  },[rows,hidden,selected])
  const start=Math.max(0,Math.floor(top/height)-4),end=Math.ceil((top+size)/height)+5
- function toggle(id:string){pick(last=>last.includes(id)?last.filter(k=>k!==id):[...last,id])}
+ const selectedIds=useMemo(()=>new Set(draft),[draft])
+ const batch=modal&&canSelectResults(rows.length,filter)?rows.map(r=>r.i.id):[]
+ const allSelected=batch.every(id=>selectedIds.has(id))
+ function toggle(id:string){pick(last=>toggleResults(last,[id]))}
  function choose(id:string){if(modal)p.apply([id]);else p.select(id)}
  function resetTree(){category('');child('')}
  const body=<div className="lootExplorer" data-mode={p.mode} onKeyDown={e=>{
@@ -106,8 +109,8 @@ export function LootCommandExplorer(p:Props){
     {modal&&<button onClick={p.close}><kbd>Esc</kbd></button>}
    </label>
    <div className="cmdQuick">
-    {(['','tasks','home',...(!modal?['need']:[])]).map((f,i)=><button key={f} data-filter={f} id={f==='need'?'global-needs':undefined} aria-pressed={filter===f} onClick={()=>{setFilter(filter===f?'':f);resetTree()}}>
-     {(en?['All','Tasks','Hideout','All needs']:['全部','任务需要','藏身处待筹','全局待筹'])[i]}</button>)}
+    {['','need','tasks','home'].map((f,i)=><button key={f} data-filter={f} id={!modal&&f==='need'?'global-needs':undefined} aria-pressed={filter===f} onClick={()=>{setFilter(filter===f?'':f);resetTree()}}>
+     {(en?['All','Needed','Tasks','Hideout']:['全部','全部缺口','任务需要','藏身处待筹'])[i]}</button>)}
     {modal?<span className="cmdScope"><button aria-pressed={local} data-filter="local" onClick={()=>{restrict(!local);resetTree()}}>{en?'This map':'仅本图产出'}</button></span>:<select aria-label={en?'Map':'地图'} value={local?map:''} onChange={e=>{setMap(e.target.value||p.map);restrict(!!e.target.value);resetTree()}}><option value="">{en?'All maps':'全部地图'}</option>{Object.entries(names).map(([k,v])=><option key={k} value={k}>{uiText(v)}</option>)}</select>}
     <select aria-label={en?'Sort':'排序'} value={sort} onChange={e=>order(e.target.value)}>{['rank','name','need','price','slot'].map((s,i)=><option key={s} value={s}>{(en?['Relevance','Name','Most needed','Price','Per slot']:['推荐排序','名称','缺口优先','参考价','单格价'])[i]}</option>)}</select>
    </div>
@@ -124,8 +127,8 @@ export function LootCommandExplorer(p:Props){
      {rows.slice(start,end).map(({i,n,m},j)=>{
       const b=totals.get(i.id),best=spots[i.id]?.find(r=>r[0]===map)??spots[i.id]?.[0]
       return <div className="cmdRow" key={i.id} data-focus={cursor===start+j}>
-       {modal&&<input type="checkbox" aria-label={i.name[lang]} checked={draft.includes(i.id)} onChange={()=>{toggle(i.id);focus(start+j);input.current?.focus()}}/>}
-       <button data-item={i.id} title={i.name[lang]} onClick={()=>choose(i.id)} aria-pressed={modal?draft.includes(i.id):selected===i.id}>
+       {modal&&<input type="checkbox" aria-label={i.name[lang]} checked={selectedIds.has(i.id)} onChange={()=>{toggle(i.id);focus(start+j);input.current?.focus()}}/>}
+       <button data-item={i.id} title={i.name[lang]} onClick={()=>choose(i.id)} aria-pressed={modal?selectedIds.has(i.id):selected===i.id}>
         <LootArt item={i}/><span title={i.name[lang]}>{i.name[lang]}<small>{i.category[lang]}</small></span>
         {required.get(i.id)&&<CheckCircle2 className="cmdFir" size={16}/>}
         {!!b?.needed&&<em title={en?'Hideout':'藏身处待筹'}>⌂{(modal||local)&&' '+b.needed}</em>}
@@ -137,7 +140,11 @@ export function LootCommandExplorer(p:Props){
     </div>
    </div>
   </div>
-  {modal&&<div className="cmdFoot">{!draft.length?<span className="cmdHint">{en?'Click to filter　 Space or check for multi-select　 ↑↓ Navigate　 Esc Close':'点击直接筛选　 空格或勾选多选　 ↑↓ 切换　 Esc 关闭'}</span>:<><div>{draft.map(id=><button key={id} onClick={()=>toggle(id)}>{lookup.get(id)?.name[lang]} ×</button>)}</div>
+  {modal&&<div className="cmdFoot">
+   {!!batch.length&&<button className="cmdBatch" onClick={()=>pick(last=>toggleResults(last,batch))}>
+    {allSelected?(en?'Deselect all':'取消全选'):(en?'Select all':'全选结果')+' ('+batch.length+')'}
+   </button>}
+   {!draft.length?<span className="cmdHint">{en?'Click to filter　 Space or check for multi-select　 ↑↓ Navigate　 Esc Close':'点击直接筛选　 空格或勾选多选　 ↑↓ 切换　 Esc 关闭'}</span>:<><div>{draft.map(id=><button key={id} onClick={()=>toggle(id)}>{lookup.get(id)?.name[lang]} ×</button>)}</div>
    <button onClick={()=>pick([])}>{en?'Clear':'清空'}</button><button className="cmdApply" onClick={()=>p.apply(draft)}>{en?'Apply filters':'应用筛选'} ({draft.length})</button></>}
   </div>}
  </div>

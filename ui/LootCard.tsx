@@ -28,8 +28,8 @@ export function LootCard({selection,entries,notes,en,close}:{selection:LootSelec
     for(const id of contents(p.templateId))if(entries.has(id))ids.set(id,id)
    }
   }
-  const rows=Array.from(ids,([id,name])=>({id,name:entries.get(id)?.name[en?1:0]??name,match:pinned.has(id),fir:notes.get(id)}))
-  rows.sort((a,b)=>Number(b.match)-Number(a.match)||Number(!!b.fir)-Number(!!a.fir))
+  const rows=Array.from(ids,([id,name])=>({id,name:entries.get(id)?.name[en?1:0]??name,match:pinned.has(id),tasks:notes.get(id)}))
+  rows.sort((a,b)=>Number(b.match)-Number(a.match)||Number(!!b.tasks)-Number(!!a.tasks))
   return {rows,missing}
  },[g,entries,notes,en,loose])
  useLayoutEffect(()=>{
@@ -55,7 +55,7 @@ export function LootCard({selection,entries,notes,en,close}:{selection:LootSelec
    <div style={{height:rows.length*34,paddingTop:start*34}}>
     {rows.slice(start,start+15).map(r=><div className="lootRow" key={r.id} data-match={r.match}>
      <LootArt item={entries.get(r.id)}/><span title={r.name}>{r.name}</span>
-     {r.fir&&<b title={['FiR',...r.fir].join('\n')}><CheckCircle2 size={16}/></b>}
+     {r.tasks&&<b title={[en?'Tasks':'任务需要',...r.tasks].join('\n')}><CheckCircle2 size={16}/></b>}
     </div>)}
    </div>
   </div>

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {ordinaryLoot} from '../ui/seasonal.ts'
-import {lootRank,matchesDemand} from '../ui/loot-index.ts'
+import {lootRank,matchesDemand,canSelectResults,toggleResults} from '../ui/loot-index.ts'
 import {looseCatalog,filterLoot,off,needs} from '../ui/loot.ts'
 import {balance,compactCost,materialFit,itemSubtitle,materialLabel,shopping,levelKey,readLevels,listSlice,perSlot,photo,normalize,terms} from '../ui/item-index.ts'
 
@@ -12,6 +12,35 @@ const load=k=>JSON.parse(gunzipSync(readFileSync('public/catalog/'+k+'.pack')))
 const base=load('shared'),data={...base,...load('pve')}
 const read=k=>JSON.parse(readFileSync('maps/'+k+'.json'))
 const idle=()=> 'pending'
+test('Needed is the union of active task items and pending hideout materials, not future debts',()=>{
+ const tasks=new Set(['buy','fir','both'])
+ const totals=new Map([['future',{total:4,needed:0}],['both',{needed:1}],['home',{needed:3}]])
+ const results=filter=>['buy','fir','both','future','home','other'].filter(id=>matchesDemand(filter,tasks.has(id),totals.get(id)))
+ assert.deepEqual(results('need'),['buy','fir','both','home'])
+ assert.deepEqual(results('tasks'),['buy','fir','both'])
+ assert.deepEqual(results('home'),['both','home'])
+})
+test('select results covers all filtered rows, allows individual removal and preserves unrelated picks',()=>{
+ assert.ok(!canSelectResults(0,'need')&&!canSelectResults(2485,'')&&!canSelectResults(501,'tasks'))
+ assert.ok(canSelectResults(60,'')&&!canSelectResults(61,'')&&canSelectResults(122,'need'))
+ const ids=Array.from({length:122},(_,n)=>String(n))
+ const selected=toggleResults(['prior','0'],ids)
+ assert.deepEqual(selected,['prior',...ids])
+ const trimmed=toggleResults(selected,['100'])
+ assert.ok(!trimmed.includes('100')&&trimmed.length===122)
+ assert.deepEqual(toggleResults(trimmed,['100']),selected.filter(id=>id!=='100').concat('100'))
+ assert.deepEqual(toggleResults(selected,ids),['prior'])
+})
+test('manual and logged turn-ins both clear retention only for the matching task',()=>{
+ const row={taskId:'t',give:{id:'give'},consumeCount:2,itemIds:['a'],foundInRaid:true}
+ const get=ids=>balance({quests:[row],rows:[]},{},()=> 'active',ids,new Set(['t'])).get('a')
+ assert.equal(get(['other:give']).total,2)
+ for(const ids of [['give'],['t:give']]){
+  assert.equal(get(ids).total,0)
+  assert.equal(get(ids).fir,0)
+  assert.ok(get(ids).tasks[0].done)
+ }
+})
 test('task search includes non-FiR needs without giving them a FiR check',()=>{
  const goals=[{id:'buy',itemIds:['a','b']},{id:'find',fir:true,itemIds:['b']},{id:'done',itemIds:['c']}]
  const required=needs([{id:'open',goals},{id:'closed',goals:[{id:'x',itemIds:['d']}]}],id=>id==='open'?'active':'done',['open:done'])

@@ -45,11 +45,11 @@ export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status,
  const ordinary=useMemo(()=>pack&&ordinaryLoot(pack.points),[pack])
  const points=useMemo(()=>language==='en'?ordinary?.map(p=>({...p,name:uiText(p.name),items:p.items.map(i=>({...i,name:uiText(i.name)}))})):ordinary,[ordinary,language])
  const entries=useMemo(()=>new Map(items?.map(i=>[i.id,i])),[items])
- const firNotes=useMemo(()=>{
+ const taskNotes=useMemo(()=>{
   const notes=new Map<string,string[]>()
   for(const task of tasks)if(get(task.id)==='active')for(const goal of task.goals){
-   if(!goal.fir||goalDone(log,task.id,goal.id))continue
-   for(const id of goal.itemIds)notes.set(id,[...notes.get(id)??[],taskName(task.id,task.name)+(goal.count?' ×'+goal.count:'')])
+   if(goalDone(log,task.id,goal.id))continue
+   for(const id of goal.itemIds??[])notes.set(id,[...notes.get(id)??[],taskName(task.id,task.name)+(goal.count?' ×'+goal.count:'')+(goal.fir?' (FiR)':'')])
   }
   return notes
  },[tasks,active,log.objectives,language])
@@ -57,7 +57,7 @@ export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status,
  const {enabled:groups,pins}=filter
  const query=groups.includes('loose')?filter.query:''
  const matches=useMemo(()=>filterLoot(points||[],{enabled:groups,pins,query,disabled:filter.disabled,lookup:filter.lookup},required,quest),[filter.disabled,filter.lookup,points,groups,pins,query,required,quest])
- return {entries,firNotes,points,filter,set,ready:!!pack,error,required,matches}
+ return {entries,taskNotes,points,filter,set,ready:!!pack,error,required,matches}
 }
 
 type Control=ReturnType<typeof useLoot>
