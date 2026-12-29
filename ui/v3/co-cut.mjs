@@ -44,8 +44,52 @@ export function indexDecks(meta,buildings){
   if(!groups.has(key))groups.set(key,{slot:first+groups.size,targets})
   meta.instances[n].deckSlot=groups.get(key).slot
  }
- if(first+groups.size>4096)throw Error('Storey table too large')
- return {size:first+groups.size,groups:[...groups.values()]}
+ // Reserve one list per original wall before filtering vegetation. The
+ // count and ids live after the owner and deck records in the same texture.
+ let size=first+groups.size
+ const shells=new Map()
+ for(const entry of meta.shell_cuts_v1??[]){
+  if(!Array.isArray(entry)||entry.length!==3||!entry.every(Number.isSafeInteger))throw Error('Invalid shell link')
+  const [n,id,i]=entry,b=owners.get(id),wall=meta.instances[n]
+  const owner=meta.buildings?.[wall?.building_id-1]?.canonical_id??wall?.building_id
+  if(!owner||owner===id||wall.category!=='wall'||wall.cut_role!=='structure'||
+     !b?.levels[i]||!Number.isFinite(b.floor_y[i]))throw Error('Invalid shell reference')
+  if(!shells.has(n))shells.set(n,{owner,targets:[]})
+  shells.get(n).targets.push({id,i})
+ }
+ for(const [n,shell] of shells){
+  meta.instances[n].shellSlot=shell.slot=size
+  size+=2+shell.targets.length // count, optional original owner, linked walls
+ }
+ if(size>4096)throw Error('Storey table too large')
+ return {size,groups:[...groups.values()],shells:[...shells.values()]}
+}
+
+// A linked instance draws once. Only the primary wall has a curved profile,
+// the other selected walls use their ordinary flat rims.
+export function selectShells(shells,levels,active){
+ const gates=new Map()
+ if(!shells.length)return gates
+ const selected=new Map(levels.map(a=>[a.b.id,a]))
+ for(const {slot,owner,targets} of shells){
+  const ids=new Set()
+  for(const {id,i} of targets)if(selected.get(id)?.i===i)ids.add(id)
+  if(!ids.size)continue
+  if(selected.has(owner))ids.add(owner)
+  const rows=[...ids].map(id=>selected.get(id))
+  const top=Math.min(...rows.map(a=>a.rim))
+  const low=Math.min(...rows.map(a=>a===active?a.l.low:a.rim))
+  gates.set(slot,{top,low,ids})
+ }
+ return gates
+}
+
+export function writeShells(table,gates){
+ for(const [slot,{ids}] of gates){
+  let offset=slot*4
+  table[offset]=ids.size
+  for(const id of ids)table[offset+=4]=id
+ }
 }
 
 // Called after clearing/rebuilding the table, only on a change of selection.

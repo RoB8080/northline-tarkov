@@ -42,7 +42,7 @@ function tag(i){
  const finish=role===1&&i.category==='stairs'?0.125:
   role===1&&i.category==='wall'?0.25:role===0&&i.category==='prop'?0.375:0
  return [i.building_id,4*(i.deckSlot??0)+role+finish,Number.isFinite(i.cut_floor_y)?i.cut_floor_y:i.minY,
-  role===1?upper:(Number.isInteger(i.cut_floor)?i.cut_floor:-1)]
+  role===1?upper+(i.shellSlot??0):(Number.isInteger(i.cut_floor)?i.cut_floor:-1)]
 }
 function group(map,key,item){
  if(!map.has(key))map.set(key,[])
@@ -664,7 +664,7 @@ function completeSection(packets){
  const proxy=new Map(),lines=[]
  let bytes=0
  for(const [color,{edges,position,source,tiles,bounds}] of packets){
-  for(let j=0;j<edges.length;j+=7)lines.push({x:edges[j],z:edges[j+1],X:edges[j+2],Z:edges[j+3],d:edges[j+4],u:edges[j+5],v:edges[j+6]})
+  if(typeof color==='string')for(let j=0;j<edges.length;j+=7)lines.push({x:edges[j],z:edges[j+1],X:edges[j+2],Z:edges[j+3],d:edges[j+4],u:edges[j+5],v:edges[j+6]})
   if(!source?.length)continue
   // Reserve the worst-case size of the dynamic page as well as the source.
   bytes+=2*(source.byteLength+position.byteLength)+position.length/3*4+tiles.length*192
@@ -848,16 +848,23 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
   colors.set(i.color,Math.max(order,colors.get(i.color)??0))
  }
  const passes=new Map([...colors].sort((a,b)=>a[1]-b[1]).map(([color],n)=>[color,sectionPass(u,n)]))
+ // Numeric keys identify isolated shell volumes, separate from paint groups.
+ const shellRows=new Map()
+ for(const rows of walls.values())for(const row of rows)if(row.i.shellSlot){
+  const slot=row.i.shellSlot
+  shellRows.set(slot,row)
+  passes.set(slot,sectionPass(u,passes.size,slot))
+ }
  for(const p of passes.values())nodes.push(...p.nodes)
  const dispose=layers=>{for(const layer of layers.values())layer.dispose()}
- let lastId,lastCut,lastBase,proxy,planes,turn
+ let proxyKey,proxy,planes,turn
  const sections=new Map()
  function release(geometries){
   released=true
   table.dispose()
   jobs?.close()
   for(const item of sections.values())for(const g of item.proxy.values())geometries?geometries.add(g):g.dispose()
-  sections.clear();proxy=null;lastId=0
+  sections.clear();proxy=null;proxyKey=''
  }
  let released=false,waiting='',serial=0
  function cache(key,item){
@@ -874,9 +881,14 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
    dispose(sections.get(oldest).proxy);sections.delete(oldest)
   }
  }
- function prepare(id,top,low){
-  const key=[id,top,low].join(':')
-  if(!walls.has(id)||sections.has(key)){
+ function sectionKey(id,top,low,gates){
+  let key=[id,top,low].join(':')
+  gates?.forEach((g,slot)=>{key+=':'+slot+':'+g.top+':'+g.low})
+  return key
+ }
+ function prepare(id,top,low,gates){
+  const key=sectionKey(id,top,low,gates)
+  if((!walls.has(id)&&!gates?.size)||sections.has(key)){
    if(waiting){waiting='';serial++;jobs?.cancel()}
    return true
   }
@@ -884,16 +896,24 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
   const version=++serial
   if(waiting)jobs?.cancel()
   const parts=new Map()
-  for(const row of walls.get(id))if(row.i.minY<top&&row.i.maxY>low)group(parts,row.i.color,row)
+  for(const row of walls.get(id)??[])if(!gates?.has(row.i.shellSlot)&&row.i.minY<top&&row.i.maxY>low)group(parts,row.i.color,row)
+  const cuts=new Map()
+  gates?.forEach(({top,low},slot)=>{
+   const row=shellRows.get(slot)
+   if(row&&row.i.minY<top&&row.i.maxY>low){
+    parts.set(slot,[row])
+    cuts.set(slot,{top,low})
+   }
+  })
   const cut={top,low}
-  const sync=()=>completeSection([...parts].map(([color,rows])=>[color,sectionPacket(rows,cut)]))
+  const sync=()=>completeSection([...parts].map(([color,rows])=>[color,sectionPacket(rows,cuts.get(color)??cut)]))
   if(!jobs||!parts.size){
    cache(key,sync());return true
   }
   waiting=key
   // Keep the last completed cut intact until every material has arrived.
   // A superseded request must never repaint a different floor or scene.
-  Promise.all([...parts].map(async ([color,rows])=>[color,await jobs.run(rows,cut)])).then(packets=>{
+  Promise.all([...parts].map(async ([color,rows])=>[color,await jobs.run(rows,cuts.get(color)??cut)])).then(packets=>{
    if(released||version!==serial)return
    cache(key,completeSection(packets))
    waiting='';invalidate?.()
@@ -907,23 +927,23 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
  return {structures:id=>walls.get(id)??[],spatial,nodes,faces,paintFaces,mirrored,instanced,draws,release,prepare,
   fade,restore(){restore();for(const rebuild of recover)rebuild()},
   get pending(){return !!waiting},
-  reveal(id,dt=1,camera){
-   if(!walls.has(id)){
+  reveal(id,dt=1,camera,gates){
+   if(!walls.has(id)&&!gates?.size){
     for(const p of passes.values())p.update(null)
-    if(proxy){proxy=null;lastId=0;trim()}
+    if(proxy){proxy=null;proxyKey='';trim()}
     return false
    }
    const top=u.cutY.value,low=u.lowY.value
-   if(lastId!==id||lastCut!==top||lastBase!==low){
-    const key=[id,top,low].join(':')
+   const key=sectionKey(id,top,low,gates)
+   if(proxyKey!==key){
     let item=sections.get(key)
     if(!item){
-     if(!prepare(id,top,low))return false
+     if(!prepare(id,top,low,gates))return false
      item=sections.get(key)
     }
     planes=item.planes;proxy=item.proxy;turn={}
     cache(key,item)
-    lastId=id;lastCut=top;lastBase=low
+    proxyKey=key
    }
    const {eye,aim}=u
    // Camera is reflected in X, whereas the source geometry stays in Unity XZ.
@@ -934,8 +954,8 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
    u.rear.value.set(-x,z,edge-.54,valid?gain:0)
    for(const [color,p]of passes){
     const geo=proxy.get(color)
-    if(camera&&geo)geo.userData.cull?.(camera,u)
-    p.update(geo?.drawRange.count?geo:null,top)
+    if(camera&&geo)geo.userData.cull?.(camera,u,gates?.get(color))
+    p.update(geo?.drawRange.count?geo:null,gates?.get(color)?.top??top)
    }
    return moving
   }}
@@ -1148,11 +1168,11 @@ export function residentCut(g,position,source,tiles){
 // Keep only typed streams and bucket bounds alive in the storey cache.
 function sectionCuller(g,index,source,rows,upload){
  const frustum=new T.Frustum(),matrix=new T.Matrix4()
- return (camera,u)=>{
+ return (camera,u,gate)=>{
    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    let changed=false
    for(const t of rows){
-    const b=t.box,hit=frustum.intersectsBox(b)&&b.min.y<=cutRange(b,u,true)+.01&&b.max.y>=cutRange(b,u,false)-.01
+    const b=t.box,hit=frustum.intersectsBox(b)&&b.min.y<=(gate?.top??cutRange(b,u,true))+.01&&b.max.y>=(gate?.low??cutRange(b,u,false))-.01
     if(hit!==t.visible){changed=true;t.visible=hit}
    }
    if(!changed)return

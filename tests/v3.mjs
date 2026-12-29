@@ -1,5 +1,5 @@
 import {patchSet} from '../ui/v3/scene-revisions.mjs'
-import {coCut,indexDecks,selectDecks} from '../ui/v3/co-cut.mjs'
+import {coCut,indexDecks,selectDecks,selectShells,writeShells} from '../ui/v3/co-cut.mjs'
 import * as T from 'three'
 import {doorFrames,finishes} from '../ui/v3/door-frames.mjs'
 import {Slicer,sealedAt,spawnLevel} from '../ui/sections.ts'
@@ -58,6 +58,9 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
   const digest=m=>createHash('sha256').update(JSON.stringify(m,null,2)+'\n').digest('hex')
   assert.equal(digest({...original,maps:{[id]:original.maps[id]}}),patchSet.source)
   assert.equal(digest({...original,maps:{streets:original.maps.streets}}),patchSet.streets)
+  original.maps.streets['v3_meta.json']={"sha256":"474d6993a31023c984c72b980a6210172a59c087a7eb0ba75a7959409e841647","bytes":22856375,"uri":"objects/474d6993a31023c984c72b980a6210172a59c087a7eb0ba75a7959409e841647.gz","compressed":3908048}
+  assert.equal(digest(original),patchSet.orphanMerged)
+  assert.equal(digest({...original,maps:{streets:original.maps.streets}}),patchSet.orphanStreets)
   original.maps.streets['v3_meta.json']={"sha256":"aec95990a79878788379e3879a4d663f9f78502e65b8c2ad95d54d3f539f9da6","bytes":23450512,"uri":"objects/aec95990a79878788379e3879a4d663f9f78502e65b8c2ad95d54d3f539f9da6.gz","compressed":3810506}
   assert.equal(digest(original),patchSet.factoryMerged)
   // Only the floor metadata may differ from the navigation release.
@@ -148,6 +151,11 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
    assert.deepEqual(levelTarget(b,l,[x,y,z],63),[x,l.y,z])
   }
   if(id==='streets'&&patched){
+   assert.deepEqual(meta.shell_cuts_v1,[[9437,97,0],[9437,98,0]])
+   const {shells}=indexDecks(meta,index.primary)
+   assert.equal(shells.length,1)
+   assert.equal(meta.instances[9437].building_id,29)
+   assert.equal(shells[0].owner,29)
    const wing=[709,740,746,749,766].map(i=>meta.doors_v1[i])
    assert.ok(wing.every(d=>d.canonical_id===97&&d.ordinal===1))
    assert.deepEqual(wing.map(d=>d.kind),['keyed','normal','normal','normal','static_blocked'])
@@ -760,6 +768,30 @@ test('co-cut matches nearest height on direct neighbours without chained spread'
  assert.deepEqual([...cut.cuts],[[1,2],[2,2],[5,1]])
  cut.lock()
  assert.equal(cut.cuts.size,0)
+})
+test('shell cuts match exact floor indices, merge profiles once and preserve the original wall',()=>{
+ const sites=[1,2,3].map(id=>({id,levels:[{ord:1},{ord:2}],floor_y:[0,3]}))
+ const wall={building_id:1,cut_role:'structure',category:'wall',upper_shell_y:6,cut_floor:0}
+ const meta={instances:[{},wall]}
+ assert.deepEqual(indexDecks(meta,sites).shells,[])
+ for(const row of [[1,1,0],[1,4,0],[1,2,2],[0,2,0],[1,2,-1],[1,2]]){
+  assert.throws(()=>indexDecks({...meta,shell_cuts_v1:[row]},sites))
+ }
+ const {shells,size}=indexDecks({...meta,shell_cuts_v1:[[1,2,0],[1,3,1]]},sites)
+ const [owner,a,b]=sites.map((b,i)=>({b,i:i===2?1:0,rim:i+2,l:{low:i+.5}}))
+ const gates=selectShells(shells,[a,b,owner],a)
+ assert.equal(gates.size,1)
+ assert.deepEqual(gates.get(wall.shellSlot),{ids:new Set([2,3,1]),top:2,low:1.5})
+ const table=new Float32Array(size*4)
+ writeShells(table,gates)
+ assert.deepEqual([0,1,2,3].map(j=>table[(wall.shellSlot+j)*4]),[3,2,3,1])
+ assert.equal(selectShells(shells,[b],b).size,1)
+ for(const levels of [[],[owner],[{...a,i:1}]]){
+  table.fill(0)
+  writeShells(table,selectShells(shells,levels,levels[0]))
+  assert.ok(table.every(n=>!n))
+ }
+ assert.deepEqual([wall.building_id,wall.cut_floor,wall.upper_shell_y],[1,0,6])
 })
 test('deck references retain original identity and reject aliases and invalid indices',()=>{
  const b={id:7,levels:[{}],floor_cut_y:[-2]}

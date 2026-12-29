@@ -1,4 +1,4 @@
-import {selectDecks} from './co-cut.mjs'
+import {selectDecks,selectShells,writeShells} from './co-cut.mjs'
 import {doorFrames} from './door-frames.mjs'
 import {accessIndex} from './access.mjs'
 import {navigation} from './navigation.mjs'
@@ -170,6 +170,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
    warmMask={l,texture:maskFor(b,l,world.structures(b.id))}
   }
  },1500)
+ let shellCuts=new Map()
  let pending=false
  function select(frame){
   const {floor,bid,mode,view}=frame
@@ -191,16 +192,19 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   // In global underground view no unrelated upper storey may leak into a cut.
   const key=[active?.b.id,global,...levels.map(a=>a.b.id+'/'+a.i)].join(',')
   if(key===signature&&!pending)return
-  pending=!world.prepare(active?.b.id??0,active?.l.cut,active?.l.low)
+  // Keep trusses above a neighbouring cut out of the occupied layer.
+  for(const a of levels)a.rim=!global&&a!==active&&a.ord>0?Math.min(a.l.cut,a.l.y+1.45):a.l.cut
+  const gates=selectShells(pack.decks.shells,levels,active)
+  pending=!world.prepare(active?.b.id??0,active?.l.cut,active?.l.low,gates)
   if(pending||key===signature)return
   signature=key;dirty=true
   navLevels=global&&below.length?below:levels
   selected.fill(0)
   for(const a of levels){
-   // Keep trusses above a neighbouring cut out of the occupied layer.
-   const rim=!global&&a!==active&&a.ord>0?Math.min(a.l.cut,a.l.y+1.45):a.l.cut
-   selected.set([rim,a.i,a.l.y,access.offsets.get(a.l)??1],4*a.b.id)
+   selected.set([a.rim,a.i,a.l.y,access.offsets.get(a.l)??1],4*a.b.id)
   }
+  shellCuts=gates
+  writeShells(selected,gates)
   selectDecks(selected,pack.decks.groups,active?.b.id)
   table.needsUpdate=true
   const {b,l,i}=active??{}
@@ -256,7 +260,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   doors.sync(!pending&&range<190&&!flags.includes('hide-doors'),signature,navLevels)
   nav.sync(flags.includes('ai-nav'),signature,navLevels,camera)
   const focus=u.house.value
-  const moving=world.reveal(focus,dt,camera)
+  const moving=world.reveal(focus,dt,camera,shellCuts)
   if(moving)invalidate()
   renderer.info.reset()
   const refresh=dirty||moving||lastPlants!==plantsOn||lastPeel!==u.peel.value

@@ -70,6 +70,23 @@ float cutHeight(vec2 p){
  return mix(cutY,mix(lowY,cutY,rear.w*s),peel);
 }
 `
+// Same per-fragment wall limits for render, shadow, picking and stencil.
+// A zero count restores the original owner without touching batch data.
+const shellProfile=`
+float shellHeight(int slot,vec3 p,bool support){
+ int count=int(texelFetch(storeys,ivec2(slot,0),0).x);
+ float limit=1e6;
+ for(int j=1;j<=count;j++){
+  int id=int(texelFetch(storeys,ivec2(slot+j,0),0).x);
+  vec4 wall=texelFetch(storeys,ivec2(id,0),0);
+  int zone=sectionZone(wall.w,p);
+  if(zone==1)continue;
+  float h=id==int(house)&&!(zone==2&&support)?cutHeight(p.xz):wall.x;
+  limit=min(limit,h);
+ }
+ return limit;
+}
+`
 const fragmentShader=`
 flat in float finish;
 #ifdef FACADE
@@ -104,6 +121,7 @@ vec3 soilTint(vec2 p){
 uniform mat4 sunVP;
 uniform float sunSpan,shadowWeight;
 ${profile}
+${shellProfile}
 float floorDistance(vec2 p){
  vec2 t=(vec2(-p.x,p.y)-region.xy)/region.zw;
  if(any(lessThan(t,vec2(0.)))||any(greaterThan(t,vec2(1.))))return 12.;
@@ -150,11 +168,15 @@ void main(){
   if(role>1.5|| (role>.5?wp.y>slice.x:partFloor>slice.y+.5))discard;
  }
  vec3 face=normalize(cross(dFdx(wp),dFdy(wp)));
+ // Walls use the spare slab-height sentinel plus a stable texture slot.
+ float shellLimit=1e6;
+ if(partFloor>100000.5)shellLimit=shellHeight(int(round(partFloor-1e5)),wp,abs(face.y)>.65);
+ if(wp.y>shellLimit)discard;
  float ceiling=cutY;float exposure=0.;vec2 atFloor=wp.xz;
  // A neighbouring shell can supply the shared deck beneath an open
  // garage. Include the ramp and its below-grade retaining faces. The
  // shell's upper extent must meet this datum, never a higher roadway.
- if(below>.5&&!selected&&!linked){
+ if(below>.5&&!selected&&!linked&&shellLimit>=1e6){
    // Large shared slabs can have no building owner. tag.w holds their
    // measured top only for structural floor, road and foundation geometry.
    bool deck=abs(role-1.)<.25&&abs(partFloor-baseY)<.035
@@ -185,7 +207,7 @@ void main(){
   // An unrelated facade (including an unowned shell) can sit between
   // the eye and a selected room. Intersect the viewing ray with that
   // room's storey, preserving the supporting deck and the far scenery.
-  if(house>.5&&!selected&&!linked&&below<.5&&wp.y>lowY&&eye.y>wp.y+.001&&
+  if(house>.5&&!selected&&!linked&&shellLimit>=1e6&&below<.5&&wp.y>lowY&&eye.y>wp.y+.001&&
      (role>.5||originY>cutY)){
    // A slab just centimetres from the lens magnifies a room-sized
    // opening into a tunnel. Clear the near field above the whole
@@ -485,8 +507,18 @@ function capGrid(){
  return g.setIndex(triangles)
 }
 const sectionVS=`
+ #ifdef SHARED_WALL
+  uniform float house;
+  uniform int wallSlot;
+  uniform sampler2D storeys;
+  ${accessShader}
+ #endif
+
  varying vec3 wp;
  ${profile}
+ #ifdef SHARED_WALL
+  ${shellProfile}
+ #endif
  void main(){
   #ifdef COUNT
    wp=(modelMatrix*vec4(position,1.)).xyz;
@@ -499,6 +531,9 @@ const sectionVS=`
    if(position.z>1.)line=max(line,dot(c,rear.xy)+span);
    wp.xz=across*(dot(c,across)+span*position.x)+rear.xy*line;
    wp.y=cutHeight(wp.xz);
+   #ifdef SHARED_WALL
+    wp.y=min(1e5,shellHeight(wallSlot,wp,false));
+   #endif
   #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
  }`
@@ -508,12 +543,25 @@ const sectionFS=`
  uniform sampler2D storeys;
  ${accessShader}
  ${profile}
+ #ifdef SHARED_WALL
+  uniform int wallSlot;
+  ${shellProfile}
+ #endif
  void main(){
   #ifdef COUNT
-   if(wp.y>cutHeight(wp.xz))discard;
+   #ifdef SHARED_WALL
+    vec3 face=normalize(cross(dFdx(wp),dFdy(wp)));
+    if(wp.y>shellHeight(wallSlot,wp,abs(face.y)>.65))discard;
+   #else
+    if(wp.y>cutHeight(wp.xz))discard;
+   #endif
    gl_FragColor=vec4(0.);
   #else
-   if(sectionZone(texelFetch(storeys,ivec2(int(house),0),0).w,wp)==1)discard;
+   #ifdef SHARED_WALL
+    if(shellHeight(wallSlot,wp,false)>=1e6)discard;
+   #else
+    if(sectionZone(texelFetch(storeys,ivec2(int(house),0),0).w,wp)==1)discard;
+   #endif
    #ifdef PICK
     float z=clamp(floor(4096.*log2(1.+1./gl_FragCoord.w)+.5),1.,65535.);
     gl_FragColor=vec4(mod(house,256.),floor(house/256.),mod(z,256.),floor(z/256.))/255.;
@@ -524,8 +572,10 @@ const sectionFS=`
   #endif
  }`
 
-export function sectionPass(uniforms,order=0){
+export function sectionPass(uniforms,order=0,slot=0){
+ if(slot)uniforms={...uniforms,wallSlot:{value:slot}}
  function material(defines,params){
+  if(slot)defines.SHARED_WALL=1
   return new T.ShaderMaterial({vertexShader:sectionVS,fragmentShader:sectionFS,
    uniforms,defines,stencilWrite:true,...params})
  }
