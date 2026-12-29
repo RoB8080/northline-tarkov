@@ -15,7 +15,7 @@ import {LineSegments2} from 'three/addons/lines/LineSegments2.js'
 import {LineSegmentsGeometry} from 'three/addons/lines/LineSegmentsGeometry.js'
 import {LineMaterial} from 'three/addons/lines/LineMaterial.js'
 import type {Layer} from './btr.ts'
-import {visible,playerSymbol,type Match} from './loot.ts'
+import {playerSymbol} from './loot.ts'
 import * as T from 'three'
 import {ribbonLayer,type Frame} from './ribbon.ts'
 import {beacon,deck,box,model} from './model.ts'
@@ -352,12 +352,6 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
   tail.renderOrder=2;scene.add(tail)
   let previous:Frame['trail']|null=null
   const stamp=new T.Object3D()
-  function batch(geometry:T.BufferGeometry,color:string,opacity:number,order:number,max=marks.length){
-    const mesh=new T.InstancedMesh(geometry,new T.MeshBasicMaterial({color,opacity,transparent:true,side:T.DoubleSide,forceSinglePass:true,depthTest:false,depthWrite:false}),Math.max(1,max))
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    mesh.frustumCulled=false;mesh.renderOrder=order;scene.add(mesh)
-    return mesh
-  }
   // Composite each floor's beacons after its own solids, before higher translucent walls.
   function beaconBatch(goals:Goal[],order:number){
     const capacity=goals.length
@@ -408,8 +402,6 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
    beacons=Array.from(byOrder,([order,goals])=>beaconBatch(goals,order))
   }
   updateMarks(marks)
-  const goods=batch(new T.BoxGeometry(.32,.2,.32),'white',.86,1,1024)
-  const mint=new T.Color('#68ffce'),gold=new T.Color('#ffcd67'),silver=new T.Color('#d2dccd')
   const size=new T.Vector2()
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight
@@ -449,7 +441,7 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
     return {...cameraAim(v,settleY(pivotY,wanted,t-lastTime),camera.fov),wanted}
   }
   const direction=new T.Vector3()
-  function draw(s:Frame,t:number,loot:Match[],btr?:Layer,flags:string[]=[]){
+  function draw(s:Frame,t:number,btr?:Layer,flags:string[]=[]){
     patrol.visible=!!btr?.roads.length&&!(s.mode==='A'&&s.floor<1)
     patrol.material.depthTest=outline.material.depthTest=!!btr?.sight
     truck.draw(patrol.visible&&!([...s.cuts?.values()??[]].some(f=>f<0))?btr:undefined,t*1000,(x,z)=>surfaceY(1,x,z))
@@ -586,28 +578,12 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
       lines.visible=rings.visible=n>0
       if(n){rings.instanceMatrix.needsUpdate=true;ends.needsUpdate=true}
     }
-    goods.count=0
-    if(v.range<80){
-      stamp.rotation.x=0;stamp.scale.setScalar(1)
-      for(const m of loot){
-        if(m.floor>0&&groundCut(m.x,m.z))continue
-        if(mode==='D'?!native&&m.floor>limits[m.bid??0]:!visible(m,mode,floor,pose,radius))continue
-        const [x,y]=project(m.x,surfaceY(m.floor,m.x,m.z,m.y)+.22,m.z)
-        if(x<0||y<0||x>size.x||y>size.y)continue
-        stamp.position.set(-m.x,surfaceY(m.floor,m.x,m.z,m.y)+.22,m.z);stamp.updateMatrix()
-        goods.setMatrixAt(goods.count,stamp.matrix)
-        goods.setColorAt(goods.count++,m.pinned.length?mint:m.needed?gold:silver)
-        if(goods.count===goods.instanceMatrix.count)break
-      }
-      goods.instanceMatrix.needsUpdate=true
-      if(goods.instanceColor)goods.instanceColor.needsUpdate=true
-    }
     pathOverlay(s,t,size)
     for(const [level,sheet] of sheets)sheet.visible=level===(sheets.has(floor)?floor:1)
     if(native)native.draw(camera,qa.target,s,t,flags)
     else renderer.render(scene,camera)
     qa.frame=s
-    if(import.meta.env.DEV)qa.restore=()=>draw(s,t,loot,btr,flags)
+    if(import.meta.env.DEV)qa.restore=()=>draw(s,t,btr,flags)
     qa.onFrame()
   }
   function dispose(keep=false){

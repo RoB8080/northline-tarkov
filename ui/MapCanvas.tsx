@@ -400,7 +400,7 @@ export function MapCanvas(props:Props){
    }
    const loot=localLoot,labels=projected
    engine.setWinter(ice.current)
-   engine.draw({doorY:aimedDoor?.y,exterior:!!pause,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail&&!p.replay)},t/1000,loot,p.btr,view.pois)
+   engine.draw({doorY:aimedDoor?.y,exterior:!!pause,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail&&!p.replay)},t/1000,p.btr,view.pois)
    if(!cancelPresentation&&p.load?.snapshot().status==='busy'){
     cancelPresentation=afterDraw(engine.renderer.getContext() as WebGL2RenderingContext,p.load)
    }

@@ -196,7 +196,7 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
   try{
    engine.draw({view:a.camera.view,mode:a.cut.mode,cuts:new Map(a.cut.sections),floor:a.floor,override:a.cut.override,
     bid:a.cut.bid>0&&(engine.native?engine.sites.some(b=>b.id===a.cut.bid):a.cut.bid<=qa.footprints.length)?a.cut.bid:0,radius:23,player:null,
-    nav:null,trail:[],active:new Set()},0,[])
+    nav:null,trail:[],active:new Set()},0)
    const [x,y]=engine.project(-a.scene.x,a.scene.y,a.scene.z)
    if(x<0||y<0||x>engine.size.x||y>engine.size.y)throw Error()
    return screenshot(c,x/engine.size.x,y/engine.size.y)
