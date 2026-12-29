@@ -11,7 +11,7 @@ import {Search} from 'lucide-react'
 import {LegendIcon} from './LegendIcon'
 import {Button} from './components/ui/button'
 import {ordinaryLoot} from './seasonal'
-import {looseCatalog,suggestions,categories,groups,filterLoot,needs,questItems,type Counts,type Group,type Filter,type LootPack} from './loot'
+import {off,looseCatalog,suggestions,categories,groups,filterLoot,needs,questItems,type Counts,type Group,type Filter,type LootPack} from './loot'
 import type {Task,Status,Log} from './types'
 
 export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status,revision=0,items?:Entry[]){
@@ -24,7 +24,7 @@ export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status,
   if(!floating)saveLootPrefs({enabled:local.enabled})
  },[local.enabled])
  useEffect(()=>{save(undefined);fail(false)},[revision,key])
- useEffect(()=>{set(f=>f.lookup?{...f,lookup:undefined}:f)},[key])
+ useEffect(()=>{set(f=>f.lookup||f.pins.length||f.query?{...off,enabled:f.enabled}:f)},[key])
  const active=tasks.filter(t=>get(t.id)==='active').map(t=>t.id).join(',')
  const required=useMemo(()=>needs(tasks,get,log.objectives),[tasks,active,log.objectives])
  const quest=useMemo(()=>questItems(key,tasks,get,log.objectives),[key,tasks,active,log.objectives])
@@ -172,9 +172,9 @@ export function LootPins({control,focused=false}:{control:ReturnType<typeof useL
  return <div ref={slot} className={focused?'lootFocus':'itemPins'}>{ids.map(id=>{
   const row=catalog.get(id),name=row?.name??filter.lookup?.name[en?1:0],mask=filter.disabled?.[id]??0
   return <div className="itemPin" key={id}><section><LootArt item={entries.get(id)}/><span title={name}>{name}</span>
-   <button aria-label={(en?'Unpin ':'取消钉选')+name} onClick={()=>set(f=>({...f,lookup:focused?undefined:f.lookup,pins:f.pins.filter(k=>k!==id)}))}>×</button></section>
+   <button aria-label={(en?'Unpin ':'取消钉选')+name} onClick={()=>set(f=>({...f,query:'',lookup:focused?undefined:f.lookup,pins:f.pins.filter(k=>k!==id)}))}>×</button></section>
    <div>{[row?.count,row?.containers].map((n,i)=><button key={i} disabled={!n} aria-pressed={!!n&&!(mask&(1<<i))}
     onClick={()=>set(f=>({...f,disabled:{...f.disabled,[id]:mask^(1<<i)}}))}>{(en?['Loose','Containers']:['散落','容器'])[i]} {n??0}</button>)}</div>
   </div>
- })}{ids.length>1&&<Button className="clearPins" onClick={()=>set(f=>({...f,pins:[]}))}>{en?'Clear pins':'清空钉选'}</Button>}</div>
+ })}{ids.length>1&&<Button className="clearPins" onClick={()=>set(f=>({...f,query:'',pins:[]}))}>{en?'Clear pins':'清空钉选'}</Button>}</div>
 }

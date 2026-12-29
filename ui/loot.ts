@@ -67,10 +67,10 @@ export function filterLoot(points:LootPoint[],filter:Filter,required:Needs,quest
  const hits:Match[]=[]
  const lookup=filter.lookup
  if(lookup)pins.add(lookup.id)
- const index=new Map<string,Item[]>(),hiddenTemplates=new Set<string>()
+ const index=new Map<string,Item[]>()
  for(const itemId of pins){
+  if((filter.disabled?.[itemId]??0)&2)continue
   for(const template of templatesFor(itemId)){
-   if((filter.disabled?.[itemId]??0)&2){hiddenTemplates.add(template);continue}
    const list=index.get(template)??[]
    list.push({itemId,name:lookup?.id===itemId?lookup.name[0]:itemId})
    index.set(template,list)
@@ -78,10 +78,10 @@ export function filterLoot(points:LootPoint[],filter:Filter,required:Needs,quest
  }
  for(const p of points){
   const pinned=p.group==='loose'?pins.size?p.items.filter(i=>pins.has(i.itemId)&&!((filter.disabled?.[i.itemId]??0)&1)):[]:index.get(p.templateId??'')??[]
+  if(pins.size&&!pinned.length)continue
   const specific=!!quest?.size&&p.items.some(i=>quest.has(i.itemId))
   const need=specific?p.items.filter(i=>required.has(i.itemId)):[]
   if(!pinned.length&&!specific){
-   if(lookup||pins.size&&((p.group==='loose'&&p.items.some(i=>pins.has(i.itemId)))||p.templateId&&hiddenTemplates.has(p.templateId)))continue
    if(!filter.enabled.includes(p.group))continue
    if(p.group==='loose'&&q&&!p.items.some(i=>includes(i,q)))continue
   }

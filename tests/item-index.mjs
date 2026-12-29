@@ -167,7 +167,15 @@ test('map and inventory share precise loose and template sources with independen
   assert.deepEqual(hits,filterLoot(points,{...off,pins:[id]},new Map()).map(h=>({...h,pinned:h.pinned.map(i=>i.name===id?{...i,name:lookup.name[0]}:i)})))
   assert.equal(hits.length,n+m)
   assert.ok(hits.every(p=>p.pinned.length&&!p.needed&&!p.fir))
-  for(const [mask,count] of [[1,m],[2,n],[3,0]])assert.equal(filterLoot(points,{...off,lookup,disabled:{[id]:mask}},new Map()).length,count)
+  const enabled=[...new Set(points.map(p=>p.group))]
+  for(const [mask,count] of [[0,n+m],[1,m],[2,n],[3,0]]){
+   for(const source of [{lookup},{pins:[id]}]){
+    const result=filterLoot(points,{...off,enabled,...source,disabled:{[id]:mask}},new Map())
+    assert.equal(result.length,count)
+    assert.ok(result.every(p=>p.pinned.some(i=>i.itemId===id)))
+   }
+  }
+  assert.equal(filterLoot(points,{...off,enabled},new Map()).length,points.length)
  }
  assert.equal(filterLoot(points,off,new Map()).length,0)
 })

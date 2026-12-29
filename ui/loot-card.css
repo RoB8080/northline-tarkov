@@ -12,7 +12,7 @@
 .lootRows{overflow-y:auto;max-height:min(320px,55vh);overscroll-behavior:contain}
 .lootRow{height:34px;padding:0 10px;border-left:2px solid transparent;border-top:1px solid #ffffff09}
 .lootRow:hover{background:#ffffff08}
-.lootRow[data-match=true]{background:rgba(255,255,255,.04);border-left-color:#6FA3B8;color:#F2EFE9}
+.lootRow[data-match=true]{background:transparent;border-left-color:#6FA3B8;color:#F2EFE9}
 .lootCard[data-kind=loose] .lootRow[data-match=true]{border-left-color:#C7B289}
 .lootRow b{display:flex;color:#f2c14e}
 .lootArt{position:relative;display:grid;place-items:center;flex:none;width:24px;height:24px;color:#928774;background:#101214;border:1px solid #2c3138;border-radius:4px}

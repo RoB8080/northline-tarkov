@@ -395,15 +395,16 @@ test('pins override the master switch and query without duplicating shared spawn
  assert.deepEqual(hits.map(h=>h.pinned.map(i=>i.itemId)),[['btc','gpu'],['btc']])
  assert.equal(filterLoot(spawns,{...filter,pins:['gpu']},req).length,1)
  assert.equal(filterLoot(spawns,{...filter,pins:[]},req).length,0)
- assert.equal(filterLoot(spawns,{...filter,enabled:['safe']},req).length,3)
+ assert.deepEqual(filterLoot(spawns,{...filter,enabled:['safe','loose']},req),hits)
 })
-test('pinned clusters never absorb unrelated spawns when quest items are visible',()=>{
- const hits=filterLoot(spawns,{...off,pins:['btc'],enabled:['loose']},new Map([['tea',true]]),new Set(['tea']))
- for(const tier of pyramid(hits)){
-  assert.deepEqual(tier.map(c=>[c.group,c.count,c.pinned,c.fir]),[
-   ['loose',2,true,false],['loose',1,false,true],['safe',1,false,true]
-  ])
- }
+test('pinning filters out unrelated auto-visible quest loot and clearing restores it',()=>{
+ const required=new Map([['tea',true]]),quest=new Set(['tea'])
+ const filter={...off,enabled:['loose'],pins:['btc']}
+ const hits=filterLoot(spawns,filter,required,quest)
+ for(const tier of pyramid(hits))assert.deepEqual(tier.map(c=>[c.group,c.count,c.pinned,c.fir]),[['loose',2,true,false]])
+ const restored=filterLoot(spawns,{...filter,pins:[]},required,quest)
+ assert.equal(restored.length,4)
+ assert.equal(restored.filter(p=>p.fir).length,2)
 })
 test('pin search counts agree with both current map packets',()=>{
  for(const id of ['customs','woods']){
