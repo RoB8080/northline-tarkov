@@ -2,6 +2,49 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Vector3,Frustum,Matrix4} from 'three'
 import {clusterIndex,demandFrames,detailVisible,intersects,pixelRatio} from '../ui/performance.ts'
+import {hitGrid,measure,winterIcon} from '../ui/overlay-cache.ts'
+
+test('overlay grid matches brute-force anchor and loot avoidance, including wide badges and seams',()=>{
+ const grid=hitGrid()
+ let seed=29,queries=0,checks=0
+ const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
+ for(let i=0;i<600;i++){
+  const sx=i%10===0?64:Math.floor(rnd()*2560)-35,sy=i%9===0?128:rnd()*1384-15
+  const w=i%17===0?146:12,h=12
+  const crowded=p=>(p.alpha>.5&&Math.abs(p.sx-sx)<w+p.w+2&&Math.abs(p.sy-sy)<h+p.h+(p.task?12:2))
+  const near=grid.nearby(sx,sy,w+2,h+12)
+  assert.equal(near.some(crowded),grid.hits.some(crowded))
+  assert.equal(new Set(near).size,near.length)
+  const fade=p=>Math.max(Math.abs(sx-p.sx)-w-p.w,Math.abs(sy-p.sy)-h-p.h)<9&&p.alpha>0
+  const group=grid.nearby(sx,sy,w+9,h+9)
+  assert.deepEqual(new Set(group.filter(fade)),new Set(grid.hits.filter(fade)))
+  queries+=grid.hits.length;checks+=group.length
+  grid.add({sx,sy,w,h,task:i%3===0,alpha:i%5/4})
+ }
+ assert.ok(checks<queries/10)
+})
+
+test('text measurements are scoped to font and context, winter icon cache preserves transforms',()=>{
+ let reads=0
+ const ctx={font:'12px monospace',measureText:()=>({width:++reads})}
+ assert.equal(measure(ctx,'a').width,1)
+ assert.equal(measure(ctx,'a').width,1)
+ ctx.font='10px monospace'
+ assert.equal(measure(ctx,'a').width,2)
+ assert.equal(measure({...ctx},'a').width,3)
+ let baked=0,live=0
+ const tile={},saved=globalThis.document
+ globalThis.document={createElement:()=>({getContext:()=>({drawImage(){baked++}})})}
+ const t={a:1,d:1,e:0},canvas={filter:'none',globalAlpha:1,getTransform:()=>t,save(){},restore(){},resetTransform(){},drawImage(src){if(src===tile)live++}}
+ try{
+  for(const x of [0,64,23,81])winterIcon(canvas,tile,x,17,22,1)
+  assert.equal(baked,1)
+  winterIcon(canvas,tile,1.5,17,22,1)
+  assert.equal(baked,2)
+  t.e=1;winterIcon(canvas,tile,1,17,22,1)
+  assert.equal(live,1)
+ }finally{if(saved===undefined)delete globalThis.document;else globalThis.document=saved}
+})
 
 test('Demand rendering sleeps, coalesces updates, wakes and throttles passive follow',()=>{
  let next=0,frames=0,follow=false

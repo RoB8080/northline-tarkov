@@ -4,6 +4,7 @@ import {spotKey,type RaidMarks} from './raid-marks'
 import {across,levelTag,shorten,type Emphasis} from './marker-level'
 import {bossPortrait} from './boss-icons'
 import {pixelRatio} from './performance.ts'
+import {hitGrid,measure,winterIcon} from './overlay-cache'
 import {estimate,left,type Layer} from './btr'
 import {formatTime} from './raid-clock'
 import type {LootLevels} from './loot-levels'
@@ -35,7 +36,7 @@ function badgeWidths(ctx:CanvasRenderingContext2D){
   if(count<=1)return iconSize/2+2
   const cached=widths.get(count)
   if(cached!==undefined)return cached
-  const text=ctx.measureText('×'+count)
+  const text=measure(ctx,'×'+count)
   const width=Math.ceil((gap+Math.max(text.width,text.actualBoundingBoxRight))/2)+iconHalf
   widths.set(count,width)
   return width
@@ -71,7 +72,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  const leaders:number[][]=[]
  ctx.textBaseline='middle';ctx.textAlign='center'
  ctx.font='bold 12px "Microsoft YaHei UI",sans-serif'
- const hits:Hit[]=[],rings:Hit[]=[]
+ const {hits,add,nearby}=hitGrid<Hit>(),rings:Hit[]=[]
  function ramp(t:number){
   return t<=0?0:t>=1?1:t*t*(3-2*t)
  }
@@ -82,7 +83,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   if(sx<w||sy<h||sx>width-w||sy>height-h)return true
   for(const b of blocks)if(sx+w>b.left-3&&sx-w<b.right+3&&sy+h>b.top-3&&sy-h<b.bottom+3)return true
   if(actor&&Math.abs(sx-actor[0])<w+14&&Math.abs(sy-actor[1])<h+14)return true
-  return hits.some(t=>(t.alpha??1)>.5&&Math.abs(t.sx-sx)<w+t.w+2&&Math.abs(t.sy-sy)<h+t.h+(t.anchor?.uid?12:2))
+  return nearby(sx,sy,w+2,h+12).some(t=>(t.alpha??1)>.5&&Math.abs(t.sx-sx)<w+t.w+2&&Math.abs(t.sy-sy)<h+t.h+(t.anchor?.uid?12:2))
  }
  // Reserve task and exit boxes before allocating space for loot.
  function place(a:Anchor){
@@ -96,9 +97,9 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   }
   const [x,y]=project(a.x,a.station&&engine.native?engine.native.height(a.x,a.z)+.55:(a.type==='transit'||a.type==='seasonal'||a.type==='lock')&&a.y!=null?a.y:marker?marker.tip:engine.surfaceY(level,a.x,a.z,a.y??undefined)+.4,a.z)
   if(x<0||x>width||y<0||y>height)return
-  if(task)a={...a,label:shorten(a.label,s=>ctx.measureText(s).width+(a.preview?16:0))}
+  if(task)a={...a,label:shorten(a.label,s=>measure(ctx,s).width+(a.preview?16:0))}
   const badge=a.type==='seasonal'&&documentBadge(a.matched)
-  const w=a.type==='spawn-boss'?15:a.type==='seasonal'?(badge?badge.x+badge.w:iconSize/2+2):a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(ctx.measureText(a.label).width/2)+padX+(a.preview?8:0):12
+  const w=a.type==='spawn-boss'?15:a.type==='seasonal'?(badge?badge.x+badge.w:iconSize/2+2):a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(measure(ctx,a.label).width/2)+padX+(a.preview?8:0):12
   const h=task?11:a.type==='spawn-boss'?15:a.type==='seasonal'?12:a.type==='site'?10:a.badge||a.type==='transit'?15:12
   const stopOffset=a.station&&btr?.sight?.stop===a.station&&range<180?Math.min(88,3200/range):0
   const sx=Math.round(x+stopOffset),sy=Math.round(y)-(task?h:0)
@@ -120,7 +121,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
      if(Number.isFinite(u+v))leaders.push([sx,sy,v,u])
     }
    }
-   hits.push({sx,sy:sy+dy,w,h,anchor:a});break
+   add({sx,sy:sy+dy,w,h,anchor:a});break
   }
  }
  if(btr)for(const stop of btr.data.stops){
@@ -151,7 +152,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   }
   if(actor)avoid(Math.abs(sx-actor[0])-w-14,Math.abs(sy-actor[1])-h-14)
   for(const b of blocks)avoid(Math.max(b.left-sx,sx-b.right)-w,Math.max(b.top-sy,sy-b.bottom)-h)
-  for(const m of hits){
+  for(const m of nearby(sx,sy,w+9,h+9)){
    if(m.alpha!==undefined&&m.alpha<=0)continue
    const dx=Math.abs(sx-m.sx)-w-m.w,dy=Math.abs(sy-m.sy)-h-m.h
    if(dx>=9||dy>=9)continue
@@ -159,7 +160,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    alpha=Math.min(alpha,1-overlap*ramp((m.alpha??1)*2.5))
    if(alpha<=0)break
   }
-  hits.push({sx:Math.round(sx*ratio)/ratio,sy:Math.round(sy*ratio)/ratio,w,h,group:c,alpha:Math.max(0,alpha)})
+  add({sx:Math.round(sx*ratio)/ratio,sy:Math.round(sy*ratio)/ratio,w,h,group:c,alpha:Math.max(0,alpha)})
  }
  ctx.restore()
  for(const a of anchors)if(a.type==='site')place(a)
@@ -181,8 +182,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  motion.layout(hits.filter((m):m is Chip=>!!m.group),t,reduce||rebuilt,changed)
  function icon(tile:HTMLCanvasElement,x:number,y:number,w:number,h:number){
   if(!winter)return ctx.drawImage(tile,x,y,w,h)
-  ctx.save();ctx.shadowColor='rgba(12,15,20,0.90)';ctx.shadowBlur=3*ratio
-  ctx.drawImage(tile,x,y,w,h);ctx.restore()
+  winterIcon(ctx,tile,x,y,w,ratio)
  }
  function body({sx,sy,w,h,anchor:a,group:g}:Hit){
   const type=a?.type||g!.group,pin=type==='highlight',site=type==='site'
@@ -291,7 +291,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    if(p?.bid&&p.floor&&(hit.ghost||a?.uid)){
     const tag=hit.tag??levelTag(p.floor)
     ctx.save();ctx.font='700 9px monospace';ctx.textAlign='center';ctx.textBaseline='middle'
-    const bw=Math.max(18,Math.ceil(ctx.measureText(tag).width)+6)
+    const bw=Math.max(18,Math.ceil(measure(ctx,tag).width)+6)
     const stacked=a?.type==='seasonal'&&(a.matched??0)>1
     const x=Math.round(sx+w+2-bw)+.5,y=Math.round(sy+h-12+(a?.uid?8:stacked?14:0))+.5
     ctx.globalAlpha*=hit.ghost&&!hover ? .88 : 1
