@@ -91,10 +91,12 @@ const boardClip=`
  uniform sampler2D boardField;
  uniform vec4 boardBox;
  uniform float boardCut;
- bool offBoard(vec2 p){
-  if(boardCut<0.)return false;
+ float boardDistance(vec2 p){
   vec2 uv=(vec2(-p.x,p.y)-boardBox.xy)/boardBox.zw;
-  return textureLod(boardField,uv,0.).r*25.5>boardCut;
+  return textureLod(boardField,uv,0.).r*25.5;
+ }
+ bool offBoard(vec2 p){
+  return boardCut>=0.&&boardDistance(p)>boardCut;
  }`
 const fragmentShader=`
 ${boardClip}
@@ -155,7 +157,17 @@ float visibility(vec3 n){
  return mix(1.,sum/9.,shadowWeight*(1.-smoothstep(.37,.498,edge)));
 }
 void main(){
- if(offBoard(wp.xz))discard;
+ #ifdef GROUND
+  // A near-vertical survey edge beyond the play line is not a wall. Clip
+  // only the terrain in the colour, pick and shadow passes alike.
+  vec3 groundFace=cross(dFdx(wp),dFdy(wp));
+  if(boardCut>=0.){
+   float d=boardDistance(wp.xz);
+   if(d>boardCut||(d>.08&&abs(groundFace.y)<.5*length(groundFace)))discard;
+  }
+ #else
+  if(offBoard(wp.xz))discard;
+ #endif
  // In the light pass the aperture follows the sunlight ray. Turning
  // the viewing camera alone must never change the caster silhouette.
  #ifdef DEPTH

@@ -1088,6 +1088,7 @@ test('sloping ground reaches one horizontal rim with a four-segment roundover an
   assert.ok([...arcLengths].some(len=>len>150))
   for(let i=0;i<g.index.count;i+=3){
    const a=g.index.array.slice(i,i+3)
+   if(r.getY(a[0])===-6)continue
    if(r.getY(a[0])<0){
     assert.ok(a.every(j=>r.getX(j)===2),'vertical cap only, no synthetic soil in the margin')
     assert.ok(a.some(j=>r.getY(j)===-2))
@@ -1137,18 +1138,79 @@ test('sand table respects sloped water, land above water and dry islands',()=>{
  assert.equal(water(18,-1,null),null)
 })
 
-test('walnut grain is a shared, tileable 1024 surface with variable normals and roughness',async()=>{
- const {walnutMap}=await import('../ui/v3/walnut.mjs')
- const a=walnutMap(),b=walnutMap()
- assert.equal(a.image.width,1024)
- assert.equal(a.image.height,1024)
- assert.equal(a.wrapS,T.RepeatWrapping)
- assert.equal(a.wrapT,T.RepeatWrapping)
- assert.equal(a.image.data,b.image.data)
- for(let i=0;i<4;i++){
-  const samples=new Set()
-  for(let j=i;j<a.image.data.length;j+=1028)samples.add(a.image.data[j])
-  assert.ok(samples.size>25)
+test('black walnut loads bundled colour and linear PBR channels and invalidates only once',async()=>{
+ const {walnutMaps,channels}=await import('../ui/v3/walnut.mjs')
+ const callbacks=[],urls=[]
+ let ready=0,disposed=0
+ const loader={load(url,done){
+  urls.push(url)
+  callbacks.push(done)
+  const texture=new T.Texture()
+  texture.addEventListener('dispose',()=>disposed++)
+  return texture
+ }}
+ const wood=walnutMaps(()=>ready++,loader)
+ for(const [key,file] of Object.entries(channels)){
+  assert.ok(urls.includes('./textures/walnut/'+file))
+  const texture=wood.uniforms[key].value
+  assert.equal(texture.colorSpace,key==='map'?T.SRGBColorSpace:T.NoColorSpace)
+  assert.equal(texture.wrapS,T.RepeatWrapping)
+  assert.equal(texture.wrapT,T.RepeatWrapping)
  }
- a.dispose();b.dispose()
+ callbacks.pop()();callbacks.pop()()
+ assert.equal(ready,0)
+ callbacks.pop()()
+ assert.equal(ready,1)
+ assert.equal(wood.uniforms.woodReady.value,true)
+ wood.dispose()
+ const cancelled=walnutMaps(()=>ready++,loader)
+ cancelled.dispose()
+ callbacks.forEach(done=>done())
+ assert.equal(ready,1)
+ assert.equal(disposed,6)
+})
+
+test('simple frame closes narrow bays without changing gameplay or exact and rectangular options',async()=>{
+ const {frameRings}=await import('../ui/v3/outline.mjs')
+ const raw=[[[0,0],[80,0],[80,30],[45,30],[45,8],[38,8],[38,30],[0,30]]]
+ const copy=structuredClone(raw)
+ const simple=frameRings(raw,'simple',true)
+ assert.equal(simple.length,1)
+ assert.ok(simple[0].length<raw[0].length)
+ const at=(rings,x,z)=>perimeter(rings,()=>0).outside({min:{x:-x,z},max:{x:-x,z}},.1)
+ assert.equal(at(simple,41.5,23),false)
+ assert.ok(simple[0].every(([x,z])=>z>=28||z<2))
+ assert.deepEqual(frameRings(raw,'rect',true),[[[0,0],[80,0],[80,30],[0,30]]])
+ assert.equal(frameRings(raw,'exact',true),raw)
+ assert.deepEqual(raw,copy)
+ assert.equal(frameRings([...raw,[[140,0],[150,0],[150,8],[140,8]]],'simple',true).length,1)
+})
+
+test('rim relief smooths local spikes, retains broad slopes and respects a constant datum',async()=>{
+ const {elevationGuide}=await import('../ui/v3/elevation.mjs')
+ const bounds=[[[0,0],[160,0],[160,100],[0,100]]]
+ const flat=elevationGuide(perimeter(bounds,()=>-6.25))(10)
+ for(const x of [-15,0,50,160,175])assert.ok(Math.abs(flat(x,0)+6.25)<.0001)
+ const guide=elevationGuide(perimeter(bounds,x=>x*.1+(Math.abs(x-80)<3?8:0)))
+ const peak=guide(1)(80,0)
+ const smooth=guide(10)
+ assert.ok(peak>smooth(80,0)+2)
+ assert.ok(smooth(140,0)-smooth(20,0)>9)
+})
+
+test('lining bridges missing exterior terrain independently of the surveyed cut and flat basement',async()=>{
+ const raw=perimeter([[[4,4],[45,4],[45,30],[4,30]]],()=>2)
+ const frame=perimeter([[[0,0],[50,0],[50,36],[0,36]]],()=>0)
+ const {g,base}=rimGeometry(frame,{margin:2,rimWidth:5,skirtDepth:10,bevel:.25,rimElevation:3},-21,()=>null,raw)
+ assert.equal(base,-31)
+ const {rim,position}=g.attributes
+ const tags=new Set()
+ for(const i of g.index.array){
+  const tag=rim.getY(i)
+  tags.add(tag)
+  if(tag===0||tag===-3||tag===-5)assert.equal(position.getY(i),base)
+  if(tag===-1)assert.equal(rim.getX(i),2)
+ }
+ for(const t of [-6,-5,-4,-3,-2,-1,0,1])assert.ok(tags.has(t))
+ g.dispose()
 })

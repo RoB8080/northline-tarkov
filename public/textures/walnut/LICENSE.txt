@@ -1,0 +1,7 @@
+Black Walnut Veneer 01 by Jenelle van Heerden, Poly Haven
+Asset ID black_walnut_veneer_01
+Source https://polyhaven.com/a/black_walnut_veneer_01
+CC0 1.0 Universal https://creativecommons.org/publicdomain/zero/1.0/
+License https://polyhaven.com/license
+1K Diffuse and Rough converted to WebP, 1K OpenGL normal retained as JPEG.
+The application loads these textures locally.

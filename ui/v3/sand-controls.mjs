@@ -1,6 +1,7 @@
 const sliders=[
  ['margin','边界缓冲','Margin',.5,5,.25,'m'],
  ['rimWidth','木沿宽度','Rim width',2,12,.5,'m'],
+ ['smoothing','地形平滑度','Smoothing',1,32,1,'m'],
  ['rimElevation','桌沿标高','Elevation',-15,15,.25,'m'],
  ['skirtDepth','底座厚度','Skirt depth',4,70,1,'m'],
  ['bevel','圆角半径','Fillet radius',.05,1,.01,'m'],
@@ -49,6 +50,7 @@ export function controls(canvas,id,defaults,apply){
   const spec=sliders.find(([k])=>k===name)
   if(spec){input.min=spec[3];input.max=spec[4];input.step=spec[5]}
   const sync=()=>{
+   if(name==='smoothing')input.disabled=settings.heightMode==='flat'
    if(spec)value.textContent=settings[name]+spec[6]
    if(type==='checkbox')input.checked=settings[name]
    else input.value=settings[name]
@@ -66,6 +68,32 @@ export function controls(canvas,id,defaults,apply){
   try{localStorage.setItem(key,JSON.stringify(settings))}catch{}
  }
  row('enabled','裁剪与底座','Diorama','checkbox')
+ const options={
+  shape:[['simple','简洁轮廓','Simplified'],['exact','贴合边界','Follow boundary'],['rect','规整矩形','Rectangle']],
+  heightMode:[['terrain','贴合地形','Follow terrain'],['flat','水平统一','Level']]
+ }
+ for(const [name,cn,en] of [['shape','底座轮廓','Outline'],['heightMode','木沿高度','Rim height']]){
+  const label=document.createElement('label'),caption=document.createElement('span')
+  const select=document.createElement('select')
+  label.style.cssText='display:grid;grid-template-columns:84px 1fr;align-items:center;gap:6px;height:31px'
+  text(caption,cn,en)
+  select.name=name
+  select.style.cssText='background:#22292c;color:#e4cc9d;border:1px solid #474e50;padding:3px;font:inherit'
+  for(const [id,zh,english] of options[name]){
+   const option=document.createElement('option')
+   option.value=id
+   text(option,zh,english)
+   select.append(option)
+  }
+  fields.push(()=>{select.value=settings[name]})
+  select.oninput=()=>{
+   settings[name]=select.value
+   fields.forEach(fn=>fn())
+   if(!timer)timer=requestAnimationFrame(update)
+  }
+  label.append(caption,select)
+  body.append(label)
+ }
  for(const [name,cn,en] of sliders)row(name,cn,en,'range')
  row('walnut','胡桃木色','Walnut','color')
  const presets=document.createElement('div')
@@ -95,6 +123,7 @@ export function controls(canvas,id,defaults,apply){
  let saved
  try{saved=JSON.parse(localStorage.getItem(key))}catch{}
  if(saved&&!saved.fillet){delete saved.bevel;delete saved.highlight}
+ for(const [name,list] of Object.entries(options))if(list.some(([id])=>id===saved?.[name]))settings[name]=saved[name]
  settings.fillet=true
  if(typeof saved?.enabled==='boolean')settings.enabled=saved.enabled
  if(/^#[0-9a-f]{6}$/i.test(saved?.walnut))settings.walnut=saved.walnut

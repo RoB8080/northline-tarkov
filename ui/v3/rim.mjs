@@ -198,10 +198,10 @@ function unwrap(positions,walls){
 
 // Topology is independent of elevation: surveyed earth above/below a level
 // shoulder, a four-segment fillet, then a fascia down to a common base.
-export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation},floor,surface){
- const {box,w,step,field,heights}=grid
- const top=grid.level+rimElevation,outer=margin+rimWidth
- const base=Math.min(grid.low,floor,top)-skirtDepth
+export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation},floor,surface,source=grid){
+ const {box,w,step,field}=grid
+ const top=source.level+rimElevation,outer=margin+rimWidth
+ const base=Math.min(source.low,floor,top)-skirtDepth
  // Equal angle samples round the upper edge through a full quarter circle.
  const breaks=Array.from({length:4},(_,i)=>outer-bevel*(1-Math.sin(i*Math.PI/8)))
  const positions=[],profile=[],indices=[],walls=[],vertices=new Map()
@@ -239,10 +239,11 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
    a=b
   }
   if(wall&&ends.length===2){
-   const [l,r]=ends
-   const bottom=i=>vertex(positions[i*3],base,positions[i*3+2],d,0)
+   const inside=keepOuter
+   const [l,r]=inside?ends.map(i=>vertex(positions[3*i],top,positions[3*i+2],d,-4)):ends
+   const bottom=i=>vertex(positions[i*3],base,positions[i*3+2],d,inside?-5:0)
    const L=bottom(l),R=bottom(r)
-   walls.push([l,r,L,R])
+   if(!inside)walls.push([l,r,L,R])
    indices.push(l,r,L,r,R,L)
   }
   return out
@@ -253,15 +254,16 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
  // Only cap the vertical section. Never add horizontal ground beyond
  // the terrain in the game package, even in the adjustable margin.
  function cutEarth(a,b,c){
+  const {field,heights,w,box,step}=source
   const ends=[]
   let i=c
   for(const j of [a,b,c]){
    const da=field[i]/10,db=field[j]/10
    if((da<margin)!==(db<margin)){
     const f=(margin-da)/(db-da)
-    const l=point(i),r=point(j)
-    const coord=k=>T.MathUtils.lerp(positions[3*l+k],positions[3*r+k],f)
-    const end=vertex(coord(0),top,coord(2),margin,-2)
+    const x=box.x+(T.MathUtils.lerp(i%w,j%w,f)+.5)*step
+    const z=box.y+(T.MathUtils.lerp(i/w|0,j/w|0,f)+.5)*step
+    const end=vertex(x,top,z,margin,-2)
     const start=soil(end,T.MathUtils.lerp(heights[i],heights[j],f))
     ends.push(start,end)
    }
@@ -270,13 +272,41 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
   if(ends.length){
    const [l,L,r,R]=ends
    indices.push(l,L,r,r,L,R)
+   if(source!==grid){
+    const foot=i=>vertex(positions[3*i],base,positions[3*i+2],margin,-3)
+    const A=foot(L),B=foot(R)
+    indices.push(L,A,R,R,A,B)
+   }
   }
  }
+ // Return the inside of the frame towards the play line. Keep the insert
+ // underneath intact terrain, exposed only at holes, drop-offs and notches.
+ // Cull interior cells on the CPU and trim the remainder to both fields in
+ // the fragment shader. The insert belongs to the non-pickable plinth.
+ const lining=new Map()
+ function insert(i,j){
+  const p=j*w+i
+  if(!lining.has(p))lining.set(p,vertex(box.x+(i+.5)*step,top,box.y+(j+.5)*step,0,-6))
+  return lining.get(p)
+ }
+ const stride=4,half=stride/2
+ const sx=(box.x-source.box.x)/source.step,sz=(box.y-source.box.y)/source.step
+ const ratio=step/source.step
+ function exterior(i,j){
+  const a=Math.round(sx+(i+.5)*ratio-.5),b=Math.round(sz+(j+.5)*ratio-.5)
+  return a<0||a>=source.w||b<0||b>=source.h||source.field[b*source.w+a]>0
+ }
+ for(let j=0;j+stride<grid.h;j+=stride)for(let i=0;i+stride<w;i+=stride){
+  const x=i+stride,z=j+stride
+  if(field[(j+half)*w+i+half]/10>margin+stride*step)continue
+  if(!exterior(i,j)&&!exterior(x,j)&&!exterior(i,z)&&!exterior(x,z)&&!exterior(i+half,j+half))continue
+  const a=insert(i,j),b=insert(i,z),c=insert(x,j),d=insert(x,z)
+  indices.push(a,b,c,c,b,d)
+ }
+ walkBand(source,margin,margin,cutEarth)
  walkBand(grid,margin,outer,(a,b,c,lo,hi)=>{
-  if(hi<margin)return
-  if(lo<margin)cutEarth(a,b,c)
   let poly=[point(a),point(b),point(c)]
-  if(lo<margin)poly=clip(poly,margin,true)
+  if(lo<margin)poly=clip(poly,margin,true,source!==grid)
   if(hi>=outer)poly=clip(poly,outer,false,true)
   if(hi>=breaks[0])for(const limit of breaks){
    if(lo>=limit||hi<limit)continue
