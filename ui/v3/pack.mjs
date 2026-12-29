@@ -6,6 +6,7 @@ import {separatePlants} from './vegetation.mjs'
 
 import {planModel,bakeChunks} from './model.mjs'
 import {meshJobs} from './jobs.mjs'
+import {prepareInteriors} from './indoor.mjs'
 
 import {layout,expand} from './delta.mjs'
 
@@ -140,7 +141,7 @@ export async function loadScene(key,signal,report){
  const stop=()=>jobs?.close()
  signal?.addEventListener('abort',stop,{once:true})
  const batches=jobs?bakeChunks(plan,jobs,complete).catch(()=>{}).finally(()=>jobs.close()):null
- const [land]=await Promise.all([landReady,batches]).finally(()=>{
+ const [land]=await Promise.all([landReady,batches,prepareInteriors(buildings,plan,signal)]).finally(()=>{
   signal?.removeEventListener('abort',stop)
   stop()
  })

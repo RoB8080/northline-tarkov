@@ -275,7 +275,8 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   world.fade(camera.position,aim,frame.mode==='D'?focus:0)
   // The detail budget is in CSS pixels, never the MSAA/DPR backing dimensions.
   const viewportHeight=renderer.domElement.height/renderer.getPixelRatio()
-  world.spatial.update(camera,camera.position,focus,false,0,viewportHeight,frame.cuts)
+  const exterior=!pending&&!frame.bid&&!(frame.mode==='A'&&frame.floor)
+  world.spatial.update(camera,camera.position,focus,false,0,viewportHeight,frame.cuts,exterior)
   if(plantsOn)trees.spatial.update(camera,camera.position,0)
   paint(camera,true)
  }
