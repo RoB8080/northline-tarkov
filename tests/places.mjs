@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import catalog from '../ui/place-names.json' with {type:'json'}
 import {taskPlace,exitName} from '../ui/places.ts'
-import {siteSigns,signVisible} from '../ui/v3/play.mjs'
 import {activeExits} from '../ui/extracts.ts'
 import {compileExits} from '../scripts/extracts.ts'
 test('all scene labels, legacy places and existing extraction records are bilingual',()=>{
@@ -51,31 +50,16 @@ test('Customs site signs, cut titles and task places agree across modes',()=>{
   for(const m of marks)assert.doesNotMatch(taskPlace(m,false),/^(动力厂|废弃动力厂|要塞|骷髅楼|框架楼|在建仓库)$/)
 })
 
-test('only scoped signs switch on a matching owner and remapped floor',()=>{
- const ordinary=[],scoped=[]
- for(const key of Object.keys(catalog.maps)){
+test('one sign per merged site, retaining independent landmarks and the B2 exit',()=>{
+ const signs=Object.keys(catalog.maps).flatMap(key=>{
   const {data}=JSON.parse(readFileSync('maps/'+key+'.json','utf8'))
-  for(const l of data.labels.filter(l=>!l.size)){
-   ordinary.push(l.text)
-   if(l.scope)scoped.push([key,l.text,l.scope.role])
-  }
- }
- assert.equal(ordinary.length,157)
- assert.deepEqual(scoped,[['customs','Power','primary'],['customs','Boiler Shelter','floor']])
+  return data.labels.filter(l=>!l.size)
+ })
+ assert.equal(signs.length,156)
+ assert.ok(signs.every(l=>!l.scope))
+ for(const name of ['Silos','Rafters'])assert.ok(signs.some(l=>l.text===name))
  const {data,pois}=JSON.parse(readFileSync('maps/customs.json','utf8'))
- const owner={key:'power',id:917,levels:[{ordinal:-2,floor_y:-5.69644}]}
- const signs=siteSigns(data.labels,[owner])
- const visible=cuts=>signs.filter(s=>signVisible(s,cuts)).map(s=>s.zh)
- assert.ok(visible().includes('锅炉房'))
- assert.ok(!visible().includes('锅炉房掩体'))
- for(const cut of [[[7,-2]],[[917,-1]],[[917,1]],[[917,2]]])
-  assert.deepEqual(visible(new Map(cut)),visible())
- const b2=visible(new Map([[917,-2]]))
- assert.deepEqual(b2.sort(),visible().map(n=>n==='锅炉房'?'锅炉房掩体':n).sort())
- const child=signs.find(s=>s.local)
- assert.deepEqual([child.floor,child.y],[-2,-5.69644])
+ assert.deepEqual(data.labels.filter(l=>l.text==='Power'||l.text==='Boiler Shelter').map(l=>l.zh),['锅炉房'])
  const ex=pois.find(p=>p.exits?.some(e=>e.name==='ex_customs_coop_boiler'))
  assert.equal(activeExits(ex,['shared'],'customs').floor,-2)
- const legacy=siteSigns([{text:'Silos',position:[child.x,child.z]}],[owner])[0]
- assert.ok(signVisible(legacy,new Map([[917,-2]])))
 })

@@ -20,7 +20,6 @@ import {bossLabel,bossSlug,useBossIcons} from './boss-icons'
 import {finishes} from './v3/door-frames.mjs'
 import {doorLevel,type Door} from './door-keys'
 import {prepared} from './v3/runtime.mjs'
-import {siteSigns} from './v3/play.mjs'
 import {spawnLevel,undergroundOnly} from './sections'
 import {useWinter} from './Coating'
 import {useDocumentIcons} from './document-icons'
@@ -161,10 +160,8 @@ export function MapCanvas(props:Props){
   const transits=view.pois.includes('transit')?(bundle.transits??[]).map(p=>({
    transit:p,x:p.x,y:p.y,z:p.z,floor:p.floor??undefined,type:'transit',label:'',title:transitTitle(p,language==='en')
   })):[]
+  const sites=bundle.data.labels.filter(l=>!l.size).map(({text,zh,position:[x,z]})=>({x,z,type:'site',floor:1,title:language==='en'?text:zh||text,label:language==='en'?text:zh||translations[text]||text}))
   const native=prepared(binary),play=native?.play
-  const sites=siteSigns(bundle.data.labels,native?.sites??[]).map(({text,zh,...anchor})=>({
-   ...anchor,type:'site',title:language==='en'?text:zh||text,label:language==='en'?text:zh||translations[text]||text
-  }))
   const spawn:{x:number;y:number;z:number;type:string;title:string;label:string;icon?:string;tint?:string}[]=play?.spawns.filter(p=>view.pois.includes(p.type)).map(p=>({...p,label:'',title:(p.type==='spawn-scav'?(en?'Player Scav':'玩家 Scav'):'PMC')+(en?' spawn':' 出生点')}))??[]
   for(const {x,y,z,byType} of forceRows(bundle.bosses??[],props.quests.game).groups){
    const enabled=[...byType].filter(([k])=>view.pois.includes('spawn-'+k)).sort(([a],[b])=>Number(b==='boss')-Number(a==='boss'))

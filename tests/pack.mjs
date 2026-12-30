@@ -158,7 +158,7 @@ test('Standalone Reserve layers and underground references',()=>{
  assert.ok(data.features.every(f=>f.kind!=='floor shadow'))
 })
 for(const [key,tiers,props,labels,red] of [
- ['customs',[821,224,1431],533,23,5],['woods',[191,181,433],176,23,64],
+ ['customs',[821,224,1431],533,22,5],['woods',[191,181,433],176,23,64],
  ['lighthouse',[231,390,500],460,22,290],['reserve',[76,27,877],120,26,4],['shoreline',[430,396,843],125,17,27],['streets-of-tarkov',[705,908,465],469,18,137],
  ['interchange',[893,225,547],567,9,25],['ground-zero',[381,223,161],208,14,14]
 ])test(key+' standalone tiers, boundary, bilingual sites and isolated QEM props',()=>{

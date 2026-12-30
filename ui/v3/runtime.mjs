@@ -14,7 +14,7 @@ import {shaders} from './shader.mjs'
 import {vegetation} from './vegetation.mjs'
 import {drape,hazardTexture} from './support.mjs'
 import {prepared} from './pack.mjs'
-import {exteriorRing,paintNavBounds,signVisible} from './play.mjs'
+import {exteriorRing,paintNavBounds} from './play.mjs'
 import {has,levelTarget} from './focus.mjs'
 export {prepared,loadScene,retire} from './pack.mjs'
 export {sceneKey} from './play.mjs'
@@ -142,8 +142,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  }
  // POIs carry legacy building numbers. Resolve their membership in world space.
  function visible(point,cuts){
-  if(point.type==='site')return signVisible(point,cuts)
-  if(!cuts)return true
+  if(!cuts||point.type==='site')return true
   for(const [id,ord] of cuts){
    const b=byId.get(id)
    if(!b||!has(b,point.x,point.z))continue

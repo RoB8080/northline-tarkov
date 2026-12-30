@@ -11,23 +11,15 @@ from survey import survey,attach_stairs,level as floor_number
 MAPS=('reserve','ground-zero','interchange','shoreline','woods','customs','lighthouse','streets-of-tarkov')
 
 def site_labels(rows):
-    labels=[]
-    for row in sorted(rows,key=lambda a:a['rank']):
-        label=dict(text=row['en'],zh=row['zh'],position=[row['x'],row['z']])
-        if 'scope' in row:
-            scope=row['scope']
-            if not isinstance(scope,dict) or not isinstance(scope.get('canonical_id'),str) or not scope['canonical_id']:
-                raise ValueError('Missing sign owner')
-            role=scope.get('role')
-            if role=='primary' and scope['canonical_id']==row['id']:
-                label['scope']=dict(role=role,canonical_id=row['id'])
-            elif (role=='floor' and scope.get('source_id')==row['id']!=scope['canonical_id']
-                  and isinstance(scope.get('sheet_floor'),str) and scope['sheet_floor']
-                  and type(scope.get('ordinal')) is int and scope['ordinal']):
-                label['scope']={k:scope[k] for k in ('role','canonical_id','source_id','sheet_floor','ordinal')}
-            else:
-                raise ValueError('Invalid sign scope')
-        labels.append(label)
+    # Earlier archives included annex signs scoped to their parent's floors.
+    primary = {r['id'] for r in rows if r.get('scope', {}).get('role') == 'primary'}
+    labels = []
+    for row in sorted(rows, key=lambda a: a['rank']):
+        scope = row.get('scope', {})
+        if (scope.get('role') == 'floor' and scope.get('source_id') == row['id']
+                and scope.get('canonical_id') in primary):
+            continue
+        labels.append(dict(text=row['en'], zh=row['zh'], position=[row['x'], row['z']]))
     return labels
 
 def cut_paths(rings,mask):
