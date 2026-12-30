@@ -3,7 +3,7 @@ import {fit,safeArea} from '../overlay-kit/layout'
 import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react'
 import {Activity,Check,Copy,Download,ChevronDown,ChevronUp,FolderOpen,GripVertical,Radio,Square,X} from 'lucide-react'
 import {attach,Monitor,defaults,preferences,type Preferences} from './monitor'
-import {encode,fileName} from './trace'
+import {encode,fileName,traceIssue,traceHint} from './trace'
 import {Wave} from './Wave'
 import './perf.css'
 
@@ -24,9 +24,12 @@ function Switch({name,on,change}:{name:string;on:boolean;change:()=>void}){
  return <button type="button" className="perfSwitch" role="switch" aria-label={name} aria-checked={on} onClick={change}><i/></button>
 }
 function Folder({invoke,en,compact}:Platform&{compact?:boolean}){
- const [bad,fail]=useState(false)
- const label=bad?(en?'Open failed':'打开失败'):(en?'Open folder':'打开目录')
- return invoke?<button className="perfFolder" title={label} aria-label={label} onClick={()=>void invoke('open_traces_dir').then(()=>fail(false),()=>fail(true))}><FolderOpen/>{(!compact||bad)&&label}</button>:null
+ const [issue,fail]=useState<ReturnType<typeof traceIssue>>()
+ const label=en?'Open folder':'打开目录'
+ return invoke?<><button className="perfFolder" title={label} aria-label={label}
+  onClick={()=>void invoke('open_traces_dir').then(()=>fail(undefined),err=>fail(traceIssue(err)))}>
+  <FolderOpen/>{!compact&&label}
+ </button>{issue&&<span className="perfError" role="alert">{traceHint(issue,en)}</span>}</>:null
 }
 export function DeveloperSettings({en,invoke}:Platform){
  const {enabled,hud,pill,limit}=useSyncExternalStore(subscribe,get)
@@ -51,7 +54,7 @@ export function PerformanceHost(props:HostProps){
 type Summary={name:string;seconds:string;frames:number;p95:string}
 type Result=Summary&(
  |{state:'saving'}
- |{state:'failed';data:string}
+ |{state:'failed';data:string;issue:ReturnType<typeof traceIssue>}
  |{state:'saved';path:string}
  |{state:'download';blob:Blob})
 function download(name:string,blob:Blob){
@@ -75,7 +78,10 @@ function Recent({last,en,invoke,retry}:Platform&{last:Result;retry:()=>void}){
    <input readOnly aria-label={label} value={last.path} autoFocus onFocus={e=>e.target.select()}/>:
    <b role="status" title={last.state==='saved'?last.path:last.name}>{text} {last.seconds}s　{last.frames}{en?' frames':' 帧'}　P95 {last.p95}ms</b>}
   {last.state==='download'&&<button title={again} aria-label={again} onClick={()=>download(last.name,last.blob)}><Download/></button>}
-  {last.state==='failed'&&<button onClick={retry}>{en?'Retry':'重试'}</button>}
+  {last.state==='failed'&&<>
+   <button onClick={retry}>{en?'Retry':'重试'}</button>
+   <span className="perfError" role="alert">{traceHint(last.issue,en)}</span>
+  </>}
   {last.state==='saved'&&<>
    <button title={label} aria-label={label} onClick={()=>void copyPath(last.path)}>{copy==='ok'?<Check/>:<Copy/>}</button>
    <Folder compact {...{invoke,en}}/>
@@ -98,7 +104,7 @@ function Enabled({map,page,en,invoke,hud,pill,limit}:HostProps&Preferences){
     download(name,blob)
     setLast({...info,state:'download',blob})
    }
-  }catch{setLast({...info,state:'failed',data})}
+  }catch(error){setLast({...info,state:'failed',data,issue:traceIssue(error)})}
  }
  useLayoutEffect(()=>{
   monitor.onStop=trace=>{
@@ -229,7 +235,7 @@ function Hud({monitor:m,en,pill,recording,toggle,last,invoke,retry,page}:Control
     <span>X {c.x.toFixed(1)}　Z {c.z.toFixed(1)}</span><b>{c.pitch.toFixed(0)}°</b>
    </div>
    <div className="perfActions">{action}</div>
-   {last&&<Recent key={last.name} {...{last,en,invoke,retry}}/>}
   </>}
+  {last&&(!pill||last.state==='failed')&&<Recent key={last.name} {...{last,en,invoke,retry}}/>}
  </div>
 }

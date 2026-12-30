@@ -39,11 +39,13 @@ body:has(.atlas:not([hidden]) [data-clean=true]) .perfHud{display:none}
 .perfHud .perfNumber,.perfHud b,.perfLocation span,.perfGrid span{-webkit-user-select:text;user-select:text}
 .perfGrid b,.perfLocation b{font:13px var(--mono);color:#f0ede1;text-align:right}
 .perfLocation{font:12px var(--mono);color:#d2c4a8}
-.perfRecent{display:flex;align-items:center;gap:4px;margin-top:8px;padding-top:7px;border-top:1px solid #393b34;font-size:11px;color:#b6d6c1}
+.perfRecent{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:8px;padding-top:7px;border-top:1px solid #393b34;font-size:11px;color:#b6d6c1}
 .perfRecent b{margin-right:auto;font-weight:500}
 .perfRecent button{padding:4px}
 .perfRecent input{min-width:0;flex:1;color:inherit;background:#101414;pointer-events:auto;user-select:text}
-.perfRecent[data-error=true]{color:#efab96}
+.perfRecent[data-error=true],.perfError{color:#efab96}
+.perfError{flex-basis:100%;font-size:12px;white-space:normal;overflow-wrap:anywhere}
+.perfHud.pill:has(.perfError){width:302px;border-radius:9px}
 .perfActions button{flex:1;padding:6px}
 .perfHud .perfRec{color:#efc2a7}
 .perfHud .perfRec svg{color:#ef876c}

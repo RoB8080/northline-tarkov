@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {active,attach,defaults,preferences,Monitor} from '../ui/perf/monitor.ts'
-import {actionsAt,encode,fileName,frame,FrameRing,splitStages,stats} from '../ui/perf/trace.ts'
+import {traceIssue,traceHint,actionsAt,encode,fileName,frame,FrameRing,splitStages,stats} from '../ui/perf/trace.ts'
 
 test('perf: opt in strictly, disabled import leaves no recorder, observer or clock',()=>{
  assert.equal(active,undefined)
@@ -125,4 +125,15 @@ test('perf: trace event cap reports losses, ignores pre-recording long tasks',()
  assert.equal(m.running.events.length,4096)
  assert.equal(m.running.events[0].detail.length,128)
  assert.equal(m.running.droppedEvents,104)
+})
+
+test('perf: trace failures explain each desktop code without revealing paths or raw IPC messages',()=>{
+ for(const code of ['directory','local','reparse','size','json','invalid','exists','create','write','runtime','folder']){
+  assert.equal(traceIssue(code),code)
+  assert.equal(traceIssue(new Error(code)),code)
+  assert.match(traceHint(code,false),/\p{Script=Han}/u)
+  assert.match(traceHint(code,true),/[a-zA-Z]/)
+ }
+ assert.match(traceHint('size',true),/32 MiB/)
+ for(const err of ['constructor','__proto__','sensitive local path',null,{}])assert.equal(traceIssue(err),'unknown')
 })

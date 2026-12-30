@@ -94,3 +94,25 @@ export function encode(c:Capture){
   timing:'RAF intervals and CPU submission in ms, trace timestamps in us. React render to layout may overlap.',
   stages,summary:{...summary,top10:summary.slow.map(index=>({index,...frames[index],events:actionsAt(frames[index],events)}))}}})
 }
+
+const failures={
+ local:['仅支持本机磁盘上的数据目录','Use a local drive for app data'],
+ directory:['请检查数据目录、联接目标和访问权限','Check the data folder, junction target and permissions'],
+ reparse:['请移除不受支持的目录或文件链接','Unsupported folder or file link'],
+ invalid:['录制文件名无效','Invalid trace filename'],
+ size:['超过 32 MiB，请缩短录制时间','Over 32 MiB. Record a shorter trace'],
+ json:['录制格式无效，请重新录制','Invalid trace data. Record again'],
+ exists:['同名文件已存在，请先移走旧文件','Move the existing file before retrying'],
+ create:['无法创建文件，请检查写入权限','Cannot create file. Check write access'],
+ write:['写入失败，请检查磁盘空间','Write failed. Check free disk space'],
+ runtime:['保存任务中断，请重试','Save interrupted. Retry'],
+ folder:['无法启动资源管理器','Cannot open File Explorer'],
+ unknown:['操作未完成，请重试','Operation failed. Retry']
+} as const
+export function traceIssue(error:unknown):keyof typeof failures{
+ const code=error instanceof Error?error.message:error
+ return typeof code==='string'&&Object.hasOwn(failures,code)?code as keyof typeof failures:'unknown'
+}
+export function traceHint(issue:ReturnType<typeof traceIssue>,en:boolean){
+ return failures[issue][en?1:0]
+}
