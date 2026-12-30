@@ -1,3 +1,4 @@
+import {WindowRows} from './WindowRows'
 import {goalDone} from './objectives'
 import {taskPlace} from './places'
 import {locale as placeLocale} from './i18n'
@@ -51,16 +52,29 @@ export function Tasks(props:Props){
   update({...clean,stages:['active','available','locked','done']})
   aim('');select(props.jump.id);toggle(false);recenter(n=>n+1)
  },[props.jump])
- const list=tasks.filter(t=>matches(t,filter,get)).sort((a,b)=>Number(get(b.id)==='active')-Number(get(a.id)==='active'))
- const match=new Set(list.map(t=>t.id))
+ const stagesById=useMemo(()=>new Map(tasks.map(t=>[t.id,stage(t,get)])),[tasks,statuses])
+ const {list,counts}=useMemo(()=>{
+  const counts={active:0,available:0,locked:0,done:0}
+  const all={...filter,stages:Object.keys(counts) as Stage[]}
+  const list=tasks.filter(t=>{
+   if(!matches(t,all,get))return false
+   const s=stagesById.get(t.id)!
+   counts[s]++
+   return filter.stages.includes(s)
+  }).sort((a,b)=>Number(get(b.id)==='active')-Number(get(a.id)==='active'))
+  return {list,counts}
+ },[tasks,filter,stagesById])
+ const match=useMemo(()=>new Set(list.map(t=>t.id)),[list])
+ const facets=useMemo(()=>({
+  maps:[...new Set(tasks.flatMap(t=>t.maps))].map(k=>[k,names[k]||k,tasks.filter(t=>t.maps.includes(k)).length] as [string,string,number]),
+  traders:[...new Set(tasks.map(t=>t.trader))].sort().map(k=>[k,k,tasks.filter(t=>t.trader===k).length] as [string,string,number])
+ }),[tasks,names])
  const current=tree&&!graph.cells.has(id)&&graph.cells.size
   ?(Array.from(graph.cells.values()).find(c=>match.has(c.task.id))||graph.cells.values().next().value!).task
   :base.cells.get(id)!.task
  useEffect(()=>{
   if(hidden){openMore(false);return}
-  const el=document.querySelector<HTMLElement>('.catalog .record[aria-pressed=true]')
-  el?.scrollIntoView({block:'nearest'})
- },[hidden,current.id,filter,focus,statuses])
+ },[hidden])
  useEffect(()=>{
   const back=props.back
   if(hidden||!back)return
@@ -106,12 +120,12 @@ export function Tasks(props:Props){
  <label className="search"><Search/><input id="task-search" placeholder={uiText("搜索任务、商人或 ID")} value={filter.term} onChange={e=>apply({term:e.target.value})}/>
  <Button aria-label={uiText("清除筛选")} onClick={()=>apply(clean)}>{uiText("重置")}</Button></label>
  <div className="multirow">
- <Multi label="地图" chosen={filter.maps} change={maps=>apply({maps})} options={[...new Set(tasks.flatMap(t=>t.maps))].map(k=>[k,names[k]||k,tasks.filter(t=>t.maps.includes(k)).length])}/>
- <Multi label="商人" chosen={filter.traders} change={traders=>apply({traders})} options={[...new Set(tasks.map(t=>t.trader))].sort().map(k=>[k,k,tasks.filter(t=>t.trader===k).length])}/></div>
+ <Multi label="地图" chosen={filter.maps} change={maps=>apply({maps})} options={facets.maps}/>
+ <Multi label="商人" chosen={filter.traders} change={traders=>apply({traders})} options={facets.traders}/></div>
  <div className="stageGrid">{(Object.keys(stages) as Stage[]).map(k=><Button key={k} data-stage={k} aria-pressed={filter.stages.includes(k)} onClick={()=>apply({stages:flip(filter.stages,k)})}>
- <span className="checkBox" aria-hidden="true">{filter.stages.includes(k)&&<Check/>}</span>{uiText(stages[k])}<small>{tasks.filter(t=>matches(t,{...filter,stages:[k]},get)).length}</small></Button>)}</div>
+ <span className="checkBox" aria-hidden="true">{filter.stages.includes(k)&&<Check/>}</span>{uiText(stages[k])}<small>{counts[k]}</small></Button>)}</div>
  </div>
- <div className="scroll">{list.length?list.map(t=><Button key={t.id} data-id={t.id} className={'record '+stage(t,get)} aria-pressed={current.id===t.id} onClick={()=>go(t.id)}><TraderAvatar name={t.trader}/><span className="questTitle" title={t.name}>{t.name}<small>{t.trader}　{uiText(stages[stage(t,get)])}</small></span>{get(t.id)==='done'?<Check/>:<ChevronRight/>}</Button>):<p className="pad">{uiText("无匹配任务")}</p>}</div>
+ <WindowRows className="scroll" rows={list} height={56} inset={12} current={list.findIndex(t=>t.id===current.id)} revision={focus} empty={<p className="pad">{uiText("无匹配任务")}</p>} render={t=><Button key={t.id} data-id={t.id} className={'record '+stagesById.get(t.id)} aria-pressed={current.id===t.id} onClick={()=>go(t.id)}><TraderAvatar name={t.trader}/><span className="questTitle" title={t.name}>{t.name}<small>{t.trader}　{uiText(stages[stagesById.get(t.id)!])}</small></span>{get(t.id)==='done'?<Check/>:<ChevronRight/>}</Button>}/>
  <LogSync log={log} sync={sync} place="tasks"/>
  </aside>
  <article className="workspace">

@@ -1,7 +1,9 @@
 import {uiText} from './i18n'
 import {GateBadges} from './GateSettings'
 import type {Projection,Levels} from './advance'
-import {useLayoutEffect,useRef} from 'react'
+import {contains,visibleCard,visibleLink,windowFor,type Rect} from './graphWindow'
+import {flushSync} from 'react-dom'
+import {useLayoutEffect,useRef,useState} from 'react'
 import {Expand,LocateFixed,ZoomIn,ZoomOut,ChevronRight,Check,Play} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {TraderAvatar} from './TraderAvatar'
@@ -23,12 +25,28 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
  const currentView=useRef<Viewport>({x:0,y:0,scale:1})
  const plane=useRef<HTMLDivElement>(null),percent=useRef<HTMLOutputElement>(null)
  const size=useRef({w:0,h:0}),frame=useRef(0)
+ // Traversal always uses the full graph. Update mounted rows only when
+ // approaching the edge of the overscan band or zooming in significantly.
+ const [visible,setVisible]=useState<Rect>()
+ const bounds=useRef<Rect|undefined>(undefined)
+ function refresh(v:Viewport,sync=false){
+  const {w,h}=size.current
+  if(!w||!h)return
+  const current=bounds.current
+  if(current&&contains(current,windowFor(v,w,h,16))&&
+     current.right-current.left<(w+480)*2/v.scale)return
+  const rect=windowFor(v,w,h)
+  bounds.current=rect
+  if(sync)flushSync(()=>setVisible(rect))
+  else setVisible(rect)
+ }
  function move(next:Viewport){
   currentView.current=next
   if(frame.current)return
   frame.current=requestAnimationFrame(()=>{
    frame.current=0
    if(!plane.current||!percent.current)return
+   refresh(currentView.current,true)
    const {x,y,scale}=currentView.current
    plane.current.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+scale+')'
    const pct=Math.round(scale*100)+'%'
@@ -96,15 +114,18 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
   const observer=new ResizeObserver(()=>{
    size.current={w:p.clientWidth,h:p.clientHeight}
    if(fitted.current)locate(true)
+   refresh(currentView.current,true)
   })
   observer.observe(p)
   return ()=>{observer.disconnect();cancelAnimationFrame(frame.current);frame.current=0}
  },[graph])
  const lastFold=useRef({history,isolates,focus})
  useLayoutEffect(()=>{
+  size.current={w:panel.current!.clientWidth,h:panel.current!.clientHeight}
   const prev=lastFold.current
   lastFold.current={history,isolates,focus}
   locate(front&&prev.focus===focus&&(prev.history!==history||prev.isolates!==isolates||fitted.current))
+  refresh(currentView.current)
  },[focus,graph])
  function zoom(f:number){fitted.current=false;const v=currentView.current;move(zoomAt(v,v.scale*f,size.current.w/2,size.current.h/2))}
  const active=(id:string)=>match.has(id)
@@ -147,7 +168,8 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
    </div>)}
   </div>)}
   <svg className="connections"   style={{width,height}} viewBox={'0 0 '+width+' '+height}>
-   {edges.map(({a,b})=>{
+   {visible&&edges.map(({a,b})=>{
+    if(!visibleLink(visible,a,b))return null
     const left=a.x+W,right=b.x,top=a.y+H/2,end=b.y+H/2
     const highlight=!!summary||chain.has(a.task.id)&&chain.has(b.task.id)
     const across=a.lane!==b.lane||mode==='matrix'&&tier(a.task)!==tier(b.task)
@@ -161,7 +183,8 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
     </g>
    })}
   </svg>
-  {Array.from(cells.values(),c=>{
+  {visible&&Array.from(cells.values(),c=>{
+    if(!visibleCard(visible,c)&&c!==center)return null
     const t=c.task,state=stage(t,get)
     return <button key={t.id} className={'qnode '+state+(projection?' gated':'')+(c===center?' chosen':'')+(chain.has(t.id)?' linked':active(t.id)||projection?'':' dim')}
      aria-pressed={c===center} data-id={t.id} style={{width:W,height:H,left:c.x,top:c.y}}

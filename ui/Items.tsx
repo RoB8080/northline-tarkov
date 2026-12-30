@@ -1,8 +1,9 @@
+import {WindowRows} from './WindowRows'
 import {browseLabels} from './loot-taxonomy'
 import {LootCommandExplorer} from './LootCommandExplorer'
 import {needs} from './loot'
 import {LegendIcon} from './LegendIcon'
-import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
+import {memo,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {Flame,Power,Fan,ShieldCheck,ShowerHead,Droplets,HeartPulse,Armchair,Radio,BookOpen,Lightbulb,Trophy,Wind,Sun,Beer,Bitcoin,TreePine,Dumbbell,BrickWall,Shirt,CircleDot} from 'lucide-react'
 import {ArrowUpRight,ArrowRight,Box,Boxes,Check,ChevronRight,ClipboardList,Coins,Component,Crosshair,FileText,KeyRound,Layers3,MapPinned,Minus,Plus,Package,PackageOpen,Pill,RotateCcw,Search,ShoppingBasket,Utensils,Wrench,X} from 'lucide-react'
 import {useLocale} from './Language'
@@ -31,9 +32,11 @@ function Art({item}:{item:Entry}){
  return <span className="itemArt" aria-hidden="true"><Icon/>{!missing&&<img alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" src={photo(item)} onError={()=>fail(true)} onLoad={e=>e.currentTarget.classList.add('loaded')}/>}</span>
 }
 type Material={item:Entry;count:number;fir:boolean}
-function Materials({rows,name,lang,inspect}:{rows:Material[];name:string;lang:0|1;inspect:(id:string)=>void}){
+const Materials=memo(function Materials({rows,name,lang,inspect}:{rows:Material[];name:string;lang:0|1;inspect:(id:string)=>void}){
  const box=useRef<HTMLDivElement>(null),dialog=useRef<HTMLDialogElement>(null)
  const [fit,setFit]=useState(rows.length)
+ const [opened,open]=useState(false)
+ useLayoutEffect(()=>{if(opened)dialog.current?.showModal()},[opened])
  const en=lang===1
  useLayoutEffect(()=>{
   const el=box.current!
@@ -64,14 +67,14 @@ function Materials({rows,name,lang,inspect}:{rows:Material[];name:string;lang:0|
    <button className={'moreMaterials'+(extra>0?'':' unplaced')} aria-haspopup="dialog"
     aria-label={en?'Show all materials for '+name:'查看'+name+'全部物料'}
     title={rows.slice(fit).map(({item,count})=>item.name[lang]+' ×'+num(count)).join('\n')}
-    onClick={()=>dialog.current?.showModal()}>+{extra}</button>
+    onClick={()=>open(true)}>+{extra}</button>
   </div>
-  <dialog ref={dialog} className="materialSheet" aria-label={name}>
+  {opened&&<dialog ref={dialog} onClose={()=>open(false)} className="materialSheet" aria-label={name}>
    <h2>{name}<button aria-label={en?'Close':'关闭'} onClick={()=>dialog.current?.close()}><X/></button></h2>
    <div className="materials">{rows.map((row,i)=>chip(row,i,true))}</div>
-  </dialog>
+  </dialog>}
  </>
-}
+})
 function Chips({children}:{children:ReactNode}){return <div className="itemSegment">{children}</div>}
 function useSearch(hidden:boolean){
  const ref=useRef<HTMLInputElement>(null)
@@ -133,9 +136,9 @@ export function Items({map,data,game,home,tab,levels,save,hidden,tasks,log,get,n
  useEffect(()=>{
   if(home&&station)document.getElementById('station-'+station)?.scrollIntoView({block:'center'})
  },[home,station])
- function inspect(item:string){
+ const inspect=useCallback((item:string)=>{
   tab(false);expand(false);resetList(n=>n+1);select(item)
- }
+ },[tab])
  function adjust(key:string){
   search('');choose(0);jump(key);tab(true)
  }
@@ -180,12 +183,12 @@ export function Items({map,data,game,home,tab,levels,save,hidden,tasks,log,get,n
    </div>
    <aside className="buyList" data-open={drawer}><h2><ShoppingBasket/>{t('待筹总清单','Shopping list')}<button aria-label={t('关闭','Close')} onClick={()=>expand(false)}><X/></button></h2>
     <div className="buySummary">{t('全部未建等级','Unbuilt levels')}<b>{shoppingList.length} {t('种','items')}</b></div>
-    <div>{shoppingList.map(([key,b])=>{
+    <WindowRows rows={shoppingList} height={50} empty={<p>{t('已全部建成','All built')}</p>} render={([key,b])=>{
      const i=byId.get(key)!
      const best=spots[key]?.[0]
      return <div key={key} className="buyRow"><button title={i.name[lang]} onClick={()=>inspect(key)}><Art item={i}/><span>{i.name[lang]}</span>{!!b.homeFir&&<em>FIR {num(b.homeFir)}</em>}<b>×{num(b.needed)}</b><ChevronRight/></button>
      {best&&<button className="buyMap" title={uiText(names[best[0]])+' / '+t('散落','Loose')+' '+best[1]+' / '+t('容器','Containers')+' '+best[2]} aria-label={t('前往地图','Show on map')} onClick={()=>showMap(best[0],key)}><MapPinned/></button>}</div>
-    })}{!shoppingList.length&&<p>{t('已全部建成','All built')}</p>}</div>
+    }}/>
    </aside>
   </div>}
   <dialog className="resetStation" ref={modal} onCancel={()=>confirm(false)} onClose={()=>confirm(false)}>

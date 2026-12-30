@@ -44,7 +44,7 @@ import {LegendIcon} from './LegendIcon'
 import {LootBar,LootModal,LootFilters,useLoot} from './LootFilters'
 import type {Journal} from './TaskPeek'
 import {effectiveLog,toggleObjective,outstanding} from './objectives'
-import {useState,useEffect,useMemo,useRef} from 'react'
+import {useCallback,useState,useEffect,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Map as MapIcon,Settings,UserRound,NotebookTabs,RadarIcon,SlidersHorizontal,Truck,Layers3,ScanLine,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
 import {Button} from './components/ui/button'
@@ -326,7 +326,11 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
    if(import.meta.hot)import.meta.hot.off('northline:maps-updated',changed)
   }
  },[key,game,sceneEnabled,retry])
- const get=(id:string):Status=>log.done.includes(id)?'done':state.tasks[id]??(log.active.includes(id)?'active':'pending')
+ const openIndex=useCallback((home:boolean)=>setPage(home?'hideout':'items'),[setPage])
+ const get=useMemo(()=>{
+  const done=new Set(log.done),active=new Set(log.active)
+  return (id:string):Status=>done.has(id)?'done':state.tasks[id]??(active.has(id)?'active':'pending')
+ },[log.done,log.active,state.tasks])
  const change=(id:string,s:Status)=>setState(prev=>({...prev,tasks:{...prev.tasks,[id]:s},skip:prev.skip.filter(k=>!k.startsWith(id+'/'))}))
  function open(k:string,uid='',preview?:string){book.play(undefined);focus(uid?{map:k,uid,preview}:undefined);choose(k);setPage('map')}
  return <>
@@ -364,7 +368,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {!floating&&<Stash hidden={page!=='stash'} invoke={shell?.core.invoke}/>}
  {page==='profile'&&<ProfilePage key={game} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} log={log} sync={sync}/>}
  {page==='settings'&&<Paths entries={entries} core={shell?.core} updated={id=>{if((id==='*'||id===primaryMap(key))&&loader?.snapshot().status==='error')reload(n=>n+1)}} updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);nlToast(uiText('路径已更新'),'success');void readLogs(true)}}/>}
- {!floating&&items&&<Items map={key} data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={home=>setPage(home?'hideout':'items')}
+ {!floating&&items&&<Items map={key} data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={openIndex}
   levels={hideout} save={apply=>update(slot=>({...slot,hideout:apply(slot.hideout)}))}
   showTask={id=>{journal({id});setPage('tasks')}}
   showMap={(map,item,door)=>{choose(map);focus(door?{map,door:item}:{map,item});setPage('map')}}/>}

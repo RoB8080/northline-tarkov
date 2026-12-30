@@ -135,7 +135,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  u.accessTable.value=access.texture
  let trees,signature,last=0,dirty=true,lastPlants=false,lastPeel,active
  let mounting=true
- const plinth=sandTable({scene,u,land,water,buildings,datum,extent:play.extent,outline:extent.outline,
+ const plinth=sandTable({field:pack.field,scene,u,land,water,buildings,datum,extent:play.extent,outline:extent.outline,
   change(filter,refresh){
    scene.background=u.boardSky.value
    if(refresh){
@@ -359,7 +359,25 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   renderer.renderLists.dispose()
   renderer.info.autoReset=true
  }
- return {setZones(pieces){patches=pieces},get doors(){return doors.active},get sectionPending(){return pending},get navStatus(){return nav.status},sites,roomTarget,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
+ // Poll links on the existing frame loop, so switching scenes also cancels
+ // the wait. Do not reparent, render or upload any geometry during warm-up.
+ function warmup(camera){
+  if(!renderer.extensions?.has('KHR_parallel_shader_compile'))return
+  const subset=new T.Scene(),seen=new Set()
+  for(const o of scene.children){
+   if(!o.isMesh||o.userData.sectionPass)continue
+   const key=Number(!!o.isInstancedMesh)+':'+[o.material].flat().map(m=>m.id).join(',')
+   if(seen.has(key))continue
+   seen.add(key)
+   subset.children.push(o)
+  }
+  renderer.compile(subset,camera,scene)
+  const pending=renderer.info.programs.filter(p=>p.isReady&&!p.isReady())
+  if(!pending.length)return
+  const deadline=performance.now()+8000
+  return ()=>performance.now()>=deadline||pending.every(p=>!p.program||p.isReady())
+ }
+ return {warmup,setZones(pieces){patches=pieces},get doors(){return doors.active},get sectionPending(){return pending},get navStatus(){return nav.status},sites,roomTarget,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
   groundCut:(x,z)=>!!u.globalBelow.value||!!u.below.value&&buildings.some(b=>selected[b.id*4+3]&&has(b,x,z)),
   includes:(id,x,z)=>{const b=byId.get(id);return b&&has(b,x,z)}}
 }

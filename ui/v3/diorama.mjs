@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {perimeter,rimGeometry,surveyOutline,finishFrame} from './rim.mjs'
-import {exteriorRing} from './play.mjs'
-import {frameRings,fogOutline,protectSurvey} from './outline.mjs'
+import {fogField,halfField} from './fog-field.mjs'
+import {frameRings} from './outline.mjs'
 import {elevationGuide} from './elevation.mjs'
 import {walnutMaps} from './walnut.mjs'
 import {boundary,subscribeBoundary,tones} from '../boundary.ts'
@@ -145,9 +145,10 @@ const rimFragment=`
 // Filterable half-floats keep signed sub-centimetre detail near the cut.
 // Both CPU and GPU interpolate through zero at the true edge.
 export function distanceTexture(grid){
- const data=new Uint16Array(grid.field.length)
- for(let i=0;i<data.length;i++)data[i]=T.DataUtils.toHalfFloat(grid.field[i]/255)
- const tex=new T.DataTexture(data,grid.w,grid.h,T.RedFormat,T.HalfFloatType)
+ return textureFor(halfField(grid.field),grid.w,grid.h)
+}
+function textureFor(data,w,h){
+ const tex=new T.DataTexture(data,w,h,T.RedFormat,T.HalfFloatType)
  tex.minFilter=tex.magFilter=T.LinearFilter
  tex.needsUpdate=true
  return tex
@@ -156,13 +157,10 @@ export function distanceTexture(grid){
 // Keep the full signed distance in a single filtered R16F channel.
 // Only positive distances outside the protected survey participate in the fade.
 export const fogDefaults={fogStart:0,fogWidth:1.8}
-export function fogEnvelope(extent){
- const survey=exteriorRing(extent)
- const grid=perimeter([survey,fogOutline(extent)],()=>0)
- protectSurvey(grid,survey)
- const texture=distanceTexture(grid)
- const {box,w,h,step}=grid
- const {data}=texture.image
+export function fogEnvelope(extent,prepared){
+ const {box:bounds,w,h,step,data}=prepared??fogField(extent)
+ const box=new T.Vector4().fromArray(bounds)
+ const texture=textureFor(data,w,h)
  // A coarse eight-cell rejection alone can admit detached towers several
  // metres outside the line. Inspect the texels supporting the actual box.
  function outside({min,max},margin){
@@ -198,7 +196,7 @@ export function sandTable(options){
   if(!active||mist||previous==='fog'){
    active?.dispose()
    if(mist){
-    const {texture,box,outside}=fogEnvelope(extent)
+    const {texture,box,outside}=fogEnvelope(extent,options.field)
     const {fogStart,fogWidth}=fogDefaults
     const end=fogStart+fogWidth
     u.boardMist.value.set(fogStart,end)
