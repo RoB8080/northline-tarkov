@@ -551,3 +551,70 @@ test('city variants bind stable building keys even if section records are reorde
   assert.ok(covers.every(f=>!f.bid||hosts[f.bid-1].tower===f.tower))
  }
 })
+
+import {FloorSession} from '../ui/floor-session.ts'
+import {writeStoreys,writeOwnerLimits} from '../ui/v3/co-cut.mjs'
+import {across} from '../ui/marker-level.ts'
+
+const pair=[site,{...site,id:12,key:'annex',bounds:[20,0,30,10],rings:[footprint.map(([x,z])=>[x+20,z])]}]
+test('indoor zoom opens unvisited interiors and skips exterior shells and open yards',()=>{
+ const f=new FloorSession()
+ const rooms=[...pair,{...site,id:46,levels:[]},{...site,id:47,levels:site.levels.map(l=>({...l,openApron:true}))},
+  {...site,id:48,levels:site.levels.filter(l=>l.ordinal<0)}]
+ assert.deepEqual([...f.cuts('a',rooms,true)],[[1,1],[12,1],[48,-1]])
+})
+test('only the focused rail moves, explicit choices override neighbour links in either order',()=>{
+ const f=new FloorSession(),s=new Slicer(pair)
+ const aim=(x,t)=>s.inspect(point(x),t,f.cuts('a',pair,true))
+ aim(5,0);aim(5,200);assert.equal(s.active,site)
+ f.choose('a',site,2)
+ aim(25,300);aim(25,500);assert.equal(s.active,pair[1])
+ f.choose('a',pair[1],-2)
+ aim(5,650);aim(5,850);assert.equal(s.active,site)
+ assert.deepEqual([...s.cuts],[[1,2],[12,-2]])
+ assert.equal(across({bid:1,floor:2},s.cuts),false)
+ assert.equal(across({bid:12,floor:2},s.cuts),true)
+ assert.equal(across({bid:12,floor:-2},s.cuts),false)
+ s.inspect(point(5),900,f.cuts('a',pair,true),pair[1])
+ assert.equal(s.active,pair[1]);assert.equal(s.locked,false)
+})
+test('facade, zoom, global choices and reset never bleed across scenes',()=>{
+ const f=new FloorSession()
+ f.choose('a',site,2);f.choose('a',pair[1],-2);f.choose('b',site,-1)
+ const read=(detail=true,override=0)=>[...f.cuts('a',pair,detail,override).values()]
+ assert.deepEqual(read(false),[]);assert.deepEqual(read(),[2,-2])
+ f.indoors=false
+ assert.deepEqual(read(),[]);assert.deepEqual(read(false),[]);assert.deepEqual(read(true,1),[])
+ f.indoors=true
+ assert.deepEqual(read(),[2,-2]);assert.deepEqual(read(true,1),[1,1]);assert.deepEqual(read(true,-1),[-1,-1])
+ assert.deepEqual(read(),[2,-2])
+ f.clear('a');assert.deepEqual(read(),[1,1]);assert.equal(f.cuts('b',pair,true).get(1),-1)
+})
+test('session choices follow stable keys and ignore stale floor ordinals after reload',()=>{
+ const f=new FloorSession()
+ f.choose('a',site,2);f.choose('a',site,99)
+ assert.equal(f.cuts('a',[{...site,id:15}],true).get(15),2)
+ assert.equal(f.cuts('a',[{...site,levels:site.levels.slice(0,-1)}],true).get(1),1)
+})
+test('GPU table keeps distinct cuts at first and last owner, clears stale slots and skips owner zero',()=>{
+ const table=new Float32Array(13*8).fill(999)
+ const rows=pair.map((b,i)=>({b,l:{y:i?-8:3},i:i?0:2,rim:i?-6:5,ord:i?-2:2}))
+ writeStoreys(table,[...rows,{...rows[0],b:{id:0}}],new Map())
+ assert.deepEqual([...table.slice(0,8)],[0,0,0,0,5,2,3,1])
+ assert.deepEqual([...table.slice(48,52)],[-6,0,-8,1])
+ writeStoreys(table,[],new Map())
+ assert.ok(table.every(x=>x===0))
+})
+
+test('owner limits pair independent basement apertures with their own detail heights',()=>{
+ const records=new Float32Array(13*20)
+ const a={b:pair[0],l:{detail:6},ord:2},b={b:pair[1],l:{detail:-7},ord:-2}
+ writeOwnerLimits(records,13,[a,b],[b])
+ const row=records.subarray(13*8,13*12)
+ assert.deepEqual([...row.slice(4,8)],[6,0,2,0])
+ assert.deepEqual([...row.slice(-4)],[-7,1,-2,0])
+ assert.equal(row[3],12)
+ writeOwnerLimits(records,13,[a],[])
+ assert.equal(row[3],0);assert.equal(row.at(-3),0)
+ assert.throws(()=>writeOwnerLimits(records,13,[{...a,b:{id:13}}],[]),RangeError)
+})

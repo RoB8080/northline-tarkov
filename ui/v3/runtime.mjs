@@ -1,6 +1,6 @@
 import {waterline} from './rim.mjs'
 import {sandTable} from './diorama.mjs'
-import {writeStoreys,selectDecks,selectShells,writeShells} from './co-cut.mjs'
+import {writeOwnerLimits,writeStoreys,selectDecks,selectShells,writeShells} from './co-cut.mjs'
 import {doorFrames} from './door-frames.mjs'
 import {accessIndex} from './access.mjs'
 import {zoneLayer} from './zones.mjs'
@@ -128,8 +128,12 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  const rim=screenRim(u,extent.points)
  const receivers=zoneSupport(land,support,datum)
  u.zoneHeight.value=receivers.tex
- const selected=new Float32Array(pack.decks.size*8)
- const table=new T.DataTexture(selected,pack.decks.size,2,T.RGBAFormat,T.FloatType)
+ // Same instanced batches and draw passes. Rows 0/1 are the legacy owner
+ // and paint records, 2 contains per-owner detail limits, 3/4 aperture bounds.
+ const width=pack.decks.size
+ const records=new Float32Array(width*20)
+ const selected=records.subarray(0,width*8)
+ const table=new T.DataTexture(records,width,5,T.RGBAFormat,T.FloatType)
  u.storeys.value=table
  const access=accessIndex(buildings)
  u.accessTable.value=access.texture
@@ -175,7 +179,9 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  // POIs carry legacy building numbers. Resolve their membership in world space.
  function visible(point,cuts){
   if(!cuts||point.type==='site')return true
-  for(const [id,ord] of cuts){
+  const owner=byId.get(point.bid)
+  const local=owner&&has(owner,point.x,point.z)&&cuts.has(owner.id)
+  for(const [id,ord] of local?[[owner.id,cuts.get(owner.id)]]:cuts){
    const b=byId.get(id)
    if(!b||!has(b,point.x,point.z))continue
    const level=allowed.get(b.id).levels.find(l=>l.ordinal===ord)
@@ -205,11 +211,39 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   }
  },1500)
  let shellCuts=new Map()
- let pending=false
+ // Cache the union of independent underground apertures across focus changes.
+ // Each tile keeps its own datum, including for the shadow and picking passes.
+ let apertureKey=''
+ function apertures(rows){
+  const key=rows.map(a=>a.b.id+'/'+a.i).join(',')
+  if(key===apertureKey)return
+  apertureKey=key
+  u.apertures.value?.dispose();u.apertures.value=null
+  u.apertureCount.value=rows.length
+  if(!rows.length)return
+  const n=Math.ceil(Math.sqrt(rows.length)),side=Math.min(768,Math.floor(4096/n))
+  const size=side*n,pixels=new Uint8Array(size*size).fill(255)
+  rows.forEach(({b,l},j)=>{
+   const t=maskFor(b,l,world.structures(b.id),side-2)
+   const {width:w,height:h,data}=t.image
+   const x=(j%n)*side+1,y=Math.floor(j/n)*side+1
+   for(let r=0;r<h;r++)pixels.set(data.subarray(r*w,r*w+w),(y+r)*size+x)
+   records.set(t.userData.region,4*(3*width+j))
+   records.set([x,y,w,h],4*(4*width+j))
+   t.dispose()
+  })
+  const tex=new T.DataTexture(pixels,size,size,T.RedFormat)
+  tex.magFilter=tex.minFilter=T.LinearFilter;tex.needsUpdate=true
+  u.apertures.value=tex
+ }
+ let pending=false,lastTable,lastOwner
  function select(frame){
   const {floor,bid,mode,view}=frame
   const global=mode==='A'&&floor!==0
   const cuts=mode==='D'?frame.cuts:new Map()
+  // Independently selected tables are immutable until an edit or zoom transition.
+  if(frame.independent&&!pending&&cuts===lastTable&&bid===lastOwner)return
+  lastTable=frame.independent?cuts:undefined;lastOwner=bid
   const levels=[]
   for(const site of sites){
    const ord=global?floor:cuts?.get(site.id)
@@ -217,23 +251,27 @@ export function nativeScene(bin,renderer,overlay,invalidate){
    const b=byId.get(site.id)
    let i=site.levels.findIndex(l=>l.ordinal===ord)
    if(global&&b.below)i=floor<0?b.entry:-1
-   if(i>=0)levels.push({b,l:b.levels[i],i,ord:site.levels[i].ordinal})
+   if(i>=0&&!(global&&b.levels[i].openApron))levels.push({b,l:b.levels[i],i,ord:site.levels[i].ordinal})
   }
   const below=levels.filter(a=>a.ord<0)
   const candidates=below.length?below:levels
   const rank=a=>Math.hypot(a.b.x-view.x,a.b.z-view.z)-(has(a.l.shape??a.b,view.x,view.z)?10000:0)
-  active=(global?undefined:levels.find(a=>a.b.id===bid))??candidates.sort((a,b)=>rank(a)-rank(b))[0]
+  active=global?undefined:levels.find(a=>a.b.id===bid)
+  if(!active&&!frame.independent)active=candidates.sort((a,b)=>rank(a)-rank(b))[0]
   // In global underground view no unrelated upper storey may leak into a cut.
-  const key=[active?.b.id,global,...levels.map(a=>a.b.id+'/'+a.i)].join(',')
+  const key=[active?.b.id,global,frame.independent,...levels.map(a=>a.b.id+'/'+a.i)].join(',')
   if(key===signature&&!pending)return
   // Keep trusses above a neighbouring cut out of the occupied layer.
-  for(const a of levels)a.rim=!global&&a!==active&&a.ord>0?Math.min(a.l.cut,a.l.y+1.45):a.l.cut
+  for(const a of levels)a.rim=!frame.independent&&!global&&a!==active&&a.ord>0?Math.min(a.l.cut,a.l.y+1.45):a.l.cut
   const gates=selectShells(pack.decks.shells,levels,active)
   pending=!world.prepare(active?.b.id??0,active?.l.cut,active?.l.low,gates)
   if(pending||key===signature)return
   signature=key;dirty=true
   navLevels=global&&below.length?below:levels
   writeStoreys(selected,levels,access.offsets)
+  const holes=frame.independent?below:[]
+  apertures(holes)
+  writeOwnerLimits(records,width,levels,holes)
   shellCuts=gates
   writeShells(selected,gates)
   selectDecks(selected,pack.decks.groups,active?.b.id)
@@ -247,10 +285,10 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   u.viewFloor.value=i??-1
   u.below.value=Number(active?.ord<0)
   u.globalBelow.value=Number(global&&!!below.length)
-  fx.context.visible=!!u.below.value
+  fx.context.visible=!!u.below.value&&!holes.length
   u.foot.value?.dispose();u.foot.value=null
-  if(l){
-   if(active.ord<0&&below.length>1){
+  if(l&&(navLevels.length===1||!frame.independent||active.ord>=0)){
+   if(!frame.independent&&active.ord<0&&below.length>1){
     const shapes=below.map(a=>a.l.shape??a.b)
     const box=[0,1,2,3].map(k=>(k<2?Math.min:Math.max)(...shapes.map(s=>s.box[k])))
     const shape={box,footprint:shapes.flatMap(s=>s.footprint)}
@@ -353,13 +391,13 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   scene.clear()
   world.release(geometries)
   for(const g of geometries)g.dispose()
-  u.foot.value?.dispose();receivers.dispose();rim.dispose();table.dispose();extent.tex.dispose()
+  u.apertures.value?.dispose();u.foot.value?.dispose();receivers.dispose();rim.dispose();table.dispose();extent.tex.dispose()
   fx.dispose(materials);land.dispose()
   world.spatial.casters.clear()
   renderer.renderLists.dispose()
   renderer.info.autoReset=true
  }
  return {setZones(pieces){patches=pieces},get doors(){return doors.active},get sectionPending(){return pending},get navStatus(){return nav.status},sites,roomTarget,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
-  groundCut:(x,z)=>!!u.globalBelow.value||!!u.below.value&&buildings.some(b=>selected[b.id*4+3]&&has(b,x,z)),
+  groundCut:(x,z)=>!!u.globalBelow.value||navLevels.some(({b,l,ord})=>ord<0&&has(l.shape??b,x,z)),
   includes:(id,x,z)=>{const b=byId.get(id);return b&&has(b,x,z)}}
 }

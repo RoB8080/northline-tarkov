@@ -4,6 +4,7 @@ import type {Vec,Source,Result,Actor} from './types.ts'
 type Segment={a:Vec;b:Vec;kind:string;source?:Source;start:number;end:number;index:number}
 export interface Frame{
  doorY?:number
+ independent?:boolean
  exterior?:boolean
  following?:boolean
  cuts?:Map<number,number>
