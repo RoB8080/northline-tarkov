@@ -107,10 +107,6 @@
 .itemsPage .itemMeta span{white-space:nowrap;padding-left:7px}
 .itemsPage .briefItem>div{min-width:0}
 .itemsPage .briefItem h1{overflow-wrap:anywhere}
-.itemsPage .sourceGrid{grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr))}
-.itemsPage .sourceGrid button{gap:5px;padding:0 7px}
-.itemsPage .sourceGrid .sourceCounts{white-space:nowrap;font-variant-numeric:tabular-nums}
-.itemsPage .sourceGrid .sourceCounts em{background:none;color:#80adc0;border:0;padding:0;font-size:13px}
 @container(max-width:650px){
  .itemsPage .decision{width:calc(100% - 26px);gap:10px;margin-top:13px}
  .itemsPage .briefItem{padding:13px;gap:12px}
@@ -135,7 +131,5 @@
 @media(max-height:840px){
  #filter-panel .layerGroup+.layerGroup{margin-top:5px;padding-top:4px}
  #filter-panel .layerGroup .poi button,#filter-panel .layerGroup .exitOptions button{height:27px}
- .itemsPage .sourceGrid{gap:5px;padding:10px 12px}
- .itemsPage .sourceGrid button{height:33px}
  .itemsPage .decision{gap:8px;margin-top:10px;margin-bottom:10px}
 }

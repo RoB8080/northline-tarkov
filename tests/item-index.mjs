@@ -238,7 +238,7 @@ test('map and inventory share precise loose and template sources with independen
 })
 
 import {compileRecipes} from '../scripts/sync.ts'
-import {recipeIndex,recipeGate} from '../ui/item-index.ts'
+import {recipeIndex,recipeGate,detailOptions} from '../ui/item-index.ts'
 
 test('static recipes use explicit product and offer fields and preserve constraints without inventing a limit',()=>{
  const tool={item:'tool',count:2,attributes:{tool:true}}
@@ -404,4 +404,40 @@ test('traders revalidate daily or manually, reuse 304 and isolate ETags and fail
  assert.ok(b.read().offline)
  assert.equal(b.read().fetchedAt,0)
  assert.deepEqual(calls,[['pve',undefined],['pve','v1'],['pve','v1'],['pve','v2'],['regular',undefined]])
+})
+
+test('item detail keeps the six richest locations first, leaves the source order intact and counts locks',()=>{
+ const maps=Array.from({length:9},(_,i)=>['map'+i,9-i,2*i])
+ const opts=detailOptions(recipeIndex(),'key',maps,3)
+ assert.equal(opts.initial,'places')
+ assert.equal(opts.total,0)
+ assert.deepEqual(opts.top, maps.slice().reverse().slice(0,6))
+ assert.equal(opts.points,120)
+ assert.equal(opts.maps.length,9)
+ assert.equal(maps[0][0],'map0')
+})
+test('items without points open recipes, doors retain map priority and quest ingredients have a reverse path',()=>{
+ const craft={id:'make',inputs:[['a',2],['a',1]],output:['b',1],questItems:['q']}
+ const barter={id:'swap',inputs:[['b',2]],output:['c',1]}
+ const index=recipeIndex({crafts:[craft],barters:[barter]})
+ const opts=(id,n=0)=>detailOptions(index,id,[],n)
+ assert.equal(opts('b').initial,'recipes')
+ assert.equal(opts('b',1).initial,'places')
+ assert.equal(opts('missing').initial,'places')
+ assert.deepEqual(opts('b').obtain,[craft])
+ assert.deepEqual(opts('b').uses,[barter])
+ assert.equal(opts('b').total,2)
+ assert.deepEqual(opts('q').uses,[craft])
+ assert.equal(opts('a').total,1)
+ assert.equal(recipeGate({...craft,owner:'workbench',duration:60,level:2},{},{},idle).unlocked,null)
+})
+test('real item detail distinguishes materials and products for the current locale-independent item id',()=>{
+ const idx=recipeIndex(data.recipes)
+ const chain=detailOptions(idx,'5734758f24597738025ee253',[],0)
+ assert.equal(chain.obtain.length,0)
+ assert.equal(chain.total,4)
+ const id='590a3b0486f7743954552bdb'
+ const board=detailOptions(idx,id,[],0)
+ assert.ok(board.obtain.length&&board.obtain.every(r=>r.output[0]===id))
+ assert.ok(board.uses.length&&board.uses.every(r=>r.inputs.some(([key])=>key===id)))
 })

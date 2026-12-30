@@ -44,12 +44,20 @@ export function recipeIndex(recipes?:Recipes){
  link(recipes?.barters??[],bartersFor,bartersUsing)
  return {craftsFor,craftsUsing,bartersFor,bartersUsing}
 }
+export function detailOptions(index:ReturnType<typeof recipeIndex>,id:string,locations:[string,number,number][],doors:number){
+ const obtain=[...index.craftsFor.get(id)??[],...index.bartersFor.get(id)??[]]
+ const uses=[...index.craftsUsing.get(id)??[],...index.bartersUsing.get(id)??[]]
+ const total=new Set([...obtain,...uses]).size
+ const maps=locations.slice().sort((a,b)=>b[1]+b[2]-a[1]-a[2])
+ const points=maps.reduce((n,[,loose,containers])=>n+loose+containers,doors)
+ return {obtain,uses,total,points,maps,top:maps.slice(0,6),initial:total&&!points?'recipes' as const:'places' as const}
+}
 export function recipeGate(r:Recipe,levels:Levels,ll:Levels,get:(id:string)=>Status){
  const craft=r.duration!=null
- const current=craft?levels[r.owner]??0:ll[r.owner]
+ const current=craft?levels[r.owner]:ll[r.owner]
  const missingTask=!!r.task&&get(r.task)!=='done'
  const missingLevel=current!=null&&current<r.level
- const unlocked=missingTask||missingLevel?false:current==null||r.editions?.length?null:true
+ const unlocked=missingTask||missingLevel?false:current==null||!Number.isFinite(r.level)||r.editions?.length?null:true
  return {current,missingTask,missingLevel,unlocked}
 }
 export type Catalog={
@@ -156,7 +164,7 @@ export function listSlice(scroll:number,h:number,n:number){
  const start=Math.max(0,Math.min(Math.floor(scroll/56),n-Math.ceil(h/56))-4)
  return [start,Math.min(n,start+Math.ceil(h/56)+10)]
 }
-export function photo(i:Entry){
+export function photo(i:Pick<Entry,'id'|'icon'>){
  const key=i.icon??i.id
  return /^[a-zA-Z0-9_-]+$/.test(key)?'https://assets.tarkov.dev/'+key+'-base-image.webp':undefined
 }
