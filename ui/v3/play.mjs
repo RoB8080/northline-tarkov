@@ -16,7 +16,7 @@ export function playLayers(play){
    if(corners.length!==8)throw Error('Invalid hazard box')
    // A rotated box can have six projected vertices. Preserve the vertical
    // envelope from all eight corners, not the pivot or the bottom face.
-   const ring=exteriorRing({clip:[],borders:[corners.map(([x,,z])=>[x,z])]})
+   const ring=convexHull(corners.map(([x,,z])=>[x,z]))
    const ys=corners.map(p=>p[1])
    const band=ys.every(Number.isFinite)?{bottom:Math.min(...ys),top:Math.max(...ys)}:{bottom,top}
    hazards.push({group:kind,outline:ring.map(([x,z])=>({x,z})),...band})
@@ -44,12 +44,9 @@ export function sectionSites(buildings){
  }))
 }
 
-// Floor surveys can supply several different perimeters. Keep all of them
-// for the coverage mask, but expose a single horizontal outline on the HUD.
-export function exteriorRing({clip,borders}){
- const rims=clip.map(poly=>poly[0]).filter(r=>r?.length>=3)
- if(rims.length===1)return rims[0]
- const points=(rims.length?rims:borders).flat().sort(([a,b],[c,d])=>a-c||b-d)
+// Only for projected trigger corners and disconnected decorative frame pieces.
+export function convexHull(points){
+ points.sort(([a,b],[c,d])=>a-c||b-d)
  if(points.length<3)return []
  function half(list){
   const side=[]

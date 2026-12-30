@@ -5,7 +5,7 @@ import {readFileSync as read} from 'node:fs'
 import {createHash} from 'node:crypto'
 import * as T from 'three'
 import {decodeDetail,unpackNavMesh,navEntry} from '../ui/v3/nav-codec.mjs'
-import {paintNavBounds,exteriorRing} from '../ui/v3/play.mjs'
+import {paintNavBounds} from '../ui/v3/play.mjs'
 import {navigation,navBand} from '../ui/v3/navigation.mjs'
 import {loadMapPrefs,saveLayers} from '../ui/map-preferences.ts'
 
@@ -113,8 +113,8 @@ test('navigation pads the concave gold rim by 1.5 world metres on both axes, pre
   fill(rule){assert.equal(rule,'evenodd')},
   stroke(){assert.equal(this.lineJoin,'round')}
  }
- const extent={clip:[[rim]],borders:[[[0,0],[1,0],[0,1]]]}
- paintNavBounds(ctx,{minX:-20,minZ:-25,maxX:100,maxZ:25},exteriorRing(extent))
+ const extent={playable:rim,clip:[[[[0,0],[1,0],[0,1]]]]}
+ paintNavBounds(ctx,{minX:-20,minZ:-25,maxX:100,maxZ:25},extent.playable)
  assert.deepEqual(points,rim)
  assert.deepEqual(ctx.matrix,[10,0,0,20,200,500])
  assert.equal(ctx.lineWidth/2,1.5)

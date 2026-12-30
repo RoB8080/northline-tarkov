@@ -17,7 +17,7 @@ import {vegetation} from './vegetation.mjs'
 import {screenRim} from './zone-rim.mjs'
 import {drape,zoneSupport} from './support.mjs'
 import {prepared} from './pack.mjs'
-import {exteriorRing,paintNavBounds} from './play.mjs'
+import {paintNavBounds} from './play.mjs'
 import {has,levelTarget} from './focus.mjs'
 export {prepared,loadScene,retire} from './pack.mjs'
 export {sceneKey} from './play.mjs'
@@ -39,7 +39,7 @@ function extentLayer(extent,bounds,height){
   }
   ctx.fill('evenodd')
  }
- const ring=exteriorRing(extent)
+ const ring=extent.playable
  paintNavBounds(ctx,bounds,ring)
  const tex=new T.CanvasTexture(canvas);tex.flipY=false
  const points=[]
