@@ -63,10 +63,10 @@ export function scanRim(points,vp,w,h,lines){
 export function screenRim(u,points){
  const vp=new T.Matrix4(),last=new T.Matrix4()
  let width=0,lines=[],tex
- function update(camera,w,h){
+ function update(camera,w,h,outline=points){
   vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-  if(w===width&&h===lines.length&&last.equals(vp))return
-  last.copy(vp);width=w
+  if(points===outline&&w===width&&h===lines.length&&last.equals(vp))return
+  points=outline;last.copy(vp);width=w
   if(lines.length!==h)lines=Array.from({length:h},()=>[])
   scanRim(points,vp,w,h,lines)
   const stride=1+Math.ceil(Math.max(...lines.map(a=>a.length))/4)

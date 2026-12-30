@@ -187,7 +187,8 @@ export async function terrain(asset){
   const p=painter(minX,minZ,m.maxX-minX,m.maxZ-minZ,4096)
   p.ctx.fillStyle=colors.soil;p.ctx.fillRect(0,0,4096,4096)
   for(const a of cover.layers??[])p.fill(a.polygon,colors[a.kind]??colors.soil)
-  p.ctx.globalCompositeOperation='destination-in';p.fill(boundary.polygon,'white')
+  // Preserve the full survey paint. The fragment shader owns the final cut,
+  // including any extra terrain between the playable line and the frame.
   return p.texture()
  }
  let summer,ice

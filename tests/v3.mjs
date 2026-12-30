@@ -1,3 +1,4 @@
+import {perimeter,rimGeometry,surveyOutline,waterline} from '../ui/v3/rim.mjs'
 import {surveyDepth} from '../ui/depth.ts'
 import {patchSet} from '../ui/v3/scene-revisions.mjs'
 import {writeStoreys,coCut,indexDecks,selectDecks,selectShells,writeShells} from '../ui/v3/co-cut.mjs'
@@ -1051,4 +1052,407 @@ test('opaque sort follows the visible depth bounds without changing reserved pas
  assert.equal(s.update(cam,cam.position,0).scanned,0)
  assert.ok(a.renderOrder<b.renderOrder)
  assert.equal(pass.renderOrder,1001)
+})
+
+test('table follows concave survey edges and disjoint components, only rejects fully outside mirrored boxes',()=>{
+ const grid=perimeter([[[10,0],[60,0],[60,12],[21,12],[21,50],[10,50]],
+  [[72,30],[72,38],[81,38],[81,30]]],()=>3)
+ const outside=(x,z,margin=2,r=.1)=>grid.outside(new T.Box3(
+  new T.Vector3(-x-r,-100,z-r),new T.Vector3(-x+r,50,z+r)),margin)
+ assert.equal(outside(15,24),false)
+ assert.equal(outside(-15,24),true)
+ assert.equal(outside(45,30),true)
+ assert.equal(outside(76,32),false)
+ assert.equal(outside(62,3),false)
+ assert.equal(outside(64,5,5),false)
+ assert.equal(outside(58,24,2,14),false)
+ const lines=surveyOutline(grid,()=>3,2)
+ assert.ok(lines.length&&lines.length%6===0)
+ assert.ok(lines.every(Number.isFinite))
+ for(let i=0;i<lines.length;i+=6)assert.ok(Math.hypot(lines[i]-lines[i+3],lines[i+2]-lines[i+5])<grid.step*1.5)
+})
+
+test('sloping ground reaches one horizontal rim with a four-segment roundover and common base below the basement',()=>{
+ const grid=perimeter([[[2,0],[35,0],[35,22],[2,22],[2,0]]],(x,z)=>x*.5-z*.25)
+ for(const rimElevation of [-3,0,5]){
+  const {g,base,top,outer}=rimGeometry(grid,{margin:2,rimWidth:7,skirtDepth:16,bevel:.7,rimElevation},-24)
+  assert.equal(top,grid.level+rimElevation)
+  assert.equal(base,-40)
+  assert.equal(outer,9)
+  const {position:p,rim:r,arc}=g.attributes
+  const arcLengths=new Set()
+  for(let i=0;i<arc.count;i++)if(arc.getY(i)>0){
+   assert.ok(arc.getX(i)>=0&&arc.getX(i)<=arc.getY(i))
+   arcLengths.add(arc.getY(i))
+  }
+  assert.ok([...arcLengths].some(len=>len>150))
+  for(let i=0;i<g.index.count;i+=3){
+   const a=g.index.array.slice(i,i+3)
+   if(r.getY(a[0])<=-4)continue
+   if(r.getY(a[0])<0){
+    assert.ok(a.every(j=>r.getX(j)===2),'vertical cap only, no synthetic soil in the margin')
+    assert.ok(a.some(j=>r.getY(j)===-2))
+   }
+  }
+  const heights=new Set(),strata=new Set()
+  const bands=Array.from({length:5},(_,i)=>outer-.7*(1-Math.sin(i*Math.PI/8)))
+  for(const d of bands)assert.ok(g.index.array.some(i=>Math.abs(r.getX(i)-d)<.00001))
+  let bottom=0
+  for(const i of g.index.array){
+   const y=p.getY(i),v=r.getY(i)
+   assert.ok(Number.isFinite(y))
+   if(v===1||v===-4)heights.add(y)
+   if(v===-1)strata.add(y)
+   if(v===0||v===-5||v===-2){bottom++;assert.equal(y,base)}
+
+  }
+  assert.deepEqual([...heights],[Math.fround(top)])
+  assert.ok(bottom&&strata.size>50)
+  g.dispose()
+ }
+})
+
+test('moving a cut margin invalidates stationary visibility in both shadow and colour streams',()=>{
+ const scene=spatialIndex(),cam=new T.PerspectiveCamera(42,1,.1,900)
+ const mesh=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial())
+ mesh.geometry.setIndex([0,1,2])
+ scene.add(mesh,[{indices:3,aabb_min:[0,0,0],aabb_max:[1,1,1]}])
+ cam.position.z=10;cam.updateMatrixWorld()
+ for(const reject of [undefined,()=>true,()=>false,()=>true,undefined]){
+  scene.setBoundary(reject)
+  for(const shadow of [false,true,false]){
+   const result=scene.update(cam,cam.position,0,shadow)
+   assert.equal(result.visible,reject?.()?0:1)
+  }
+ }
+})
+
+test('sand table respects sloped water, land above water and dry islands',()=>{
+ const water=waterline([{plane_y_xz:[.25,.5,1],footprint:[[
+  [[0,-8],[12,-8],[12,9],[0,9]],
+  [[2,-3],[3,-3],[3,3],[2,3]]
+ ]]}])
+ assert.equal(water(6,-1,-4),2)
+ assert.equal(water(6,-1,8),8)
+ assert.equal(water(2.5,-1,-4),-4)
+ assert.equal(water(18,-1,null),null)
+})
+
+test('black walnut loads bundled colour and linear PBR channels and invalidates only once',async()=>{
+ const {walnutMaps,channels}=await import('../ui/v3/walnut.mjs')
+ const callbacks=[],urls=[]
+ let ready=0,disposed=0
+ const loader={load(url,done){
+  urls.push(url)
+  callbacks.push(done)
+  const texture=new T.Texture()
+  texture.addEventListener('dispose',()=>disposed++)
+  return texture
+ }}
+ const wood=walnutMaps(()=>ready++,loader)
+ for(const [key,file] of Object.entries(channels)){
+  assert.ok(urls.includes('./textures/walnut/'+file))
+  const texture=wood.uniforms[key].value
+  assert.equal(texture.colorSpace,key==='map'?T.SRGBColorSpace:T.NoColorSpace)
+  assert.equal(texture.wrapS,T.RepeatWrapping)
+  assert.equal(texture.wrapT,T.RepeatWrapping)
+ }
+ callbacks.pop()();callbacks.pop()()
+ assert.equal(ready,0)
+ callbacks.pop()()
+ assert.equal(ready,1)
+ assert.equal(wood.uniforms.woodReady.value,true)
+ wood.dispose()
+ const cancelled=walnutMaps(()=>ready++,loader)
+ cancelled.dispose()
+ callbacks.forEach(done=>done())
+ assert.equal(ready,1)
+ assert.equal(disposed,6)
+})
+
+test('simple frame closes narrow bays without changing gameplay or exact and rectangular options',async()=>{
+ const {frameRings}=await import('../ui/v3/outline.mjs')
+ const raw=[[[0,0],[80,0],[80,30],[45,30],[45,8],[38,8],[38,30],[0,30]]]
+ const copy=structuredClone(raw)
+ const simple=frameRings(raw,'simple',true)
+ assert.equal(simple.length,1)
+ assert.ok(simple[0].length<raw[0].length)
+ const at=(rings,x,z)=>perimeter(rings,()=>0).outside({min:{x:-x,z},max:{x:-x,z}},.1)
+ assert.equal(at(simple,41.5,23),false)
+ assert.ok(simple[0].every(([x,z])=>z>=28||z<2))
+ assert.deepEqual(frameRings(raw,'rect',true),[[[0,0],[80,0],[80,30],[0,30]]])
+ assert.equal(frameRings(raw,'exact',true),raw)
+ assert.deepEqual(raw,copy)
+ assert.equal(frameRings([...raw,[[140,0],[150,0],[150,8],[140,8]]],'simple',true).length,1)
+})
+
+test('rim relief smooths local spikes, retains broad slopes and respects a constant datum',async()=>{
+ const {elevationGuide}=await import('../ui/v3/elevation.mjs')
+ const bounds=[[[0,0],[160,0],[160,100],[0,100]]]
+ const flat=elevationGuide(perimeter(bounds,()=>-6.25))(10)
+ for(const x of [-15,0,50,160,175])assert.ok(Math.abs(flat(x,0)+6.25)<.0001)
+ const guide=elevationGuide(perimeter(bounds,x=>x*.1+(Math.abs(x-80)<3?8:0)))
+ const peak=guide(1)(80,0)
+ const smooth=guide(10)
+ assert.ok(peak>smooth(80,0)+2)
+ assert.ok(smooth(140,0)-smooth(20,0)>9)
+})
+
+test('continuous walnut covers simplified bays up to the survey with no exposed liner step',async()=>{
+ const {finishFrame,distanceAt}=await import('../ui/v3/rim.mjs')
+ const raw=perimeter([[[4,4],[45,4],[45,30],[4,30]]],()=>2)
+ const frame=finishFrame(perimeter([[[0,0],[50,0],[50,36],[0,36]]],()=>0),raw)
+ const {g,base}=rimGeometry(frame,{margin:2,rimWidth:5,skirtDepth:10,bevel:.25,rimElevation:3},-21,()=>null,raw)
+ assert.equal(base,-31)
+ const {rim,position}=g.attributes
+ const tags=new Set()
+ for(const i of g.index.array){
+  const tag=rim.getY(i)
+  tags.add(tag)
+  if(tag===0||tag===-5)assert.equal(position.getY(i),base)
+  if(tag===-1)assert.equal(rim.getX(i),2)
+  if(tag===-4)assert.ok(Math.abs(distanceAt(raw,position.getX(i),position.getZ(i))-1.94)<.13)
+ }
+ for(const t of [-5,-4,-2,-1,0,1])assert.ok(tags.has(t))
+ assert.ok(!tags.has(-6)&&!tags.has(-3))
+ // Probe right through the former join at x=-2. Only the common top is hit.
+ const mesh=new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide}))
+ const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0))
+ for(let x=-3.5;x<2.05;x+=.125){
+  ray.ray.origin.set(x,20,15)
+  const hits=ray.intersectObject(mesh)
+  assert.ok(hits.length&&Math.abs(hits[0].point.y-4.55)<1e-4,'at '+x)
+ }
+ mesh.material.dispose()
+ g.dispose()
+})
+
+test('oblique survey edges stay straight through zero on CPU and half-float texture',async()=>{
+ const {distanceAt,finishFrame}=await import('../ui/v3/rim.mjs')
+ const {distanceTexture}=await import('../ui/v3/diorama.mjs')
+ const grid=perimeter([[[0,0],[80,60],[20,140],[-60,80]]],()=>0)
+ const texture=distanceTexture(grid)
+ assert.equal(texture.type,T.HalfFloatType)
+ const gpu={...grid,field:Float32Array.from(texture.image.data,v=>255*T.DataUtils.fromHalfFloat(v))}
+ const outer=finishFrame(grid)
+ assert.ok(outer.field.every(Number.isFinite))
+ for(let t=10;t<90;t+=.13){
+  for(const d of [-.08,0,.04,.5,2]){
+   const x=t*.8+d*.6,z=t*.6-d*.8
+   assert.ok(Math.abs(distanceAt(grid,x,z)-d)<1e-5)
+   assert.ok(Math.abs(distanceAt(gpu,x,z)-d)<.003)
+  }
+ }
+ texture.dispose()
+})
+
+test('inner and outer walnut lips have tangent quarter rounds, including sites without terrain',async()=>{
+ const {finishFrame}=await import('../ui/v3/rim.mjs')
+ const raw=perimeter([[[0,0],[80,0],[80,40],[0,40]]],()=>0)
+ const source=finishFrame(raw,null,true),frame=finishFrame(source)
+ for(const surface of [()=>-2,null]){
+  const {g}=rimGeometry(frame,{margin:2,rimWidth:5.5,skirtDepth:9,bevel:.28,rimElevation:0},-21,surface,source)
+  const {innerArc,rim,position,facing}=g.attributes
+  const edge=surface===null?-.08:1.94
+  const strip=Array.from(new Set(g.index.array)).filter(i=>rim.getY(i)===1&&position.getX(i)>10&&position.getX(i)<60)
+  for(let k=0;k<=4;k++){
+   const t=Math.sin(Math.PI*k/8),offset=.28*(1-t)
+   const inner=strip.find(i=>Math.abs(position.getZ(i)+edge+offset)<.001)
+   assert.ok(inner!==undefined&&Math.abs(innerArc.getX(inner)-t)<.0001)
+   if(k)assert.ok(facing.getY(inner)>.999)
+   const outer=strip.find(i=>Math.abs(position.getZ(i)+7.5-offset)<.001)
+   assert.ok(outer!==undefined&&innerArc.getX(outer)===0)
+   if(k)assert.ok(facing.getY(outer)<-.999)
+  }
+  g.dispose()
+ }
+})
+
+test('contact rounding smooths concave corners outwards without cutting the playable footprint',async()=>{
+ const {finishFrame,distanceAt}=await import('../ui/v3/rim.mjs')
+ const grid=perimeter([[[0,0],[80,0],[80,30],[40,30],[40,80],[0,80]]],()=>0)
+ const rounded=finishFrame(grid,null,true)
+ assert.ok(rounded.field.every((d,i)=>d<=grid.field[i]))
+ assert.ok(distanceAt(rounded,42,32)<distanceAt(grid,42,32)-.1)
+})
+
+test('default arc-length smoothing rejects a track dip across the loop seam but follows a long grade',async()=>{
+ const {elevationGuide}=await import('../ui/v3/elevation.mjs')
+ const {defaultGrainSpan,defaultSmoothing}=await import('../ui/v3/diorama.mjs')
+ assert.equal(defaultGrainSpan,.64)
+ assert.equal(defaultSmoothing,32)
+ const ring=[[200,0],[400,0],[400,240],[0,240],[0,0]]
+ const guide=elevationGuide(perimeter([ring],x=>x*.05-(Math.abs(x-200)<5?3:0)))
+ const at=guide(defaultSmoothing)
+ assert.ok(at(200,0)>9.5&&at(200,0)<10)
+ assert.ok(at(340,0)-at(60,0)>12)
+ for(let x=175;x<225;x++)assert.ok(Math.abs(at(x+1,0)+at(x-1,0)-2*at(x,0))<.01)
+ const flatter=guide(96)
+ assert.ok(flatter(200,0)>9.7)
+})
+
+test('raised rectangular frame drops matching XZ pairs to one base independently of ground',async()=>{
+ const {finishFrame}=await import('../ui/v3/rim.mjs')
+ const source=finishFrame(perimeter([[[0,0],[60,0],[60,30],[42,30],[42,20],[0,20]]],()=>0),null,true)
+ const rect=finishFrame(perimeter([[[-1,-3],[64,-3],[64,33],[-1,33]]],()=>0))
+ const frame=ground=>rimGeometry(rect,{margin:2,rimWidth:5.5,skirtDepth:10,bevel:.28,rimElevation:26},-20,ground,source)
+ const {g,base}=frame(()=>1)
+ const varied=frame(x=>12*Math.sin(x*4)).g
+ const {position,rim,arc,facing,axes}=g.attributes
+ const idx=g.index.array
+ let quads=0
+ for(let i=0;i<idx.length;i+=3){
+  if(rim.getY(idx[i])!==-4||rim.getY(idx[i+1])!==-4)continue
+  const [a,b,A,c,B,d]=idx.subarray(i,i+6)
+  assert.equal(c,b)
+  assert.equal(d,A)
+  for(const [p,q] of [[a,A],[b,B]]){
+   assert.equal(rim.getY(q),-5)
+   assert.equal(position.getY(q),base)
+   for(const f of ['getX','getZ'])assert.equal(position[f](p),position[f](q))
+   for(const field of [arc,facing,axes]){
+    assert.equal(field.getX(p),field.getX(q))
+    assert.equal(field.getY(p),field.getY(q))
+   }
+   assert.equal(position.getY(p),varied.attributes.position.getY(p))
+  }
+  assert.ok(Math.abs(Math.abs(arc.getX(a)-arc.getX(b))-Math.hypot(position.getX(a)-position.getX(b),position.getZ(a)-position.getZ(b)))<.0001)
+  quads++
+ }
+ assert.ok(quads>100)
+ g.dispose();varied.dispose()
+})
+
+test('fog uses one signed survey distance independent of terrain and frame settings',async()=>{
+ const {fogEnvelope,fogDefaults}=await import('../ui/v3/diorama.mjs')
+ const {distanceAt}=await import('../ui/v3/rim.mjs')
+ const extent={clip:[[[[0,0],[80,0],[80,80],[0,80]]]],borders:[]}
+ const {box,texture}=fogEnvelope(extent)
+ assert.equal(texture.format,T.RedFormat)
+ assert.equal(texture.type,T.HalfFloatType)
+ assert.equal(texture.minFilter,T.LinearFilter)
+ assert.equal(texture.magFilter,T.LinearFilter)
+ const {width:w,height:h,data}=texture.image
+ assert.equal(data.length,w*h)
+ const grid={box,w,h,step:box.z/w,field:Float32Array.from(data,v=>T.DataUtils.fromHalfFloat(v)*255)}
+ for(const z of [-32,-12,-1,0,.25,4,12])assert.ok(Math.abs(distanceAt(grid,40,z)+z)<.04)
+ const {fogStart,fogWidth}=fogDefaults
+ assert.equal(fogStart,0)
+ assert.equal(fogWidth,1.8)
+ texture.dispose()
+})
+
+test('fog closes small survey notches and smooths the closing corner without rounding off long straights',async()=>{
+ const {fogOutline}=await import('../ui/v3/outline.mjs')
+ const ring=[[0,0],[39.5,0],[40,1],[40.5,0],[80,0],[80,80],[0,80]]
+ const loop=fogOutline({clip:[[ring]],borders:[]})
+ const notch=loop.filter(([x,z])=>x>30&&x<50&&z<5)
+ assert.ok(notch.length&&Math.max(...notch.map(q=>q[1]))<.4)
+ assert.ok(loop.every(([x,z])=>Math.hypot(x,z)>.5))
+ assert.ok(loop.some(([x,z])=>x>4&&x<30&&Math.abs(z)<.02))
+})
+
+test('fog keeps an exterior facade with its shell, without rescuing a chain of scenery',()=>{
+ const fx=shaders(),s=spatialIndex(fx.u)
+ const tower={alpha:1}
+ const row=(x,X,building_id=0,extra={})=>({aabb_min:[x,0,-1],aabb_max:[X,24,1],indices:3,role:1,category:'wall',building_id,...extra})
+ const rows=[row(-3,1),row(1.2,6),row(6,10),row(-9,-4,7),row(12,13,7),
+  row(14,18,8),row(-6,1,12,{tower}),row(18,20,0,{tower}),row(1,7,0,{role:0}),row(22,23,12)]
+ const g=new T.BufferGeometry().setIndex(Array.from({length:3*rows.length},(_,i)=>i))
+ const mesh=new T.Mesh(g,fx.solid)
+ s.add(mesh,rows)
+ const cam=new T.OrthographicCamera(-50,50,50,-50,.1,200)
+ cam.position.set(0,5,50);cam.updateMatrixWorld()
+ function visible(start,end){
+  fx.u.boardMist.value.set(start,end)
+  s.setBoundary(box=>box.max.x<0)
+  s.update(cam,cam.position,0)
+  return Array.from(g.index.array.slice(0,g.drawRange.count)).filter(i=>i%3===0).map(i=>i/3)
+ }
+ assert.deepEqual(visible(0,0),[0,3,6])
+ assert.deepEqual(visible(-3,1),[0,1,3,4,6,7,9])
+ assert.deepEqual(visible(-12,-6),[0,1,3,4,6,7,9])
+ assert.deepEqual(visible(0,0),[0,3,6])
+ g.dispose();fx.dispose()
+})
+
+test('fog rejects a detached block even when it shares a coarse tile with the survey',async()=>{
+ const {fogEnvelope}=await import('../ui/v3/diorama.mjs')
+ const {texture,outside}=fogEnvelope({clip:[[[[0,0],[80,0],[80,80],[0,80]]]],borders:[]})
+ const block=(a,b)=>new T.Box3(new T.Vector3(-b,0,20),new T.Vector3(-a,42,60))
+ assert.equal(outside(block(76,96),1),false)
+ assert.equal(outside(block(83,96),1),true)
+ assert.equal(outside(block(83,96),5),false)
+ texture.dispose()
+})
+
+test('filtered fog never enters a surveyed corner or a narrow outward spur',async()=>{
+ const {fogEnvelope}=await import('../ui/v3/diorama.mjs')
+ const {distanceAt}=await import('../ui/v3/rim.mjs')
+ const ring=[[0,0],[23.01,0],[23.12,-4],[23.23,0],[47.3,0],[58.2,32.7],[12,39.3]]
+ const {texture,box}=fogEnvelope({clip:[[ring]],borders:[]})
+ const {width:w,height:h,data}=texture.image
+ const grid={box,w,h,step:box.z/w,field:Float32Array.from(data,v=>T.DataUtils.fromHalfFloat(v)*255)}
+ let a=ring.at(-1)
+ for(const b of ring){
+  const steps=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.01)
+  for(let i=0;i<=steps;i++){
+   const x=a[0]+(b[0]-a[0])*i/steps,z=a[1]+(b[1]-a[1])*i/steps
+   assert.ok(distanceAt(grid,x,z)<=0)
+  }
+  a=b
+ }
+ assert.ok(distanceAt(grid,10,.2)<0)
+ assert.ok(distanceAt(grid,10,-.2)>0)
+ assert.ok(distanceAt(grid,10,-2)>1.8)
+ texture.dispose()
+})
+
+test('production boundary preferences start in fog, validate tones and isolate winter',async()=>{
+ const {parseBoundary}=await import('../ui/boundary.ts')
+ const defaults={style:'fog',summer:'night',winter:'mist'}
+ for(const value of [null,'{','{}','{"style":"wood","summer":"__proto__","winter":null}'])
+  assert.deepEqual(parseBoundary(value),defaults)
+ const custom={style:'walnut',summer:'charcoal',winter:'grey'}
+ assert.deepEqual(parseBoundary(JSON.stringify(custom)),custom)
+})
+
+test('fog skips frame construction, respects both seasons and releases subscriptions and frame meshes',async()=>{
+ const {sandTable}=await import('../ui/v3/diorama.mjs')
+ const {boundary,setBoundary,tones}=await import('../ui/boundary.ts')
+ const fx=shaders(),{u}=fx,scene=new T.Scene(),saved=boundary()
+ const extent={clip:[[[[0,0],[80,0],[80,80],[0,80]]]],borders:[]}
+ let sampled=0,invalidations=0,disposed=0
+ const land={bounds:{minY:-1},height(){sampled++;return 0},surface(){return 0}}
+ const table=sandTable({scene,u,land,water:(x,z,y)=>y,buildings:[],datum:0,extent,outline(){},change(){invalidations++}})
+ try{
+  assert.equal(scene.children.length,0)
+  assert.equal(sampled,0)
+  assert.deepEqual(u.boardMist.value.toArray(),[0,1.8])
+  assert.equal(u.boardCut.value,2.3)
+  assert.equal('#'+u.boardSky.value.getHexString(),tones.night)
+  const tex=u.boardField.value
+  tex.addEventListener('dispose',()=>disposed++)
+  setBoundary({summer:'grey'})
+  assert.equal(u.boardField.value,tex)
+  assert.equal('#'+u.boardSky.value.getHexString(),tones.grey)
+  u.winter.value=1;table.season()
+  assert.equal('#'+u.boardSky.value.getHexString(),tones.mist)
+  setBoundary({style:'slate'})
+  assert.equal(disposed,1)
+  assert.equal(scene.children.length,2)
+  assert.ok(sampled>0)
+  assert.equal(u.boardMist.value.y,0)
+  for(const mesh of scene.children)mesh.geometry.addEventListener('dispose',()=>disposed++)
+  setBoundary({style:'fog'})
+  assert.equal(scene.children.length,0)
+  assert.equal(disposed,3)
+  assert.deepEqual(u.boardMist.value.toArray(),[0,1.8])
+ }finally{
+  table.dispose()
+  const before=invalidations
+  setBoundary(saved)
+  assert.equal(invalidations,before)
+  fx.dispose()
+ }
 })

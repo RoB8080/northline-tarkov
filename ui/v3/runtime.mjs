@@ -1,3 +1,5 @@
+import {waterline} from './rim.mjs'
+import {sandTable} from './diorama.mjs'
 import {writeStoreys,selectDecks,selectShells,writeShells} from './co-cut.mjs'
 import {doorFrames} from './door-frames.mjs'
 import {accessIndex} from './access.mjs'
@@ -61,7 +63,21 @@ function extentLayer(extent,bounds,height){
    lines.add(line)
   }
  }
- return {tex,lines,ring,points:new Float32Array(points)}
+ let survey=points,lastMin=-Infinity
+ let projected=new Float32Array(points)
+ return {tex,lines,ring,get points(){return projected},outline(minY,positions){
+  if(positions)survey=positions
+  if(minY===-Infinity)survey=points
+  if(lastMin===minY&&!positions)return
+  lastMin=minY
+  // Never project the HUD line through a low inlet onto the wooden fascia.
+  const visible=survey.map((v,i)=>i%3===1?Math.max(v,minY):v)
+  if(!visible.length)return
+  projected=new Float32Array(visible)
+  lines.children[0]?.geometry.dispose()
+  const g=new LineSegmentsGeometry().setPositions(visible)
+  for(const line of lines.children)line.geometry=g
+ }}
 }
 
 export function nativeScene(bin,renderer,overlay,invalidate){
@@ -104,7 +120,8 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   world.spatial.casters.add(spatial.casters)
  }
  scene.add(fx.context,...world.nodes)
- const extent=extentLayer(play.extent,land.bounds,draw_terrain===false||land.queryOnly?()=>datum:height)
+ const water=waterline(land.water.surfaces)
+ const extent=extentLayer(play.extent,land.bounds,draw_terrain===false||land.queryOnly?()=>datum:(x,z)=>water(x,z,height(x,z)))
  overlay.add(extent.lines)
  u.extentMask.value=extent.tex
  const zones=zoneLayer(u,extent.ring)
@@ -117,11 +134,24 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  const access=accessIndex(buildings)
  u.accessTable.value=access.texture
  let trees,signature,last=0,dirty=true,lastPlants=false,lastPeel,active
+ let mounting=true
+ const plinth=sandTable({scene,u,land,water,buildings,datum,extent:play.extent,outline:extent.outline,
+  change(filter,refresh){
+   scene.background=u.boardSky.value
+   if(refresh){
+    for(const index of [world.spatial,land.spatial,trees?.spatial])index?.setBoundary(filter)
+    dirty=true
+   }
+   if(!mounting)invalidate()
+  }})
+ mounting=false
  const allowed=new Map(sites.map(b=>[b.id,b]))
  function setWinter(value){
   u.winter.value=Number(value)
   u.groundTex.value=land.texture(value)
-  scene.background=new T.Color(value?'#121519':'#11171b')
+  if(plinth)plinth.season()
+  else u.boardSky.value.set(value?'#121519':'#11171b')
+  scene.background=u.boardSky.value
  }
  setWinter(false)
  function at(x,z,floor){
@@ -242,6 +272,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  function draw(camera,aim,frame,t,flags){
   const dt=T.MathUtils.clamp(t-last,.001,.1);last=t
   const {range}=frame.view
+  if(u.boardMist.value.y>u.boardMist.value.x)u.boardAir.value.x=T.MathUtils.smoothstep(range,70,850)
   u.eye.value.copy(camera.position);u.aim.value.copy(aim)
 
   u.peel.value=flags.includes('no-peel')?0:1
@@ -253,6 +284,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
     mesh.customDepthMaterial=fx.depthPlants
    }
    attach(trees.spatial)
+   plinth?.attach(trees.spatial)
    scene.add(...trees.nodes)
   }
   trees?.show(plantsOn)
@@ -261,7 +293,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   zones.sync(patches,signature,navLevels)
   if(u.zoneSize.value){
    receivers.sync(patches)
-   rim.update(camera,renderer.domElement.width,renderer.domElement.height)
+   rim.update(camera,renderer.domElement.width,renderer.domElement.height,extent.points)
   }
   doors.sync(!pending&&range<190&&!flags.includes('hide-doors'),signature,navLevels)
   nav.sync(flags.includes('ai-nav'),signature,navLevels,camera)
@@ -301,6 +333,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   if(released)return
   released=true
   renderer.domElement?.removeEventListener("webglcontextrestored",restore)
+  plinth?.dispose()
   zones.dispose()
   nav.dispose()
   access.texture?.dispose()
