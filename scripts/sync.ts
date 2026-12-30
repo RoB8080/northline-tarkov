@@ -58,8 +58,8 @@ export function staticCatalog(data:{tasks:Record<string,Catalog['tasks'][number]
 const source='../tarkov-stash-engine/progress_sync/'
 export const titles:Record<string,string>={customs:'海关',woods:'森林',shoreline:'海岸线',factory:'工厂（日间）','night-factory':'工厂（夜间）','the-labyrinth':'迷宫',lighthouse:'灯塔',reserve:'储备站',interchange:'立交桥','ground-zero':'中心区','ground-zero-21':'中心区 21+','streets-of-tarkov':'塔科夫街区',icebreaker:'破冰船',terminal:'码头','end-of-the-line':'终点站','the-lab':'实验室'}
 const traders:Record<string,string>={'54cb5777':'Therapist','54cb50c7':'Prapor','58330581':'Skier','5a7c2eca':'Mechanic','5935c25f':'Peacekeeper','5c0647fd':'Jaeger','6617beea':'Ref','579dc571':'Fence','5ac3b934':'Ragman','638f541a':'Lightkeeper','656f0f98':'BTR Driver'}
-export function progress():Log{
- const p=read<{game_mode:string;enabled:boolean;active_task_ids:string[];direct_completed_task_ids:string[];completed_objective_ids?:string[];generated_at:string}>(source+'task_progress_from_logs.json')
+type ProgressSnapshot={game_mode:string;enabled:boolean;active_task_ids:string[];direct_completed_task_ids:string[];completed_objective_ids?:string[];generated_at:string}
+export function progress(p=read<ProgressSnapshot>(source+'task_progress_from_logs.json')):Log{
  if(p.game_mode!=='pve'||!p.enabled)throw Error('Invalid PvE log snapshot')
  return {active:p.active_task_ids,done:p.direct_completed_task_ids||[],objectives:p.completed_objective_ids||[],at:p.generated_at}
 }

@@ -9,7 +9,12 @@ import {network} from '../ui/grid.ts'
 import {lines} from '../ui/ribbon.ts'
 const read=p=>JSON.parse(readFileSync(p))
 const pack=k=>read('maps/'+k+'.json')
-const state={tasks:{},skip:[]},log=read('maps/progress.json')
+// Public task IDs exercise six Customs stops across the bridge and seven Woods stops.
+const sample={enabled:true,game_mode:'pve',generated_at:'',direct_completed_task_ids:['completed'],active_task_ids:[
+ '597a0f5686f774273b74f676','6834254f2f0e2a7eb90b62ef','5967725e86f774601a446662','597a0b2986f77426d66c0633',
+ '68400953506db3b4db0700e7','63966fe7ea74a47c2d3fc0e6'
+]}
+const state={tasks:{},skip:[]},log=progress(sample)
 const data=pack('customs'),goals=selected(data.marks,log,state)
 test('map:sync compiles both cached public SVGs, preserves local overrides and produces loadable mesh / raster',()=>{
  const raw=read('.local/downloads.json'),worlds=Object.values(read(raw.pve).data.maps)
@@ -34,13 +39,13 @@ test('map:sync compiles both cached public SVGs, preserves local overrides and p
  }
 })
 test('confirmed events override manual state but inference and proximity are never completion evidence',()=>{
- const raw=read('../tarkov-stash-engine/progress_sync/task_progress_from_logs.json')
- assert.deepEqual(progress().done,raw.direct_completed_task_ids)
+ assert.deepEqual(log.done,['completed'])
+ assert.throws(()=>progress({...sample,enabled:false}),/Invalid PvE/)
  const p=goals[0],active={...log,done:[p.task],active:[p.task]}
  assert.equal(selected(goals,active,{tasks:{[p.task]:'active'},skip:[]}).filter(g=>g.task===p.task).length,0)
  assert.equal(selected(goals,log,{tasks:{},skip:[p.uid]}).length,goals.length-1)
- const multi=goals.find(g=>g.objectives.length>1)
- assert.ok(selected(goals,{...log,objectives:multi.objectives.slice(1)},state).includes(multi))
+ const multi=goals.find(g=>new Set(g.objectives).size>1)
+ assert.ok(selected(goals,{...log,objectives:[...new Set(multi.objectives)].slice(1)},state).includes(multi))
  assert.ok(!selected(goals,{...log,objectives:multi.objectives},state).includes(multi))
  assert.ok(!selected(goals,log,{tasks:{[p.task]:'done'},skip:[]}).includes(p))
 })
