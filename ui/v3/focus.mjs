@@ -61,9 +61,6 @@ export function prepare(b){
   const shape={footprint,box:limits(footprint),key:b.key}
   shape.focus=interiorPoint(shape)
   l.shape=shape
-  if(l.ord<0&&footprint.length>1)l.components=footprint.map((poly,index)=>({
-   index,footprint:[poly],box:limits([poly])
-  }))
  }
  return {...b,below,id:b.building_id,box,levels,x:(x+X)/2,z:(z+Z)/2,size:Math.max(X-x,Z-z),
   name:names[b.key]??b.name??(below?'地下设施':'室内区域')}
@@ -79,28 +76,6 @@ function ring(x,z,points){
 export function has(b,x,z){
  const [a,c,d,e]=b.box
  return x>=a&&x<=d&&z>=c&&z<=e&&b.footprint.some(([rim,...holes])=>ring(x,z,rim)&&!holes.some(r=>ring(x,z,r)))
-}
-// An opening never spans separate rooms. Keep the last connected outline
-// when crossing an inner ring or panning over the surrounding ground.
-export function openingAt(level,x,z,previous){
- if(!level.components)return level.shape
- if(previous&&has(previous,x,z))return previous
- let closest,distance=Infinity
- for(const part of level.components){
-  if(has(part,x,z))return part
-  const edge=part.footprint[0][0]
-  const [a,b,c,d]=part.box
-  // Across a narrow gap prefer the room over a tiny detached landing.
-  // A point inside either shape always wins, including on a later pan.
-  const bias=Math.min(1,Math.min(c-a,d-b)/10)
-  for(let i=0,j=edge.length-1;i<edge.length;j=i++){
-   const [a,b]=edge[j],u=edge[i][0]-a,v=edge[i][1]-b
-   const t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1)))
-   const score=Math.hypot(x-a-t*u,z-b-t*v)-bias
-   if(score<distance){distance=score;closest=part}
-  }
- }
- return previous&&ring(x,z,previous.footprint[0][0])?previous:closest
 }
 export function focus(buildings,eye,aim){
  let nearest=Infinity,found

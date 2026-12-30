@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {magnet,drop,fit,safeArea,dockSlots,restore,collide,cleanKey,exclusive} from '../ui/overlay-kit/layout.ts'
+import {magnet,drop,fit,safeArea,dropdownSlots,dockSlots,restore,collide,cleanKey,exclusive} from '../ui/overlay-kit/layout.ts'
 import {mapDefaults} from '../ui/map-layout.ts'
 
 const tools=mapDefaults
@@ -57,6 +57,21 @@ test('each drawer stays below its toolbar, flush to the dock and clear of centre
   assert.equal(rect.y+rect.h+10+208,safe.y+safe.h)
  }
 })
+test('the map dropdown stays at its own trigger without closing or overlapping a drawer',()=>{
+ for(const safe of [small,large])for(const side of ['left','right']){
+  const anchor={x:side==='left'?16:safe.w-480,y:14,w:496,h:48}
+  const button={x:anchor.x+30,y:20,w:85,h:36}
+  const slots=dockSlots(anchor,safe,side,0)
+  for(const w of [280,342,380]){
+   const {list,drawer}=dropdownSlots(button,127,{x:slots.x(w),y:slots.y,w,h:320},safe)
+   assert.equal(list.x,button.x)
+   assert.equal(list.y,button.y+46)
+   inside(list,safe);inside(drawer,safe)
+   assert.ok(!collide(list,drawer))
+  }
+ }
+})
+
 test('floating menu alignment follows its half and reserves space for narrow controls',()=>{
  for(const x of [80,710]){
   const a={x,y:210,w:440,h:46}

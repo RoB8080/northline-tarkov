@@ -492,7 +492,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
    return mini?{...shared,...radarCamera({camera,cut,zoom,dock},home,actor)}:shared
  },
    [view,mirror,mini,actor,camera,cut,zoom,dock,home.x,home.z])
- const {helpOpen,display,setDisplay,togglePanel,layers,btrOpen,tasksOpen,closePanels}=useMapPanel(floating,hidden||!!replay,!!network)
+ const {helpOpen,display,setDisplay,togglePanel,layers,btrOpen,tasksOpen}=useMapPanel(floating,hidden||!!replay,!!network)
  function miniZoom(p:Partial<View>){
   if(p.range!==undefined)void hud.save({...hud.state,zoom:clampRange(p.range)}).catch(e=>hud.note(String(e)))
  }
@@ -611,7 +611,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  }:{routing,view:radar,update:mini?miniZoom:update,goals:visibleGoals,route,pin:taskPins?pin:undefined,actor,history})}/>
  {replay?<ReplayBar raid={replay} tasks={tasks} exit={leave} step={step} seek={seek}/>:<>
  {!mini&&<OverlayWindow label={english?'Map tools':'地图工具'}>
- <div className="mapRegion"><Region current={key} entries={entries} en={english} open={open} onShow={closePanels}/></div>
+ <div className="mapRegion"><Region current={key} entries={entries} en={english} open={open}/></div>
  <div className="tool" role="group" aria-label={english?'Map tools':'地图工具'}>
  <Button id="map-tasks" className="toolTasks" title={english?'Map tasks':'本图任务'} aria-expanded={tasksOpen} onClick={()=>togglePanel('tasks')}>
   <Flag/>{english?'Map tasks':'本图任务'}{goalCount>0&&<small>{goalCount} / {goals.length}</small>}

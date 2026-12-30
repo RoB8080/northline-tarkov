@@ -7,7 +7,7 @@ export function inOpening(row,x,z){
 }
 
 // Rasterise the very same indexed, mirrored and trimmed meshes used by
-// planModel. The selected survey component seeds the flood. A bounding box,
+// planModel. All components of the selected ordinal seed the flood. A box,
 // a different storey or the continuation of a vertical facade cannot seed it.
 export function projectOpening(mask,inner,grid,level,rows){
  const {x,z,w,h,step}=grid

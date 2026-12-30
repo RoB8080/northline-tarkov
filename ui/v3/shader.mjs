@@ -447,6 +447,10 @@ void main(){
      ceiling=profileHeight(wp.xz,band.w,slice.x);
      if(abs(face.y)>.75||zone==2)ceiling=slice.x;
     }
+    // Only verified tread pairs keep their deck above the foreground rim.
+    // The selected storey and its actual ceiling still bound every pass.
+    if(finish==.125&&abs(partFloor+2.+viewFloor)<.25&&abs(face.y)>.55)
+     ceiling=local?slice.x:cutY;
     if(wp.y>ceiling)discard;
    }
   }

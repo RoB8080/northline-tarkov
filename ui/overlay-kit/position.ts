@@ -1,11 +1,11 @@
-import {clampBox,dockSlots,fit,gap,safeArea,type Box,type Side} from './layout'
+import {clampBox,dockSlots,dropdownSlots,fit,gap,safeArea,type Box,type Side} from './layout'
 
 function boxOf(el:HTMLElement,root:HTMLElement):Box{
  const r=el.getBoundingClientRect(),base=root.getBoundingClientRect()
  return {x:Math.round(r.left-base.left),y:Math.round(r.top-base.top),w:el.offsetWidth,h:el.offsetHeight}
 }
 const corner='[data-corner]'
-const selector='[data-window],[data-drawer],[data-strip],'+corner
+const selector='[data-window],[data-drawer],[data-strip],[data-dropdown],'+corner
 const visible=(root:HTMLElement,selector:string)=>Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(e=>e.offsetWidth&&!e.inert)
 export function obstacles(root:HTMLElement){
  return visible(root,selector).map(el=>boxOf(el,root))
@@ -31,9 +31,10 @@ export function arrange(root:HTMLElement){
  if(owner?.offsetWidth){
   const side=owner.dataset.side as Side
   const panel=visible(root,'[data-drawer]')[0]
+  const list=visible(owner,'[data-dropdown]')[0]
   const strip=visible(root,'[data-strip]')[0]
   if(side==='float'&&!owner.hasAttribute('data-drag')){
-   const room=(panel?180:0)+(strip?120:0)
+   const room=(panel||list?180:0)+(strip?120:0)
    const point=clampBox({x:Number(owner.dataset.x),y:Number(owner.dataset.y),
     w:owner.offsetWidth,h:owner.offsetHeight+room},safe)
    place(owner,point,root)
@@ -42,12 +43,26 @@ export function arrange(root:HTMLElement){
   used.push(anchor)
   const slots=dockSlots(anchor,safe,side,strip?strip.scrollHeight+strip.offsetHeight-strip.clientHeight:0)
   let y=slots.y
-  if(panel){
-   panel.style.setProperty('--ok-slot',slots.menuHeight+'px')
-   const rect={x:slots.x(panel.offsetWidth),y,w:panel.offsetWidth,h:panel.offsetHeight}
-   place(panel,rect,root)
+  panel?.style.setProperty('--ok-slot',slots.menuHeight+'px')
+  let drawer=panel?{x:slots.x(panel.offsetWidth),y,w:panel.offsetWidth,h:panel.offsetHeight}:undefined
+  if(list){
+   const button=boxOf(owner.querySelector<HTMLElement>('[aria-haspopup=listbox]')!,root)
+   list.style.setProperty('--trigger-width',button.w+'px')
+   list.style.setProperty('--ok-slot',slots.menuHeight+'px')
+   const next=dropdownSlots(button,list.offsetWidth,drawer,{...safe,h:slots.y+slots.menuHeight-safe.y})
+   drawer=next.drawer
+   list.style.setProperty('--ok-slot',next.list.h+'px')
+   place(list,next.list,root)
+   const rect=boxOf(list,root)
    used.push(rect)
-   y+=rect.h+gap
+   if(slots.right?rect.x+rect.w+gap>safe.x+safe.w-(strip?.offsetWidth??0):rect.x<safe.x+(strip?.offsetWidth??0)+gap)
+    y=rect.y+rect.h+gap
+  }
+  if(panel&&drawer){
+   if(drawer.h<panel.offsetHeight)panel.style.setProperty('--ok-slot',drawer.h+'px')
+   place(panel,drawer,root)
+   used.push(drawer)
+   y=Math.max(y,drawer.y+drawer.h+gap)
   }
   if(strip){
    strip.style.setProperty('--ok-slot',Math.max(0,safe.y+safe.h-y)+'px')

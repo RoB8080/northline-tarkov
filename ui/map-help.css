@@ -31,7 +31,7 @@
 .regionList svg{width:15px}
 .regionMode{display:flex;gap:2px}
 .viewport .regionMode button{min-width:34px;justify-content:center}
-.viewport .regionList button[aria-current=true],.viewport .regionMode button[aria-pressed=true],.viewport .mapRegion button:hover{color:#eed19a;background:#d4af6a21;border-color:var(--lit)}
+.viewport .regionList button[aria-selected=true],.viewport .regionMode button[aria-pressed=true],.viewport .mapRegion button:hover{color:#eed19a;background:#d4af6a21;border-color:var(--lit)}
 .viewport .mapRegion .radarBadge{color:#dfc595;border-color:var(--lit)}
 .mapCapsule:focus-within,#north:focus-visible,.viewport .tool button:focus-visible{outline:2px solid #c7b289;outline-offset:2px}
 .viewport .tool{right:16px;top:16px;height:40px;padding:3px;gap:2px;align-items:center}

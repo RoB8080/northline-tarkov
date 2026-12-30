@@ -1,6 +1,6 @@
 import {facadePlanes,rearFace,turnRear} from './focus.mjs'
 import {sectionPass} from './shader.mjs'
-import {rampSupports,supportField,verticalPart} from './local-support.mjs'
+import {markWalkovers,rampSupports,supportField,verticalPart} from './local-support.mjs'
 import {coverMargin} from './indoor.mjs'
 import * as T from 'three'
 
@@ -38,7 +38,8 @@ function tag(i){
  const role=cutRole(i)
  // Structures never change visibility by ordinal. Their spare component
  // identifies the top of a neighbouring slab without a fifth attribute.
- const upper=role===1&&['floor','structure','road'].includes(i.category)?i.maxY:1e5
+ // Negative values below -1 identify a same-level walkover in the spare structural slot.
+ const upper=i.walkover?-2-i.cut_floor:role===1&&['floor','structure','road'].includes(i.category)?i.maxY:1e5
  // Keep the integer role. The first three fractional bits encode the
  // finish and the next three the kind of vertical passage geometry.
  // The same source classification must reach CPU culling and both batches.
@@ -670,6 +671,7 @@ export function planModel(meta,bin,sites=[]){
  }
  for(const b of sites){
   slabLimits(b,owned.get(b.id)??[])
+  markWalkovers(b.levels,owned.get(b.id)??[])
   for(const [index,l] of b.levels.entries())if(l.support){
    const extra=rampSupports(l,index,walls.get(b.id)??[])
    if(extra.length)l.support=supportField([...b.local_cuts.filter(p=>p.ordinal===l.ord),...extra])
@@ -1045,7 +1047,7 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
   const version=++serial
   if(waiting)jobs?.cancel()
   const parts=new Map()
-  for(const row of walls.get(id)??[])if(!gates?.has(row.i.shellSlot)&&row.i.minY<top&&row.i.maxY>low)group(parts,row.i.color,row)
+  for(const row of walls.get(id)??[])if(!row.i.walkover&&!gates?.has(row.i.shellSlot)&&row.i.minY<top&&row.i.maxY>low)group(parts,row.i.color,row)
   const cuts=new Map()
   gates?.forEach(({top,low},slot)=>{
    const row=shellRows.get(slot)

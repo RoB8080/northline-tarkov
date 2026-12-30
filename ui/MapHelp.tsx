@@ -54,7 +54,7 @@ export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
    window.removeEventListener('northline-open-pins',pins)
   }
  },[active,hidden,mini,hasBtr])
- return {helpOpen:active==='help',display:active==='radar'?display:undefined,setDisplay,togglePanel,closePanels,
+ return {helpOpen:active==='help',display:active==='radar'?display:undefined,setDisplay,togglePanel,
   tasksOpen:active==='tasks',layers:active==='layers',btrOpen:active==='btr'}
 }
 

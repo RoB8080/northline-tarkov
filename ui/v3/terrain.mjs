@@ -108,11 +108,10 @@ export function floorFaces(rows,y){
  return {points,area,x:area?x/area:null,z:area?z/area:null}
 }
 export function maskFor(b,level,rows,limit){
- // Use only the selected component as a seed. Include the bounding extent
- // of linked landings when computing the raster resolution, never as fill.
+ // Seed all surveyed polygons independently. Never fill their joint bounding box.
  const shape=level.shape??b
  const floor=!level.shape&&b.below?floorFaces(rows,level.y):{points:[]}
- let [x,z,X,Z]=level.extent??shape.box
+ let [x,z,X,Z]=shape.box
  for(const tri of floor.points)for(let j=0;j<6;j+=2){
   x=Math.min(x,tri[j]);z=Math.min(z,tri[j+1])
   X=Math.max(X,tri[j]);Z=Math.max(Z,tri[j+1])

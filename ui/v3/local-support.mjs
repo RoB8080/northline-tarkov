@@ -126,6 +126,72 @@ export function supportField(patches){
  return {at,planes,grid,minX,minZ,cols,rows,bottom,low,top,ceiling}
 }
 
+// A pair of opposed short flights can cross a trench without changing
+// storey. Use actual tread surfaces and both feet, never the stairs label
+// alone: the same category also contains handrails and stairwell walls.
+export function markWalkovers(levels,rows){
+ const a=new T.Vector3(),b=a.clone(),c=a.clone(),u=a.clone(),v=a.clone()
+ function scan({g,mt},visit){
+  const p=g.attributes.position,ix=g.index.array
+  for(let j=0;j<ix.length;j+=3){
+   a.fromBufferAttribute(p,ix[j]).applyMatrix4(mt)
+   b.fromBufferAttribute(p,ix[j+1]).applyMatrix4(mt)
+   c.fromBufferAttribute(p,ix[j+2]).applyMatrix4(mt)
+   if(Math.max(a.y,b.y,c.y)-Math.min(a.y,b.y,c.y)>.035)continue
+   const area=u.subVectors(b,a).cross(v.subVectors(c,a)).y*.5
+   if(area>.01&&visit(area))return true
+  }
+  return false
+ }
+ function supported(foot,y){
+  const ray=new T.Ray(new T.Vector3(foot.x,y+.24,foot.z),new T.Vector3(0,-1,0))
+  return rows.some(row=>{
+   const {i}=row
+   if(!['structure','floor'].includes(i.category)||i.cut_role!=='structure'||i.minY>y+.22||i.maxY<y-.22)return false
+   const [x,,z]=i.aabb_min,[X,,Z]=i.aabb_max
+   return foot.x>=x&&foot.x<=X&&foot.z>=z&&foot.z<=Z&&scan(row,()=>
+    Math.abs(a.y-y)<.22&&!!ray.intersectTriangle(a,b,c,false,u))
+  })
+ }
+ const flights=[]
+ for(const row of rows){
+  const {i}=row,l=levels[i.cut_floor]
+  if(!l||i.category!=='stairs'||i.cut_role!=='structure'||i.shellSlot||
+     Math.abs(i.minY-l.y)>.22||i.maxY<=l.low||i.maxY>Math.min(l.cut,l.y+1.8))continue
+  const treads=new Map()
+  scan(row,area=>{
+   const h=Math.round((a.y+b.y+c.y)/.15)
+   let t=treads.get(h)
+   if(!t)treads.set(h,t={center:new T.Vector3(),area:0,faces:[]})
+   t.center.addScaledVector(u.copy(a).add(b).add(c),area/3)
+   t.area+=area
+   t.faces.push(new T.Triangle(a.clone(),b.clone(),c.clone()))
+  })
+  const steps=[...treads.values()].filter(t=>t.area>=.10)
+  for(const t of steps)t.center.divideScalar(t.area)
+  steps.sort((a,b)=>a.center.y-b.center.y)
+  if(steps.length<3)continue
+  const foot=steps[0].center,top=steps.at(-1)
+  if(foot.y>l.y+.32||top.center.y<i.maxY-.08||top.area<.35||
+     steps.some((s,j)=>j&&(s.center.y-steps[j-1].center.y>.32||s.center.distanceTo(steps[j-1].center)>1.25)))continue
+  const dir=new T.Vector2(top.center.x-foot.x,top.center.z-foot.z)
+  if(dir.length()<.5)continue
+  flights.push({i,foot,top,dir:dir.normalize()})
+ }
+ // A short stride across a narrow grate joint is valid. Keep the native
+ // gap between the triangles, and use less than one tread of tolerance.
+ function touches(t,s){
+  return t.faces.some(r=>s.faces.some(q=>[r.a,r.b,r.c].some(p=>q.closestPointToPoint(p,u).distanceTo(p)<.22)))
+ }
+ for(const f of flights)for(const g of flights){
+  if(f===g||f.i.walkover||g.i.walkover||f.i.cut_floor!==g.i.cut_floor||g.dir.dot(f.dir)>-.85||
+     Math.abs(f.top.center.y-g.top.center.y)>.08||f.top.center.distanceTo(g.top.center)>1.6||
+     !(touches(f.top,g.top)||touches(g.top,f.top)))continue
+  const y=levels[f.i.cut_floor].y
+  if(supported(f.foot,y)&&supported(g.foot,y))f.i.walkover=g.i.walkover=true
+ }
+}
+
 // Two independent permissions: a climb can include thin stair plates
 // marked overhead, but a hall can never bring back a suspended roof.
 export function verticalPart(i){

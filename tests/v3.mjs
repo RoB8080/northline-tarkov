@@ -3,8 +3,7 @@ import {surveyDepth} from '../ui/depth.ts'
 import {patchSet} from '../ui/v3/scene-revisions.mjs'
 import {openingField} from '../ui/v3/terrain.mjs'
 import {projectOpening} from '../ui/v3/aperture.mjs'
-import {rampSupports,supportField,supportTexture,verticalPart,verticalField} from '../ui/v3/local-support.mjs'
-import {openingAt} from '../ui/v3/focus.mjs'
+import {markWalkovers,rampSupports,supportField,supportTexture,verticalPart,verticalField} from '../ui/v3/local-support.mjs'
 import {localLevel,matchLevel} from '../ui/sections.ts'
 import {writeStoreys,coCut,indexDecks,selectDecks,selectShells,writeShells} from '../ui/v3/co-cut.mjs'
 import * as T from 'three'
@@ -1596,19 +1595,22 @@ test('one ordinal samples overlapping measured flights by XYZ and keeps the orig
  }
 })
 
-test('an opening follows one connected component without filling its courtyard or its neighbour',()=>{
+test('one underground ordinal opens every component without filling courtyards or gaps',()=>{
  const ring=(a,b)=>[[a,a],[b,a],[b,b],[a,b]]
  const footprint=[[ring(0,12),ring(4,7)],[ring(20,24)]]
  const b=buildingIndex([{building_id:1,ordinals:[-1,1],kind:'underground_facility',
   labels:['B1','1F'],floor_y:[-3,0],floor_cut_y:[-1,2],footprint,level_footprints:[footprint,null]}]).primary[0]
  assert.equal(b.below,false)
- const l=b.levels[0],left=openingAt(l,1,1)
- assert.equal(left.footprint.length,1)
- assert.equal(has(left,5,5),false)
- assert.equal(has(left,22,22),false)
- assert.equal(openingAt(l,5,5,left),left)
- assert.equal(has(openingAt(l,22,22,left),22,22),true)
- assert.equal(openingAt(l,19,19,left).index,1)
+ const {shape}=b.levels[0]
+ assert.equal(shape.footprint.length,2)
+ for(const [x,open] of [[1,true],[5,false],[22,true],[16,false],[1,true]])assert.equal(has(shape,x,x),open)
+ const grid={w:26,h:26,x:0,z:0,step:1}
+ const mask=Uint8Array.from({length:676},(_,i)=>+has(shape,i%26+.5,Math.floor(i/26)+.5))
+ const opening=projectOpening(mask,null,grid,b.levels[0],[])
+ assert.equal(opening.contains(1,1),true)
+ assert.equal(opening.contains(22,22),true)
+ assert.equal(opening.contains(5,5),false)
+ assert.equal(opening.contains(16,16),false)
 })
 
 function indexedSurface(vertices,category='floor',storey=0){
@@ -1618,6 +1620,25 @@ function indexedSurface(vertices,category='floor',storey=0){
  const heights=vertices.map(v=>v[1])
  return {g,mt:new T.Matrix4(),i:{category,cut_floor:storey,minY:Math.min(...heights),maxY:Math.max(...heights)}}
 }
+
+test('opposing stair decks need both supported feet, actual contact and a common level',()=>{
+ function pad(x,y,w=.28){
+  return [[x,y,0],[x,y,1],[x+w,y,1],[x,y,0],[x+w,y,1],[x+w,y,0]]
+ }
+ function check({gap=0,base=true,layer=0,rail=false}={}){
+  const a=indexedSurface([...pad(0,.18),...pad(.28,.40),...pad(.56,.62),...pad(.84,.84,.6)],'stairs')
+  const b=indexedSurface([...pad(2.60+gap,.18),...pad(2.32+gap,.4),...pad(2.04+gap,.62),...pad(1.44+gap,.84,.6)],'stairs',layer)
+  const floor=indexedSurface([...pad(-1,0,1.5),...(base?pad(2.5,0,2):[])])
+  floor.i.aabb_min=[-1,0,0];floor.i.aabb_max=[4.5,0,1]
+  for(const r of [a,b,floor])Object.assign(r.i,{building_id:1,cut_role:'structure'})
+  if(rail)b.i.category='fence'
+  const level={y:0,low:.68,cut:2}
+  markWalkovers([level,level],[a,b,floor])
+  return [a,b].map(r=>!!r.i.walkover)
+ }
+ assert.deepEqual(check(),[true,true])
+ for(const invalid of [{gap:.3},{base:false},{layer:1},{rail:true}])assert.deepEqual(check(invalid),[false,false])
+})
 
 test('an actual turning flight extends the window without eating an island, road, next floor or distant wing',()=>{
  const grid={x:0,z:0,w:80,h:80,step:.125}

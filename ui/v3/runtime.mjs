@@ -20,7 +20,7 @@ import {drape,zoneSupport} from './support.mjs'
 import {prepared} from './pack.mjs'
 import {paintNavBounds} from './play.mjs'
 import {supportTexture} from './local-support.mjs'
-import {has,levelTarget,openingAt} from './focus.mjs'
+import {has,levelTarget} from './focus.mjs'
 export {prepared,loadScene,retire} from './pack.mjs'
 export {clearMaps,warmMap} from './preload.mjs'
 export {warmFieldWorker} from './fog-field.mjs'
@@ -233,7 +233,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  // Each tile keeps its own datum, including for the shadow and picking passes.
  let apertureKey='',tiles=new Map()
  function apertures(rows){
-  const key=rows.map(a=>a.b.id+'/'+a.i+'/'+(a.shape?.index??0)).join(',')
+  const key=rows.map(a=>a.b.id+'/'+a.i).join(',')
   if(key===apertureKey){
    for(const row of rows)row.opening=tiles.get(row.l).opening
    return
@@ -248,11 +248,11 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   const channels=rows.some(a=>(a.shape??a.b).footprint.some(p=>p.length>1))?2:1
   const size=side*n,pixels=new Uint8Array(size*size*channels).fill(255)
   rows.forEach((row,j)=>{
-   const {b,l,shape,i}=row
+   const {b,l,i}=row
    let tile=previous.get(l)
-   if(!tile||tile.shape!==shape||tile.side!==side){
-    const t=maskFor(b,shape?{...l,shape,index:i,extent:l.shape.box}:l,world.structures(b.id),side-2)
-    tile={shape,side,image:t.image,...t.userData}
+   if(!tile||tile.side!==side){
+    const t=maskFor(b,{...l,index:i},world.structures(b.id),side-2)
+    tile={side,image:t.image,...t.userData}
     t.dispose()
    }
    tiles.set(l,tile)
@@ -274,17 +274,12 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   tex.magFilter=tex.minFilter=T.LinearFilter;tex.needsUpdate=true
   u.apertures.value=tex
  }
- let pending=false,lastTable,lastOwner,lastX,lastZ
- const targets=new Map()
+ let pending=false,lastTable,lastOwner
  function select(frame){
   const {bid,mode,view}=frame
   const cuts=mode==='D'?frame.cuts:new Map()
   // Independently selected tables are immutable until an edit or zoom transition.
-  if(frame.independent&&!pending&&cuts===lastTable&&bid===lastOwner&&
-     (view.x===lastX&&view.z===lastZ||!openings.some(({l,shape})=>l.components&&openingAt(l,view.x,view.z,shape)!==shape))){
-   lastX=view.x;lastZ=view.z;return
-  }
-  lastX=view.x;lastZ=view.z
+  if(frame.independent&&!pending&&cuts===lastTable&&bid===lastOwner)return
   lastTable=frame.independent?cuts:undefined;lastOwner=bid
   const levels=[]
   for(const site of sites){
@@ -295,16 +290,13 @@ export function nativeScene(bin,renderer,overlay,invalidate){
    if(i>=0)levels.push({b,l:b.levels[i],i,ord:site.levels[i].ordinal})
   }
   const below=levels.filter(a=>a.ord<0)
-  for(const a of below){
-   const prev=targets.get(a.l)
-   a.shape=openingAt(a.l,view.x,view.z,prev)
-   if(a.shape)targets.set(a.l,a.shape)
-  }
+  // One tile per ordinal. Panning changes the focus, never the mask.
+  for(const a of below)a.shape=a.l.shape
   const candidates=below.length?below:levels
   const rank=a=>Math.hypot(a.b.x-view.x,a.b.z-view.z)-(has(a.l.shape??a.b,view.x,view.z)?10000:0)
   active=levels.find(a=>a.b.id===bid)
   if(!active&&!frame.independent)active=candidates.sort((a,b)=>rank(a)-rank(b))[0]
-  const key=[active?.b.id,frame.independent,...levels.map(a=>a.b.id+'/'+a.i+'/'+(a.shape?.index??0))].join(',')
+  const key=[active?.b.id,frame.independent,...levels.map(a=>a.b.id+'/'+a.i)].join(',')
   if(key===signature&&!pending)return
   // Keep trusses above an adjacent cut out of the occupied layer.
   for(const a of levels)a.rim=!frame.independent&&a!==active&&a.ord>0?Math.min(a.l.cut,a.l.y+1.45):a.l.cut

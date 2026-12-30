@@ -53,6 +53,20 @@ export function dockSlots(anchor:Box,safe:Box,side:Side,stripHeight:number){
  const reserved=Math.min(stripHeight,Math.floor(available*.45))
  return {right,x,y,menuHeight:Math.max(0,available-(reserved?reserved+gap:0)),available}
 }
+// Keep the picker anchored to its button even with another drawer open.
+export function dropdownSlots(button:Box,width:number,drawer:Box|undefined,safe:Box){
+ const x=bound(button.x,safe.x,safe.x+safe.w-width)
+ const y=button.y+button.h+gap
+ const list={x,y,w:width,h:safe.y+safe.h-y}
+ if(!drawer||!collide(list,drawer))return {list,drawer}
+ const right=x+width+gap,left=x-drawer.w-gap
+ if(right+drawer.w<=safe.x+safe.w)return {list,drawer:{...drawer,x:right}}
+ if(left>=safe.x)return {list,drawer:{...drawer,x:left}}
+ // Very narrow windows can only fit the two scroll areas vertically.
+ list.h=Math.floor((list.h-gap)/2)
+ return {list,drawer:{...drawer,y:y+list.h+gap,h:Math.min(list.h,drawer.h)}}
+}
+
 export function restore(raw:string|null,defaults:Placement):Placement{
  try{
   const saved=JSON.parse(raw??'null')
