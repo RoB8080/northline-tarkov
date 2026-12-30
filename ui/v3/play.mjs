@@ -10,7 +10,11 @@ export function playLayers(play){
   if(kind==='MineDirectional'){mines.push(pos);continue}
   for(const corners of boxes){
    if(corners.length!==8)throw Error('Invalid hazard box')
-   hazards.push({group:kind,rings:[[0,1,3,2].map(i=>[corners[i][0],corners[i][2]])]})
+   // A rotated box can have six projected vertices. Preserve the vertical
+   // envelope from all eight corners, not the pivot or the bottom face.
+   const ring=exteriorRing({clip:[],borders:[corners.map(([x,,z])=>[x,z])]})
+   const ys=corners.map(p=>p[1])
+   hazards.push({group:kind,outline:ring.map(([x,z])=>({x,z})),bottom:Math.min(...ys),top:Math.max(...ys)})
   }
  }
  return {spawns:[...spawns.values()],hazards,mines,extent:play.extent}

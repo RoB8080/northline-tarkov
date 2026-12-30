@@ -3,7 +3,8 @@ import {transitsFor} from '../ui/transit.ts'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {indexQuestZones,exitPieces,questPieces,planZones} from '../ui/zones.ts'
+import {playLayers} from '../ui/v3/play.mjs'
+import {indexQuestZones,exitPieces,questPieces,planZones,sides} from '../ui/zones.ts'
 import {zoneBand,zoneLayer} from '../ui/v3/zones.mjs'
 import {loadMapPrefs,saveLayers} from '../ui/map-preferences.ts'
 
@@ -38,7 +39,7 @@ test('zones: clip to selected world Y band and reject top/bottom contact alone',
  assert.equal(zoneBand(-.5,1,level),null)
  assert.equal(zoneBand(-4,-3.35,level),null)
  assert.deepEqual(zoneBand(-2,1),[-2,1])
- const u={zoneData:{},zoneSize:{}},layer=zoneLayer(u)
+ const u={zoneData:{},zoneSize:{},zoneGrid:{value:{set(){}}}},layer=zoneLayer(u)
  const p=exitPieces([rect(1,1,2,2)],both,true)
  const b={box:[0,0,5,5],footprint:[[[[0,0],[5,0],[5,5],[0,5]]]]}
  layer.sync(p,'b1',[{b,l:level}])
@@ -120,4 +121,71 @@ test('zones: full mode catalogs join the correct pins and retain disjoint areas 
  const index=indexQuestZones([task],{key:'here',id:'id'})
  assert.equal(indexQuestZones([task],{key:'elsewhere',id:'other'}).size,0)
  assert.equal(questPieces([{task:'a',objectives:['b']}],[],'here',index).length,2)
+})
+
+const tactical=(pois,risks,on=[],target,only)=>planZones(
+ {data:{key:'here'},pois,marks:[]},on,target,only,undefined,risks)
+const danger=(group,x,z,w,h,lo=0,hi=3)=>({...rect(x,z,w,h,'',lo,hi),group})
+test('tactical zones: one Boolean partition across separate icons, sniper and faction filters',()=>{
+ const a=rect(0,0,8,5),b=rect(2,0,8,5,'scav')
+ const exit={type:'extract',exits:[a]},scav={type:'extract',exits:[b]}
+ const risks=[danger('SniperFiringZone',4,0,8,5)]
+ const on=['pmc','scav','exit-zones']
+ const ps=tactical([exit,scav],risks,on,{exit})
+ assert.equal(sum(ps),60)
+ assert.deepEqual(ps.map(p=>[p.mask,p.focusMask,area(p)]).sort((a,b)=>a[0]-b[0]),
+  [[1,1,10],[3,1,10],[128,0,10],[130,0,10],[131,1,20]])
+ const dual={type:'extract',exits:[a,b]}
+ const pin=tactical([dual],risks,both,{exit:dual},a)
+ assert.equal(sum(pin.filter(p=>p.mask===(sides.pmc|sides.sniper))),20)
+ assert(!pin.some(p=>p.mask&sides.scav))
+ assert.equal(tactical([dual],risks,['hide-sniper']).length,0)
+ assert.deepEqual(tactical([dual],risks).map(p=>p.mask),[128])
+})
+test('tactical zones: task and mine overlap only in their common vertical slab',()=>{
+ const task={task:'m',objectives:['q'],zones:[rect(0,0,10,10,'',1,4)]}
+ const risks=[danger('Minefield',5,0,10,10,0,2)]
+ const ps=tactical([],risks,[],{tasks:[task]})
+ const at=y=>ps.filter(p=>p.bottom<=y&&p.top>y)
+ assert.equal(sum(at(.5)),100)
+ assert.equal(sum(at(1.5)),150)
+ assert.equal(sum(at(3)),100)
+ const common=ps.find(p=>p.mask===(sides.quest|sides.mine))
+ assert.deepEqual([area(common),common.bottom,common.top,common.focusMask],[50,1,2,sides.quest])
+ assert.deepEqual(tactical([],risks,['hide-mine'],{tasks:[task]}).map(p=>p.mask),[32])
+ assert.equal(tactical([],risks,['hide-sniper']).length,1)
+ assert.equal(tactical([],risks,[],{tasks:[{...task,zones:[]} ]})[0].mask,64)
+})
+test('tactical zones: native box envelope uses eight corners and keeps directional mines as points',()=>{
+ const corners=[[0,1,0],[2,1,0],[0,1,2],[2,1,2],[.5,4,.5],[2.5,4,.5],[.5,4,2.5],[2.5,4,2.5]]
+ const {hazards,mines}=playLayers({spawns:[],hazards:[
+  {kind:'Minefield',boxes:[corners]},{kind:'MineDirectional',pos:[1,0,1]}]})
+ assert.deepEqual(mines,[[1,0,1]])
+ assert.deepEqual(hazards.map(p=>[p.bottom,p.top,p.outline.length]),[[1,4,6]])
+ assert.equal(sum(tactical([],hazards)),6)
+})
+
+test('tactical zones: reusing a scene cannot leak cached geometry across independent danger toggles',()=>{
+ const risks=[danger('SniperFiringZone',1,0,2,4),danger('Minefield',20,0,3,4),
+  danger('Minefield',40,0,4,4),danger('SniperFiringZone',50,0,5,4)]
+ for(const [flags,expected] of [[[],56],[['hide-sniper'],28],[['hide-mine'],28],
+   [['hide-mine','hide-sniper'],0],[[],56]]){
+  const actual=tactical([],risks,flags)
+  assert.equal(sum(actual),expected)
+  assert.deepEqual(actual,tactical([],risks.slice(),flags))
+ }
+})
+test('tactical zones: spatial lookup preserves a focused task + mine cell and does not visit remote contours',()=>{
+ let grid
+ const u={zoneData:{},zoneSize:{},zoneGrid:{value:{set(...v){grid=v}}}}
+ const layer=zoneLayer(u),task={task:'m',objectives:['q'],zones:[rect(0,0,8,8)]}
+ const ps=tactical([],[danger('Minefield',3,0,8,8),danger('SniperFiringZone',512,512,4,4)],[],{tasks:[task]})
+ layer.sync(ps,'',[])
+ const [x,z,sx,sz]=grid,data=u.zoneData.value.image.data
+ const loc=4*(u.zoneSize.value+32*Math.floor((4-z)*sz)+Math.floor((4-x)*sx))
+ const masks=[]
+ for(let j=data[loc];j<data[loc+1];j++)masks.push(data[4*data[4*j]+6])
+ assert.ok(masks.includes((32<<8)|96))
+ assert.ok(!masks.includes(-128))
+ layer.dispose()
 })

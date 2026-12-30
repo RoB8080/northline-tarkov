@@ -107,7 +107,7 @@ export function MapCanvas(props:Props){
  const ice=useRef(winter);ice.current=winter
  const {view,bundle,binary,goals,route,update}=props
  const language=useLocale(),en=language==='en'
- const zones=useZoneSelection(bundle,view.pois,!props.hidden&&!props.mini&&!!prepared(binary),en,props.quests.tasks,peek?.points,props.pin)
+ const zones=useZoneSelection(bundle,view.pois,!props.hidden&&!props.mini&&!!prepared(binary),en,props.quests.tasks,prepared(binary)?.play.hazards,peek?.points,props.pin)
  const zoneRef=useRef(zones);zoneRef.current=zones
  const frame=useRef(props)
  if(frame.current.mini!==props.mini){

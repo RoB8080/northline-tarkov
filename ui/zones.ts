@@ -3,10 +3,13 @@ import type {Exit,ExitPOI} from './extracts.ts'
 import type {Goal,Bundle,Task,TaskZone,World} from './types.ts'
 
 export type Region={outline?:{x:number;z:number}[];bottom?:number;top?:number;map?:string|{normalizedName?:string}}
-export type ZonePiece={polygon:Polygon;bottom:number;top:number;mask:number;focus:boolean}
+export type ZonePiece={polygon:Polygon;bottom:number;top:number;mask:number;focus:boolean;focusMask?:number}
 export type Target={exit?:ExitPOI;transit?:NonNullable<Bundle['transits']>[number];tasks?:Goal[]}
-const sides={pmc:1,scav:2,shared:4,unknown:8,transit:16,quest:32}
-type Source=Region&{mask:number}
+// The low byte records membership. The high byte follows the focused source
+// through the very same Boolean operations, including partial intersections.
+export const sides={pmc:1,scav:2,shared:4,unknown:8,transit:16,quest:32,mine:64,sniper:128}
+export type Hazard=Region&{group:string}
+type Source=Region&{mask:number;focus?:boolean;riskIndex?:number}
 type Piece={shape:MultiPolygon;mask:number}
 
 // Split in XZ only where the vertical spans coincide. Keep disconnected
@@ -30,33 +33,67 @@ function partition(rows:Piece[]){
  return parts
 }
 
-function pieces(rows:Source[],focus:boolean){
- const inputs=rows.flatMap(({bottom,top,mask,outline})=>{
+// The hazard boxes are immutable for the lifetime of one loaded scene.
+// Reuse their height-slice unions when a hover only changes another layer.
+const riskSlices=new WeakMap<Hazard[],Map<string,Piece[]>>()
+function pieces(rows:Source[],risks?:Hazard[]){
+ let cache=risks&&riskSlices.get(risks)
+ if(risks?.length&&!cache){cache=new Map();riskSlices.set(risks,cache)}
+ const inputs=rows.flatMap(({bottom,top,mask,outline,focus,riskIndex})=>{
   if(!outline||outline.length<3||!outline.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.z))||
      bottom==null||top==null||!Number.isFinite(bottom)||!Number.isFinite(top)||top<=bottom)return []
   const ring=outline.map(({x,z}):Pair=>[x,z])
-  return [{bottom,top,mask,ring}]
+  const xs=outline.map(p=>p.x),zs=outline.map(p=>p.z)
+  return [{riskIndex,bottom,top,mask:focus?mask*257:mask,ring,
+   x:Math.min(...xs),z:Math.min(...zs),X:Math.max(...xs),Z:Math.max(...zs)}]
  })
- const levels=[...new Set(inputs.flatMap(p=>[p.bottom,p.top]))].sort((a,b)=>a-b)
+ // Only connected sets of overlapping prisms need a common height sweep.
+ // Otherwise a remote trigger can re-split an entire map at every Y endpoint.
  const result:ZonePiece[]=[]
- for(let k=1;k<levels.length;k++){
-  const bottom=levels[k-1],top=levels[k]
-  const masks=new Map<number,MultiPolygon>()
-  for(const p of inputs)if(p.bottom<top&&p.top>bottom){
-   const shape=masks.get(p.mask)??[]
-   shape.push([p.ring])
-   masks.set(p.mask,shape)
+ const previous=new Map<string,ZonePiece>()
+ inputs.reverse()
+ while(inputs.length){
+  const group=[inputs.pop()!]
+  for(const a of group)for(let i=inputs.length-1;i>=0;i--){
+   const b=inputs[i]
+   if(a.x<=b.X&&a.X>=b.x&&a.z<=b.Z&&a.Z>=b.z&&a.top>b.bottom&&a.bottom<b.top)
+    group.push(...inputs.splice(i,1))
   }
-  const active=[...masks].map(([mask,paths])=>({mask,shape:clip.union(paths)})).filter(p=>p.shape.length)
-  for(const {mask,shape} of partition(active))for(const polygon of shape){
-   result.push({polygon,mask,bottom,top,focus})
+  const levels=[...new Set(group.flatMap(p=>[p.bottom,p.top]))].sort((a,b)=>a-b)
+  for(let k=1;k<levels.length;k++){
+   const bottom=levels[k-1],top=levels[k]
+   const slab=group.filter(p=>p.bottom<top&&p.top>bottom)
+   const key=cache&&slab.every(p=>p.mask===sides.mine||p.mask===sides.sniper)
+    ?slab.map(p=>p.riskIndex).join(','):''
+   let faces=key?cache?.get(key):undefined
+   if(!faces){
+    const masks=new Map<number,MultiPolygon>()
+    for(const p of slab){
+     const shape=masks.get(p.mask)??[]
+     shape.push([p.ring])
+     masks.set(p.mask,shape)
+    }
+    faces=partition([...masks].map(([mask,paths])=>({mask,shape:clip.union(paths)})).filter(p=>p.shape.length))
+    if(key&&cache)cache.set(key,faces)
+   }
+   for(const {mask,shape} of faces)for(const polygon of shape){
+    const key=mask+JSON.stringify(polygon)
+    const prev=previous.get(key)
+    if(prev&&prev.top===bottom){prev.top=top;continue}
+    const piece={polygon,mask:mask&255,bottom,top,focus:mask>255,focusMask:mask>>8}
+    result.push(piece)
+    previous.set(key,piece)
+   }
   }
  }
  return result
 }
+function exitSources(entries:Exit[],on:string[],focus:boolean,only?:Exit):Source[]{
+ return entries.filter(e=>(!only||e===only)&&on.includes(e.faction??'unknown'))
+  .map(e=>({...e,mask:sides[e.faction??'unknown'],focus}))
+}
 export function exitPieces(entries:Exit[],on:string[],focus:boolean,only?:Exit){
- return pieces(entries.filter(e=>(!only||e===only)&&on.includes(e.faction??'unknown'))
-  .map(e=>({...e,mask:sides[e.faction??'unknown']})),focus)
+ return pieces(exitSources(entries,on,focus,only))
 }
 // Static catalogs store geometry on objectives, not on their merged map pins.
 // Index the current mode once per map. A trigger may serve several objectives.
@@ -69,7 +106,7 @@ export function indexQuestZones(tasks:Task[],world:World){
  return index
 }
 type QuestZones=ReturnType<typeof indexQuestZones>
-export function questPieces(points:Goal[],marks:Goal[],map:string,index?:QuestZones){
+function questSources(points:Goal[],marks:Goal[],map:string,index?:QuestZones){
  const ids=new Set(points.flatMap(p=>p.objectives.map(id=>p.task+'/'+id)))
  const rows:Source[]=[]
  // Trigger IDs repeat across separate footprints. Union geometry in pieces().
@@ -84,18 +121,25 @@ export function questPieces(points:Goal[],marks:Goal[],map:string,index?:QuestZo
    if(!id||id===map)rows.push({...z,mask:sides.quest})
   }
  }
- return pieces(rows,true)
+ return rows.map(r=>({...r,focus:true}))
 }
-export function planZones(bundle:Bundle,on:string[],target?:Target,only?:Exit,index?:QuestZones){
- const all=on.includes('exit-zones'),result:ZonePiece[]=[]
+export function questPieces(points:Goal[],marks:Goal[],map:string,index?:QuestZones){
+ return pieces(questSources(points,marks,map,index))
+}
+export function planZones(bundle:Bundle,on:string[],target?:Target,only?:Exit,index?:QuestZones,hazards:Hazard[]=[]){
+ const all=on.includes('exit-zones'),rows:Source[]=[]
+ for(const [riskIndex,h] of hazards.entries()){
+  if(h.group==='Minefield'&&!on.includes('hide-mine'))rows.push({...h,riskIndex,mask:sides.mine})
+  if(h.group==='SniperFiringZone'&&!on.includes('hide-sniper'))rows.push({...h,riskIndex,mask:sides.sniper})
+ }
  for(const p of bundle.pois){
   if(p.type!=='extract'||(!all&&p!==target?.exit))continue
   const selected=p===target?.exit
-  result.push(...exitPieces(p.exits,on,selected,selected?only:undefined))
+  rows.push(...exitSources(p.exits,on,selected,selected?only:undefined))
  }
  if(on.includes('transit'))for(const t of bundle.transits??[]){
-  if(all||t===target?.transit)result.push(...pieces([{...t,mask:sides.transit}],t===target?.transit))
+  if(all||t===target?.transit)rows.push({...t,mask:sides.transit,focus:t===target?.transit})
  }
- if(target?.tasks?.length)result.push(...questPieces(target.tasks,bundle.marks,bundle.data.key,index))
- return result
+ if(target?.tasks?.length)rows.push(...questSources(target.tasks,bundle.marks,bundle.data.key,index))
+ return pieces(rows,hazards)
 }

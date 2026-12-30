@@ -1,8 +1,8 @@
 import * as T from 'three'
 const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
-// Encode separate fill and perimeter channels. The shader samples the same
-// mask at the world coordinate of both terrain and raised road fragments.
-export function hazardTexture(features,b,boundary,sample){
+// Depth guard only. The Boolean zone plan owns all semantics and colour.
+// +4096 excludes pixels outside the survey, -4096 denotes no raised deck.
+export function hazardSupport(features,b,boundary,sample){
  const w=2048,h=2048,c=canvas(w,h),ctx=c.getContext('2d')
  function trace(rings){
   for(const ring of rings){
@@ -13,32 +13,26 @@ export function hazardTexture(features,b,boundary,sample){
  ctx.beginPath()
  for(const polygon of boundary)trace(polygon)
  ctx.clip('evenodd')
+ ctx.fillStyle='white'
  for(const f of features){
-  const mine=/mine/i.test(f.group)
-  ctx.beginPath();trace(f.rings)
-  ctx.fillStyle=mine?'#ff0000':'#000000';ctx.fill('evenodd')
-  ctx.save();ctx.clip('evenodd')
-  ctx.strokeStyle=mine?'#ff00ff':'#0000ff';ctx.lineWidth=1.8;ctx.stroke();ctx.restore()
+  ctx.beginPath()
+  trace([f.outline.map(({x,z})=>[x,z])])
+  ctx.fill('evenodd')
  }
- const tex=new T.CanvasTexture(c);tex.flipY=false
- // A separate height reference prevents the same ink from appearing on the
- // terrain underneath an elevated road. Pigment goes directly into each
- // visible support's own fragment, so there is no co-planar overlay to fight.
  const rgba=ctx.getImageData(0,0,w,h).data,top=new Uint16Array(w*h)
- top.fill(T.DataUtils.toHalfFloat(-4096))
- let covered=0,raised=0
+ top.fill(T.DataUtils.toHalfFloat(4096))
+ const clear=T.DataUtils.toHalfFloat(-4096)
  for(let j=0;j<h;j++)for(let i=0,k=j*w;i<w;i++,k++){
   if(!rgba[k*4+3])continue
   const x=b.minX+(i+.5)*(b.maxX-b.minX)/w,z=b.minZ+(j+.5)*(b.maxZ-b.minZ)/h
   const y=sample.deck(x,z)
-  if(!Number.isFinite(y))continue
+  if(!Number.isFinite(y)){top[k]=clear;continue}
   const base=sample.base(x,z)
   top[k]=T.DataUtils.toHalfFloat(Math.max(base??-Infinity,y))
-  covered++;if(y>(base??-Infinity)+.25)raised++
  }
  const height=new T.DataTexture(top,w,h,T.RedFormat,T.HalfFloatType)
  height.needsUpdate=true
- return {tex,height,covered,raised,dispose(){tex.dispose();height.dispose()}}
+ return height
 }
 // The route path contains X,Z,cumulative metres. Resample Y on native faces,
 // taking the higher deck where the route crosses a bridge.

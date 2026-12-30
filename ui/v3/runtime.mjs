@@ -12,7 +12,7 @@ import {assemble,tileGround} from './model.mjs'
 import {maskFor} from './terrain.mjs'
 import {shaders} from './shader.mjs'
 import {vegetation} from './vegetation.mjs'
-import {drape,hazardTexture} from './support.mjs'
+import {drape,hazardSupport} from './support.mjs'
 import {prepared} from './pack.mjs'
 import {exteriorRing,paintNavBounds} from './play.mjs'
 import {has,levelTarget} from './focus.mjs'
@@ -107,8 +107,8 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  const extent=extentLayer(play.extent,land.bounds,draw_terrain===false||land.queryOnly?()=>datum:height)
  overlay.add(extent.lines)
  u.extentMask.value=extent.tex
- const risk=play.hazards.length?hazardTexture(play.hazards,land.bounds,land.boundary,support):null
- if(risk){u.hazardMap.value=risk.tex;u.hazardHeight.value=risk.height}
+ const risk=play.hazards.length?hazardSupport(play.hazards,land.bounds,land.boundary,support):null
+ if(risk)u.hazardHeight.value=risk
  const selected=new Float32Array(pack.decks.size*8)
  const table=new T.DataTexture(selected,pack.decks.size,2,T.RGBAFormat,T.FloatType)
  u.storeys.value=table
@@ -241,7 +241,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   const dt=T.MathUtils.clamp(t-last,.001,.1);last=t
   const {range}=frame.view
   u.eye.value.copy(camera.position);u.aim.value.copy(aim)
-  u.hazards.value=(flags.includes('hide-mine')?0:1)+(flags.includes('hide-sniper')?0:2)
+
   u.peel.value=flags.includes('no-peel')?0:1
   const plantsOn=!(frame.mode==='A'&&frame.floor<0)&&flags.includes('vegetation')&&plants.length>0
   if(plantsOn&&!trees){
