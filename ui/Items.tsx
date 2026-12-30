@@ -11,10 +11,10 @@ import {uiText} from './i18n'
 import type {Log,Status,Task} from './types'
 import {modeName,type Game} from './profile'
 import {locations} from './loot-index'
-import {balance,compactCost,materialFit,itemSubtitle,materialLabel,normalize,perSlot,photo,reference,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
+import {recipeGate,recipeIndex,type Recipe,type Ingredient,balance,compactCost,materialFit,itemSubtitle,materialLabel,normalize,perSlot,photo,reference,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
 import './items.css'
 
-type Props={map:string;home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(apply:(levels:Record<string,number>)=>Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string,door?:boolean)=>void}
+type Props={ll:Record<string,number>;map:string;home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(apply:(levels:Record<string,number>)=>Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string,door?:boolean)=>void}
 type Tr=(zh:string,en:string)=>string
 const num=(n:number)=>n.toLocaleString('en-US')
 const cash=(n?:number|null)=>n!=null&&n>0?'₽ '+num(n):'—'
@@ -92,7 +92,7 @@ function useSearch(hidden:boolean){
 function filterBox(ref:ReturnType<typeof useSearch>,q:string,set:(value:string)=>void,placeholder:string){
  return <label className="itemSearch"><Search/><input type="search" ref={ref} placeholder={placeholder} aria-label={placeholder} value={q} onChange={e=>set(e.target.value)}/><kbd>/</kbd></label>
 }
-export function Items({map,data,game,home,tab,levels,save,hidden,tasks,log,get,names,showTask,showMap}:Props){
+export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,get,names,showTask,showMap}:Props){
  const lang=useLocale()==='en'?1:0
  const t:Tr=(zh,en)=>lang?en:zh
  const [drawer,expand]=useState(false)
@@ -118,7 +118,8 @@ export function Items({map,data,game,home,tab,levels,save,hidden,tasks,log,get,n
  const totals=useMemo(()=>balance(data,levels,get,log.objectives,available),[levels,data,status,log.objectives,available])
  const shoppingList=useMemo(()=>shopping(totals),[totals])
  const [id,select]=useState(()=>items.find(i=>spots[i.id]&&totals.get(i.id)?.homeFir&&totals.get(i.id)?.tasks.length)?.id??items[0].id)
- const current=byId.get(id)
+ const current=byId.get(id),special=data.recipes?.questNames[id]
+ const index=useMemo(()=>recipeIndex(data.recipes),[data.recipes])
  const [revision,resetList]=useState(0)
  const required=useMemo(()=>needs(tasks,get,log.objectives),[tasks,status,log.objectives])
  const stationList=Object.entries(stations)
@@ -132,7 +133,7 @@ export function Items({map,data,game,home,tab,levels,save,hidden,tasks,log,get,n
   window.addEventListener('keydown',close)
   return ()=>window.removeEventListener('keydown',close)
  },[hidden,reset])
- useEffect(()=>{if(detail.current)detail.current.scrollTop=0},[current?.id])
+ useEffect(()=>{if(detail.current)detail.current.scrollTop=0},[id])
  useEffect(()=>{
   if(home&&station)document.getElementById('station-'+station)?.scrollIntoView({block:'center'})
  },[home,station])
@@ -142,6 +143,7 @@ export function Items({map,data,game,home,tab,levels,save,hidden,tasks,log,get,n
  function adjust(key:string){
   search('');choose(0);jump(key);tab(true)
  }
+ const recipes=<RecipeCard key={id} {...{id,index,data,byId,inspect,levels,ll,get,lang,t,showTask}}/>
  return <main hidden={hidden} className="itemsPage">
   {home&&<div className="itemBar">
    <strong>{t('藏身处进度','Hideout progress')}</strong>
@@ -151,7 +153,10 @@ export function Items({map,data,game,home,tab,levels,save,hidden,tasks,log,get,n
   </div>}
   <div className="itemSplit" hidden={home}>
    <LootCommandExplorer key={revision} mode="items-tab" {...{map,data,spots,required,totals,names,showMap}} hidden={hidden||home} selected={id} select={select}/>
-   <div className="itemScroll" ref={detail}>{current?<Decision {...{data,spots,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust}}/>:<div className="itemEmpty"><PackageOpen/>{t('没有符合条件的物品','No matches')}</div>}</div>
+   <div className="itemScroll" ref={detail}>{current?<Decision {...{data,spots,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust,recipes}}/>:special?<div className="decision">
+    <article className="summaryCard"><div className="briefItem"><div><h1>{special[lang]}</h1><p>{t('任务专属物品','Quest item')}</p></div></div></article>
+    {recipes}
+   </div>:<div className="itemEmpty"><PackageOpen/>{t('没有符合条件的物品','No matches')}</div>}</div>
   </div>
   {home&&<div className="homeSplit">
    <div className="stations">
@@ -198,8 +203,8 @@ export function Items({map,data,game,home,tab,levels,save,hidden,tasks,log,get,n
  </main>
 }
 
-type Details=Pick<Props,'data'|'names'|'showTask'|'showMap'>&{spots:ReturnType<typeof locations>;item:Entry;b?:Balance;lang:0|1;t:Tr;adjust:(key:string)=>void}
-function Decision({data,spots,item:i,b,lang,t,showTask,showMap,names,adjust}:Details){
+type Details={recipes:ReactNode}&Pick<Props,'data'|'names'|'showTask'|'showMap'>&{spots:ReturnType<typeof locations>;item:Entry;b?:Balance;lang:0|1;t:Tr;adjust:(key:string)=>void}
+function Decision({data,spots,item:i,b,lang,t,showTask,showMap,names,adjust,recipes}:Details){
  const sources=spots[i.id]??[]
  const doors=new Map<string,number>()
  for(const [map] of data.doors?.[i.id]??[])doors.set(map,(doors.get(map)??0)+1)
@@ -236,6 +241,7 @@ function Decision({data,spots,item:i,b,lang,t,showTask,showMap,names,adjust}:Det
    </div>
    {!!b?.possible&&<footer>{t('多选任务可用任一候选交付，未计入必留数量。','Alternative items share one target and are excluded from the keep total.')}</footer>}
   </article>
+  {recipes}
   <article>
    {doors.size>0&&<>
     <h2><LegendIcon name="lock"/>{t('可开启的锁门','Doors unlocked')}</h2>
@@ -249,4 +255,70 @@ function Decision({data,spots,item:i,b,lang,t,showTask,showMap,names,adjust}:Det
    <footer><PackageOpen/>{t('散落 / 容器　容器参考：EFT Wiki','Loose / Containers　Container ref: EFT Wiki')}</footer>
   </article>
  </div>
+}
+
+type RecipeProps=Pick<Props,'data'|'levels'|'ll'|'get'|'showTask'>&{
+ id:string;index:ReturnType<typeof recipeIndex>;byId:Map<string,Entry>
+ inspect:(id:string)=>void;lang:0|1;t:Tr
+}
+function RecipeCard({id,index,data,byId,inspect,levels,ll,get,showTask,lang,t}:RecipeProps){
+ const [open,setOpen]=useState<number>()
+ const groups=[
+  [index.craftsFor.get(id),index.bartersFor.get(id)],
+  [index.craftsUsing.get(id),index.bartersUsing.get(id)]
+ ]
+ if(!groups.some(pair=>pair.some(rows=>rows?.length)))return null
+ function part([key,count,a]:Ingredient){
+  const item=byId.get(key)
+  const name=item?.name[lang]??data.recipes?.questNames[key]?.[lang]??key
+  return <button className="recipeItem" title={name} onClick={()=>inspect(key)}>
+   {item&&<Art item={item}/>}<span>{name}</span>
+   {a?.tool&&<small>{t('工具','Tool')}</small>}
+   {a?.functional&&<small>{t('功能完好','Functional')}</small>}
+   {a?.foundInRaid&&<small>FiR</small>}
+   {a?.minLevel!=null&&<small>Lv ≥ {a.minLevel}</small>}
+   {count>0&&<b>×{num(count)}</b>}
+  </button>
+ }
+ function row(r:Recipe){
+  const station=r.duration!=null
+  const name=station?data.stations[r.owner].names[lang]:r.owner
+  const gate=recipeGate(r,levels,ll,get)
+  const time=r.duration
+  return <div key={r.id} className="recipeRow">
+   <div className="recipeMeta">
+    <strong>{name} {station?'Lv':'LL'}{r.level}</strong>
+    {time!=null&&<span>{[Math.floor(time/3600),Math.floor(time/60)%60,time%60].map(n=>String(n).padStart(2,'0')).join(':')}</span>}
+    {r.limit!=null&&<span>{t('限购','Limit')} {r.limit}</span>}
+    <span data-ready={gate.unlocked}>{gate.unlocked==null?t('待确认','Unverified'):gate.unlocked?t('已解锁','Unlocked'):t('未解锁','Locked')}</span>
+   </div>
+   {(gate.missingLevel||gate.current==null)&&<small>{gate.current==null?t('商人等级未设置','Trader level unknown'):
+    t('当前等级 ','Current level ')+gate.current+' / '+r.level}</small>}
+   {r.task&&<button className="recipeTask" onClick={()=>showTask(r.task!)}>
+    {gate.missingTask?t('需完成','Requires'):t('已完成','Completed')} {data.taskNames[r.task][lang]} <ChevronRight size={13}/>
+   </button>}
+   {r.editions&&<small>{t('限定版本','Editions')} {r.editions.join(' / ')}</small>}
+   <div className="recipeParts">{r.inputs.map((a,i)=><span key={i}>{part(a)}</span>)}
+    {r.questItems?.map(q=><span key={q}>{part([q,0])}</span>)}
+   </div>
+   <div className="recipeOutput"><ArrowRight size={15}/>{part(r.output)}</div>
+  </div>
+ }
+ return <article className="recipeCard">
+  <h2><Wrench/>{t('制作与交换','Crafts & barters')}</h2>
+  {groups.map(([crafts,barters],i)=>{
+   const n=(crafts?.length??0)+(barters?.length??0)
+   if(!n)return null
+   return <div key={i}>
+    <button className="recipeToggle" aria-expanded={open===i} onClick={()=>setOpen(open===i?undefined:i)}>
+     {i?t('材料用途','Uses'):t('获取途径','Sources')}
+     <span>{crafts&&t('制作 ','Crafts ')+crafts.length} {barters&&t('交换 ','Barters ')+barters.length}</span><ChevronRight size={15}/>
+    </button>
+    {open===i&&<div className="recipeList scroll">
+     {crafts&&<><h3>{t('藏身处制作','Hideout crafts')}</h3>{crafts.map(row)}</>}
+     {barters&&<><h3>{t('商人交换','Trader barters')}</h3>{barters.map(row)}</>}
+    </div>}
+   </div>
+  })}
+ </article>
 }

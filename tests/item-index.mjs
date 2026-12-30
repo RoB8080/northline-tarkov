@@ -235,3 +235,53 @@ test('map and inventory share precise loose and template sources with independen
  }
  assert.equal(filterLoot(points,off,new Map()).length,0)
 })
+
+import {compileRecipes} from '../scripts/sync.ts'
+import {recipeIndex,recipeGate} from '../ui/item-index.ts'
+
+test('static recipes use explicit product and offer fields and preserve constraints without inventing a limit',()=>{
+ const tool={item:'tool',count:2,attributes:{tool:true}}
+ const product={item:'part',count:4}
+ const result=compileRecipes([{id:'c',station:'bench',level:2,duration:80,requiredItems:[tool],requiredQuestItems:[{item:'q'}],productItem:product,taskUnlock:'task'}],
+  [{id:'b',trader:'5a7c2eca46aef81a7ca2145d',minTraderLevel:3,requiredItems:[product],offeredItem:tool,restockAmount:888}],()=>['任务物品','Quest item'])
+ assert.deepEqual(result.crafts[0].inputs,[['tool',2,{tool:true}]])
+ assert.deepEqual(result.crafts[0].output,['part',4])
+ assert.equal(result.crafts[0].task,'task')
+ assert.equal(result.crafts[0].duration,80)
+ assert.equal(result.barters[0].owner,'Mechanic')
+ assert.equal(result.barters[0].limit,undefined)
+ const idx=recipeIndex(result)
+ assert.deepEqual(idx.craftsUsing.get('q'),result.crafts)
+ assert.deepEqual(idx.craftsFor.get('part'),result.crafts)
+ assert.deepEqual(idx.bartersUsing.get('part'),result.barters)
+ assert.deepEqual(idx.bartersFor.get('tool'),result.barters)
+ assert.equal(recipeIndex().craftsFor.size,0)
+})
+test('recipe gates respect task completion, station level, trader LL and missing profile data',()=>{
+ const c={owner:'bench',level:2,duration:120,task:'unlock'}
+ const done=id=>id==='unlock'?'done':'pending'
+ assert.equal(recipeGate(c,{bench:2},{},done).unlocked,true)
+ assert.equal(recipeGate(c,{bench:1},{},done).missingLevel,true)
+ assert.equal(recipeGate(c,{bench:3},{},()=> 'active').unlocked,false)
+ assert.equal(recipeGate({...c,editions:['edition']},{bench:3},{},done).unlocked,null)
+ const b={owner:'Prapor',level:3}
+ assert.equal(recipeGate(b,{},{},done).unlocked,null)
+ assert.equal(recipeGate(b,{},{Prapor:2},done).unlocked,false)
+ assert.equal(recipeGate(b,{},{Prapor:3},done).unlocked,true)
+})
+for(const [mode,n,craftTasks,barterTasks] of [['regular',856,31,62],['pve',856,33,62],['pvp-season',833,42,57]]){
+ test(mode+' recipes have complete local references and bidirectional lookup',()=>{
+  const {recipes,taskNames}=load(mode),idx=recipeIndex(recipes),ids=new Set(base.items.map(i=>i.id))
+  for(const [rows,out,used,size,gates] of [[recipes.crafts,idx.craftsFor,idx.craftsUsing,243,craftTasks],[recipes.barters,idx.bartersFor,idx.bartersUsing,n,barterTasks]]){
+   assert.equal(rows.length,size)
+   assert.equal(rows.filter(r=>r.task).length,gates)
+   for(const r of rows){
+    assert.ok(ids.has(r.output[0])&&out.get(r.output[0]).includes(r))
+    if(r.task)assert.ok(taskNames[r.task].every(Boolean))
+    if(r.duration!=null)assert.ok(base.stations[r.owner].levels.includes(r.level))
+    for(const [id,count] of r.inputs)assert.ok(ids.has(id)&&count>0&&used.get(id).includes(r))
+    for(const id of r.questItems??[])assert.ok(recipes.questNames[id].every(Boolean)&&used.get(id).includes(r))
+   }
+  }
+ })
+}

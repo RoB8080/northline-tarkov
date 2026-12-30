@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto'
 import {gzipSync} from 'node:zlib'
 import {join} from 'node:path'
 import {execFileSync} from 'node:child_process'
-import {staticCatalog,tasksFrom,save} from './sync.ts'
+import {compileRecipes,staticCatalog,tasksFrom,save} from './sync.ts'
 import {sitesOf,matchLevel,spawnLevel} from '../ui/sections.ts'
 import {compileLoot} from './loot.ts'
 import {groupDoors} from '../ui/door-keys.ts'
@@ -95,7 +95,13 @@ for(const mode of modes){
  const prices=dict(Object.values(source(mode+'/items').items),i=>[i.avg24hPrice,Math.max(0,...(i.sellToTrader??[]).map(s=>s.priceRUB))||null])
  assert(items.every(i=>prices[i.id]))
  modesData[mode]={maps,byMap}
- pack(mode,{prices,tasks,taskNames,quests:requirements(cat.tasks)})
+ const recipes=compileRecipes(source(mode+'/crafts'),source(mode+'/barters'),id=>title(raw.questItems[id].name))
+ for(const r of [...recipes.crafts,...recipes.barters]){
+  if(r.duration!=null)assert(stations[r.owner],r.id)
+  if(r.task)assert(taskNames[r.task],r.id)
+  for(const [id] of [...r.inputs,r.output])assert(index.items[id],id)
+ }
+ pack(mode,{prices,tasks,taskNames,quests:requirements(cat.tasks),recipes})
  if(mode==='pve'){
   output.set('maps/tasks.json',tasks)
   output.set('sources/static-pve-catalog.json',cat)
@@ -192,5 +198,6 @@ output.set('sources/static-pve-maps.json',readFileSync(join(root,'pve/maps.json'
 output.set('overrides/seasonal-s1.json',Buffer.from(JSON.stringify(history,null,1)+'\n'))
 output.set('ui/content-en.json',Buffer.from(clean(JSON.stringify(english,null,1))+'\n'))
 execFileSync(process.execPath,['scripts/objective-text.mjs',root],{stdio:'inherit'})
+mkdirSync('sources',{recursive:true})
 for(const [path,obj] of output)save(path,obj)
 console.log('items',items.length,'loose',worlds.reduce((n,w)=>n+w.lootLoose.length,0),'docs',Object.values(history.maps).flat().length)

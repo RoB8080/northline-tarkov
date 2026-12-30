@@ -143,3 +143,28 @@ header nav button{min-width:105px;padding-inline:15px}
 .buyList .buyRow>button:first-child{flex:1;min-width:0}
 .buyList .buyRow>.buyMap{width:36px;padding:0;justify-content:center}
 .buyList .buyMap>svg{width:16px;color:var(--gold)}
+
+.recipeToggle,.recipeMeta,.recipeParts,.recipeOutput,.recipeItem,.recipeTask{display:flex;align-items:center;gap:7px}
+.recipeCard .recipeToggle{width:100%;padding:9px 16px;min-height:36px;border-top:1px solid var(--edge);font-size:13px}
+.recipeToggle span{margin-left:auto;color:#b9b7ac;font-size:12px;word-spacing:2px}
+.recipeToggle[aria-expanded=true] svg{transform:rotate(90deg)}
+.recipeList{max-height:min(38vh,430px);overflow:auto;overscroll-behavior:contain}
+.recipeList h3{position:sticky;top:0;z-index:1;padding:6px 16px;background:#222528;color:#d8c39d;font-size:12px}
+.recipeRow{padding:12px 16px;border-top:1px solid var(--edge);font-size:12px;font-variant-numeric:tabular-nums;background:#131517}
+.recipeMeta,.recipeParts{flex-wrap:wrap}
+.recipeMeta{color:#bdbeb9;gap:6px 12px}
+.recipeMeta strong{color:#f2efe9}
+.recipeMeta [data-ready]{margin-left:auto}
+.recipeMeta [data-ready=true]{color:#91c89a}
+.recipeMeta [data-ready=false],.recipeRow>small{color:#deaf80}
+.recipeRow>small,.recipeTask{margin-top:6px;display:block;overflow-wrap:anywhere}
+.recipeCard .recipeTask{text-align:left;color:#d3bd91;white-space:normal}
+.recipeTask svg{display:inline;vertical-align:middle}
+.recipeParts,.recipeOutput{margin-top:8px}
+.recipeOutput{color:var(--gold)}
+.recipeParts>span,.recipeCard .recipeItem{min-width:0;max-width:100%}
+.recipeCard .recipeItem{padding:3px 7px 3px 4px;border:1px solid #393e42;background:#1e2226;border-radius:4px;min-height:30px;text-align:left;white-space:normal}
+.recipeItem .itemArt{width:24px;height:24px;flex:none}
+.recipeItem>span:not(.itemArt){overflow-wrap:anywhere;line-height:1.35}
+.recipeItem small,.recipeItem b{white-space:nowrap;color:#d6c29c}
+.recipeCard button:hover,.recipeCard button:focus-visible{background:#c7b28914;color:#ead3a6;border-color:#897754}

@@ -19,7 +19,40 @@ export function materialLabel(i:Names,lang:0|1){
 type Objective={id:string;optional:boolean}
 export type QuestRow={taskId:string;itemIds:string[];consumeCount:number;count:number;foundInRaid:boolean;find?:Objective;give?:Objective}
 type Station={normalizedName:string;names:Pair;levels:number[]}
+export type Ingredient=[id:string,count:number,attributes?:{tool?:boolean;functional?:boolean;minLevel?:number;foundInRaid?:boolean}]
+export type Recipe={
+ id:string;owner:string;level:number;inputs:Ingredient[];output:Ingredient
+ task?:string;duration?:number;limit?:number;editions?:string[];questItems?:string[]
+}
+export type Recipes={crafts:Recipe[];barters:Recipe[];questNames:Record<string,Pair>}
+export function recipeIndex(recipes?:Recipes){
+ const bucket=()=>new Map<string,Recipe[]>()
+ const craftsFor=bucket(),craftsUsing=bucket(),bartersFor=bucket(),bartersUsing=bucket()
+ function link(list:Recipe[],outputs:Map<string,Recipe[]>,inputs:Map<string,Recipe[]>){
+  function add(index:Map<string,Recipe[]>,id:string,r:Recipe){
+   const rows=index.get(id)
+   if(rows)rows.push(r)
+   else index.set(id,[r])
+  }
+  for(const r of list){
+   add(outputs,r.output[0],r)
+   for(const id of new Set([...r.inputs.map(i=>i[0]),...(r.questItems??[])]))add(inputs,id,r)
+  }
+ }
+ link(recipes?.crafts??[],craftsFor,craftsUsing)
+ link(recipes?.barters??[],bartersFor,bartersUsing)
+ return {craftsFor,craftsUsing,bartersFor,bartersUsing}
+}
+export function recipeGate(r:Recipe,levels:Levels,ll:Levels,get:(id:string)=>Status){
+ const craft=r.duration!=null
+ const current=craft?levels[r.owner]??0:ll[r.owner]
+ const missingTask=!!r.task&&get(r.task)!=='done'
+ const missingLevel=current!=null&&current<r.level
+ const unlocked=missingTask||missingLevel?false:current==null||r.editions?.length?null:true
+ return {current,missingTask,missingLevel,unlocked}
+}
 export type Catalog={
+ recipes?:Recipes
  doors?:import('./door-keys.ts').DoorIndex
  items:Entry[];stations:Record<string,Station>;rows:[string,string,number,string,number,boolean][]
  spots:Record<string,[string,number][]>;prices:Record<string,[number|null,number|null]>

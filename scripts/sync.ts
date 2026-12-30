@@ -71,6 +71,28 @@ function applyIndoorLinks(tasks:Task[]){
   if(task&&goal)for(const maps of [task.maps,goal.maps])if(!maps.includes('end-of-the-line'))maps.push('end-of-the-line')
  }
 }
+type RawItem={item:string;count:number;attributes?:NonNullable<import('../ui/item-index.ts').Ingredient[2]>}
+type RawRecipe={id:string;requiredItems:RawItem[];taskUnlock?:string|null}
+type Craft=RawRecipe&{productItem:RawItem;station:string;level:number;duration:number;gameEditions?:string[];requiredQuestItems?:{item:string}[]}
+type Barter=RawRecipe&{offeredItem:RawItem;trader:string;minTraderLevel:number;buyLimit?:number|null}
+export function compileRecipes(crafts:Craft[],barters:Barter[],questName:(id:string)=>[string,string]):import('../ui/item-index.ts').Recipes{
+ const questNames:Record<string,[string,string]>={}
+ function item({item,count,attributes}:RawItem):import('../ui/item-index.ts').Ingredient{
+  if(!item||!Number.isFinite(count)||count<=0)throw Error('Invalid recipe ingredient')
+  return attributes&&Object.keys(attributes).length?[item,count,attributes]:[item,count]
+ }
+ function base(r:RawRecipe,owner:string,level:number,output:RawItem){
+  if(!owner||!Number.isInteger(level))throw Error('Invalid recipe source '+r.id)
+  return {id:r.id,owner,level,inputs:r.requiredItems.map(item),output:item(output),task:r.taskUnlock??undefined}
+ }
+ return {crafts:crafts.map(c=>{
+  if(!Number.isFinite(c.duration)||c.duration<0)throw Error('Invalid craft duration '+c.id)
+  const ids=c.requiredQuestItems?.map(q=>q.item)
+  for(const id of ids??[])questNames[id]=questName(id)
+  return {...base(c,c.station,c.level,c.productItem),duration:c.duration,
+   questItems:ids?.length?ids:undefined,editions:c.gameEditions?.length?c.gameEditions:undefined}
+ }),barters:barters.map(b=>({...base(b,traders[b.trader.slice(0,8)],b.minTraderLevel,b.offeredItem),limit:b.buyLimit??undefined})),questNames}
+}
 export function tasksFrom(cat:Catalog,worlds:Region[]){
  const maps=new Map(worlds.map(w=>[w.id,w.normalizedName]))
  const tasks:Task[]=[],byMap:Record<string,Anchor[]>={}

@@ -82,7 +82,7 @@ export function LootCommandExplorer(p:Props){
   if(hidden)return
   const idx=rows.findIndex(r=>r.i.id===selected)
   const i=Math.max(0,idx)
-  if(idx<0&&!modal&&selected!==(rows[0]?.i.id??''))p.select(rows[0]?.i.id??'')
+  if(idx<0&&!modal&&!data.recipes?.questNames[selected]&&selected!==(rows[0]?.i.id??''))p.select(rows[0]?.i.id??'')
   focus(i)
   const el=box.current!
   if(!i||i*height<el.scrollTop||(i+1)*height>el.scrollTop+el.clientHeight)el.scrollTop=Math.max(0,(i-2)*height)
