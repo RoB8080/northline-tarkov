@@ -1,0 +1,204 @@
+name: Windows shell / SignPath
+on:
+  workflow_dispatch:
+    inputs:
+      sign_with_signpath:
+        description: Request two manual approvals (application, then installer)
+        type: boolean
+        default: false
+  push:
+    tags: ['v*']
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: signpath-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  shell:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    outputs:
+      artifact: ${{ steps.final.outputs.artifact-id }}
+    env:
+      SIGN: ${{ github.event_name == 'push' || inputs.sign_with_signpath }}
+      NORTHLINE_STORE_PUBLIC_KEY: ${{ vars.NORTHLINE_STORE_PUBLIC_KEY }}
+      CARGO_TARGET_DIR: ${{ github.workspace }}\src-tauri\target
+    steps:
+      - name: Check provenance and required configuration
+        env:
+          HOSTING: ${{ runner.environment }}
+          READY: >-
+            ${{ secrets.SIGNPATH_API_TOKEN != '' && secrets.SIGNPATH_ORG_ID != '' &&
+                (secrets.SIGNPATH_PROJECT_SLUG || vars.SIGNPATH_PROJECT_SLUG) != '' &&
+                (secrets.SIGNPATH_SIGNING_POLICY_SLUG || vars.SIGNPATH_SIGNING_POLICY_SLUG) != '' }}
+        run: |
+          if ($env:HOSTING -ne 'github-hosted') { throw 'GitHub-hosted runner required' }
+          if ($env:SIGN -eq 'true') {
+            if ($env:GITHUB_REF -notmatch '^refs/(heads/main|tags/v\d+\.\d+\.\d+)$') { throw 'Select main or a release tag' }
+            if ($env:READY -ne 'true') { throw 'Incomplete SignPath configuration' }
+            if (!$env:NORTHLINE_STORE_PUBLIC_KEY) { throw 'Missing resource verification public key' }
+          }
+          if (!$env:NORTHLINE_STORE_PUBLIC_KEY) {
+            Write-Warning 'Build-only preview. The shell cannot load external data without its verification key.'
+          } elseif ([Convert]::FromBase64String($env:NORTHLINE_STORE_PUBLIC_KEY).Length -ne 32) {
+            throw 'Expected a Base64-encoded 32-byte Ed25519 public key'
+          }
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/maps/*.bin
+            !/maps/*.bin.gz
+            !/public/catalog/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Set tag version without running the atlas release pipeline
+        if: github.ref_type == 'tag'
+        run: |
+          @'
+          import { readFileSync, writeFileSync } from 'node:fs'
+          import { configure } from './scripts/release-config.mjs'
+          const path = 'src-tauri/tauri.conf.json'
+          const config = JSON.parse(readFileSync(path))
+          const tagged = configure(config, {...process.env, TAURI_UPDATER_PUBKEY: config.plugins.updater.pubkey})
+          writeFileSync(path, JSON.stringify(tagged, null, 2) + '\n')
+          '@ | node --input-type=module
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:store
+      - name: Keep only empty resource routes in the embedded frontend
+        run: |
+          $shell = (Resolve-Path '.local/iso-shell').Path
+          # Vite enumerates files on disk. Restore the *names* of skipped blobs from Git's index.
+          $routes = git ls-files -- 'maps/*.bin' 'maps/*.bin.gz'
+          if ($LASTEXITCODE -or !$routes) { throw 'Missing map route index' }
+          foreach ($route in $routes) {
+            if ($route -notmatch '^maps/[a-z0-9_.-]+\.bin(\.gz)?$') { throw 'Unexpected map route' }
+            [IO.File]::WriteAllBytes("$shell/$route", [byte[]]@())
+          }
+          foreach ($dir in 'maps','data','catalog') {
+            $files = @(Get-ChildItem "$shell/$dir" -File -Recurse)
+            if (!$files.Count -or ($files | Where-Object Length -ne 0)) { throw "Unexpected $dir payload" }
+          }
+          if ((Test-Path "$shell/maps/progress.json") -or (Test-Path "$shell/btr-local")) { throw 'Unexpected local data' }
+      - run: cargo build --locked --release --manifest-path src-tauri/Cargo.toml --features iso-store
+      - uses: actions/upload-artifact@v4
+        id: app
+        with:
+          name: unsigned-app-${{ github.run_attempt }}
+          path: src-tauri/target/release/northline.exe
+          if-no-files-found: error
+          compression-level: 0
+      - name: Submit app and await manual approval
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORG_ID }}
+          project-slug: ${{ secrets.SIGNPATH_PROJECT_SLUG || vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ secrets.SIGNPATH_SIGNING_POLICY_SLUG || vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.app.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-app
+      - name: Bundle the exact application without Tauri binary patching
+        run: |
+          $exe = "$env:CARGO_TARGET_DIR/release/northline.exe"
+          if ($env:SIGN -eq 'true') {
+            $signed = 'signed-app/northline.exe'
+            if ((Get-AuthenticodeSignature $signed).Status -ne 'Valid') { throw 'Application signature invalid' }
+            Copy-Item $signed $exe -Force
+          }
+          $before = (Get-FileHash $exe).Hash
+          '{"bundle":{"createUpdaterArtifacts":false},"build":{"frontendDist":"../.local/iso-shell"}}' | Set-Content .local/bundle.json -Encoding utf8NoBOM
+          node node_modules/@tauri-apps/cli/tauri.js bundle --ci --features iso-store --bundles nsis --no-sign --no-binary-patching --config .local/bundle.json
+          if ($LASTEXITCODE -or (Get-FileHash $exe).Hash -ne $before) { throw 'Bundle failed or modified application' }
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          Copy-Item "$env:CARGO_TARGET_DIR/release/bundle/nsis/Northline_${version}_x64-setup.exe" Northline-Setup.exe
+      - uses: actions/upload-artifact@v4
+        id: installer
+        with:
+          name: unsigned-installer-${{ github.run_attempt }}
+          path: Northline-Setup.exe
+          if-no-files-found: error
+          compression-level: 0
+      - name: Submit installer and await manual approval
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORG_ID }}
+          project-slug: ${{ secrets.SIGNPATH_PROJECT_SLUG || vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ secrets.SIGNPATH_SIGNING_POLICY_SLUG || vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-installer
+      - name: Verify final files and compute SHA-256
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item "$env:CARGO_TARGET_DIR/release/northline.exe" out/
+          $setup = if ($env:SIGN -eq 'true') { 'signed-installer/Northline-Setup.exe' } else { 'Northline-Setup.exe' }
+          Copy-Item $setup out/
+          $files = Get-Item out/northline.exe, out/Northline-Setup.exe
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          foreach ($file in $files) {
+            if ($file.VersionInfo.ProductName -cne 'Northline' -or $file.VersionInfo.ProductVersion -cne $version) {
+              throw "Unexpected product or version on $($file.Name)"
+            }
+            if ($env:SIGN -eq 'true') {
+              $signature = Get-AuthenticodeSignature $file.FullName
+              if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'SignPath Foundation') {
+                throw "Invalid Authenticode signature or unexpected publisher on $($file.Name)"
+              }
+            }
+            "$((Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($file.Name)" |
+              Add-Content out/SHA256SUMS.txt -Encoding ascii
+          }
+      - uses: actions/upload-artifact@v4
+        id: final
+        with:
+          name: northline-${{ env.SIGN == 'true' && 'signed' || 'dry-run' }}-${{ github.run_attempt }}
+          path: out/
+          if-no-files-found: error
+          compression-level: 0
+
+  draft:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: shell
+    runs-on: windows-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.shell.outputs.artifact }}
+          merge-multiple: true
+          path: out
+      - name: Attach verified files to a draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = $env:GITHUB_REPOSITORY
+          $tag = $env:GITHUB_REF_NAME
+          $notes = "[Code signing policy](https://github.com/$repo/blob/$tag/README.en.md#code-signing-policy) | [Privacy](https://github.com/$repo/blob/$tag/PRIVACY.md)"
+          $rows = gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[] | [.tag_name, .draft] | @tsv'
+          $matchesForTag = @($rows | Where-Object { ($_ -split "`t")[0] -ceq $tag })
+          if ($LASTEXITCODE -or $matchesForTag.Count -gt 1) { throw 'Cannot identify a unique release' }
+          $assets = @('out/northline.exe','out/Northline-Setup.exe','out/SHA256SUMS.txt')
+          if (!$matchesForTag.Count) {
+            gh release create $tag --repo $repo --draft --verify-tag --title "Northline $tag" --notes $notes @assets
+          } else {
+            if ($matchesForTag[0] -notmatch '\s+true$') { throw 'Refusing to modify a published release' }
+            gh release upload $tag --repo $repo --clobber @assets
+          }
+          if ($LASTEXITCODE) { throw 'Draft upload failed' }
