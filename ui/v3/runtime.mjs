@@ -269,7 +269,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   try{renderer.render(overlay,camera)}finally{renderer.autoClear=true}
  }
  renderer.info.autoReset=false
- function draw(camera,aim,frame,t,flags){
+ function draw(camera,aim,frame,t,flags,submit){
   const dt=T.MathUtils.clamp(t-last,.001,.1);last=t
   const {range}=frame.view
   if(u.boardMist.value.y>u.boardMist.value.x)u.boardAir.value.x=T.MathUtils.smoothstep(range,70,850)
@@ -316,6 +316,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   const exterior=!pending&&!frame.bid&&!(frame.mode==='A'&&frame.floor)
   world.spatial.update(camera,camera.position,focus,false,0,viewportHeight,frame.cuts,exterior)
   if(plantsOn)trees.spatial.update(camera,camera.position,0)
+  submit?.()
   paint(camera,true)
  }
  function pick(cam,x,y){

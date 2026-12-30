@@ -22,6 +22,9 @@ import {Boxes,Package,House} from 'lucide-react'
 import {catalog as loadCatalog,type Catalog} from './item-index'
 import {Items} from './Items'
 import {useLocale} from './Language'
+import {PerformanceHost} from './perf/Panel'
+import {active as monitor} from './perf/monitor'
+import {Commit} from './perf/Commit'
 import {locale,taskName,uiText} from './i18n'
 import {loadRelief,reliefKey,reliefFor} from './relief.ts'
 import {hasUnderground} from './sections.ts'
@@ -93,6 +96,7 @@ function App(props:Initial){
  return <RaidProvider shell={shell} game={game}><Session {...props} {...{page,setPage,game}} chooseGame={g=>{set(g);localStorage.setItem('northline.game',g)}}/></RaidProvider>
 }
 function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:Initial&{page:string;setPage:(p:string)=>void;game:Game;chooseGame:(g:Game)=>void}){
+ const reactStart=monitor?.running?performance.now():undefined
  const language=useLocale()
  const [archives,showArchives]=useState(false)
  useEffect(()=>{
@@ -374,7 +378,10 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {!sceneEnabled&&!floating&&hud.state.shown&&<div className="scenePaused"><RadarIcon/>{language==='en'?'3D view on minimap':'小地图正在显示 3D 视图'}<Button onClick={()=>hud.mode('off')}>{language==='en'?'Return to map':'返回战术地图'}</Button></div>}
  {sceneEnabled&&loader?.key===key&&<MapLoading key={loader.started} load={loader} core={shell?.core} title={regionName(entries,key,language==='en')} en={language==='en'}
    retry={()=>{setPack(undefined);reload(n=>n+1)}}/>}
- </main></>
+ </main>
+ {!floating&&<PerformanceHost page={page} map={key} en={language==='en'} invoke={shell?.core.invoke}/>}
+ {reactStart!==undefined&&<Commit start={reactStart}/>}
+ </>
 }
 
 type MapTarget={map:string;preview?:string;uid?:string;item?:string;door?:string}

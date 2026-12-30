@@ -57,7 +57,10 @@ function buildingTitle(site:{name:string;en:string},en:boolean){
  return en?site.en:site.name
 }
 
+import {active as monitor} from './perf/monitor'
+import {Commit} from './perf/Commit'
 export function MapCanvas(props:Props){
+ const reactStart=monitor?.running?performance.now():undefined
  if(window.northlineProbe)window.northlineProbe.map++
  const replayTrack=useRef<SVGPolylineElement>(null)
  const replayPins=useRef<HTMLDivElement>(null)
@@ -302,8 +305,11 @@ export function MapCanvas(props:Props){
    const p=frame.current,player=p.actor
    if(p.hidden||!engine.size.y){motion.clear();layout=undefined;stop();return}
    const start=performance.now()
+   const perf=monitor
+   perf?.advance(t)
    if(!dirty&&layout){
     const next=layout.redraw(t)
+    perf?.mark(3,start)
     hits.current=next.hits
     if(window.northlineProbe){
      const {splits,merges,pulses}=next
@@ -335,6 +341,7 @@ export function MapCanvas(props:Props){
    if(compass.current&&v.yaw!==lastBearing){
     lastBearing=v.yaw;compass.current.style.transform='rotate('+northBearing(v.yaw)+'rad)'
    }
+   const cameraEnd=perf?.running?performance.now():0
    const groundView=view.mode==='A'&&view.floor===1&&!p.mini&&!track
    let dynamic=view.mode==='D'&&!p.mini
    const radius=dynamic?view.cutRadius??20:23
@@ -404,7 +411,16 @@ export function MapCanvas(props:Props){
    const loot=localLoot,labels=projected
    engine.native?.setZones(zoneRef.current.plan)
    engine.setWinter(ice.current)
-   engine.draw({doorY:aimedDoor?.y,exterior:!!pause,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail&&!p.replay)},t/1000,p.btr,view.pois)
+   engine.draw({doorY:aimedDoor?.y,exterior:!!pause,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail&&!p.replay)},t/1000,p.btr,view.pois,perf?.running?perf.submit:undefined)
+   const rendered=perf?.running?performance.now():0
+   if(perf){
+    if(perf.running){
+     perf.mark(0,start,cameraEnd)
+     perf.mark(1,cameraEnd,perf.submitAt)
+     perf.mark(2,perf.submitAt,rendered)
+    }
+    perf.draw(engine.renderer,v,mode,dynamic&&bid?floor:mode==='A'?floor:0,dynamic?bid:0,view.pois)
+   }
    if(!cancelPresentation&&p.load?.snapshot().status==='busy'){
     cancelPresentation=afterDraw(engine.renderer.getContext() as WebGL2RenderingContext,p.load)
    }
@@ -463,6 +479,7 @@ export function MapCanvas(props:Props){
     top.dataset.pinned=pinned?[pinned.sx,pinned.sy].join(','):''
     top.dataset.example=example?[example.sx,example.sy].join(','):''
    }
+   if(perf?.running)perf.mark(3,rendered)
    if(moving||hasMotion(keys))invalidate()
    else if(result.moving)schedule()
    else if(result.nextBtr)btrTimer=window.setTimeout(result.drive?invalidate:schedule,result.nextBtr)
@@ -537,6 +554,11 @@ export function MapCanvas(props:Props){
   }
   return hits.current.find(covers)??doorTargets.current.find(covers)??null
  }
+ function marker(h:Hit){
+  // Positions identify markers without exporting user-entered labels.
+  const a=h.anchor
+  return a?[a.type,a.x.toFixed(1),a.z.toFixed(1)].join(' '):'group'
+ }
  function hint(h:Hit|null){
   if(!lootCard?.locked&&!props.mini){
    clearTimeout(leaveLoot.current)
@@ -547,6 +569,7 @@ export function MapCanvas(props:Props){
    },160)
   }
   if(hover.current===h)return
+  if(h&&monitor?.running)monitor.event('hover',marker(h))
   zones.point(h)
   hover.current=h
   fx.current.hover=h?.anchor?.goal??h?.anchor??h?.group;fx.current.since=performance.now();repaint.current()
@@ -695,6 +718,7 @@ export function MapCanvas(props:Props){
    if(props.mini||moved.current)return
    if(picking){const end=ground(e.clientX,e.clientY)?.world;if(end)tools.patch({measure:{...measure,end,fixed:true}});return}
    const h=hit(e.nativeEvent)
+   if(h&&monitor?.running)monitor.event('select',marker(h))
    zones.select(h)
    if(h?.group){clearTimeout(leaveLoot.current);setLootCard({group:h.group,x:h.sx,y:h.sy,tag:h.tag,locked:true})}
    const dest=h?.anchor??h?.group?.points[0]
@@ -777,6 +801,7 @@ export function MapCanvas(props:Props){
   }}/>}</Presence>
  {lootCard&&<LootCard selection={lootCard} entries={props.lootEntries} notes={props.taskNotes} en={en} close={()=>setLootCard(undefined)}/>}
  {zones.details}
+ {reactStart!==undefined&&<Commit start={reactStart}/>}
  <div className="lootTip" ref={tip} role="tooltip" hidden/>
  </>
 }

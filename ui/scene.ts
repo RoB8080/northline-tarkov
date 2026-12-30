@@ -443,7 +443,7 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
     return {...cameraAim(v,settleY(pivotY,wanted,t-lastTime),camera.fov),wanted}
   }
   const direction=new T.Vector3()
-  function draw(s:Frame,t:number,btr?:Layer,flags:string[]=[]){
+  function draw(s:Frame,t:number,btr?:Layer,flags:string[]=[],submit?:()=>void){
     patrol.visible=!!btr?.roads.length&&!(s.mode==='A'&&s.floor<1)
     patrol.material.depthTest=outline.material.depthTest=!!btr?.sight
     truck.draw(patrol.visible&&!([...s.cuts?.values()??[]].some(f=>f<0))?btr:undefined,t*1000,(x,z)=>surfaceY(1,x,z))
@@ -589,8 +589,8 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
     }
     pathOverlay(s,t,size)
     for(const [level,sheet] of sheets)sheet.visible=level===(sheets.has(floor)?floor:1)
-    if(native)native.draw(camera,qa.target,s,t,flags)
-    else renderer.render(scene,camera)
+    if(native)native.draw(camera,qa.target,s,t,flags,submit)
+    else {submit?.();renderer.render(scene,camera)}
     qa.frame=s
     if(import.meta.env.DEV)qa.restore=()=>draw(s,t,btr,flags)
     qa.onFrame()
