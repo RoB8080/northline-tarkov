@@ -27,3 +27,21 @@
 [Escape from Tarkov Wiki contributors](https://escapefromtarkov.fandom.com/wiki/Category:Loot_Containers), [CC BY-NC-SA](https://www.fandom.com/licensing). The adapted container-to-item index in `ui/loot-tables.json` retains the same license. Each matched record lists its title, page ID, revision ID and timestamp. To view a revision, substitute its revid in `https://escapefromtarkov.fandom.com/index.php?oldid=REVISION`. Each article's history credits its contributors.
 
 Run `node scripts/loot-wiki.mjs` after syncing the map packs to extract template IDs and item IDs from the English MediaWiki API. Repeat with `--offline` to rebuild from the ignored local response cache. The index omits prose, images, probabilities and estimates.
+
+## Polygon clipping
+
+[polygon-clipping](https://github.com/mfogel/polygon-clipping) and [splaytree](https://github.com/w8r/splay-tree) use the MIT license. [robust-predicates](https://github.com/mourner/robust-predicates) is provided under the Unlicense.
+
+The MIT License (MIT)
+
+Copyright (c) 2018 Mike Fogel <mike@fogel.ca> - covers everything not specially attributed to others below.
+
+Copyright (c) 2016 Alexander Milevski <info@w8r.name> - covers all portions originally part of github:w8r/martinez, from which this project was forked on Febuary 2, 2018.
+
+Copyright (c) 2019 Alexander Milevski <info@w8r.name> (splaytree)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

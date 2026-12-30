@@ -644,7 +644,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  <section className="layerFilters" aria-labelledby="layers-heading">
  <h2 id="layers-heading"><Layers3/>{english?"Tactical":"战术点位"}</h2>
  {(!!sides.length||!!bundle.transits?.length)&&<div className="layerGroup">
- <h3>{uiText("撤离点")} <small id="exit-count">{exits.filter(p=>p.exits?.some(e=>view.pois.includes(e.faction||'unknown'))).length} / {exits.length}</small></h3>
+ <h3>{uiText("撤离点")} {native&&<button type="button" id="exit-zones" aria-pressed={view.pois.includes('exit-zones')} onClick={()=>showPoi('exit-zones')}>{english?'Always show zones':'常显撤离区'}</button>} <small id="exit-count">{exits.filter(p=>p.exits?.some(e=>view.pois.includes(e.faction||'unknown'))).length} / {exits.length}</small></h3>
  <div className="row exitOptions" role="group" aria-label={uiText("按阵营显示撤离点")}>{sides.map(({key:k,count})=>
   <Button key={k} id={'exit-'+k} aria-pressed={view.pois.includes(k)} onClick={()=>showPoi(k)}>
    <LegendIcon name={k}/>{uiText(k==='shared'?'公共/合作':k==='unknown'?'未标注':k.toUpperCase())} <small>{count}</small>

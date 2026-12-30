@@ -1,5 +1,5 @@
 type Names={name_en:string;name_zh:string}
-type Transit=Names & {id:string;x:number;y:number;z:number;floor:number|null;target_map_id:string|null}
+type Transit=Names & import('./zones').Region & {id:string;x:number;y:number;z:number;floor:number|null;target_map_id:string|null}
 export type TransitPack={points:Transit[];variant_points:Transit[];by_map:Record<string,string[]>;maps:Record<string,Names>}
 export function transitsFor(pack:TransitPack,key:string){
  const index=new Map([...pack.points,...pack.variant_points].map(p=>[p.id,p]))

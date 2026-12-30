@@ -109,6 +109,8 @@ const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)
 for(const entry of manifest.maps){
  const key=entry.key,path='maps/'+key+'.json',bundle=read(path)
  const w=worlds.find(w=>w.normalizedName===key),geo=model(bundle.data)
+ // Native-only entries also need the upstream ID for objective zone lookup.
+ bundle.data.id=w.id
  const locks=bundle.pois.filter(p=>p.type==='lock').map(p=>({...p}))
  for(const p of locks){
   const ids=new Set(w.locks.filter(({position:q})=>q&&Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<.08).map(l=>l.key))

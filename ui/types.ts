@@ -2,11 +2,11 @@ export type Vec=number[]
 export type StairPart={paths:Vec[][][]} & ({low:Vec;high:Vec}|{y:number})
 export interface Feature{feature?:string;playable_top_y?:number;state?:string;source?:string;profile?:number[][];profileSamples?:number|null;triangles?:Vec[][];surfaceIndex?:number;coverOrdinal?:number|null;exitY?:number;footing?:number;stairId?:string;stairSource?:'collider'|'navmesh_fallback';parts?:StairPart[];upperLevel?:number;navOnly?:boolean;extrudeM?:number;connect?:string;tower?:string;altitude?:number;baseY?:number;topY?:number;kind:string;group:string;level:number;bid:number;rings:Vec[][]}
 export interface TerrainLayout{capTrims?:number[][];legacyEnd?:number;solidStairs?:[number,number][];flightRanges?:[number,number][];wallRanges?:[number,number][];cuts?:[number,number,number,number][];landmarkRanges?:[number,number][];groundVertices:number;stairBodies?:[number,number,number,number,number][];hazards:[number,number][]}
-export interface World{sections?:import('./sections.ts').Sections;relief?:ArrayBuffer;raster?:{tileSize:number;transform:[number,number,number,number];floors:number[]};terrain?:TerrainLayout;key:string;features:Feature[];bounds:Vec[];author:string;labels:{text:string;zh?:string;position:Vec;size?:number}[];heights:{lo:number;hi:number;a:Vec;b:Vec;floor:number}[]}
+export interface World{id?:string;sections?:import('./sections.ts').Sections;relief?:ArrayBuffer;raster?:{tileSize:number;transform:[number,number,number,number];floors:number[]};terrain?:TerrainLayout;key:string;features:Feature[];bounds:Vec[];author:string;labels:{text:string;zh?:string;position:Vec;size?:number}[];heights:{lo:number;hi:number;a:Vec;b:Vec;floor:number}[]}
 export interface Position{x:number;z:number;y:number;floor?:number;bid?:number;yaw?:number}
 export interface Actor extends Position{floor:number;bid:number;h:number}
 export interface Fix extends Actor{approachFloor?:number;k:number;snap:number}
-export interface Goal extends Position{preview?:boolean;priority?:boolean;floor_label?:string;uid:string;task:string;objectives:string[];name:string;place:string;floor:number;bid:number;keys:string[];nearby:string[];candidate:boolean}
+export interface Goal extends Position{outline?:Position[];top?:number;bottom?:number;zones?:import('./zones').Region[];preview?:boolean;priority?:boolean;floor_label?:string;uid:string;task:string;objectives:string[];name:string;place:string;floor:number;bid:number;keys:string[];nearby:string[];candidate:boolean}
 export interface NavConfig{
  frame:Vec;scale:number;generic:boolean;raster?:number[];bankDivider?:number
  links:{a:Vec;b:Vec}[];fords:{a:Vec;b:Vec}[];portals:Vec[]

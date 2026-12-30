@@ -1,3 +1,4 @@
+import {zoneShader} from './zones.mjs'
 import {accessShader} from './access.mjs'
 import * as T from 'three'
 // Linear RGB matching the neutral #2B2E31 cut edge in both passes.
@@ -88,6 +89,7 @@ float shellHeight(int slot,vec3 p,bool support){
 }
 `
 const fragmentShader=`
+${zoneShader}
 flat in float finish;
 #ifdef FACADE
  flat in vec4 tower;
@@ -351,6 +353,18 @@ void main(){
    lit=mix(vec3(.006,.009,.012)+min(lit,vec3(.32))*(.013-.009*hatch),
            lit*mix(.72,1.,smoothstep(.77,.98,coverage)),smoothstep(.02,.23,coverage));
   }
+  #ifndef VEGETATION
+   if(zoneSize>0 && !closed && face.y>.56){
+    #ifdef GROUND
+     lit=zoneInk(lit,wp);
+    #else
+     bool deck=role==1.&&pavement==0.&&
+       (abs(wp.y-originY)<.42||(interior&&abs(wp.y-(selected?baseY:slice.z))<.20));
+     bool onLevel=(!selected&&!linked)||wp.y>=(selected?baseY:slice.z)-.35;
+     if(onLevel&&(drape||pavement>4.5||finish==.125||deck))lit=zoneInk(lit,wp);
+    #endif
+   }
+  #endif
   if(hazards>.5&&below<.5&&drape){
    vec2 uv=(vec2(-wp.x,wp.z)-terrainBox.xy)/terrainBox.zw;
    vec4 risk=texture2D(hazardMap,uv);
@@ -383,7 +397,7 @@ export function shaders(){
  let shadow=target(),spare
  const u=Object.fromEntries(Object.entries({house:0,viewFloor:0,cutY:999,baseY:0,winter:0,globalBelow:0,below:0,peel:1,rear:new T.Vector4(0,1,0,0),lowY:.68,detailY:999,
   ice:new T.Color('#2C4454'),deckColor:new T.Color('#a09788'),frost:new T.Color('#384A4B'),eye:new T.Vector3(),aim:new T.Vector3(),sun:new T.Vector3(-.49,.84,.32).normalize(),region:new T.Vector4(),
-  objectData:null,extentMask:null,accessTable:null,storeys:null,hazards:0,hazardMap:null,hazardHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,priorDepth:shadow.depthTexture,depthMix:1,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
+  zoneData:null,zoneSize:0,objectData:null,extentMask:null,accessTable:null,storeys:null,hazards:0,hazardMap:null,hazardHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,priorDepth:shadow.depthTexture,depthMix:1,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
  // Only draw into untouched background pixels. The projected summer/winter
  // ground remains a muted reference, never a new floor, shadow or pick target.
  u.terrainBox={value:new T.Vector4()}
