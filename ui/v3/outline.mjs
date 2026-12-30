@@ -127,3 +127,40 @@ export function fogOutline(extent){
  const result=simplify([...smooth,smooth[0]],.012)
  return result.length>=3?result:ring
 }
+
+// Bilinear interpolation can give a positive distance at a convex vertex
+// even when the unsmoothed survey is part of the field. Split each real
+// edge at texel centres. Within a cell the interpolant on the edge is a
+// quadratic; cap its maximum, with a small guard for R16F and UV rounding.
+// All interior texel centres are already nonpositive. A bilinear patch
+// has no strict interior maximum, so this protects the entire polygon.
+export function protectSurvey({field,w,step,box},ring){
+ const corrections=new Map()
+ const uv=([x,z])=>[(x-box.x)/step-.5,(z-box.y)/step-.5]
+ function crossings(times,a,b){
+  for(let i=Math.floor(Math.min(a,b))+1;i<Math.max(a,b);i++)times.push((i-a)/(b-a))
+ }
+ let [x,z]=uv(ring.at(-1))
+ for(const point of ring){
+  const [X,Z]=uv(point),dx=X-x,dz=Z-z,times=[0,1]
+  crossings(times,x,X);crossings(times,z,Z)
+  times.sort((a,b)=>a-b)
+  for(let j=1;j<times.length;j++){
+   const a=times[j-1],b=times[j],mid=(a+b)*.5
+   const u=Math.floor(x+mid*dx),v=Math.floor(z+mid*dz),p=v*w+u
+   const sample=t=>{
+    const s=x+t*dx-u,r=z+t*dz-v
+    return (1-r)*((1-s)*field[p]+s*field[p+1])+r*((1-s)*field[p+w]+s*field[p+w+1])
+   }
+   const first=sample(a),last=sample(b),curve=2*(first+last-2*sample(mid))
+   const t=curve<0 ? .5+(first-last)/(2*curve) : 0
+   const peak=t>0&&t<1?sample(a+t*(b-a)):Math.max(first,last)
+   const excess=peak+.1 // field units are decimetres
+   if(excess>0)for(const k of [p,p+1,p+w,p+w+1]){
+    if(excess>(corrections.get(k)??0))corrections.set(k,excess)
+   }
+  }
+  x=X;z=Z
+ }
+ for(const [i,amount] of corrections)field[i]-=amount
+}

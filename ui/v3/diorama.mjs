@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {perimeter,rimGeometry,surveyOutline,finishFrame} from './rim.mjs'
-import {frameRings,fogOutline} from './outline.mjs'
+import {exteriorRing} from './play.mjs'
+import {frameRings,fogOutline,protectSurvey} from './outline.mjs'
 import {elevationGuide} from './elevation.mjs'
 import {walnutMaps} from './walnut.mjs'
 import {controls} from './sand-controls.mjs'
@@ -154,9 +155,11 @@ export function distanceTexture(grid){
 
 // Keep the full signed distance in a single filtered R16F channel.
 // The soft band can straddle zero or fall completely inside the survey.
-export const fogDefaults={fogStart:-3,fogWidth:4}
+export const fogDefaults={fogStart:0,fogWidth:1.8}
 export function fogEnvelope(extent){
- const grid=perimeter([fogOutline(extent)],()=>0)
+ const survey=exteriorRing(extent)
+ const grid=perimeter([survey,fogOutline(extent)],()=>0)
+ protectSurvey(grid,survey)
  const texture=distanceTexture(grid)
  const {box,w,h,step}=grid
  const {data}=texture.image
@@ -291,18 +294,17 @@ export function sandTable({scene,u,land,water,buildings,datum,extent,id,canvas,c
   u.boardBox.value.copy(active.box)
   // X is zoom-dependent; Y is the altitude reference for the whole map.
   u.boardAir.value.y=datum
-  const start=settings.fogStart,end=start+settings.fogWidth
+  const start=Math.max(0,settings.fogStart),end=start+settings.fogWidth
   u.boardMist.value.set(mist?start:0,mist?end:0)
   u.boardSky.value.set(u.winter.value?settings.snowSky:settings.sky)
-  // Negative boardCut disables clipping. Leave a fully fogged guard past
-  // the end of the blend before rejecting geometry, even for negative ends.
-  const cut=mist?Math.max(0,end+.5):enabled?margin:-1
+  // Leave a fully fogged guard before rejecting terrain geometry.
+  const cut=mist?end+.5:enabled?margin:-1
   const refresh=switched||u.boardCut.value!==cut
   const redraw=rings.length>1&&woodOn&&refresh
   outline(woodOn?(follow?grid.low-.24:top+.15):-Infinity,redraw?surveyOutline(grid,sample,margin):undefined)
   if(refresh){
    u.boardCut.value=cut
-   filter=enabled?box=>active.outside(box,mist?Math.max(0,end):cut):undefined
+   filter=enabled?box=>active.outside(box,mist?end:cut):undefined
    change(filter,true)
   }else change(filter,false)
  }

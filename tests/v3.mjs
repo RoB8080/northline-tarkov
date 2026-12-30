@@ -1337,7 +1337,8 @@ test('fog uses one signed survey distance independent of terrain and frame setti
  const grid={box,w,h,step:box.z/w,field:Float32Array.from(data,v=>T.DataUtils.fromHalfFloat(v)*255)}
  for(const z of [-32,-12,-1,0,.25,4,12])assert.ok(Math.abs(distanceAt(grid,40,z)+z)<.04)
  const {fogStart,fogWidth}=fogDefaults
- assert.ok(fogStart<0&&fogWidth>=4&&fogStart+fogWidth<=1)
+ assert.equal(fogStart,0)
+ assert.equal(fogWidth,1.8)
  texture.dispose()
 })
 
@@ -1382,5 +1383,27 @@ test('fog rejects a detached block even when it shares a coarse tile with the su
  assert.equal(outside(block(76,96),1),false)
  assert.equal(outside(block(83,96),1),true)
  assert.equal(outside(block(83,96),5),false)
+ texture.dispose()
+})
+
+test('filtered fog never enters a surveyed corner or a narrow outward spur',async()=>{
+ const {fogEnvelope}=await import('../ui/v3/diorama.mjs')
+ const {distanceAt}=await import('../ui/v3/rim.mjs')
+ const ring=[[0,0],[23.01,0],[23.12,-4],[23.23,0],[47.3,0],[58.2,32.7],[12,39.3]]
+ const {texture,box}=fogEnvelope({clip:[[ring]],borders:[]})
+ const {width:w,height:h,data}=texture.image
+ const grid={box,w,h,step:box.z/w,field:Float32Array.from(data,v=>T.DataUtils.fromHalfFloat(v)*255)}
+ let a=ring.at(-1)
+ for(const b of ring){
+  const steps=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.01)
+  for(let i=0;i<=steps;i++){
+   const x=a[0]+(b[0]-a[0])*i/steps,z=a[1]+(b[1]-a[1])*i/steps
+   assert.ok(distanceAt(grid,x,z)<=0)
+  }
+  a=b
+ }
+ assert.ok(distanceAt(grid,10,.2)<0)
+ assert.ok(distanceAt(grid,10,-.2)>0)
+ assert.ok(distanceAt(grid,10,-2)>1.8)
  texture.dispose()
 })

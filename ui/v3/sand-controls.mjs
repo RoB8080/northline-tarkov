@@ -1,6 +1,6 @@
 const sliders=[
  ['fogStart','迷雾起始距离','Fog start',-12,12,.25,'m'],
- ['fogWidth','渐变宽度','Fade width',2,20,.25,'m'],
+ ['fogWidth','渐变宽度','Fade width',1,20,.1,'m'],
  ['margin','边界缓冲','Margin',.5,5,.25,'m'],
  ['rimWidth','木沿宽度','Rim width',2,12,.5,'m'],
  ['smoothing','地形平滑度','Smoothing',1,96,1,'m'],
@@ -58,6 +58,9 @@ export function controls(canvas,id,defaults,apply){
    label.style.display=common||relevant?'grid':'none'
    if(name==='smoothing')input.disabled=settings.heightMode==='flat'
    if(spec)value.textContent=settings[name]+spec[6]
+   // Keep the signed tuning range for comparisons; always show the
+   // effective limit when the playable-area guard constrains the input.
+   if(name==='fogStart'&&settings[name]<0)value.textContent=settings[name]+'→0m'
    if(type==='checkbox')input.checked=settings[name]
    else input.value=settings[name]
   }
@@ -156,9 +159,9 @@ export function controls(canvas,id,defaults,apply){
   saved=JSON.parse(current??localStorage.getItem('dev.sandtable.walnut4.'+id)??localStorage.getItem('dev.sandtable.walnut3.'+id)??localStorage.getItem('dev.sandtable.walnut2.'+id)??localStorage.getItem('dev.sandtable.quarter.'+id))
   if(!current&&saved){delete saved.smoothing;delete saved.grain;delete saved.satin;delete saved.fogWidth}
  }catch{}
- // Discard the former terrain-relative distances only, preserving all other tuning.
- if(saved&&!saved.fogEnvelope){delete saved.fogStart;delete saved.fogWidth}
- settings.fogEnvelope=true
+ // Reset legacy inward fades only, preserving material, sky and mode.
+ if(saved&&saved.fogEnvelope!==2){delete saved.fogStart;delete saved.fogWidth}
+ settings.fogEnvelope=2
  if(saved&&!saved.fillet){delete saved.bevel;delete saved.highlight}
  for(const [name,list] of Object.entries(options))if(list.some(([id])=>id===saved?.[name]))settings[name]=saved[name]
  settings.fillet=true

@@ -104,13 +104,11 @@ const boardClip=`
  vec3 fadeBoundary(vec3 lit,vec3 p,bool shell){
   if(!fogEnabled())return lit;
   float d=boardDistance(p.xz);
-  // Broaden the inner haze at tactical zoom. The foot of a building
-  // disappears into ground fog first; the roof remains visible farther out.
-  // Keep both limits inside the 34 m metric band of the survey texture.
-  float start=max(-33.,boardMist.x-mix(8.,30.,boardAir.x));
+  // Zoom and altitude may widen only the outside of the fog band.
+  if(d<=boardMist.x)return lit;
   float rise=shell?smoothstep(4.,23.,p.y-boardAir.y):0.;
-  float end=min(33.,boardMist.y+rise*mix(28.,12.,boardAir.x));
-  float t=smoothstep(start,end,d);
+  float end=min(33.,boardMist.y+rise*mix(16.,12.,boardAir.x));
+  float t=smoothstep(boardMist.x,end,d);
   t+=t*(1.-t)*(.15+.40*boardAir.x);
   // Diffuse sky tint in linear light, exactly zero at both endpoints.
   vec3 light=vec3(.22,.27,.32)*(1.-boardSky);
