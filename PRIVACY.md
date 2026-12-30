@@ -11,7 +11,7 @@ Northline 在本机运行，无需注册账号，不做账号追踪、行为遥�
 ## 网络与分享
 
 - 已配置更新源的安装版启动时可自动检查更新，也可手动检查。外置资源版在缺少本地数据时会向项目 CDN（dl.imsjj.xyz）请求签名清单和所需文件，首次使用需要联网。地图和公共图标按需加载。Wiki 查询和外链可能联系第三方。
-- 查看物品或按价值排序时，应用按模式从 json.tarkov.dev 请求公开跳蚤行情，仅在本机缓存价格与获取时间。启用商人行情的版本还向 dl.imsjj.xyz 请求公开收购价。行情请求不发送搜索词、物品清单或存档。
+- 查看物品或按价值排序时，应用按模式从 json.tarkov.dev 请求公开跳蚤行情和物品表，在本机提取商人最高收购价。应用仅缓存行情、获取时间与上游校验标签。行情请求不发送搜索词、物品清单或存档。
 - 这些请求会向服务提供方暴露 IP 地址、请求的资源或查询词等常规网络信息。应用不会随此类请求上传本地日志、截图、本人位置或进度。
 - 反馈由你主动提交。启用在线反馈时，标题、正文、选填联系方式、勾选的上下文和附件可经反馈服务发布为公开 GitHub Issue。请勿提交个人信息、密钥或敏感图像。删除本地副本不会删除已公开内容。
 - 在设置中可修改路径，在角色页可重置手动进度。移除本机数据前请退出应用、备份需要保留的文件，并检查 NorthlineData、浏览器本地存储及单独导出的文件。原始游戏日志和截图由游戏管理。
@@ -22,7 +22,7 @@ Northline runs locally. It has no account requirement, account tracking, usage t
 
 Within the access you grant on your system, the desktop app automatically discovers readable game folders or uses directories you select. It reads plain-text game logs for raid state, mode and quest progress. Position and heading come from your screenshot filenames without reading image pixels for location. Window and display metadata control the minimap. Separate stash recognition processes images you supply locally. Northline does not read game memory or modify game files.
 
-Viewing items or sorting by value requests public flea prices by mode from json.tarkov.dev. Prices and retrieval times are cached locally. Builds with trader quotes enabled also request public offers from dl.imsjj.xyz. Price requests contain no searches, inventory or save data.
+Viewing items or sorting by value requests public flea prices and item lists by mode from json.tarkov.dev. The app extracts the best trader offers locally and caches only quotes, retrieval times and server validators. Price requests contain no searches, inventory or save data.
 
 Configured installations can check for updates at startup or on request. The external-data edition requests signed manifests and missing files from the project CDN (dl.imsjj.xyz), requiring a connection on first use. Maps and public icons load on demand. Wiki queries and external links can contact other services. Providers receive normal request information including IP address, requested paths or search terms. These requests do not upload personal logs, screenshots, positions or progress.
 

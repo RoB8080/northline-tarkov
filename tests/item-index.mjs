@@ -318,7 +318,7 @@ test('warm cache, expiration, manual bypass, stale fallback, and independent mod
  const create=mode=>marketFeed(mode,store,async game=>{
   calls.push(game)
   if(offline)throw Error('offline')
-  return sample()
+  return {prices:sample()}
  },()=>now)
  const first=create('pve')
  await first.refresh()
@@ -346,33 +346,62 @@ test('slow mode requests are deduplicated and cannot overwrite a different mode'
  let resolve,calls=0
  const store=cache()
  const a=marketFeed('pve',store,()=>{calls++;return new Promise(r=>resolve=r)})
- const b=marketFeed('regular',store,async()=>({[eur]:sample()[eur]}))
+ const b=marketFeed('regular',store,async()=>({prices:{[eur]:sample()[eur]}}))
  const pending=a.refresh()
  await a.refresh(true)
  assert.equal(calls,1)
  assert.ok(a.read().loading)
  await b.refresh()
- resolve(sample())
+ resolve({prices:sample()})
  await pending
  assert.equal(b.read().prices[rub],undefined)
  assert.equal(a.read().prices[rub].low,105)
 })
 
-import traderAdapter,{projectTraders} from '../scripts/trader-prices.mjs'
-import {parseTraders,mergePrices} from '../ui/live-prices.ts'
-test('trader projection keeps highest RUB offer and preserves original flea currencies',async()=>{
+import {parseTraders,projectTraders,mergePrices,traderRefreshMs} from '../ui/live-prices.ts'
+test('trader projection keeps highest RUB offer and preserves original flea currencies',()=>{
  const only='c'.repeat(24)
- const compact=projectTraders({data:{items:[
-  {id:eur,sellToTrader:[{priceRUB:10},{priceRUB:42},{priceRUB:20}]},
-  {id:only,sellToTrader:[{priceRUB:100}]},{id:rub,sellToTrader:[{price:555}]}
- ]}})
+ const compact=projectTraders({data:{items:{
+  [eur]:{sellToTrader:[{priceRUB:10},{priceRUB:42},{priceRUB:20}]},
+  [only]:{sellToTrader:[{priceRUB:100}]},[rub]:{sellToTrader:[{price:555}]}
+ }}})
  assert.deepEqual(compact.sell,{[eur]:42,[only]:100})
  const book=mergePrices(sample(),parseTraders(compact))
  assert.equal(book[eur].currency,'EUR')
  assert.equal(book[eur].sell,42)
  assert.equal(reference(book,only),100)
  assert.equal(book[only].currency,'RUB')
- assert.throws(()=>projectTraders({data:{items:[]}}))
+ assert.throws(()=>parseTraders(projectTraders({data:{items:{}}})))
  assert.throws(()=>parseTraders({sell:{[rub]:0}}))
- assert.equal((await traderAdapter.fetch(new Request('https://example.org/prices/v1/unknown/traders'))).status,404)
+})
+test('traders revalidate daily or manually, reuse 304 and isolate ETags and failures by mode',async()=>{
+ const store=cache(),calls=[]
+ let now=1
+ const create=mode=>marketFeed(mode,store,async(game,etag)=>{
+  calls.push([game,etag])
+  if(calls.length===1)return {prices:parseTraders({sell:{[rub]:61}}),etag:'v1'}
+  if(calls.length===3)return {prices:parseTraders({sell:{[rub]:72}}),etag:'v2'}
+  if(calls.length===4)throw Error('offline')
+  return null
+ },()=>now,true)
+ await create('pve').refresh()
+ assert.deepEqual(JSON.parse(store.getItem('northline.traders.v2.pve')),{sell:{[rub]:61},etag:'v1',fetchedAt:1})
+ const a=create('pve')
+ now+=traderRefreshMs-1
+ await a.refresh()
+ assert.equal(calls.length,1)
+ now++
+ await a.refresh()
+ assert.equal(a.read().prices[rub].sell,61)
+ assert.equal(a.read().fetchedAt,now)
+ await a.refresh(true)
+ assert.equal(a.read().prices[rub].sell,72)
+ await a.refresh(true)
+ assert.ok(a.read().offline)
+ assert.equal(a.read().prices[rub].sell,72)
+ const b=create('regular')
+ await b.refresh()
+ assert.ok(b.read().offline)
+ assert.equal(b.read().fetchedAt,0)
+ assert.deepEqual(calls,[['pve',undefined],['pve','v1'],['pve','v1'],['pve','v2'],['regular',undefined]])
 })

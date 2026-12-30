@@ -26,11 +26,17 @@ function PriceStatus({market,t}:{market:ReturnType<typeof useMarket>;t:Tr}){
   const timer=setInterval(()=>tick(Date.now()),30000)
   return ()=>clearInterval(timer)
  },[])
- const minutes=Math.floor((now-fetchedAt)/60000)
- const time=minutes<1?t('刚刚','just now'):minutes<60?t(minutes+' 分钟前',minutes+' min ago'):new Date(fetchedAt).toLocaleString()
+ const status=(date:number,busy:boolean,failed:boolean)=>{
+  if(busy)return t('刷新中','Refreshing')
+  if(!date)return failed?t('离线，无缓存','Offline, no cache'):'—'
+  const minutes=Math.floor((now-date)/60000)
+  const time=minutes<1?t('刚刚','now'):minutes<60?t(minutes+' 分钟前',minutes+'m ago'):t(Math.floor(minutes/60)+' 小时前',Math.floor(minutes/60)+'h ago')
+  return (failed?t('缓存 ','Cached '):'')+time
+ }
  return <div className="marketStatus">
-  <small role="status" title={fetchedAt?new Date(fetchedAt).toLocaleString():undefined}>
-   {loading?t('正在刷新','Refreshing'):offline?fetchedAt?t('离线缓存 ','Cached ')+time:t('离线，无缓存','Offline, no cache'):fetchedAt?t('更新于','Updated ')+time:'—'}
+  <small role="status">
+   <span title={fetchedAt?new Date(fetchedAt).toLocaleString():undefined}>{t('跳蚤 ','Flea ')}{status(fetchedAt,market.fleaLoading,offline)}</span>
+   <span title={market.traderTime?new Date(market.traderTime).toLocaleString():undefined}>{t('商人 ','Trader ')}{status(market.traderTime,market.traderLoading,market.traderCached)}</span>
   </small>
   <button disabled={loading} onClick={()=>void refresh(true)}><RotateCcw size={12}/>{t('刷新价格','Refresh prices')}</button>
  </div>
@@ -250,7 +256,7 @@ function Decision({market,data,spots,item:i,b,lang,t,showTask,showMap,names,adju
    <div className="market">
     <div>{t('跳蚤均价 24H','Flea avg 24h')}<b>{cash(avg,currency)}</b></div>
     <div>{t('最近低价','Last low')}<b>{cash(low,currency)}</b></div>
-    <div>{t('商人最高收购','Best trader offer')}<b title={market.traderTime?new Date(market.traderTime).toLocaleString():undefined}>{cash(sell)}{market.traderCached&&sell?t(' 缓存',' cached'):null}</b></div>
+    <div>{t('商人最高收购','Best trader offer')}<b>{cash(sell)}</b></div>
     <PriceStatus market={market} t={t}/>
    </div>
   </article>

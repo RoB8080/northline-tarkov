@@ -1,20 +1,24 @@
 import {useEffect,useMemo,useSyncExternalStore} from 'react'
 import {desktop} from './wiki'
 import type {Game} from './profile'
-import {parseFlea,parseTraders,mergePrices,marketFeed} from './live-prices'
+import {parseFlea,projectTraders,parseTraders,mergePrices,marketFeed} from './live-prices'
 
-async function request(game:Game,traders=false){
- const parse=traders?parseTraders:parseFlea
+async function request(game:Game,traders:boolean,etag?:string){
  const core=desktop()
  if(core){
-  const bytes=await core.invoke<ArrayBuffer>('item_prices',{game,traders})
-  return parse(JSON.parse(new TextDecoder().decode(bytes)))
+  const bytes=await core.invoke<ArrayBuffer>('item_prices',{game,traders,etag:etag??null})
+  const body=JSON.parse(new TextDecoder().decode(bytes))
+  if(traders&&body.unchanged)return null
+  return traders?{prices:parseTraders(body),etag:body.etag??undefined}:{prices:parseFlea(body)}
  }
- const response=await fetch(traders?'https://dl.imsjj.xyz/prices/v1/'+game+'/traders':'https://json.tarkov.dev/'+game+'/prices',{
-  cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(12000)
+ // CORS does not expose ETag or allow If-None-Match. Let the browser revalidate.
+ const response=await fetch('https://json.tarkov.dev/'+game+(traders?'/items':'/prices'),{
+  cache:traders?'no-cache':'no-store',credentials:'omit',referrerPolicy:'no-referrer',
+  redirect:'error',signal:AbortSignal.timeout(traders?45000:12000)
  })
  if(!response.ok)throw Error('Prices unavailable')
- return parse(await response.json())
+ const body=await response.json()
+ return {prices:traders?parseTraders(projectTraders(body)):parseFlea(body)}
 }
 const flea=new Map<Game,ReturnType<typeof marketFeed>>()
 const storage={getItem:(key:string)=>localStorage.getItem(key),setItem:(key:string,value:string)=>localStorage.setItem(key,value)}
@@ -23,7 +27,7 @@ function useFeed(game:Game,active:boolean,traders:boolean){
  const feeds=traders?sellers:flea
  let feed=feeds.get(game)
  if(!feed){
-  feed=marketFeed(game,storage,mode=>request(mode,traders),Date.now,traders?"traders":"market")
+  feed=marketFeed(game,storage,(mode,etag)=>request(mode,traders,etag),Date.now,traders)
   feeds.set(game,feed)
  }
  const {subscribe,read,refresh}=feed
@@ -45,12 +49,10 @@ function useFeed(game:Game,active:boolean,traders:boolean){
 }
 
 export function useMarket(game:Game,active:boolean){
- const enabled=import.meta.env.VITE_TRADER_FEED==='1'
  const offers=useFeed(game,active,false)
- const traders=useFeed(game,active&&enabled,true)
- const prices=useMemo(()=>enabled?mergePrices(offers.prices,traders.prices):offers.prices,
-  [enabled,offers.prices,traders.prices])
- return {...offers,prices,loading:offers.loading||(enabled&&traders.loading),
-  traderTime:enabled?traders.fetchedAt:0,traderCached:enabled&&traders.offline,
-  refresh:(force=false)=>Promise.all([offers.refresh(force),enabled&&traders.refresh(force)])}
+ const traders=useFeed(game,active,true)
+ const prices=useMemo(()=>mergePrices(offers.prices,traders.prices),[offers.prices,traders.prices])
+ return {...offers,prices,loading:offers.loading||traders.loading,
+  fleaLoading:offers.loading,traderLoading:traders.loading,traderTime:traders.fetchedAt,traderCached:traders.offline,
+  refresh:(force=false)=>Promise.all([offers.refresh(force),traders.refresh(force)])}
 }

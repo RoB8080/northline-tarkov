@@ -55,7 +55,7 @@ header nav button{min-width:105px;padding-inline:15px}
 .itemsPage .market{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #383731;background:#10121366;padding:10px 16px;color:#aeafa9;font-size:12px;gap:8px}
 .market b{display:block;margin-top:3px;font:600 14px var(--mono);color:#f2efe9;overflow-wrap:anywhere}
 .marketStatus{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
-.marketStatus small{font-size:11px}
+.marketStatus small{font-size:11px;display:flex;gap:4px 12px;flex-wrap:wrap}
 .marketStatus button{border:1px solid #554c39;border-radius:4px;color:var(--gold);gap:5px;padding:3px 7px;font-size:11px}
 .marketStatus button:hover{background:#c7b28914}
 .marketStatus button:disabled{opacity:.55}
