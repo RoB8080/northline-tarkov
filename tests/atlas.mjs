@@ -94,7 +94,7 @@ test('partial passive refresh cannot retire active tasks or revive verified comp
  assert.ok(!refresh(next,log).active.includes(id))
 })
 import {appendTrail,observation,visibleTrail} from '../ui/trail.ts'
-import {layout,matches,clean,zoomAt,W} from '../ui/questGraph.ts'
+import {layout,matches,clean,zoomAt,W,H} from '../ui/questGraph.ts'
 
 test('footprints use only raw samples independently of the route, hidden and clearable',()=>{
  const geo=model(data.data)
@@ -546,6 +546,73 @@ test('真实任务前沿展开无重叠，无悬空边',()=>{
  const {graph}=frontier(base,()=> 'done',true,true)
  assert.equal(new Set([...graph.cells.values()].map(c=>[c.x,c.y].join(','))).size,tasks.length)
  assert.ok(graph.edges.every(({a,b})=>graph.cells.has(a.task.id)&&graph.cells.has(b.task.id)))
+})
+
+function checkPacking(graph){
+ const nodes=[...graph.cells.values()]
+ for(const [i,a] of nodes.entries()){
+  assert.ok(a.x>=0&&a.x+W<=graph.width&&a.y>=0&&a.y+H<=graph.height)
+  for(const b of nodes.slice(i+1)){
+   assert.ok(Math.abs(a.x-b.x)>=W||Math.abs(a.y-b.y)>=H,a.task.id+' overlaps '+b.task.id)
+  }
+ }
+ for(const {a,b} of graph.edges){
+  assert.equal(a.component,b.component)
+  assert.ok(a.x+W<b.x)
+ }
+ const w=Math.max(...nodes.map(c=>c.x))+W,h=Math.max(...nodes.map(c=>c.y))+H
+ return {aspect:w/h,fill:nodes.length*W*H/(w*h)}
+}
+test('前沿按可见分量排布，长链只保留直连前置，显式历史和聚焦可回溯',()=>{
+ const tasks=[]
+ for(let i=0;i<300;i++)tasks.push(i%50?sampleQuest('p'+i,'p'+(i-1)):sampleQuest('p'+i))
+ for(let i=0;i<60;i++)tasks.push(i<6?sampleQuest('t'+i,'p'+(i*50+49)):sampleQuest('t'+i))
+ const base=layout(tasks),get=id=>id.startsWith('p')?'done':'active'
+ const {graph,legend}=frontier(base,get,false,false)
+ assert.equal(graph.cells.size,66)
+ assert.equal(graph.edges.length,6)
+ assert.equal(graph.singles.length,54)
+ assert.equal(legend.reduce((n,x)=>n+x.count,0),66)
+ assert.ok(!graph.cells.has('p48')&&graph.cells.has('p49'))
+ const {aspect,fill}=checkPacking(graph)
+ assert.ok(aspect>1.4&&aspect<2.5&&fill>.40)
+ const history=frontier(base,get,true,false).graph
+ assert.equal(history.cells.size,360)
+ assert.equal(history.edges.length,300)
+ checkPacking(history)
+ assert.equal(frontier(base,get,false,false,'t0').graph.cells.size,51)
+})
+test('无可见依赖的活跃任务按商人和状态组成稳定多列网格',()=>{
+ const tasks=Array.from({length:60},(_,i)=>({...sampleQuest(String(i)),trader:i%2?'Therapist':'Prapor'}))
+ const ordered=ts=>frontier(layout(ts),()=> 'active',false,false).graph
+ const g=ordered(tasks),{aspect,fill}=checkPacking(g)
+ assert.equal(g.cells.size,60)
+ assert.ok(aspect>1.4&&aspect<2.5&&fill>.47)
+ assert.deepEqual([...g.cells.keys()],[...ordered(tasks.reverse()).cells.keys()])
+ assert.deepEqual([...g.cells.values()].map(c=>c.task.trader),tasks.map(t=>t.trader).sort())
+})
+test('共享前置的宽分支按子列分摊，不把已完成直连前置串回历史',()=>{
+ const tasks=[sampleQuest('p'),sampleQuest('q','p'),sampleQuest('r','p')]
+ for(let i=0;i<60;i++)tasks.push(sampleQuest('t'+i,'q'))
+ const base=layout(tasks),get=id=>['p','q'].includes(id)?'done':'active'
+ const {graph}=frontier(base,get,false,false)
+ assert.equal(graph.edges.length,61)
+ assert.equal(frontier(base,get,true,false).graph.edges.length,62)
+ const {aspect,fill}=checkPacking(graph)
+ assert.ok(aspect>1.3&&aspect<2.6&&fill>.35)
+ assert.ok(graph.chain('q').has('t59'))
+})
+test('中后期前沿和展开历史都保持紧凑，实际卡片区域无重叠',()=>{
+ const tasks=read('maps/tasks.json'),base=layout(tasks)
+ const rows=[...base.cells.values()].sort((a,b)=>a.x-b.x||a.y-b.y)
+ const done=new Set(rows.slice(0,300).map(c=>c.task.id))
+ const active=new Set(rows.slice(300,360).map(c=>c.task.id))
+ for(const history of [false,true])for(const isolates of [false,true]){
+  const {graph}=frontier(base,id=>done.has(id)?'done':active.has(id)?'active':'pending',history,isolates)
+  for(const id of active)assert.ok(graph.cells.has(id))
+  const {aspect,fill}=checkPacking(graph)
+  assert.ok(aspect>1.35&&aspect<2.6&&fill>.27,JSON.stringify({history,isolates,aspect,fill}))
+ }
 })
 
 test('任务信标在各层普通地板上方 5 cm，缩放不改变落点',()=>{

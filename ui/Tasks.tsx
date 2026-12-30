@@ -36,10 +36,14 @@ export function Tasks(props:Props){
  const [history,showHistory]=useState(false),[isolates,showIsolates]=useState(false)
  const [target,aim]=useState('')
  const base=useMemo(()=>layout(tasks),[tasks])
- const [id,select]=useState(()=>tasks.find(t=>get(t.id)==='active'&&t.parents.length&&base.children.get(t.id)!.length>=3)?.id||tasks[0].id)
  const statuses=tasks.map(t=>get(t.id)).join(',')
  const projection=useMemo(()=>target||mode==='frontier'?project(base,get,history,isolates,target):undefined,[base,target,mode,history,isolates,statuses])
  const graph=useMemo(()=>projection?.graph??(mode==='frontier'||mode==='all'?base:layout(tasks,mode,expanded)),[projection,base,mode,tasks,expanded])
+ const [id,select]=useState(()=>{
+  const active=Array.from(graph.cells.values(),c=>c.task).filter(t=>get(t.id)==='active')
+  return (active.find(t=>graph.parents(t).length&&graph.children.get(t.id)?.length)
+   ??active.find(t=>graph.parents(t).length||graph.children.get(t.id)?.length)??active[0]??tasks[0]).id
+ })
  const [focus,recenter]=useState(0)
  const [more,openMore]=useState(false)
  useEffect(()=>{

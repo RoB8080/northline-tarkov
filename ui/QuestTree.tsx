@@ -5,7 +5,7 @@ import {useLayoutEffect,useRef} from 'react'
 import {Expand,LocateFixed,ZoomIn,ZoomOut,ChevronRight,Check,Play} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {TraderAvatar} from './TraderAvatar'
-import {W,H,DX,stage,tier,zoomAt,type layout,type Viewport} from './questGraph'
+import {W,H,DX,DY,stage,tier,zoomAt,type layout,type Viewport} from './questGraph'
 import type {Task,Status} from './types'
 type Props={
  projection?:Projection;levels:Levels;history:boolean;isolates:boolean;onFocus:()=>void;onHistory:()=>void;onIsolates:()=>void
@@ -16,7 +16,7 @@ type Props={
 export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,onIsolates,expanded,fold,graph,match,current,focus,get,select,detail,set,locked}:Props){
  if(window.northlineProbe)window.northlineProbe.tree++
  const front=!!projection&&!projection.summary,summary=projection?.summary
- const headings=useRef<HTMLDivElement>(null)
+ const fitted=useRef(false)
  const panel=useRef<HTMLDivElement>(null)
  const drag=useRef<{x:number;y:number;view:Viewport}|null>(null)
  const moved=useRef(false)
@@ -31,7 +31,6 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
    if(!plane.current||!percent.current)return
    const {x,y,scale}=currentView.current
    plane.current.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+scale+')'
-   if(headings.current)headings.current.style.transform='translateX('+x+'px) scaleX('+scale+')'
    const pct=Math.round(scale*100)+'%'
    if(percent.current.value!==pct)percent.current.value=pct
   })
@@ -55,15 +54,30 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
  function locate(all=false){
   const {clientWidth:w,clientHeight:h}=panel.current!
   if(!w||!h)return
-  if(!all&&front){
-   const col=projection!.columns.find(c=>c.label==='直接前置')!
-   const scale=Math.min(1.12,(w-70)/846)
-   const start=center.x<col.x||center.x>col.x+640?Math.max(0,center.x-320):col.x
-   move({scale,x:(w-846*scale)/2-start*scale,y:16-Math.max(0,center.y-208)*scale});return
-  }
-  if(!all&&summary){
-   const scale=Math.min(1.1,(w-70)/(width-DX+W),(h-44)/height)
-   move({scale,x:(w-(width-DX+W)*scale)/2,y:(h-height*scale)/2});return
+  fitted.current=all
+  if(!split){
+   const fullW=width-DX+W,fullH=height-DY+H
+   if(all||summary){
+    const scale=Math.min(1.12,(w-38)/fullW,(h-38)/fullH)
+    move({scale,x:(w-fullW*scale)/2,y:(h-fullH*scale)/2});return
+   }
+   if(front){
+    const group=Array.from(cells.values()).filter(c=>c.component===center.component)
+    const scale=Math.min(1.05,(w-38)/(DX*3+W))
+    // Keep the selected neighbourhood readable without panning past the graph.
+    function offset(key:'x'|'y',extent:number,card:number,screen:number){
+     if(extent*scale<=screen-38)return (screen-extent*scale)/2
+     const values=group.map(c=>c[key])
+     const mid=(Math.min(...values)+Math.max(...values)+card)/2
+     const anchor=center[key]+card/2
+     const step=key==='x'?DX:DY
+     const span=Math.max(0,Math.floor(((screen-38)/scale-card)/step))*step
+     const first=Math.round((mid-anchor-span/2)/step)*step
+     const at=anchor+Math.max(-span,Math.min(0,first))+span/2
+     return Math.max(screen-19-extent*scale,Math.min(19,screen/2-at*scale))
+    }
+    move({scale,x:offset('x',fullW,W,w),y:offset('y',fullH,H,h)});return
+   }
   }
   const s=all?Math.min((w-38)/width,(h-38)/height):split?Math.min(.82,(w-26)/(DX*5)):Math.min(.96,w/1060)
   const row=Array.from(cells.values()).filter(c=>c.component===center.component)
@@ -79,21 +93,20 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
  }
  useLayoutEffect(()=>{
   const p=panel.current!
-  const observer=new ResizeObserver(()=>{size.current={w:p.clientWidth,h:p.clientHeight};move(currentView.current)})
+  const observer=new ResizeObserver(()=>{
+   size.current={w:p.clientWidth,h:p.clientHeight}
+   if(fitted.current)locate(true)
+  })
   observer.observe(p)
   return ()=>{observer.disconnect();cancelAnimationFrame(frame.current);frame.current=0}
- },[])
+ },[graph])
  const lastFold=useRef({history,isolates,focus})
  useLayoutEffect(()=>{
   const prev=lastFold.current
   lastFold.current={history,isolates,focus}
-  locate()
-  if(front&&prev.focus===focus){
-   const col=projection!.columns.filter(c=>c.label===(isolates&&!prev.isolates?'独立任务':history&&!prev.history?'完成历史':'')).at(-1)
-   if(col)jump(Math.max(0,col.x-(col.label==='独立任务'?960:320)),0)
-  }
+  locate(front&&prev.focus===focus&&(prev.history!==history||prev.isolates!==isolates||fitted.current))
  },[focus,graph])
- function zoom(f:number){const v=currentView.current;move(zoomAt(v,v.scale*f,size.current.w/2,size.current.h/2))}
+ function zoom(f:number){fitted.current=false;const v=currentView.current;move(zoomAt(v,v.scale*f,size.current.w/2,size.current.h/2))}
  const active=(id:string)=>match.has(id)
  return <div className="treeView">
  <div className="treeTools">
@@ -102,7 +115,7 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
   <Button onClick={()=>locate(true)} id="fit"><Expand/>{uiText("全部任务")}</Button>
   <Button id="locate" onClick={()=>locate()}><LocateFixed/>{uiText("定位选中")}</Button>
   {front?<><Button id="tree-history" aria-pressed={history} onClick={onHistory}>{uiText(history?'折叠历史':'展开已完成历史')}</Button>
-   <Button id="tree-isolates" aria-pressed={isolates} onClick={onIsolates}>{uiText(isolates?'收起 独立任务':'展开 独立任务')} {graph.singles.length}</Button></>:summary?
+   {!!projection!.optional&&<Button id="tree-isolates" aria-pressed={isolates} onClick={onIsolates}>{uiText(isolates?'收起 独立任务':'展开 独立任务')} {projection!.optional}</Button>}</>:summary?
   <Button className="leaveFocus" onClick={onFocus}>{uiText("退出聚焦")}</Button>:split?<><select aria-label={uiText("跳转分区")} value={lane?.name} onChange={e=>{
    const l=lanes.find(v=>v.name===e.target.value)
    if(l?.first){select(l.first);jump(0,l.y)}
@@ -110,20 +123,20 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
   {mode==='clusters'?<Button aria-pressed={expanded} onClick={fold}>{uiText(expanded?'收起 独立任务':'展开 独立任务')} {graph.singles.length}</Button>:<small>{cross} {uiText("条跨区依赖")}</small>}</>:null}
  </div>
  {summary&&<div className="focusBar"><strong>{uiText("目标")}　{uiText(summary.name)}</strong><span>{uiText("未完成前置")} <b>{summary.remaining}</b></span><span>{uiText("最高等级")} <b>Lv.{summary.level}</b></span><span>{uiText("最高好感")} <b>LL{summary.ll}</b></span></div>}
- {front&&<div className="advanceHead"><div ref={headings}>{projection!.columns.map(c=><span key={c.x} style={{left:c.x}}>{uiText(c.label)}　<b>{c.count}</b></span>)}</div></div>}
+ {front&&<div className="advanceHead">{projection!.legend.map(c=><span key={c.label} className={c.state}>{uiText(c.label)} <b>{c.count}</b></span>)}</div>}
  {split&&<div className="laneNav">
  {mode==='ll'?lanes.map(l=><Button key={l.name} disabled={!l.count} aria-pressed={l===lane} onClick={()=>{select(l.first);jump(0,l.y)}}>{uiText(l.name)}　{l.count}</Button>):
  mode==='matrix'?sections.map((b,i)=><Button key={b.name} disabled={!matrix[atLane][i].length} aria-pressed={matrix[atLane][i].includes(center)} onClick={()=>visit(atLane,i)}>{uiText(b.name)}　{matrix[atLane][i].length}</Button>):
  mode==='trader'?<span>{uiText("纵向按商人分区　横向按前置深度展开")}</span>:<span>{lanes.length-Number(expanded)} {uiText("个依赖簇")}　{cells.size} {uiText("个展开任务")}</span>}
  </div>}
  <div ref={panel} className="graphArea" aria-label={uiText("全景任务关系画布")}
-  onWheel={e=>{const r=e.currentTarget.getBoundingClientRect();const view=currentView.current;move(zoomAt(view,view.scale*Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top))}}
+  onWheel={e=>{fitted.current=false;const r=e.currentTarget.getBoundingClientRect();const view=currentView.current;move(zoomAt(view,view.scale*Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top))}}
   onPointerDown={e=>{moved.current=false;drag.current={x:e.clientX,y:e.clientY,view:currentView.current}}}
   onPointerMove={e=>{
    const d=drag.current;if(!d||!e.buttons)return
    const dx=e.clientX-d.x,dy=e.clientY-d.y
    if(Math.abs(dx)+Math.abs(dy)<4)return
-   moved.current=true
+   fitted.current=false; moved.current=true
    if(e.isTrusted&&!e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.setPointerCapture(e.pointerId)
    move({...d.view,x:d.view.x+dx,y:d.view.y+dy})
   }} onPointerUp={()=>drag.current=null} onPointerCancel={()=>drag.current=null}>
@@ -133,13 +146,12 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
     {Array.from({length:Math.ceil(b.w/1080)},(_,j)=><b key={j} style={{left:j*1080}}>{(mode==='trader'||mode==='matrix')&&<TraderAvatar name={l.name}/>}{uiText(l.name)}　{uiText(b.name||l.count+' 项')}</b>)}
    </div>)}
   </div>)}
-  {front&&projection!.columns.map(c=><div className={'advanceBand'+(c.label.startsWith('进行')?' hot':'')} key={c.x} style={{left:c.x-14,height:height+24}}/>)}
   <svg className="connections"   style={{width,height}} viewBox={'0 0 '+width+' '+height}>
    {edges.map(({a,b})=>{
     const left=a.x+W,right=b.x,top=a.y+H/2,end=b.y+H/2
     const highlight=!!summary||chain.has(a.task.id)&&chain.has(b.task.id)
     const across=a.lane!==b.lane||mode==='matrix'&&tier(a.task)!==tier(b.task)
-    const route=across||right<left
+    const route=across||right<left||(!split&&b.x-a.x>DX)
      ?'M'+left+','+top+' h24 V'+(b.y-12)+' H'+(right-20)+' V'+end+' H'+right
      :'M'+left+','+top+' C'+(left+40)+','+top+' '+(right-40)+','+end+' '+right+','+end
     return <g key={a.task.id+b.task.id} opacity={highlight?1:across?.15:.42} fill={highlight?'#d1ad68':'#807865'}>
