@@ -1,3 +1,5 @@
+#[path="portable.rs"]
+pub(crate) mod portable;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
 use std::{sync::{Mutex,atomic::{AtomicBool,Ordering}},time::Duration};
@@ -6,6 +8,7 @@ use tauri_plugin_updater::{Update,UpdaterExt};
 
 #[derive(Default)]
 pub struct Pending {
+    portable: Mutex<Option<portable::Release>>,
     update: Mutex<Option<Update>>,
     busy: AtomicBool,
 }
@@ -41,7 +44,7 @@ fn installed()->bool{
     std::env::current_exe().ok().and_then(|p|p.parent().map(|d|d.join("uninstall.exe").is_file())).unwrap_or(false)
 }
 fn ready(window:&WebviewWindow)->bool{
-    window.label()=="main" && installed() && window.config().plugins.0.get("updater").is_some_and(configured)
+    window.label()=="main" && window.config().plugins.0.get("updater").is_some_and(configured)
 }
 #[tauri::command]
 pub fn update_info(window:WebviewWindow)->Value{
@@ -51,6 +54,13 @@ pub fn update_info(window:WebviewWindow)->Value{
 pub async fn check_update(window:WebviewWindow,state:tauri::State<'_,Pending>)->Result<Option<String>,String>{
     if !ready(&window){return Err("尚未配置发布源".into())}
     let _guard=state.acquire()?;
+    if !installed(){
+        *state.portable.lock().map_err(|_|"更新状态不可用")?=None;
+        let update=portable::check(&window.package_info().version.to_string()).await.map_err(|_|"暂时无法检查更新")?;
+        let version=update.as_ref().map(|r|r.version.clone());
+        *state.portable.lock().map_err(|_|"更新状态不可用")?=update;
+        return Ok(version)
+    }
     let updater=window.updater_builder().timeout(Duration::from_secs(15)).build().map_err(|_|"发布源不可用")?;
     let update=updater.check().await.map_err(|_|"暂时无法检查更新")?;
     let version=update.as_ref().map(|u|u.version.clone());
@@ -61,6 +71,14 @@ pub async fn check_update(window:WebviewWindow,state:tauri::State<'_,Pending>)->
 pub async fn install_update(window:WebviewWindow,state:tauri::State<'_,Pending>,version:String,progress:Channel<Value>)->Result<(),String>{
     if !ready(&window){return Err("尚未配置发布源".into())}
     let _guard=state.acquire()?;
+    if !installed(){
+        let r=state.portable.lock().map_err(|_|"更新状态不可用")?.take()
+            .filter(|r|r.version==version).ok_or("请重新检查更新")?;
+        let key=window.config().plugins.0["updater"]["pubkey"].as_str().ok_or("尚未配置发布源")?.to_owned();
+        portable::install(r,key,progress).await.map_err(|_|"更新失败，请重新检查")?;
+        window.app_handle().exit(0);
+        return Ok(())
+    }
     let mut update=state.update.lock().map_err(|_|"更新状态不可用")?.take()
         .filter(|u|u.version==version&&(u.download_url.as_str().starts_with(&format!("{CDN}/releases/")) || matches!(u.download_url.host_str(),Some("github.com"|"api.github.com"))&&u.download_url.scheme()=="https")&&!u.signature.is_empty())
         .ok_or("请重新检查更新")?;

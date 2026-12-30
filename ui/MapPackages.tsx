@@ -1,14 +1,13 @@
 import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {Download,FolderOpen,RefreshCw,Trash2,X,HardDrive,Pause,Play,Archive,FolderInput,FileArchive,ExternalLink,LoaderCircle} from 'lucide-react'
+import {Download,FolderOpen,RefreshCw,X,HardDrive,Pause,Play,Archive,FolderInput,FileArchive,ExternalLink,LoaderCircle} from 'lucide-react'
 import {locale} from './i18n'
 import {regionName} from './Region'
 import type {MapEntry} from './types'
-import {ensurePack,packMessage,telemetry,phase,fraction,mb,type MapCore,type Transfer} from './packs'
+import {mapSummary,removable,type MapRow as Row,ensurePack,packMessage,telemetry,phase,fraction,mb,type MapCore,type Transfer} from './packs'
 import './packages.css'
 
-type Row={key:string;ready:boolean;size:number;bytes:number;local:boolean;partial?:number;update?:boolean}
-type List={pool?:boolean;configured:boolean;embedded:boolean;rows:Row[];version:string;checkedAt:number;cleanupBytes:number;recovery:boolean}
+type List={pool?:boolean;configured:boolean;embedded:boolean;rows:Row[];external?:"custom"|"adjacent";checkedAt:number;cleanupBytes:number;recovery:boolean}
 export type ManagerProps={core?:MapCore;entries:MapEntry[];updated:(key:string)=>void}
 type Action={key:string;cmd:string;size:number;name:string}
 const active=(t?:Transfer)=>!!t&&!['paused','ready','error'].includes(t.state??'')
@@ -27,19 +26,18 @@ export function MapPackages({core,entries,updated}:ManagerProps){
  const [batch,group]=useState<string[]>([])
  const [input,report]=useState<Transfer>()
  const seq=useRef(0)
- const title=info?.pool?tr('3D 地图包','3D maps'):tr('地图数据包','Map packages')
+ const title=tr('地图包管理','Map packages')
  async function refresh(){
   const n=++seq.current
   try{const data=await core?.invoke<List>('pack_list');if(n===seq.current)set(data)}catch{fail('disk')}
  }
  useEffect(()=>{if(core?.Channel)void refresh();return ()=>{resume.current.clear();for(const c of controls.current.values())c.abort()}},[core])
- if(!core?.Channel||info?.embedded)return null
+ if(!core?.Channel)return null
  // IPC completion may precede the next inventory refresh by several downloads.
  const rows=(info?.rows??[]).map(r=>jobs[r.key]?.state==='ready'?{...r,ready:true,size:r.bytes,partial:0,update:false}:r)
- const ready=rows.filter(r=>r.ready).length
- const used=rows.reduce((n,r)=>n+r.size+(r.partial||0),0)
- const summary=ready+' / '+rows.length+tr(' 可用',' available')+'　'+mb(used)
- const missing=rows.filter(r=>!r.local&&(!r.ready||r.update||r.partial))
+ const {ready,used,missing}=mapSummary(rows)
+ const summary=(info?.embedded||info?.external?tr('可用 ','Available '):tr('已下载 ','Downloaded '))+ready+' / '+rows.length+'　'+mb(used)
+ const source=info?.external==='custom'?tr('自定义地图目录（只读）','Custom maps folder (read-only)'):info?.external?tr('程序旁 maps 目录（只读）','Local maps folder (read-only)'):info?.embedded?tr('内置地图可更新，删除缓存后恢复内置版本','Deleting cached updates restores built-in maps'):tr('本机缓存','Local cache')
  const running=Object.values(jobs).some(active)
  const paused=rows.filter(r=>jobs[r.key]?.state==='paused')
  const done=batch.reduce((a,k)=>a+(jobs[k]?.bytes||0),0),total=batch.reduce((a,k)=>a+(jobs[k]?.total||0),0)
@@ -61,13 +59,15 @@ export function MapPackages({core,entries,updated}:ManagerProps){
   change(k,{bytes:model.current[k]?.bytes??r.partial??0,total:r.bytes,state:controls.current.size>2?'queued':'connecting'})
   fail('');pick(false);ask(undefined)
   void ensurePack(core,k,true,ctrl.signal,p=>change(k,p)).then(()=>{
-   change(k,{state:'ready',bytes:r.bytes,total:r.bytes})
+   change(k,{state:"ready",bytes:r.bytes,total:r.bytes})
    updated(k)
   }).catch(e=>{
    if(!ctrl.signal.aborted)change(k,{...model.current[k],state:'error',error:String(e)})
   }).finally(()=>{
    controls.current.delete(k)
-   if(!controls.current.size)void refresh()
+   if(!controls.current.size)void refresh().then(()=>{
+    for(const [key,p] of Object.entries(model.current))if(p.state==='ready')change(key)
+   })
    if(resume.current.delete(k))start(r)
   })
  }
@@ -93,7 +93,7 @@ export function MapPackages({core,entries,updated}:ManagerProps){
    if(['pack_delete','pack_clean','pack_import','pack_check'].includes(cmd)){
     model.current={};draw({});group([])
    }
-   if(cmd==='pack_import')updated('*')
+   if(cmd==='pack_import'||cmd==='pack_delete')updated('*')
   }catch(e){if(e!=='cancel')fail(String(e))}
   finally{await refresh();mark('');report(undefined)}
  }
@@ -106,9 +106,9 @@ export function MapPackages({core,entries,updated}:ManagerProps){
   {createPortal(<dialog ref={dialog} className="packDialog" aria-label={title}>
    <div className="packHead"><strong tabIndex={-1}>{title}</strong><span>{summary}</span>
     <button aria-label={tr('关闭','Close')} onClick={()=>dialog.current?.close()}><X/></button></div>
-   <div className="packMeta"><code title={info?.version}>{info?.version?.slice(0,10)}</code>
+   <div className="packMeta"><span>{source}</span>
     <span>{info?.checkedAt?tr('上次检查 ','Checked ')+new Date(info.checkedAt).toLocaleString(en?'en-GB':'zh-CN',{dateStyle:'short',timeStyle:'short'}):tr('尚未检查','Not checked')}</span>
-    <button disabled={blocked||!info?.configured} onClick={()=>void command('pack_check')}><RefreshCw className={busy==='pack_check'?'packSpin':''}/>{tr('检查清单更新','Check for updates')}</button>{recovery}</div>
+    <button disabled={blocked||!info?.configured} onClick={()=>void command('pack_check')}><RefreshCw className={busy==='pack_check'?'packSpin':''}/>{tr('检查更新','Check for updates')}</button>{recovery}</div>
    <div className="packActions">
    {confirm?<div className="packConfirm"><span>{confirm.name}　{mb(confirm.size)}{tr('？','?')}</span>
     <button onClick={()=>ask(undefined)}>{tr('取消','Cancel')}</button>
@@ -119,20 +119,20 @@ export function MapPackages({core,entries,updated}:ManagerProps){
     {paused.length>0&&<button className="packAll" onClick={()=>paused.forEach(start)}>{tr('全部继续','Resume all')}</button>}
     {running&&<button onClick={()=>controls.current.forEach((_,k)=>stop(k,'pause'))}>{tr('全部暂停','Pause all')}</button>}
     <button onClick={()=>{for(const k of Object.keys(model.current)){stop(k,'cancel');change(k)}group([]);void refresh()}}>{tr('全部取消','Cancel all')}</button></>:
-    <><button className="packAll" disabled={blocked||!info?.configured||!missing.length} onClick={()=>{group(missing.map(r=>r.key));missing.forEach(start)}}><Download/>{missing.some(r=>r.update)?tr('全部更新','Update all'):tr('下载全部','Download all')}</button>
-     {!info?.pool&&<button disabled={blocked} onClick={()=>pick(true)}><Archive/>{tr('导入本地包','Import')}</button>}
-     <button onClick={()=>void command('pack_folder')}><FolderOpen/>{tr('打开缓存','Open cache')}</button>
-     <button disabled={blocked||!info?.cleanupBytes} onClick={()=>ask({cmd:'pack_clean',name:tr('清理历史与残留','Clear old files and partials'),size:info!.cleanupBytes,key:''})}>{tr('清理历史','Clean up')} {mb(info?.cleanupBytes||0)}</button></>}
+    <><button className="packAll" disabled={blocked||!info?.configured||!missing.length} onClick={()=>{group(missing.map(r=>r.key));missing.forEach(start)}}><Download/>{missing.some(r=>r.update)?tr('全部更新','Update all'):tr('全部下载','Download all')}</button>
+     {!info?.pool&&!info?.external&&<button disabled={blocked} onClick={()=>pick(true)}><Archive/>{tr('导入本地包','Import')}</button>}
+     <button onClick={()=>void command('pack_folder')}><FolderOpen/>{tr('打开目录','Open folder')}</button>
+     {!!info?.cleanupBytes&&<button disabled={blocked} onClick={()=>ask({cmd:'pack_clean',name:tr('清理历史与残留','Clear old files and partials'),size:info!.cleanupBytes,key:''})}>{tr('清理历史','Clean up')} {mb(info.cleanupBytes)}</button>}</>}
    </div>
    {(failure||info&&!info.configured&&missing.length>0)&&<div role="status" className="packNote">{packMessage(failure||'offline',en)}</div>}
    <div className="packRows">{rows.map(r=>{
     const k=r.key,name=regionName(entries,k,en)
-    const p=input?.key===k?input:jobs[k]??(r.partial?{state:'paused',bytes:r.partial,total:r.bytes} as Transfer:undefined)
+    const p=r.local?undefined:input?.key===k?input:jobs[k]??(r.partial?{state:'paused',bytes:r.partial,total:r.bytes} as Transfer:undefined)
     const state=p?(p.state||'downloading'):r.local?'local':r.update?'update':r.ready?'cached':r.size?'error':'idle'
-    const label=p?phase(p,en):r.local?tr('本地','Local'):r.update?tr('有更新','Update'):r.ready?tr('最新','Current'):r.size?tr('待修复','Repair'):tr('未下载','Not installed')
-    const action=state==='paused'?tr('继续','Resume'):state==='error'?tr('重试','Retry'):r.update?tr('更新','Update'):r.ready?tr('重新下载','Redownload'):tr('下载','Download')
+    const label=p?phase(p,en):r.local?tr('外部只读','External'):r.update?tr('有更新','Update'):r.builtin?tr('内置','Built-in'):r.ready?tr('已就绪','Ready'):r.size?tr('待修复','Repair'):tr('未下载','Not installed')
+    const action=state==='paused'?tr('继续','Resume'):state==='error'?tr('重试','Retry'):r.update?tr('更新','Update'):r.ready?tr('重下','Redownload'):tr('下载','Download')
     const remove=state==='paused'?tr('清除断点','Clear partial'):tr('删除','Delete')
-    const hint=p?.error?packMessage(p.error,en):p&&!['ready','queued','connecting'].includes(state)?telemetry(state==='downloading'?p:{...p,speed:0},en):mb(r.bytes)
+    const hint=p?.error?packMessage(p.error,en):p&&!['ready','queued','connecting'].includes(state)?telemetry(state==='downloading'?p:{...p,speed:0},en):mb(r.size+(r.partial??0))
     return <div key={k} className="packRow" data-state={state}>
      <strong>{name}</strong><span>{state==='connecting'&&<LoaderCircle className="packSpin"/>}{label}
      {state==='paused'?<small>{tr('断点','Resumable')}</small>:state==='downloading'&&p?.resumed?<small>{tr('续传','Resumed')}</small>:null}</span>
@@ -140,8 +140,8 @@ export function MapPackages({core,entries,updated}:ManagerProps){
      {active(p)?<>
      <button disabled={!['downloading','retrying'].includes(state)} aria-label={state==='retrying'?tr('立即重试','Retry now'):tr('暂停','Pause')} onClick={()=>stop(k,state==='retrying'?'restart':'pause')}>{state==='retrying'?<RefreshCw/>:<Pause/>}</button>
      <button disabled={['verifying','installing','importing'].includes(state)} aria-label={tr('取消','Cancel')} onClick={()=>stop(k,'cancel')}><X/></button></>:
-     <><button title={action} aria-label={action+' '+name} disabled={!!busy||!info?.configured||r.local} onClick={()=>{group(a=>running?[...new Set([...a,k])]:[k]);start(r)}}>{state==='paused'?<Play/>:r.ready?<RefreshCw/>:<Download/>}</button>
-     <button title={remove} aria-label={remove+' '+name} disabled={blocked||(!r.size&&!r.partial&&!p?.bytes)||r.local} onClick={()=>ask({key:k,name:remove+' '+name,size:state==='paused'?p!.bytes:r.size+(r.partial||0),cmd:state==='paused'?'pack_clean':'pack_delete'})}><Trash2/></button></>}
+     <><button title={action} aria-label={action+' '+name} disabled={!!busy||!info?.configured||r.local} onClick={()=>{group(a=>running?[...new Set([...a,k])]:[k]);start(r)}}>{state==='paused'?<Play/>:action}</button>
+     <button title={remove} aria-label={remove+' '+name} disabled={blocked||(!removable(r)&&!p?.bytes)||r.local} onClick={()=>ask({key:k,name:remove+' '+name,size:state==='paused'?p!.bytes:(r.stored??r.size)+(r.partial||0),cmd:state==='paused'?'pack_clean':'pack_delete'})}>{remove}</button></>}
      {p&&state!=='ready'&&<i className="packTrack" style={{transform:'scaleX('+Math.max(state==='error' ? .025 : 0,fraction(p))+')'}}/>}
     </div>
    })}</div>
@@ -172,6 +172,6 @@ function GameData({core,en}:{core:MapCore;en:boolean}){
   finally{mark(false)}
  }
  return <div className="versionPanel"><div><h2>{en?'Game data':'游戏数据'}</h2>
-  <div className="versionLine">{message||(en?'Tasks, items and spawns':'任务、物品与刷新点')} {data?.generation?.slice(0,8)}</div></div>
+  <div className="versionLine">{message||(en?'Tasks, items and spawns':'任务、物品与刷新点')}</div></div>
   <button disabled={busy} onClick={()=>void run()}><RefreshCw className={busy?'packSpin':''}/>{install?(en?'Update and reload':'更新并刷新'):(en?'Check':'检查更新')}</button></div>
 }

@@ -34,6 +34,10 @@ for(const [id,name] of [['data','tasks.json'],['customs','customs.json']]){
 }
 expected.push(JSON.parse(index.customs.payload).files[0].sha256)
 expected.push(JSON.parse(index.data.payload).files.find(f=>f.name==='shared.pack').sha256)
+const customs=JSON.parse(index.customs.payload).files
+expected.push(...customs.map(f=>f.sha256))
+const shared=new Set(Object.entries(index).filter(([id])=>!['customs','end_of_line','labs','labyrinth'].includes(id)).flatMap(([,h])=>JSON.parse(h.payload).files.map(f=>f.sha256)))
+expected.push(...customs.filter(f=>!shared.has(f.sha256)).map(f=>f.sha256))
 let checks=0
 const reads=[]
 const server=createServer((req,res)=>{

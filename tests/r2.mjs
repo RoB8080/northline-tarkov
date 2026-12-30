@@ -169,12 +169,19 @@ test('signed installer and updater pointer follow publication and rollback indep
  build('legacy')
  await publish()
  const signed=exportAssets(dir,dir,catalogue(dir),Buffer.from('desktop'),{NORTHLINE_CDN_BASE:'https://dl.imsjj.xyz'},
-  {bytes:Buffer.from('setup'),version:'0.1.1',signature:'fixture'})
+  {bytes:Buffer.from('setup'),version:'0.1.1',signature:'fixture'},{
+   slim:{bytes:Buffer.from('desktop'),version:'0.1.1',signature:'portable-slim'},
+   embedded:{bytes:Buffer.from('offline'),version:'0.1.1',signature:'portable-embedded'}
+  })
+ assert.equal(signed.portable.slim.path,signed.exe.path)
+ assert.equal(signed.portable.embedded.sha256,hash('offline'))
  await publish()
  const pointer='updater/latest.json',update=JSON.parse(remote.get(pointer))
  assert.equal(update.version,'0.1.1')
  assert.deepEqual(update.platforms['windows-x86_64'],{url:'https://dl.imsjj.xyz/'+signed.setup.path,signature:'fixture'})
  assert.equal(remote.get(signed.sig.path),'fixture')
+ assert.equal(remote.get(signed.portable.embedded.path),'offline')
+ assert.equal(JSON.parse(remote.get('latest.json')).portable.slim.signature,'portable-slim')
  assert.equal(remote.get(signed.setup.path),'setup')
  assert(remote.get('index.html').includes(signed.setup.sha256))
  assert(remote.get('SHA256SUMS').includes(hash(remote.get(pointer))+'  '+pointer))

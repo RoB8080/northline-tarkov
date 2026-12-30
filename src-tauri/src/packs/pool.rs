@@ -61,6 +61,7 @@ pub(super) fn open() -> Result<Store> {
         return Err("version");
     }
     let root = crate::paths::home().join("store");
+    protect(&root, &local())?;
     directory(&root.join("blobs"))?;
     let origin = if std::env::var_os("NORTHLINE_CDN_BASE").is_none()
         && std::env::var_os("NORTHLINE_OFFLINE").is_none()
@@ -210,6 +211,9 @@ impl Store {
         let available = self.check_index(&s.index)?;
         let target = named(&available, key)?;
         let id = &target.id;
+        if id != "data" && update && external_bytes(&local(), &target.files) > 0 {
+            return Err("external");
+        }
         if id != "data"
             && local().iter().any(|dir| {
                 target
@@ -245,7 +249,12 @@ impl Store {
         let http = client()?;
         for f in &h.files {
             let spec = blob(f);
-            if !valid(&self.blobs(), &spec) {
+            let redownload = update
+                && id != "data"
+                && active
+                    .get(id)
+                    .is_some_and(|old| old.generation == h.generation);
+            if redownload || !valid(&self.blobs(), &spec) {
                 let url = self.url(&format!("blobs/{}", f.sha256))?;
                 transfer::fetch(&http, &url, &spec, &self.blobs(), |mut p| {
                     p["bytes"] = json!(done + p["bytes"].as_u64().unwrap_or(0));
@@ -314,6 +323,7 @@ impl Store {
                 continue;
             }
             let old = heads.get(&id);
+            let external_size = external_bytes(&local(), &h.files);
             let external = local().iter().any(|dir| {
                 h.files
                     .iter()
@@ -327,7 +337,7 @@ impl Store {
                         .iter()
                         .all(|f| size(&self.blobs().join(&f.sha256)) == f.bytes)
                 });
-            rows.push(json!({"key":h.keys[0],"keys":h.keys,"bytes":head_bytes(&h),"size":old.map_or(0,head_bytes),"ready":ready,"local":external,"update":!external&&old.is_some_and(|o|o.generation!=h.generation)}))
+            rows.push(json!({"key":h.keys[0],"keys":h.keys,"bytes":head_bytes(&h),"size":if external_size>0{external_size}else{old.map_or(0,|o|o.files.iter().map(|f|size(&self.blobs().join(&f.sha256))).sum())},"ready":ready,"local":external_size>0,"update":external_size==0&&old.is_some_and(|o|o.generation!=h.generation)}))
         }
         Ok(
             json!({"pool":true,"configured":self.origin.is_some(),"version":digest(&serde_json::to_vec(&s.index).unwrap()),"checkedAt":s.at,"cleanupBytes":0,"embedded":false,"rows":rows}),
@@ -337,7 +347,11 @@ impl Store {
         let mut s = self.state()?;
         if let Some(key) = key {
             let heads = self.check_index(&s.index)?;
-            let id = &named(&heads, key)?.id;
+            let h = named(&heads, key)?;
+            if external_bytes(&local(), &h.files) > 0 {
+                return Err("external");
+            }
+            let id = &h.id;
             if id == "data" {
                 return Err("version");
             }
@@ -463,6 +477,14 @@ mod tests {
             assert_eq!(store.status().unwrap()["ready"], false);
             store.get("data", true, |_| {}).await.unwrap();
             assert_eq!(store.status().unwrap()["ready"], true);
+            assert!(store.remove(Some("../customs")).is_err());
+            assert!(store.remove(Some("data")).is_err());
+            store.get("customs", true, |_| {}).await.unwrap();
+            store.remove(Some("customs")).unwrap();
+            assert!(store.read("customs-v3.bin", None).is_none());
+            assert!(store.read("tasks.json", None).is_some());
+            store.get("customs", false, |_| {}).await.unwrap();
+            assert!(store.ready(&active["customs"]));
             let snapshot = fs::read(store.root.join("state.json")).unwrap();
             assert_eq!(store.check().await, Err("version"));
             assert_eq!(snapshot, fs::read(store.root.join("state.json")).unwrap());

@@ -192,15 +192,26 @@ pub(super) fn inventory() -> Result<Value> {
     for (id, p) in &index.maps {
         let (folder, installed) = active(&root, id);
         let old = &installed.maps[id];
-        let local = p.files.iter().all(|f| external(&dirs, f));
-        let ready = local || old.files.iter().all(|f| valid(&folder, f));
-        let bytes: u64 = old.files.iter().map(|f| size(&folder.join(&f.name))).sum();
+        let external_size = external_bytes(&dirs, &p.files);
+        let local = external_size > 0;
+        let cached = old.files.iter().all(|f| valid(&folder, f));
+        let builtin = EMBEDDED && !cached;
+        let ready = builtin || cached || p.files.iter().all(|f| external(&dirs, f));
+        let stored: u64 = old.files.iter().map(|f| size(&folder.join(&f.name))).sum();
+        let bytes = if local {
+            external_size
+        } else if builtin {
+            total(&BOOK.maps[id])
+        } else {
+            stored
+        };
+        let current = if builtin { &BOOK.maps[id] } else { old };
         let target = if at == 0 && folder != root { old } else { p };
         let saved = partial(&work(&root, id, target), target);
         reclaim += sweep(&root, id, false, false)?;
-        rows.push(json!({"key":p.keys[0],"keys":p.keys,"bytes":total(target),"size":bytes,"ready":ready,"local":local,"partial":saved,"update":!local&&ready&&at>0&&old!=p}));
+        rows.push(json!({"key":p.keys[0],"keys":p.keys,"bytes":total(target),"size":bytes,"stored":stored,"builtin":builtin,"ready":ready,"local":local,"partial":saved,"update":!local&&ready&&at>0&&current!=p}));
     }
     Ok(
-        json!({"configured":origin().is_some(),"recovery":recovery().is_some(),"version":index.version,"checkedAt":at,"cleanupBytes":reclaim,"rows":rows,"embedded":BOOK.maps.is_empty()}),
+        json!({"configured":origin().is_some(),"recovery":recovery().is_some(),"version":index.version,"checkedAt":at,"cleanupBytes":reclaim,"rows":rows,"embedded":EMBEDDED}),
     )
 }

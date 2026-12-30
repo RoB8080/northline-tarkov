@@ -10,7 +10,7 @@ Northline 在本机运行，无需注册账号，不做账号追踪、行为遥�
 
 ## 网络与分享
 
-- 已配置更新源的安装版启动时可自动检查更新，也可手动检查。外置资源版在缺少本地数据时会向项目 CDN（dl.imsjj.xyz）请求签名清单和所需文件，首次使用需要联网。地图和公共图标按需加载。Wiki 查询和外链可能联系第三方。
+- 已配置更新源的安装版和便携版启动时可自动检查更新，也可手动检查。外置资源版在缺少本地数据时会向项目 CDN（dl.imsjj.xyz）请求签名清单和所需文件，首次使用需要联网。地图和公共图标按需加载。Wiki 查询和外链可能联系第三方。
 - 查看物品或按价值排序时，应用按模式从 json.tarkov.dev 请求公开跳蚤行情和物品表，在本机提取商人最高收购价。应用仅缓存行情、获取时间与上游校验标签。行情请求不发送搜索词、物品清单或存档。
 - 这些请求会向服务提供方暴露 IP 地址、请求的资源或查询词等常规网络信息。应用不会随此类请求上传本地日志、截图、本人位置或进度。
 - 反馈由你主动提交。启用在线反馈时，标题、正文、选填联系方式、勾选的上下文和附件可经反馈服务发布为公开 GitHub Issue。请勿提交个人信息、密钥或敏感图像。删除本地副本不会删除已公开内容。
@@ -24,7 +24,7 @@ Within the access you grant on your system, the desktop app automatically discov
 
 Viewing items or sorting by value requests public flea prices and item lists by mode from json.tarkov.dev. The app extracts the best trader offers locally and caches only quotes, retrieval times and server validators. Price requests contain no searches, inventory or save data.
 
-Configured installations can check for updates at startup or on request. The external-data edition requests signed manifests and missing files from the project CDN (dl.imsjj.xyz), requiring a connection on first use. Maps and public icons load on demand. Wiki queries and external links can contact other services. Providers receive normal request information including IP address, requested paths or search terms. These requests do not upload personal logs, screenshots, positions or progress.
+Configured installed and portable editions can check for updates at startup or on request. The external-data edition requests signed manifests and missing files from the project CDN (dl.imsjj.xyz), requiring a connection on first use. Maps and public icons load on demand. Wiki queries and external links can contact other services. Providers receive normal request information including IP address, requested paths or search terms. These requests do not upload personal logs, screenshots, positions or progress.
 
 Feedback is voluntary. When online feedback is configured, submitted text, optional contact details, selected context and attachments can become public GitHub Issues. Exclude sensitive details. Deleting local files does not remove public posts.
 

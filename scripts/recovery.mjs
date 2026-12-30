@@ -51,7 +51,7 @@ code{font-size:13px;word-break:break-all;color:#c9cbd0}.hash button,.row nav,foo
 footer .support{display:inline-flex;align-items:center;gap:5px;color:#dec18a}footer .support svg{width:16px;height:16px}
 </style><main><header>${logo}<strong>NORTHLINE<small>FIELD OPERATIONS</small></strong><nav><button id="lang">中 / EN</button><a class="btn" href="${github}">GitHub Releases</a></nav></header>
 <section class="hero"><div class="row"><h1>Northline Desktop</h1><b class="tag">${latest.appVersion?escape('v'+latest.appVersion):shortVersion(latest.release)}</b>${escape(latest.date||'')}　Windows 10/11 x64</div>
-<div class="row actions"><a class="btn primary" href="${url((latest.setup??latest.exe))}" download>${latest.setup?t('下载安装版（支持自动更新）','Installer (auto-update)'):t('下载桌面版','Download desktop')}　${mb((latest.setup??latest.exe))}</a><a class="btn" href="${url(latest.zip)}" download>${t('便携 ZIP（需手动替换）','Portable ZIP (manual update)')}　${mb(latest.zip)}</a></div>
+<div class="row actions"><a class="btn primary" href="${url((latest.setup??latest.exe))}" download>${latest.setup?t('下载安装版（支持自动更新）','Installer (auto-update)'):t('下载桌面版','Download desktop')}　${mb((latest.setup??latest.exe))}</a><a class="btn" href="${url(latest.zip)}" download>${t('便携 ZIP','Portable ZIP')}　${mb(latest.zip)}</a></div>
 ${copy((latest.setup??latest.exe))}<ul>${notes}</ul></section>
 <section class="restore"><div class="row"><h2>${t('故障恢复','Recovery')}</h2>${previous?`<b class="tag">${shortVersion(previous.release)}</b><nav><a class="btn" href="${url((previous.setup??previous.exe))}" download>${t('下载上一稳定版','Previous release')}　${mb((previous.setup??previous.exe))}</a></nav>`:t('暂无上一稳定版','No previous release yet')}</div>
 ${previous?copy((previous.setup??previous.exe)):''}

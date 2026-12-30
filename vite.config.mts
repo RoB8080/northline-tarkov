@@ -1,3 +1,4 @@
+import {catalogue} from './scripts/map-distribution.mjs'
 import {mapHmr} from './scripts/map-hmr.ts'
 import {stashDev} from './scripts/stash-dev.ts'
 import {qaServer} from './scripts/qa-server.ts'
@@ -107,5 +108,6 @@ export default defineConfig({define:{__ISSUES__:JSON.stringify(app.plugins.updat
    try{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(progress()))}catch{next()}
   })},
   writeBundle(options){if(options.dir?.replaceAll('\\','/').endsWith('/iso-shell'))return;cpSync('maps','dist/maps',{recursive:true,filter:file=>!/[\\/](?:progress\.json|the-lab(?:yrinth)?\.-?\d+\.webp)$/i.test(file)})
+   writeFileSync('dist/packs.json',JSON.stringify(catalogue('dist/maps')))
    writeFileSync('dist/maps/progress.json', JSON.stringify({at:'',active:[],done:[],objectives:[]}))}
  }],build:{target:'es2022',reportCompressedSize:false,rollupOptions:{onwarn(warn,notify){if(warn.code!=='MODULE_LEVEL_DIRECTIVE')notify(warn)},output:{manualChunks:{three:['three']}}}}})

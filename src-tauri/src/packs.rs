@@ -44,7 +44,8 @@ struct Index {
 #[cfg(feature = "slim-maps")]
 const INDEX: &str = include_str!(concat!(env!("NORTHLINE_SLIM_DIST"), "/packs.json"));
 #[cfg(not(feature = "slim-maps"))]
-const INDEX: &str = r#"{"schema":1,"version":"embedded","maps":{}}"#;
+const INDEX: &str = include_str!(concat!(env!("OUT_DIR"), "/embedded-index.json"));
+const EMBEDDED: bool = !cfg!(any(feature = "slim-maps", feature = "iso-store"));
 static BOOK: LazyLock<Index> = LazyLock::new(|| serde_json::from_str(INDEX).expect("pack index"));
 fn local() -> Vec<PathBuf> {
     std::env::var_os("NORTHLINE_MAPS_DIR")
@@ -64,7 +65,26 @@ fn cache() -> Result<PathBuf> {
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .ok_or("disk")?;
-    Ok(path.join("Northline").join("maps"))
+    let root = path
+        .join("Northline")
+        .join(if EMBEDDED { "embedded-maps" } else { "maps" });
+    protect(&root, &local())?;
+    Ok(root)
+}
+// Never treat an external source, including a junction alias, as disposable storage.
+fn protect(root: &Path, dirs: &[PathBuf]) -> Result<()> {
+    for dir in dirs {
+        let overlaps = |a: &Path, b: &Path| a.starts_with(b) || b.starts_with(a);
+        if overlaps(root, dir) {
+            return Err("external");
+        }
+        if let (Ok(a), Ok(b)) = (root.canonicalize(), dir.canonicalize()) {
+            if overlaps(&a, &b) {
+                return Err("external");
+            }
+        }
+    }
+    Ok(())
 }
 fn directory(path: &Path) -> Result<()> {
     fs::create_dir_all(path).map_err(|_| "disk")?;
@@ -80,7 +100,7 @@ fn directory(path: &Path) -> Result<()> {
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|v| format!("{v:02x}")).collect()
 }
-fn digest(data: &[u8]) -> String {
+pub(crate) fn digest(data: &[u8]) -> String {
     hex(&Sha256::digest(data))
 }
 fn valid(root: &Path, f: &FileSpec) -> bool {
@@ -126,10 +146,23 @@ fn origin() -> Option<String> {
     {
         return None;
     }
-    base(
-        &std::env::var("NORTHLINE_CDN_BASE")
-            .unwrap_or_else(|_| option_env!("NORTHLINE_CDN_BASE").unwrap_or("").into()),
-    )
+    base(&std::env::var("NORTHLINE_CDN_BASE").unwrap_or_else(|_| {
+        option_env!("NORTHLINE_CDN_BASE")
+            .unwrap_or("https://dl.imsjj.xyz")
+            .into()
+    }))
+}
+fn external_bytes(dirs: &[PathBuf], files: &[FileSpec]) -> u64 {
+    files
+        .iter()
+        .filter_map(|f| dirs.iter().map(|d| size(&d.join(&f.name))).find(|&n| n > 0))
+        .sum()
+}
+fn guard_map(p: &Pack, dirs: &[PathBuf]) -> Result<()> {
+    if external_bytes(dirs, &p.files) > 0 {
+        return Err("external");
+    }
+    Ok(())
 }
 fn external(dirs: &[PathBuf], f: &FileSpec) -> bool {
     // Developer overrides may deliberately be newer than this release.
@@ -137,12 +170,20 @@ fn external(dirs: &[PathBuf], f: &FileSpec) -> bool {
 }
 #[tauri::command]
 pub fn pack_folder() -> Result<()> {
-    let root = if cfg!(feature = "iso-store") {
+    let dirs = local();
+    let root = if let Some(external) = dirs.first() {
+        if !external.is_absolute() || !external.is_dir() {
+            return Err("disk");
+        }
+        external.clone()
+    } else if cfg!(feature = "iso-store") {
         pool::open()?.root_path()
     } else {
         cache()?
     };
-    directory(&root)?;
+    if dirs.is_empty() {
+        directory(&root)?;
+    }
     std::process::Command::new(
         PathBuf::from(std::env::var_os("SystemRoot").ok_or("disk")?).join("explorer.exe"),
     )
@@ -262,6 +303,17 @@ pub async fn pack_check() -> Result<()> {
 }
 #[tauri::command]
 pub async fn pack_list() -> Result<Value> {
+    let mut list = listing().await?;
+    if !local().is_empty() {
+        list["external"] = json!(if std::env::var_os("NORTHLINE_MAPS_DIR").is_some() {
+            "custom"
+        } else {
+            "adjacent"
+        });
+    }
+    Ok(list)
+}
+async fn listing() -> Result<Value> {
     if cfg!(feature = "iso-store") {
         return tauri::async_runtime::spawn_blocking(|| pool::open()?.list())
             .await
@@ -281,7 +333,9 @@ pub async fn pack_clean(key: Option<String>) -> Result<()> {
     let root = cache()?;
     directory(&root)?;
     if let Some(k) = key {
-        sweep(&root, id_for(&k)?, true, true)?;
+        let id = id_for(&k)?;
+        guard_map(&BOOK.maps[id], &local())?;
+        sweep(&root, id, true, true)?;
     } else {
         for id in BOOK.maps.keys() {
             sweep(&root, id, true, false)?;
@@ -298,12 +352,17 @@ pub async fn pack_delete(key: String) -> Result<()> {
     let _guard = GATE.try_write().map_err(|_| "busy")?;
     let root = cache()?;
     directory(&root)?;
-    delete(&root, id_for(&key)?)
+    let id = id_for(&key)?;
+    guard_map(&BOOK.maps[id], &local())?;
+    delete(&root, id)
 }
 #[tauri::command]
 pub async fn pack_import(folder: bool, progress: Channel<Value>) -> Result<()> {
     if cfg!(feature = "iso-store") {
         return Err("version");
+    }
+    if !local().is_empty() {
+        return Err("external");
     }
     tauri::async_runtime::spawn_blocking(move || {
         let dialog = rfd::FileDialog::new();
@@ -326,6 +385,12 @@ async fn install(id: &str, force: bool, report: impl Fn(Value) + Send + Sync) ->
     let _lock = LOCKS[id].lock().await;
     let _permit = SLOTS.acquire().await.map_err(|_| "busy")?;
     let dirs = local();
+    if force {
+        guard_map(&BOOK.maps[id], &dirs)?;
+    }
+    if EMBEDDED && !force {
+        return Ok(());
+    }
     if BOOK.maps[id].files.iter().all(|f| external(&dirs, f)) {
         return Ok(());
     }
@@ -411,6 +476,9 @@ pub async fn pack_get(
         return Ok(());
     }
     let map = if cfg!(feature = "iso-store") {
+        if key == "data" {
+            return Err("version");
+        }
         ""
     } else {
         id_for(&key)?

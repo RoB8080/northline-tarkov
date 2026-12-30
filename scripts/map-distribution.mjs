@@ -1,4 +1,4 @@
-import {signedInstaller} from './signed-installer.mjs'
+import {signedInstaller,signedPortable} from './signed-installer.mjs'
 import {exportAssets,hash,mapVersion} from './distribution-assets.mjs'
 import {readFileSync,writeFileSync,cpSync,mkdirSync,readdirSync} from 'node:fs'
 import {resolve} from 'node:path'
@@ -73,6 +73,13 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  verifyEmbedded(exe,stage)
  if(bytes.length>50*1024*1024||bytes[0]!==77||bytes[1]!==90)throw Error('Unexpected slim executable')
  const dest=resolve(process.argv[2]||'.local/cdn')
- exportAssets(dest,'dist/maps',manifest,bytes,process.env,signedInstaller(target))
+ const setup=signedInstaller(target)
+ const portable={slim:signedPortable('slim',bytes,target)}
+ // Keep embedded installations offline-capable across a self-update.
+ run('cargo',['build','--locked','--offline','--release','--features','custom-protocol','--manifest-path','src-tauri/Cargo.toml','--target-dir',target])
+ verifyEmbedded(exe,'dist')
+ portable.embedded=signedPortable('embedded',readFileSync(exe),target)
+ if(process.env.NORTHLINE_STORE_EXE)portable.store=signedPortable('store',readFileSync(process.env.NORTHLINE_STORE_EXE),target)
+ exportAssets(dest,'dist/maps',manifest,bytes,process.env,setup,portable)
  console.log(dest,manifest.version,bytes.length,hash(bytes))
 }

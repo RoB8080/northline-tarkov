@@ -50,3 +50,21 @@ test('transfer labels keep byte counts, ETA, retries and paused states separate'
  assert.equal(fraction({...p,total:0,bytes:0}),0)
  assert.equal(fraction({...p,bytes:40000000}),1)
 })
+
+import {mapSummary,removable} from '../ui/packs.ts'
+test('map management counts physical maps, protects external and built-in rows and batches missing updates',()=>{
+ const rows=[
+  {key:'factory',ready:true,local:true,size:110,bytes:100,update:true},
+  {key:'woods',ready:true,builtin:true,stored:0,size:102,bytes:102},
+  {key:'customs',ready:true,local:false,size:12,bytes:20,update:true},
+  {key:'labs',ready:false,local:false,size:0,bytes:10,partial:4}
+ ]
+ const summary=mapSummary(rows)
+ assert.equal(summary.ready,3)
+ assert.equal(summary.used,228)
+ assert.deepEqual(summary.missing.map(x=>x.key),['customs','labs'])
+ assert.deepEqual(rows.map(removable),[false,false,true,true])
+ const ui=readFileSync('ui/MapPackages.tsx','utf8')
+ assert.doesNotMatch(ui,/info\?\.version|generation\??\.slice|SHA-256|\.sha256/)
+ assert.match(ui,/地图包管理/)
+})

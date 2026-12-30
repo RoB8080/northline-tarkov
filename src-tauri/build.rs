@@ -1,4 +1,11 @@
 fn main() {
+    println!("cargo:rerun-if-changed=../dist/packs.json");
+    let out=std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    let book=std::fs::read("../dist/packs.json").unwrap_or_else(|_|{
+        assert!(!cfg!(feature="custom-protocol") || cfg!(any(feature="iso-store",feature="slim-maps")), "Run npm run build before building the embedded application");
+        br#"{"schema":1,"version":"embedded","maps":{}}"#.to_vec()
+    });
+    std::fs::write(out.join("embedded-index.json"),book).unwrap();
     println!("cargo:rerun-if-env-changed=NORTHLINE_SLIM_DIST");
     println!("cargo:rerun-if-env-changed=NORTHLINE_FEEDBACK_ENDPOINT");
     println!("cargo:rerun-if-env-changed=NORTHLINE_CDN_BASE");

@@ -14,7 +14,7 @@
 .packRows{overflow:auto;min-height:0;scrollbar-width:thin}
 .packRow{display:grid;grid-template-columns:1fr 126px 112px 40px 40px;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #323538;white-space:nowrap}
 .packRow span[data-ready=true]{color:#99bfab}
-.packRow button{width:40px;height:28px;padding:4px;font-size:12px}
+.packRow button{width:100%;height:28px;padding:4px;font-size:12px}
 .packSize{text-align:right;margin-right:18px}
 .packHead strong:focus{outline:none}
 .packHead button{color:#b2b5bb;border-color:#434649}
@@ -26,15 +26,15 @@
 .packMeta,.packConfirm{display:flex;align-items:center;gap:10px;color:#9ca3af;font-size:12px}
 .packMeta button{background:transparent;border:0;padding:3px;color:#c7b289}
 .packMeta button:first-of-type,.packActions button:nth-child(2),.packConfirm button:first-of-type{margin-left:auto}
-.packMeta code{color:#c7b289}
-.packActions{gap:8px;min-height:34px}
+.packMeta{flex-wrap:wrap}.packMeta span:first-child{color:#c7b289}
+.packActions{flex-wrap:wrap;gap:8px;min-height:34px}
 .packActions button{padding:7px 10px;color:#c6c8ca;border-color:#383b40;background:#1b1e21}
 .packActions button:last-child{margin-left:0}
 .packActions button.packAll{color:#d4af6a}
 .packConfirm{width:100%;border-left:2px solid #d4625a;padding-left:10px;color:#e7c3ba}
 .packConfirm .danger{color:#f4a396;border-color:#974d42;background:#361f1f}
 .packRow,.mapLoading{--tone:#d4af6a;font-variant-numeric:tabular-nums}
-.packRow{position:relative;overflow:hidden;grid-template-columns:125px 164px minmax(0,1fr) 40px 40px;padding:5px 0;border-color:#2a2e33}
+.packRow{position:relative;overflow:hidden;grid-template-columns:minmax(110px,1.3fr) minmax(92px,1fr) minmax(72px,1fr) 94px 94px;padding:5px 0;border-color:#2a2e33}
 .packRow span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--tone)}
 .packRow strong,.packRow .packSize{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .packRow .packSize{display:block;color:#afb4bb;margin-right:5px}

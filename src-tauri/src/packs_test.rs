@@ -139,3 +139,43 @@ fn release_cdn() {
         );
     });
 }
+
+#[test]
+fn protect_external_sources_and_reject_unknown_names() {
+    let dir = std::env::temp_dir().join(format!("nl-maps-{}-{}", std::process::id(), now()));
+    fs::create_dir(&dir).unwrap();
+    let source = dir.join("customs.json");
+    fs::write(&source, b"sample").unwrap();
+    let map = Pack {
+        keys: vec!["customs".into()],
+        files: vec![FileSpec {
+            name: "customs.json".into(),
+            bytes: 6,
+            sha256: digest(b"sample"),
+        }],
+    };
+    let dirs = std::slice::from_ref(&dir);
+    assert_eq!(external_bytes(dirs, &map.files), 6);
+    assert_eq!(guard_map(&map, dirs), Err("external"));
+    assert!(guard_map(&map, &[]).is_ok());
+    assert!(protect(&dir, dirs).is_err());
+    assert!(protect(&dir.join("cache"), dirs).is_err());
+    assert!(protect(dir.parent().unwrap(), dirs).is_err());
+    for bad in ["..", "../customs", "data", "customs.json", "C:/tmp"] {
+        assert!(id_for(bad).is_err())
+    }
+    assert_eq!(fs::read(&source).unwrap(), b"sample");
+    fs::remove_file(source).unwrap();
+    fs::remove_dir(dir).unwrap()
+}
+#[test]
+#[cfg(all(
+    feature = "custom-protocol",
+    not(any(feature = "iso-store", feature = "slim-maps"))
+))]
+fn embedded_map_inventory_is_not_an_empty_stub() {
+    assert_eq!(BOOK.maps.len(), 14);
+    validate(&BOOK).unwrap();
+    assert_eq!(id_for("night-factory"), id_for("factory"));
+    assert!(BOOK.maps.values().all(|p| total(p) > 0));
+}

@@ -63,12 +63,12 @@ export function VersionPanel({updates:u}:{updates:Updates}){
  const {info,phase,progress,latest}=u
  const downloading=phase==='installing',ready=phase==='available'
  const percent=progress.total?Math.min(100,Math.floor((progress.bytes||0)*100/progress.total)):undefined
- const status=info.portable?(locale()==='en'?'Portable: update manually':'便携版，请手动更新'):!info.configured?'尚未配置发布源':phase==='checking'?'检查中…':phase==='current'?'已是最新版本':
-  phase==='failed'?'更新未完成，请重试':phase==='finished'?'已启动安装程序':downloading?
+ const status=!info.configured?'尚未配置发布源':phase==='checking'?'检查中…':phase==='current'?'已是最新版本':
+  phase==='failed'?'更新未完成，请重试':phase==='finished'?(info.portable?(locale()==='en'?'Restarting':'正在重启'):'已启动安装程序'):downloading?
    (progress.verifying?'校验安装包…':percent===undefined?((progress.bytes||0)/1048576).toFixed(1)+' MiB':percent+'%'):''
  return <div className="versionPanel">
   <div><h2>{uiText("应用版本与更新")}</h2><div className="versionLine" role="status">
-    <b>v{info.version}{(ready||downloading)&&' → v'+latest}</b>{uiText(status)}</div></div>
+    <b>{info.portable?(locale()==='en'?'Portable ':'便携版 '):''}v{info.version}{(ready||downloading)&&' → v'+latest}</b>{uiText(status)}</div></div>
   <div className="versionActions"><Button id="check-update" disabled={!info.configured||downloading||phase==='checking'||phase==='finished'}
     onClick={ready?u.install:u.check}>{ready||downloading?<Download/>:<RefreshCw/>}{uiText(ready?'立即更新':downloading?'更新中':'检查更新')}</Button><button className="settingsFeedback" onClick={()=>openFeedback()}><MessageSquarePlus/>{locale()==='en'?'Send feedback':'问题反馈'}</button></div>
   <div className="credits">

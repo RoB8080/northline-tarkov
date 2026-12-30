@@ -15,6 +15,7 @@ mod missions;
 mod overlay;
 mod hotkeys;
 fn main() {
+    updates::portable::startup();
     desktop::launch()
 }
 mod displays;

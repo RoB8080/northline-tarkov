@@ -8,7 +8,7 @@ import {store} from './r2-store.mjs'
 const immutable='public, max-age=31536000, immutable'
 const pointer='no-cache, max-age=0, must-revalidate'
 const valid=id=>/^[0-9a-f]{20}$/.test(id)
-const managed=/^(?:packs\/archives\/[a-f0-9]{64}\.zip|packs\/blobs\/[a-f0-9]{64}|releases\/[a-f0-9]{20}\/(?:release\.json|manifest\.json|使用说明\.txt|Northline(?:-Setup\.exe(?:\.sig)?|\.exe|-(?:win64|maps|map-[a-z0-9_-]+)\.zip)))$/
+const managed=/^(?:packs\/archives\/[a-f0-9]{64}\.zip|packs\/blobs\/[a-f0-9]{64}|releases\/[a-f0-9]{20}\/(?:release\.json|manifest\.json|使用说明\.txt|Northline(?:-(?:embedded|store)\.exe|-Setup\.exe(?:\.sig)?|\.exe|-(?:win64|maps|map-[a-z0-9_-]+)\.zip)))$/
 
 async function snapshot(get,id){
  if(!valid(id))throw Error('Invalid release')
