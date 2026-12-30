@@ -329,7 +329,10 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   // Both address geometry within the selected ordinal, never a sub-floor.
   const fields=records.subarray(24*width)
   fields.fill(0)
-  for(const a of levels)fields[4*a.b.id]=a.l.supportRef??0
+  for(const a of levels){
+   fields[4*a.b.id]=a.l.supportRef??0
+   fields[4*a.b.id+3]=a.l.verticalRef??0
+  }
   for(const [j,a] of below.entries()){
    fields[4*j+1]=a.l.supportRef??0
    fields[4*j+2]=a.l.support?.bottom??a.l.y
@@ -346,6 +349,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   u.detailY.value=limits?.top??l?.detail??999
   u.focusSupport.value=surface?.l.supportRef??0
   u.focusField.value=limits
+  u.focusVertical.value=active?.l.vertical
   u.viewFloor.value=i??-1
   u.below.value=Number(surface?.ord<0)
   u.foot.value?.dispose();u.foot.value=null

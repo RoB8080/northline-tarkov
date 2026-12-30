@@ -1,6 +1,6 @@
 import {facadePlanes,rearFace,turnRear} from './focus.mjs'
 import {sectionPass} from './shader.mjs'
-import {rampSupports,supportField} from './local-support.mjs'
+import {rampSupports,supportField,verticalPart} from './local-support.mjs'
 import {coverMargin} from './indoor.mjs'
 import * as T from 'three'
 
@@ -39,11 +39,14 @@ function tag(i){
  // Structures never change visibility by ordinal. Their spare component
  // identifies the top of a neighbouring slab without a fifth attribute.
  const upper=role===1&&['floor','structure','road'].includes(i.category)?i.maxY:1e5
- // Keep cut tests on the integer role. Fractional bits carry a finish
- // through the existing attribute for both instanced and baked batches.
+ // Keep the integer role. The first three fractional bits encode the
+ // finish and the next three the kind of vertical passage geometry.
+ // The same source classification must reach CPU culling and both batches.
  const finish=role===1&&i.category==='stairs'?0.125:
   role===1&&i.category==='wall'?0.25:role===0&&i.category==='prop'?0.375:0
- return [i.building_id,4*(i.deckSlot??0)+role+finish,Number.isFinite(i.cut_floor_y)?i.cut_floor_y:i.minY,
+ const part=verticalPart(i)
+ const origin=part===1?i.minY:(i.cut_floor_y??i.minY)
+ return [i.building_id,4*(i.deckSlot??0)+role+finish+part/64,origin,
   role===1?upper+(i.shellSlot??0):(Number.isInteger(i.cut_floor)?i.cut_floor:-1)]
 }
 function group(map,key,item){
@@ -338,6 +341,19 @@ function cellKey(x,z,size=160){return Math.floor(x/size)+','+Math.floor(z/size)}
 // Hold a conservative subset over small pans. A prop may be omitted only
 // if the slab covers every viewpoint within this radius of the sample.
 const eyeBuffer=8
+// A mall may have thousands of separate outlines. The broad phase
+// depends on immutable scene geometry, never on the moving camera.
+function touchesPassage(r,field){
+ if(!r.part||!field)return false
+ if(r.lastField!==field){
+  const {min,max}=r.box
+  r.lastField=field
+  r.inField=field.bounds.some(t=>
+   (t.kind===1?r.part<=3:r.part>=3)&&min.y<=t.max&&max.y>=t.min&&
+   max.x>=-t.X&&min.x<=-t.x&&max.z>=t.z&&min.z<=t.Z)
+ }
+ return r.inField
+}
 export function spatialIndex(uniforms,solid){
  const cells=new Map(),batches=[]
  // Light and eye can select different subsets even when neither moves.
@@ -396,7 +412,7 @@ export function spatialIndex(uniforms,solid){
    // Shadow eligibility is independent of camera culling and building focus.
    const tier=i.cut_role==='interior_prop'&&i.category!=='vehicle'?(extent<=1.5?1:extent<=3.5?2:0):0
    const entry={box,tier,first,tower:i.tower,cover:i.cover,count:inst?1:i.indices,stamp:0,owner:i.building_id,
-    deck:i.deck,role:i.role,wall:i.category==='wall'||i.category==='structure',storey:i.cut_floor??-1,origin:i.cut_floor_y??y,
+    part:i.part,deck:i.deck,role:i.role,wall:i.category==='wall'||i.category==='structure',storey:i.cut_floor??-1,origin:i.cut_floor_y??y,
     batch,shown:false,ratio:pixels?extent/pixels:0,far:false}
    first+=entry.count
    cell.box.union(box);cell.entries.push(entry);cell.generation=-1;cell.outside=false
@@ -426,13 +442,14 @@ export function spatialIndex(uniforms,solid){
   const cover=!shadow&&focal&&exterior&&!focus&&!linked?.size&&!proj[8]&&!proj[9]?
    Math.max(85,cam.near*Math.hypot(1,1/proj[0],1/proj[5])+1):0
   const cut=focus&&uniforms?.house.value===focus?uniforms:null
+  const vertical=cut?.focusVertical?.value
   const zones=cut?.accessTable?.value?.userData.bounds.get(cut.storeys.value.image.data[4*focus+3])
   let stationary=false
   if(!shadow){
    // A cuts Map may be edited in place. Membership exempts linked owners
    // from distance culling, while the active section also affects whole parts.
    const section=cut?[cut.cutY.value,cut.lowY.value,cut.peel.value,cut.baseY.value,cut.detailY.value,
-    cut.viewFloor.value,cut.below.value,...cut.rear.value.toArray()].join('/'):null
+    cut.viewFloor.value,cut.below.value,vertical?.ref,...cut.rear.value.toArray()].join('/'):null
    let changed=owners.size!==(linked?.size??0)
    if(!changed&&linked)for(const id of owners)if(!linked.has(id)){changed=true;break}
    if(changed){
@@ -483,7 +500,7 @@ export function spatialIndex(uniforms,solid){
      r.role===1&&r.box.min.y>cutRange(r.box,cut,true)+.01&&
       !(r.deck&&Math.abs(r.origin-cut.baseY.value)<.05&&r.box.min.y<=cut.detailY.value+.01)||
      r.role===0&&(cut.below.value?r.origin>cut.detailY.value+.002:r.storey>cut.viewFloor.value+.5)
-    )&&!zones?.some(({box:[x,z,X,Z],min,max})=>
+    )&&!touchesPassage(r,vertical)&&!zones?.some(({box:[x,z,X,Z],min,max})=>
       r.box.max.x>=-X&&r.box.min.x<=-x&&r.box.max.z>=z&&r.box.min.z<=Z&&r.box.max.y>=min&&r.box.min.y<=max
     )){culledLevel++;continue}
     if(shadow&&r.tier&&r.tier<=lod){culledSmall++;continue}
@@ -628,7 +645,7 @@ function orderOpaque(mesh,near){
 }
 
 export function planModel(meta,bin,sites=[]){
- const groups=new Map(),chunks=new Map(),geo=new Map(),walls=new Map(),facades=new Map()
+ const groups=new Map(),chunks=new Map(),geo=new Map(),walls=new Map(),facades=new Map(),landings=new Map()
  let faces=0,mirrored=0,instanced=0,paintFaces=0
  const underground=new Set(sites.filter(s=>s.below).map(s=>s.id))
  const color=new T.Color(),owned=new Map(),all=[]
@@ -649,6 +666,7 @@ export function planModel(meta,bin,sites=[]){
   all.push(row)
   if(i.building_id&&sites.length)group(owned,i.building_id,row)
   if(i.building_id&&cutRole(i)===1)group(walls,i.building_id,row)
+  else if(verticalPart(i))group(landings,i.building_id,row)
  }
  for(const b of sites){
   slabLimits(b,owned.get(b.id)??[])
@@ -656,6 +674,9 @@ export function planModel(meta,bin,sites=[]){
    const extra=rampSupports(l,index,walls.get(b.id)??[])
    if(extra.length)l.support=supportField([...b.local_cuts.filter(p=>p.ordinal===l.ord),...extra])
   }
+ }
+ for(const b of sites)if(landings.has(b.id)){
+  for(const l of b.levels)if(l.ord<0&&l.vertical)l.landings=landings.get(b.id)
  }
  const upper=upperGroups(meta.instances,sites)
  for(const row of all){
@@ -956,7 +977,7 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
    })
   }
   spatial.add(mesh,rows.map(({i,g,tower,cover})=>({tower,cover,aabb_min:i.aabb_min,aabb_max:i.aabb_max,indices:g.index.count,
-   building_id:i.building_id,category:i.category,deck:roadSurface(i)===5,role:cutRole(i),cut_role:i.cut_role,cut_floor:i.cut_floor,cut_floor_y:i.cut_floor_y})),rows.packet?.index)
+   building_id:i.building_id,category:i.category,part:verticalPart(i),deck:roadSurface(i)===5,role:cutRole(i),cut_role:i.cut_role,cut_floor:i.cut_floor,cut_floor_y:i.cut_floor_y})),rows.packet?.index)
   rows.packet=undefined
   mesh.customDepthMaterial=shaders.depth
   mesh.layers.enable(1)

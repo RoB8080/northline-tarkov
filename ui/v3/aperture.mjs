@@ -1,4 +1,5 @@
 import {Vector3} from 'three'
+import {verticalPart} from './local-support.mjs'
 import {has} from './focus.mjs'
 
 export function inOpening(row,x,z){
@@ -10,11 +11,11 @@ export function inOpening(row,x,z){
 // a different storey or the continuation of a vertical facade cannot seed it.
 export function projectOpening(mask,inner,grid,level,rows){
  const {x,z,w,h,step}=grid
- const {support,y,cut}=level
+ const {support,y,cut,vertical}=level
  const bottom=Math.min(y,support?.bottom??y)-.35,top=Math.max(cut,support?.top??cut)
  const cells=new Uint8Array(mask.length)
  const a=new Vector3(),b=a.clone(),c=a.clone()
- function project(a,b,c,measured=false){
+ function project(a,b,c,measured=false,flight=false,other=false,start=-Infinity){
   const ux=b.x-a.x,uz=b.z-a.z,vx=c.x-a.x,vz=c.z-a.z
   const det=ux*vz-uz*vx
   if(Math.abs(det)<1e-8)return // vertical faces have no XZ area
@@ -31,8 +32,12 @@ export function projectOpening(mask,inner,grid,level,rows){
    if(!measured){
     const altitude=a.y+u*(b.y-a.y)+v*(c.y-a.y)
     const band=support?.at(px,pz,altitude)
-    if(altitude<(band?.floor_y??y)-.35||
-       altitude>(band?Math.min(band.floor_cut_y,band.ceiling_y):cut))continue
+    if(altitude<(band?.floor_y??y)-.35)continue
+    if(other||altitude>(band?Math.min(band.floor_cut_y,band.ceiling_y):cut)){
+     if(!flight||support&&(!band||altitude>band.ceiling_y))continue
+     const span=vertical.at(px,pz,altitude,1)
+     if(!span||start>=span.floor_cut_y-.32)continue
+    }
    }
    cells[k]=1
   }
@@ -41,16 +46,20 @@ export function projectOpening(mask,inner,grid,level,rows){
   // Measured support faces are already clipped to the patch and its holes.
   project(a.set(t.a.x,0,t.a.y),b.set(t.b.x,0,t.b.y),c.set(t.c.x,0,t.c.y),true)
  }
- for(const {i,g,mt} of rows){
-  if(i.minY>top||i.maxY<bottom||!['structure','stairs','wall','floor'].includes(i.category))continue
-  if(i.cut_floor!=null&&i.cut_floor!==level.index&&i.category!=='stairs')continue
+ for(const {i,g,mt} of level.landings?rows.concat(level.landings):rows){
+  const part=vertical&&verticalPart(i)
+  const flight=part>0&&part<=3
+  const high=flight?Math.max(top,vertical.top):top
+  if(i.minY>high||i.maxY<bottom||!['structure','stairs','wall','floor'].includes(i.category))continue
+  const other=i.cut_role==='overhead'||(i.cut_floor!=null&&i.cut_floor!==level.index&&i.category!=='stairs')
+  if(other&&!flight)continue
   const p=g.attributes.position,ix=g.index.array
   for(let k=0;k<ix.length;k+=3){
    a.fromBufferAttribute(p,ix[k]).applyMatrix4(mt)
    b.fromBufferAttribute(p,ix[k+1]).applyMatrix4(mt)
    c.fromBufferAttribute(p,ix[k+2]).applyMatrix4(mt)
-   if(Math.min(a.y,b.y,c.y)>top||Math.max(a.y,b.y,c.y)<bottom)continue
-   project(a,b,c)
+   if(Math.min(a.y,b.y,c.y)>high||Math.max(a.y,b.y,c.y)<bottom)continue
+   project(a,b,c,false,flight,other,part===1?i.minY:-Infinity)
   }
  }
  const queue=new Int32Array(mask.length)

@@ -1,4 +1,4 @@
-import {supportField} from './local-support.mjs'
+import {supportField,verticalField} from './local-support.mjs'
 import catalog from '../place-names.json' with {type:'json'}
 export function home(bounds,aspect,fov){
  const {minX,maxX,minZ,maxZ}=bounds
@@ -54,6 +54,7 @@ export function prepare(b){
  const below=b.ordinals.every(n=>n<0)||!!b.kind?.startsWith('underground')&&b.ordinals.every(n=>n>0)
  const levels=b.floor_y.map((y,i)=>({y,...cutHeights(y,b.floor_y[i+1],b.floor_cut_y[i],b.ceiling_y?.[i],below,b.low_cut_y?.[i]),label:below?'B'+(b.floor_y.length-i):b.labels[i],source:b.labels[i],ord:b.ordinals[i]}))
  for(const [i,l] of levels.entries()){
+  if(b.stair_spans?.length||b.vertical_voids?.length)l.vertical=verticalField(b,i)
   if(b.local_cuts?.length)l.support=supportField(b.local_cuts.filter(p=>p.ordinal===l.ord))
   const footprint=b.level_footprints?.[i]
   if(!footprint?.length)continue

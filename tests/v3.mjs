@@ -3,7 +3,7 @@ import {surveyDepth} from '../ui/depth.ts'
 import {patchSet} from '../ui/v3/scene-revisions.mjs'
 import {openingField} from '../ui/v3/terrain.mjs'
 import {projectOpening} from '../ui/v3/aperture.mjs'
-import {rampSupports,supportField,supportTexture} from '../ui/v3/local-support.mjs'
+import {rampSupports,supportField,supportTexture,verticalPart,verticalField} from '../ui/v3/local-support.mjs'
 import {openingAt} from '../ui/v3/focus.mjs'
 import {localLevel,matchLevel} from '../ui/sections.ts'
 import {writeStoreys,coCut,indexDecks,selectDecks,selectShells,writeShells} from '../ui/v3/co-cut.mjs'
@@ -834,7 +834,9 @@ test('cut finishes preserve owner, role and height across structural and clutter
  const {table}=materialTable([rows])
  for(const {slot} of rows){
   const off=8*slot
-  assert.deepEqual([...table.image.data.slice(off,off+3)],[7,entries[slot][2],10])
+  const [owner,packed,y]=table.image.data.slice(off,off+3)
+  assert.deepEqual([owner,Math.floor(packed*8)/8,y],[7,entries[slot][2],10])
+  assert.equal((packed*64)%8,verticalPart(rows[slot].i))
  }
  assert.equal(finishes.normal[2],'#3A8FB7')
  assert.equal(new Set(Object.values(finishes).map(v=>v[2])).size,4)
@@ -1649,4 +1651,78 @@ test('a sloped corridor and first landing inherit relative heights only from rea
  assert.equal(f.at(.2,7,-2).floor_y,-2)
  assert.equal(f.at(.2,9,-2),undefined)
  assert.equal(rampSupports({support},1,[mesh]).length,0)
+})
+
+test('vertical permissions follow the adjacent ordinal and never promote a landing to a storey',()=>{
+ const footprint=[[[[0,0],[5,0],[5,5],[0,5]],[[2,2],[3,2],[3,3],[2,3]]]]
+ const span={footprint,base_y:-3,landing_y:0,upper_limit_y:.13,from_ordinal:-1,to_ordinal:1}
+ const b={ordinals:[-1,1,2],stair_spans:[span,{...span,to_ordinal:2,upper_limit_y:10}],
+  vertical_voids:[{footprint,ordinal:1,floor_y:0,clear_top_y:7.5}]}
+ const stairs=verticalField(b,0),hall=verticalField(b,1)
+ assert.equal(verticalField(b,2),undefined)
+ assert.equal(stairs.at(1,1,0,1).floor_y,-3)
+ assert.ok(stairs.at(1,1,.12,1))
+ assert.equal(stairs.at(1,1,.14,1),undefined)
+ assert.equal(stairs.at(1,1,0,2),undefined)
+ assert.equal(hall.at(1,1,3,1),undefined)
+ assert.ok(hall.at(1,1,7.5,2))
+ assert.equal(hall.at(1,1,7.51,2),undefined)
+ assert.equal(hall.at(1,1,-1,2),undefined)
+ assert.equal(hall.at(2.5,2.4,3,2),undefined)
+ assert.equal(stairs.at(2.5,2.4,-2,1),undefined)
+ const level={vertical:stairs},second={vertical:hall}
+ const tex=supportTexture([{levels:[level,second]}])
+ assert.ok(second.verticalRef>level.verticalRef&&level.verticalRef>0)
+ assert.equal(level.supportRef,undefined)
+ tex.dispose()
+})
+test('only compact step plates qualify among overheads and no prop or road grants passage',()=>{
+ const item={building_id:3,minY:0,maxY:.3,cut_role:'overhead',aabb_min:[0,0,0],aabb_max:[3,.3,2],category:'floor'}
+ assert.equal(verticalPart(item),2)
+ for(const category of ['vehicle','door','road','prop','roof','bridge','window'])
+  assert.equal(verticalPart({...item,category}),0)
+ assert.equal(verticalPart({...item,aabb_max:[8,.3,9]}),0)
+ assert.equal(verticalPart({...item,building_id:0}),0)
+ assert.equal(verticalPart({...item,cut_role:'interior_prop'}),0)
+})
+test('the underground projection admits the adjacent tread and still rejects the next deck',()=>{
+ const vertical=verticalField({ordinals:[-2,-1],stair_spans:[{from_ordinal:-2,to_ordinal:-1,base_y:0,
+  landing_y:3,upper_limit_y:3.1,footprint:[[[[0,0],[7,0],[7,4],[0,4]]]]}]},0)
+ const grid={x:0,z:0,w:80,h:50,step:.1},mask=new Uint8Array(4000)
+ mask[10*80+10]=1
+ const step=(x,y)=>{
+  const r=indexedSurface([[x,y,1],[x+2,y,1],[x,y,3]],'floor',1)
+  Object.assign(r.i,{building_id:1,cut_role:'overhead',aabb_min:[x,y,1],aabb_max:[x+2,y,3]})
+  return r
+ }
+ const a=projectOpening(mask,null,grid,{index:0,y:0,cut:1.8,vertical,landings:[step(1,2.9),step(2.9,3.2)]},[])
+ assert.ok(a.contains(2,1.2))
+ assert.ok(!a.contains(3.3,1.2))
+})
+
+test('an upper run beginning one slab below a landing cannot extend the lower opening',()=>{
+ const vertical=verticalField({ordinals:[1,2],stair_spans:[{from_ordinal:1,to_ordinal:2,
+  base_y:0,landing_y:3,upper_limit_y:3.2,footprint:[[[[0,0],[6,0],[6,4],[0,4]]]]}]},0)
+ const grid={x:0,z:0,w:60,h:40,step:.1}
+ function visible(min){
+  const mask=new Uint8Array(2400)
+  mask[10*60+10]=1
+  const r=indexedSurface([[1,2.85,1],[3,2.85,1],[1,2.85,3]],'stairs',1)
+  Object.assign(r.i,{building_id:1,minY:min,maxY:4.6})
+  return projectOpening(mask,null,grid,{index:0,y:0,cut:1.8,vertical},[r]).contains(1.7,1.4)
+ }
+ assert.ok(visible(1.2))
+ assert.ok(!visible(2.8))
+})
+
+test('fractional survey datums cannot round a vertical permission down to a different bit',()=>{
+ const footprint=[[[[0,0],[1,0],[1,1],[0,1]]]]
+ const b={ordinals:[2,3],stair_spans:[{base_y:3.6,from_ordinal:2,to_ordinal:3,upper_limit_y:7.2,landing_y:7,footprint}],
+  vertical_voids:[{ordinal:2,floor_y:3.6,clear_top_y:8,footprint}]}
+ const l={vertical:verticalField(b,0)},tex=supportTexture([{levels:[l]}])
+ assert.deepEqual(l.vertical.bounds.map(b=>b.kind),[1,2])
+ assert.equal(tex.image.data[4*(l.verticalRef+1)+2],3)
+ assert.equal(l.vertical.at(.3,.4,7.4,1),undefined)
+ assert.ok(l.vertical.at(.3,.4,7.4,2))
+ tex.dispose()
 })

@@ -12,7 +12,7 @@ flat out float pavement;
 varying vec3 wp,shade,wn;
 varying vec2 st;
 varying float owner,role,originY,partFloor;
-flat out float finish;
+flat out float finish,part;
 flat out float deckSlot;
 #ifndef GROUND
  #ifdef VEGETATION
@@ -40,7 +40,7 @@ void main(){
    tower=readSlot(int(readSlot(offset+1).a));
   #endif
  #endif
- deckSlot=0.;finish=0.;pavement=0.;vec4 p=vec4(position,1.);
+ deckSlot=0.;finish=0.;part=0.;pavement=0.;vec4 p=vec4(position,1.);
  vec3 n=normal;
  #ifdef USE_INSTANCING
   p=instanceMatrix*p;
@@ -52,7 +52,7 @@ void main(){
   #ifdef VEGETATION
    owner=0.;role=0.;originY=0.;partFloor=-1.;shade=paint*tone;crown=position.y;
   #else
-   pavement=roadway;owner=tag.x;deckSlot=floor(tag.y*.25);role=floor(tag.y)-deckSlot*4.;finish=fract(tag.y);originY=tag.z;partFloor=tag.w;shade=paint;
+   pavement=roadway;owner=tag.x;deckSlot=floor(tag.y*.25);role=floor(tag.y)-deckSlot*4.;finish=floor(fract(tag.y)*8.)*.125;part=fract(tag.y*8.)*8.;originY=tag.z;partFloor=tag.w;shade=paint;
   #endif
  #endif
  p=modelMatrix*p;
@@ -148,10 +148,11 @@ float holeDistance(int j,vec2 p){
 }
 // Measure both the vertical opening and the sight line through the same
 // projected outline. All passes use its zero crossing, including picking.
-int windowAt(vec3 p,vec3 observer,bool terrain,out float edge){
+int windowAt(vec3 p,vec3 observer,bool terrain,out float edge,int exempt){
  edge=1.275;
  int opening=-1;
  for(int j=0;j<apertureCount;j++){
+  if(j==exempt)continue;
   vec4 box=texelFetch(storeys,ivec2(j,3),0);
   vec2 lo=vec2(-box.x-box.z,box.y);
   if(any(lessThan(p.xz,lo))||any(greaterThan(p.xz,lo+box.zw)))continue;
@@ -200,11 +201,14 @@ int windowAt(vec3 p,vec3 observer,bool terrain,out float edge){
  }
  return opening;
 }
+int windowAt(vec3 p,vec3 observer,bool terrain,out float edge){
+ return windowAt(p,observer,terrain,edge,-1);
+}
 `
 const fragmentShader=`
 ${boardClip}
 ${zoneShader}
-flat in float finish;
+flat in float finish,part;
 #ifdef FACADE
  flat in vec4 tower;
 #endif
@@ -286,8 +290,55 @@ void main(){
   vec3 lightEye=aim+sun*550.;
   #define eye lightEye
  #endif
+ vec3 face=normalize(cross(dFdx(wp),dFdy(wp)));
+ int id=int(owner+.5);
+ vec4 building=texelFetch(storeys,ivec2(id,2),0);
+ vec4 fields=texelFetch(storeys,ivec2(id,6),0);
+ bool raised=false;
+ #if !defined(GROUND) && !defined(VEGETATION)
+  // Only the selected owner's landing or open volume can relax a cut.
+  // Never exempt a road, a ceiling, or the underside of a bridge.
+  if(fields.w>0.&&part>0.){
+   // A stair mesh can include a full-height stairwell wall. Its vertical
+   // faces stay on the ordinary peel profile, just like any other wall.
+   int allow=part==2.||(part<=3.&&face.y>.55)?1:
+             (part>=3.&&abs(face.y)<.45?2:0);
+   vec4 span;
+   if(allow!=0&&fieldAt(int(fields.w),vec3(-wp.x,wp.yz),allow,span)){
+    int j=int(building.y)-1;
+    // The next flight's underside may dip below the landing by one
+    // slab thickness. Keep the landing itself (part 2) independently.
+    raised=(part!=1.||originY<span.z-.32)&&(j<0||holeDistance(j,wp.xz)<=0.);
+    // A merged shaft can cross many local landings. Its endpoint is
+    // an absolute bound, never permission to draw the roof or a higher
+    // flight through this segment's measured headroom.
+    if(raised&&allow==1&&fields.x>0.){
+     vec4 deck;
+     bool found=supportAt(int(fields.x),vec3(-wp.x,wp.yz),deck);
+     raised=found&&wp.y<=deck.y;
+    }
+    // Foreground relief follows the viewer-facing side of the plan.
+    // Keep the treads whole in plan view. At low pitch yield the near
+    // end when its projection would cross the centre of the room.
+    if(raised&&peel>0.&&abs(owner-house)<.25){
+     vec2 dir=eye.xz-aim.xz;
+     float d=length(dir);
+     float front=dot(wp.xz-aim.xz,dir)/max(.001,d);
+     if(allow==2){
+      // In an off-centre atrium the near wall may be behind the camera
+      // target. Test the volume behind the wall, in the same owner field.
+      vec4 beyond;
+      vec2 q=wp.xz-dir*(.45/max(.001,d));
+      raised=front<=0.&&(part==4.||!fieldAt(int(fields.w),vec3(-q.x,wp.y,q.y),2,beyond));
+     }
+     else if(d>eye.y-aim.y&&front>.5)
+      raised=wp.y<=aim.y+front*(eye.y-aim.y)/d;
+    }
+   }
+  }
+ #endif
  float edge;
- int opening=windowAt(wp,eye,owner<.5||pavement==1.,edge);
+ int opening=windowAt(wp,eye,owner<.5||pavement==1.,edge,raised?int(building.y)-1:-1);
  // Evaluate derivatives after the union, never in divergent ray branches.
  // Only a single screen pixel straddles the edge. Keep exact depth/ID cuts.
  #ifdef ALPHA_TO_COVERAGE
@@ -317,7 +368,6 @@ void main(){
  bool selected=house>.5&&abs(owner-house)<.25;
  // Extra active sites (remembered floors and nearby tracked buildings).
  vec4 slice=texelFetch(storeys,ivec2(int(owner+.5),0),0);
- vec4 building=texelFetch(storeys,ivec2(int(owner+.5),2),0);
  bool basement=building.z<0.;
  if(building.y>0.){
   int j=int(building.y)-1;
@@ -332,7 +382,7 @@ void main(){
   }
  }
  vec4 band;
- int ref=int(texelFetch(storeys,ivec2(int(owner+.5),6),0).x);
+ int ref=int(fields.x);
  bool local=ref!=0&&supportAt(ref,vec3(-wp.x,role<.5?originY:wp.y,wp.z),band);
  if(local){
   slice.x=min(band.y,band.z);
@@ -342,10 +392,9 @@ void main(){
  bool linked=!selected&&slice.w>0.;
  int zone=sectionZone(slice.w,wp);
  bool closed=zone==1;
- if(linked&&!closed){
+ if(linked&&!closed&&!raised){
   if(role>1.5|| (role>.5?wp.y>slice.x:(basement?originY>building.x+.001:partFloor>slice.y+.5)))discard;
  }
- vec3 face=normalize(cross(dFdx(wp),dFdy(wp)));
  // Walls use the spare slab-height sentinel plus a stable texture slot.
  float shellLimit=1e6;
  if(partFloor>100000.5)shellLimit=shellHeight(int(round(partFloor-1e5)),wp,abs(face.y)>.65);
@@ -376,7 +425,7 @@ void main(){
   vec4 base=texture2D(groundTex,st);
   if(base.a<.45)base=vec4(.054,.061,.062,1.);
  #else
-  if(selected&&!closed){
+  if(selected&&!closed&&!raised){
    if(role>1.5)discard;
    // Underground survey steps can lie inside the height of a single truck.
    // Filter by the object base, never slice props at a survey step.
@@ -552,7 +601,7 @@ export function shaders(msaa=false){
  let shadow=target(),spare
  const u=Object.fromEntries(Object.entries({house:0,viewFloor:0,cutY:999,baseY:0,winter:0,below:0,peel:1,rear:new T.Vector4(0,1,0,0),lowY:.68,detailY:999,
   ice:new T.Color('#2C4454'),deckColor:new T.Color('#a09788'),frost:new T.Color('#384A4B'),eye:new T.Vector3(),aim:new T.Vector3(),sun:new T.Vector3(-.49,.84,.32).normalize(),region:new T.Vector4(),
-  localSupport:null,focusSupport:0,focusField:null,apertureCount:0,apertures:null,zoneData:null,zoneSize:0,objectData:null,extentMask:null,accessTable:null,storeys:null,zoneGrid:new T.Vector4(),zoneRim:new T.Vector4(),zoneScreen:null,zoneHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,priorDepth:shadow.depthTexture,depthMix:1,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
+  localSupport:null,focusSupport:0,focusField:null,focusVertical:null,apertureCount:0,apertures:null,zoneData:null,zoneSize:0,objectData:null,extentMask:null,accessTable:null,storeys:null,zoneGrid:new T.Vector4(),zoneRim:new T.Vector4(),zoneScreen:null,zoneHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,priorDepth:shadow.depthTexture,depthMix:1,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
  u.boardBox={value:new T.Vector4()}
  u.boardCut={value:-1}
  u.boardMist={value:new T.Vector2()}
