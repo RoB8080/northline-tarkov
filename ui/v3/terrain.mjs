@@ -23,9 +23,9 @@ function painter(x,z,w,h,size){
 }
 // Exact squared Euclidean transform on the local floor raster. Each pass
 // takes the lower envelope of parabolas, independent of the search radius.
-export function signedField(mask,w,h,step){
+export function signedField(mask,w,h,step,metric=false){
  const n=Math.max(w,h),sites=new Int32Array(n),start=new Float64Array(n)
- const field=new Float32Array(w*h),f=new Float64Array(n),out=new Uint8Array(w*h)
+ const field=new Float32Array(w*h),f=new Float64Array(n),out=metric?new Float32Array(w*h):new Uint8Array(w*h)
  function line(offset,stride,length){
   let k=-1
   for(let q=0;q<length;q++){
@@ -53,10 +53,36 @@ export function signedField(mask,w,h,step){
   for(let i=0;i<w;i++)line(i,w,h)
   for(let i=0;i<mask.length;i++)if(mask[i]!==seed){
    const d=Math.min(12,(Math.sqrt(field[i])-.5)*step)
-   out[i]=Math.round(127.5+(seed?1:-1)*d*127.5/12)
+   out[i]=metric?(seed?d:-d):Math.round(127.5+(seed?1:-1)*d*127.5/12)
   }
  }
  return out
+}
+
+// Only the zero crossing is rendered. Reconstruct it from a 2x2 survey
+// raster, averaging signed distances (not colours) before quantisation.
+// Keep the atlas footprint unchanged, including its one-texel tile gutter.
+export function openingField(mask,inner,w,h,step){
+ const distance=signedField(mask,w,h,step,true)
+ const width=w/2,height=h/2
+ const filter=(src,d,k)=>(
+  src[d-3*k]+src[d+4*k]+7*(src[d-2*k]+src[d+3*k])+
+  21*(src[d-k]+src[d+2*k])+35*(src[d]+src[d+k]))/128
+ const rows=new Float32Array(width*h)
+ for(let y=0;y<h;y++)for(let x=2;x<width-2;x++){
+  rows[y*width+x]=filter(distance,y*w+2*x,1)
+ }
+ const field=new Uint8Array(width*height).fill(255)
+ const islands=inner&&new Uint8Array(width*height)
+ for(let y=2;y<height-2;y++)for(let x=2;x<width-2;x++){
+  const j=y*width+x,k=2*y*w+2*x
+  // Leave 30 cm between the projected walls and the terrain. Encode
+  // only the narrow band at 1 cm per unit. The entry mask stays exact.
+  const d=filter(rows,2*y*width+x,width)-.30
+  field[j]=Math.round(Math.max(0,Math.min(255,127.5+100*d)))
+  if(inner)islands[j]=Math.round((inner[k]+inner[k+1]+inner[k+w]+inner[k+w+1])/4)
+ }
+ return {field,islands}
 }
 
 // Use only structural walkable triangles near the selected survey elevation.
@@ -94,9 +120,11 @@ export function maskFor(b,level,rows,limit){
  // Above ground this mask only tests the sight line through adjacent
  // facades. Bound its cost even when opening a district-sized storey.
  const underground=isUnderground(b,level)
- const step=Math.max(underground?.0625:.125,(Math.max(X-x,Z-z)+26)/(limit??(underground?3072:768)))
+ const scale=underground?2:1
+ const pitch=Math.max(underground?.0625:.125,(Math.max(X-x,Z-z)+26)/(limit??768))
+ const step=pitch/scale
  x-=13;z-=13
- const w=Math.ceil((X+13-x)/step),h=Math.ceil((Z+13-z)/step)
+ const w=Math.ceil((X+13-x)/pitch)*scale,h=Math.ceil((Z+13-z)/pitch)*scale
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h
  const ctx=canvas.getContext('2d',{willReadFrequently:true})
  ctx.setTransform(1/step,0,0,1/step,-x/step,-z/step)
@@ -126,9 +154,10 @@ export function maskFor(b,level,rows,limit){
   inner=mask.map((v,i)=>v?0:rgba[i*4+3])
  }
  const opening=underground&&level.shape?projectOpening(mask,inner,{x,z,w,h,step},level,rows):undefined
- const texture=new T.DataTexture(signedField(mask,w,h,step),w,h,T.RedFormat)
+ const {field,islands}=underground?openingField(mask,inner,w,h,step):{field:signedField(mask,w,h,step)}
+ const texture=new T.DataTexture(field,w/scale,h/scale,T.RedFormat)
  texture.magFilter=texture.minFilter=T.LinearFilter;texture.needsUpdate=true
- texture.userData={region:[x,z,w*step,h*step],inner,opening}
+ texture.userData={region:[x,z,w*step,h*step],inner:islands,opening}
  return texture
 }
 // The native topology already contains the entrance holes and their locked rings.

@@ -1,6 +1,7 @@
 import {perimeter,rimGeometry,surveyOutline,waterline} from '../ui/v3/rim.mjs'
 import {surveyDepth} from '../ui/depth.ts'
 import {patchSet} from '../ui/v3/scene-revisions.mjs'
+import {openingField} from '../ui/v3/terrain.mjs'
 import {projectOpening} from '../ui/v3/aperture.mjs'
 import {rampSupports,supportField,supportTexture} from '../ui/v3/local-support.mjs'
 import {openingAt} from '../ui/v3/focus.mjs'
@@ -1494,6 +1495,46 @@ test('fog skips frame construction, respects both seasons and releases subscript
  }
 })
 
+test('opening clearance stays metric on diagonal banks without feathering or atlas growth',()=>{
+ for(const step of [.03125,.0625,.125]){
+  const w=192,h=128,mask=new Uint8Array(w*h),slope=.37
+  for(let z=0;z<h;z++)for(let x=0;x<w;x++)mask[z*w+x]=Number(x+.5<64+slope*(z+.5))
+  const before=mask.slice()
+  const {field,islands}=openingField(mask,null,w,h,step)
+  assert.equal(field.length,w*h/4)
+  assert.equal(islands,null)
+  assert.deepEqual(mask,before)
+  // Interpolate the shader's zero crossing on each scanline. A hard
+  // threshold on the input pixel grid would show repeated stair steps.
+  const offsets=[]
+  for(let y=4;y<h/2-4;y++){
+   const row=field.subarray(y*w/2,(y+1)*w/2)
+   const i=row.findIndex((d,j)=>j>12&&d>127.5)
+   const t=(127.5-row[i-1])/(row[i]-row[i-1])
+   const normal=(2*(i-.5+t)-64-slope*(2*y+1))*step/Math.hypot(1,slope)
+   offsets.push(normal)
+  }
+  assert.ok(offsets.every(d=>Math.abs(d-.30)<.01+step*.25),[step,Math.min(...offsets),Math.max(...offsets)].join())
+ }
+})
+
+test('inner islands survive and alpha-to-coverage is confined to the MSAA colour draw',()=>{
+ const w=64,inner=new Uint8Array(w*w)
+ for(let i=22;i<42;i++)inner.fill(255,w*i+22,w*i+42)
+ const mask=inner.map(v=>v?0:1)
+ const {islands}=openingField(mask,inner,w,w,.03125)
+ assert.equal(islands[16*32+16],255)
+ assert.equal(islands[16*32+9],0)
+ for(const enabled of [true,false]){
+  const fx=shaders(enabled)
+  for(const m of [fx.solid,fx.ground,fx.facadeBase,fx.plants])assert.equal(m.alphaToCoverage,enabled)
+  for(const m of [fx.depth,fx.depthGround,fx.depthPlants,fx.facadeDepth,fx.facade])assert.equal(m.alphaToCoverage,false)
+  assert.match(fx.solid.fragmentShader,/fwidth\(edge\)/)
+  assert.doesNotMatch(fx.solid.fragmentShader,/lit=mix\(lit,soilTint/)
+  fx.dispose()
+ }
+})
+
 test('aperture priority is shared across solid, terrain, shadow, picking and stencil',async()=>{
  const {sectionPass}=await import('../ui/v3/shader.mjs')
  const fx=shaders()
@@ -1502,13 +1543,13 @@ test('aperture priority is shared across solid, terrain, shadow, picking and ste
   const cut=fs.indexOf('int opening=windowAt(')
   assert.ok(cut>0&&cut<fs.indexOf('if(deckSlot>0.)')&&cut<fs.indexOf('bool selected='))
   assert.ok(fs.indexOf('if(p.y<=hole.x)continue;')<cut)
-  assert.ok(fs.includes('if(d<=0.)return j;'))
+  assert.ok(fs.includes('if(d<=0.)opening=j;'))
  }
  for(const slot of [0,4]){
   const pass=sectionPass(fx.u,0,slot)
   for(const node of pass.nodes){
    for(const material of [node.material,node.userData.pick].filter(Boolean)){
-    assert.match(material.fragmentShader,/windowAt\(wp,cameraPosition,false,exposure\)>=0\)discard/)
+    assert.match(material.fragmentShader,/windowAt\(wp,cameraPosition,false,edge\)>=0\)discard/)
     material.dispose()
    }
    node.geometry.dispose()

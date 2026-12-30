@@ -129,24 +129,34 @@ ${supportGLSL}
 uniform int focusSupport;
 uniform sampler2D apertures;
 uniform int apertureCount;
-float apertureDistance(int j,vec2 p,vec4 bounds){
+vec2 apertureSample(int j,vec2 p,vec4 bounds){
  vec2 uv=(vec2(-p.x,p.y)-bounds.xy)/bounds.zw;
- if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return 12.;
+ if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return vec2(12.,0.);
  vec4 tile=texelFetch(storeys,ivec2(j,4),0);
  vec2 sampleRG=textureLod(apertures,(tile.xy+uv*tile.zw)/vec2(textureSize(apertures,0)),0.).rg;
- return sampleRG.g>.5?24.:sampleRG.r*24.-12.;
+ float d=(sampleRG.r-.5)*2.55;
+ // The green coverage channel marks protected courtyards. Intersect
+ // with their edge rather than dilating the opening into an island.
+ if(sampleRG.g>0.)d=max(d,(sampleRG.g-.5)*bounds.z/tile.z);
+ return vec2(d,sampleRG.g);
+}
+float apertureDistance(int j,vec2 p,vec4 bounds){
+ return apertureSample(j,p,bounds).x;
 }
 float holeDistance(int j,vec2 p){
  return apertureDistance(j,p,texelFetch(storeys,ivec2(j,3),0));
 }
-// Do this before owner, shell and access rules. An active neighbouring
-// owner must not exempt a crossing road or create a floating stencil lid.
-int windowAt(vec3 p,vec3 observer,bool terrain,out float exposure){
- exposure=0.;
+// Measure both the vertical opening and the sight line through the same
+// projected outline. All passes use its zero crossing, including picking.
+int windowAt(vec3 p,vec3 observer,bool terrain,out float edge){
+ edge=1.275;
+ int opening=-1;
  for(int j=0;j<apertureCount;j++){
+  vec4 box=texelFetch(storeys,ivec2(j,3),0);
+  vec2 lo=vec2(-box.x-box.z,box.y);
+  if(any(lessThan(p.xz,lo))||any(greaterThan(p.xz,lo+box.zw)))continue;
   vec4 hole=texelFetch(storeys,ivec2(j,5),0);
   vec4 field=texelFetch(storeys,ivec2(j,6),0);
-  vec4 box=texelFetch(storeys,ivec2(j,3),0);
   if(field.y>0.){
    if(p.y<=field.z)continue;
    vec4 band;
@@ -156,47 +166,39 @@ int windowAt(vec3 p,vec3 observer,bool terrain,out float exposure){
    }
   }
   if(p.y<=hole.x)continue;
-  float d=apertureDistance(j,p.xz,box);
-  if(d<=0.)return j;
-  if(d>12.)continue;
-  // Attached basements retain 1F outside the projected geometry.
-  if(!terrain&&hole.y<.5)continue;
-  vec2 ray=(p.xz-observer.xz)/max(observer.y-p.y,.05);
-  vec2 a=p.xz+ray*(p.y-hole.z);
-  vec2 lo=vec2(-box.x-box.z,box.y);
-  if(hole.y>.5){
-   // Clear the same sightline through *every* intervening layer, including
-   // the immediate surface above the target on an oblique view.
-   if(observer.y<=p.y)continue;
-   // No secondary window on B1: a ray entering through the 1F opening
-   // must not meet a shifted strip of ground or an intermediate slab.
-   int id=int(texelFetch(storeys,ivec2(j,2),0).w);
-   float entry=texelFetch(storeys,ivec2(id,0),0).z;
-   vec2 end=p.xz+ray*min(0.,p.y-entry);
-   if(any(lessThan(max(a,end),lo))||any(greaterThan(min(a,end),lo+box.zw)))continue;
-   if(apertureDistance(j,a,box)<=0.)return j;
-   if(p.y<entry&&apertureDistance(j,end,box)<=0.)return j;
-   // Keep the mouth continuous even when viewing a narrow shaft obliquely.
-   if(dot(end-a,end-a)>4.&&apertureDistance(j,(a+end)*.5,box)<=0.)return j;
-   continue;
+  vec2 hit=apertureSample(j,p.xz,box);
+  float d=hit.x;
+  if(hit.y>.5){edge=min(edge,d);continue;}
+  if(d>-.2&&observer.y>p.y&&(terrain||hole.y>.5)){
+   vec2 ray=(p.xz-observer.xz)/max(observer.y-p.y,.05);
+   vec2 a=p.xz+ray*(p.y-hole.z);
+   if(hole.y>.5){
+    // Every intervening slab follows the same ray up to the 1F entry.
+    int id=int(texelFetch(storeys,ivec2(j,2),0).w);
+    float entry=texelFetch(storeys,ivec2(id,0),0).z;
+    vec2 end=p.xz+ray*min(0.,p.y-entry);
+    d=min(d,apertureDistance(j,a,box));
+    if(p.y<entry)d=min(d,apertureDistance(j,end,box));
+    if(dot(end-a,end-a)>4.)d=min(d,apertureDistance(j,(a+end)*.5,box));
+   }else{
+    vec2 span=ray*max(0.,hole.x-hole.z);
+    vec2 start=apertureSample(j,a,box);
+    if(start.y<=.5){
+     d=min(d,start.x);
+     d=min(d,apertureDistance(j,a-span,box));
+     d=min(d,apertureDistance(j,a-.5*span,box));
+     if(dot(span,span)>64.)for(int k=1;k<8;k++)if(k!=4)
+      d=min(d,apertureDistance(j,a-span*(float(k)/8.),box));
+    }
+   }
   }
-  vec2 span=ray*max(0.,min(observer.y,hole.x)-hole.z);
-  vec2 b=a-span;
-  if(any(lessThan(max(a,b),lo))||any(greaterThan(min(a,b),lo+box.zw)))continue;
-  d=apertureDistance(j,a,box);
-  if(field.w>.5&&d>12.)continue;
-  d=min(d,apertureDistance(j,b,box));
-  d=min(d,apertureDistance(j,a-.5*span,box));
-  if(dot(span,span)>64.){
-   for(int k=1;k<8;k++)if(k!=4)
-    d=min(d,apertureDistance(j,a-span*(float(k)/8.),box));
+  if(d<edge){
+   edge=d;
+   if(d<=0.)opening=j;
+   if(d<-.2)break;
   }
-  // The raster includes the actual wall and stair edges. A broad halo
-  // around each isolated landing would punch circles through the plaza.
-  if(d<=.25)return j;
-  exposure=max(exposure,1.-smoothstep(.25,1.25,d));
  }
- return -1;
+ return opening;
 }
 `
 const fragmentShader=`
@@ -284,9 +286,17 @@ void main(){
   vec3 lightEye=aim+sun*550.;
   #define eye lightEye
  #endif
- float exposure;
- int opening=windowAt(wp,eye,owner<.5||pavement==1.,exposure);
- if(opening>=0){
+ float edge;
+ int opening=windowAt(wp,eye,owner<.5||pavement==1.,edge);
+ // Evaluate derivatives after the union, never in divergent ray branches.
+ // Only a single screen pixel straddles the edge. Keep exact depth/ID cuts.
+ #ifdef ALPHA_TO_COVERAGE
+  float width=clamp(fwidth(edge),.0001,.4);
+  float cutCoverage=clamp(.5+edge/width,0.,1.);
+  if(opening>=0&&cutCoverage<=0.){
+ #else
+  if(opening>=0){
+ #endif
   #if defined(GROUND) && !defined(DEPTH) && !defined(PICK)
    float datum=texelFetch(storeys,ivec2(opening,5),0).z;
    gl_FragDepth=1.;
@@ -525,7 +535,9 @@ void main(){
     if(eligible)lit=zoneInk(lit,wp,receiver,floorContact);
    }
   #endif
-  if(exposure>0.)lit=mix(lit,soilTint(wp.xz),exposure);
+  #ifdef ALPHA_TO_COVERAGE
+   alpha*=cutCoverage;
+  #endif
   gl_FragColor=vec4(fadeBoundary(lit,wp,!drape&&role>.5),alpha);
   #include <colorspace_fragment>
  #endif
@@ -535,7 +547,7 @@ export function shadowTier(range,previous=0){
  if(range>250||previous===2&&range>=232)return 2
  return range>198||previous>0&&range>=177?1:0
 }
-export function shaders(){
+export function shaders(msaa=false){
  const target=()=>new T.WebGLRenderTarget(2048,2048,{format:T.RedFormat,depthTexture:new T.DepthTexture(2048,2048),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
  let shadow=target(),spare
  const u=Object.fromEntries(Object.entries({house:0,viewFloor:0,cutY:999,baseY:0,winter:0,below:0,peel:1,rear:new T.Vector4(0,1,0,0),lowY:.68,detailY:999,
@@ -549,8 +561,9 @@ export function shaders(){
  u.boardField={value:null}
  u.terrainBox={value:new T.Vector4()}
  const make=(defines,opts={})=>new T.ShaderMaterial({uniforms:u,defines,side:T.DoubleSide,vertexShader,fragmentShader,...opts})
- const solid=make({}),ground=make({GROUND:1},{polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4})
- const facadeBase=make({FACADE:1}),idFacade=make({FACADE:1,PICK:1})
+ const edgeAA={alphaToCoverage:msaa}
+ const solid=make({},edgeAA),ground=make({GROUND:1},{...edgeAA,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4})
+ const facadeBase=make({FACADE:1},edgeAA),idFacade=make({FACADE:1,PICK:1})
  // Three sorts opaque groups by material ID within renderOrder 1001:
  // all solid bases, then all depth shells, then the transparent queue.
  // Consume stencil on the first colour hit so coplanar duplicates blend once.
@@ -560,7 +573,7 @@ export function shaders(){
  const facade=make({FACADE:1,FADE_PASS:1},{
   ...shell,transparent:true,depthWrite:false,depthFunc:T.EqualDepth,forceSinglePass:true,
   stencilFunc:T.EqualStencilFunc,stencilZPass:T.ZeroStencilOp})
- const plants=make({VEGETATION:1},{side:T.FrontSide})
+ const plants=make({VEGETATION:1},{...edgeAA,side:T.FrontSide})
  const depth=make({DEPTH:1},{colorWrite:false}),camera=new T.OrthographicCamera(-360,360,360,-360,.1,1100.1)
  const depthGround=make({DEPTH:1,GROUND:1},{colorWrite:false})
  const depthPlants=make({DEPTH:1,VEGETATION:1},{colorWrite:false,side:T.FrontSide})
@@ -695,8 +708,8 @@ const sectionFS=`
   ${shellProfile}
  #endif
  void main(){
-  float exposure;
-  if(windowAt(wp,cameraPosition,false,exposure)>=0)discard;
+  float edge;
+  if(windowAt(wp,cameraPosition,false,edge)>=0)discard;
   #ifdef COUNT
    #ifdef SHARED_WALL
     vec3 face=normalize(cross(dFdx(wp),dFdy(wp)));

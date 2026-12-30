@@ -90,7 +90,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  const {land,base,plants,play,buildings,byId,sites}=pack
  const scene=new T.Scene()
  scene.scale.x=-1
- const fx=shaders(),{u}=fx
+ const fx=shaders(renderer.getContext().getContextAttributes()?.antialias===true),{u}=fx
  const nav=navigation(base.map,pack.revision,overlay,u,invalidate)
  const doors=doorFrames(base.doors_v1,overlay)
  let patches=[],navLevels=[],visibleLevels=[],openings=[]
@@ -333,7 +333,6 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   for(const [j,a] of below.entries()){
    fields[4*j+1]=a.l.supportRef??0
    fields[4*j+2]=a.l.support?.bottom??a.l.y
-   fields[4*j+3]=a.shape?.footprint.some(poly=>poly.length>1)?1:0
   }
   shellCuts=gates
   writeShells(selected,gates)
