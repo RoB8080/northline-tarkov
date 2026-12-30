@@ -3,7 +3,7 @@ import type {Exit,ExitPOI} from './extracts.ts'
 import type {Goal,Bundle,Task,TaskZone,World} from './types.ts'
 
 export type Region={outline?:{x:number;z:number}[];bottom?:number;top?:number;map?:string|{normalizedName?:string}}
-export type ZonePiece={polygon:Polygon;bottom:number;top:number;mask:number;focus:boolean;focusMask?:number}
+export type ZonePiece={polygon:Polygon;bottom:number;top:number;mask:number;focus:boolean;focusMask?:number;supportBottom?:number}
 export type Target={exit?:ExitPOI;transit?:NonNullable<Bundle['transits']>[number];tasks?:Goal[]}
 // The low byte records membership. The high byte follows the focused source
 // through the very same Boolean operations, including partial intersections.
@@ -77,10 +77,16 @@ function pieces(rows:Source[],risks?:Hazard[]){
     if(key&&cache)cache.set(key,faces)
    }
    for(const {mask,shape} of faces)for(const polygon of shape){
-    const key=mask+JSON.stringify(polygon)
+    // The sweep creates artificial Y breaks. Never use one of these
+    // breaks as evidence that a ground trigger starts on a higher bridge.
+    const [x,z]=polygon[0][0]
+    let supportBottom=bottom
+    for(const src of slab)if((src.mask&mask&255)&&x>=src.x-1e-6&&x<=src.X+1e-6&&z>=src.z-1e-6&&z<=src.Z+1e-6)
+     supportBottom=Math.min(supportBottom,src.bottom)
+    const key=mask+'/'+supportBottom+JSON.stringify(polygon)
     const prev=previous.get(key)
     if(prev&&prev.top===bottom){prev.top=top;continue}
-    const piece={polygon,mask:mask&255,bottom,top,focus:mask>255,focusMask:mask>>8}
+    const piece={polygon,supportBottom,mask:mask&255,bottom,top,focus:mask>255,focusMask:mask>>8}
     result.push(piece)
     previous.set(key,piece)
    }
@@ -129,8 +135,13 @@ export function questPieces(points:Goal[],marks:Goal[],map:string,index?:QuestZo
 export function planZones(bundle:Bundle,on:string[],target?:Target,only?:Exit,index?:QuestZones,hazards:Hazard[]=[]){
  const all=on.includes('exit-zones'),rows:Source[]=[]
  for(const [riskIndex,h] of hazards.entries()){
-  if(h.group==='Minefield'&&!on.includes('hide-mine'))rows.push({...h,riskIndex,mask:sides.mine})
-  if(h.group==='SniperFiringZone'&&!on.includes('hide-sniper'))rows.push({...h,riskIndex,mask:sides.sniper})
+  // Older 2D warnings have no vertical envelope. The shader bounds these
+  // to the measured walking surface plus standing height, never the sky.
+  const bottom=Number.isFinite(h.bottom)?h.bottom!:-4096
+  const top=Number.isFinite(h.top)?h.top!:4096
+  const band={...h,bottom,top}
+  if(h.group==='Minefield'&&!on.includes('hide-mine'))rows.push({...band,riskIndex,mask:sides.mine})
+  if(h.group==='SniperFiringZone'&&!on.includes('hide-sniper'))rows.push({...band,riskIndex,mask:sides.sniper})
  }
  for(const p of bundle.pois){
   if(p.type!=='extract'||(!all&&p!==target?.exit))continue

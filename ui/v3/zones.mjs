@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {appendRim,rows} from './zone-rim.mjs'
 import {has} from './focus.mjs'
 
 export function zoneBand(bottom,top,level){
@@ -26,21 +27,21 @@ function appendGrid(data,rows,grid){
  data.push(...new Array(lists.length*4).fill(0))
  lists.forEach((list,i)=>{
   data[base+4*i]=data.length/4
-  for(const {offset,band} of list.sort((a,b)=>a.band[0]-b.band[0]))
-   data.push(offset/4,...band,0)
+  for(const {offset,band,source} of list.sort((a,b)=>a.band[0]-b.band[0]))
+   data.push(offset/4,...band,source)
   data[base+4*i+1]=data.length/4
  })
 }
 
 // One RGBA32F stream for all contours. Edges use source XZ in metres.
-// The existing floor shader reads this only on visible horizontal fragments.
-export function zoneLayer(u){
+// The surface shader reads this on terrain, decks and supported low relief.
+export function zoneLayer(u,ring=[]){
  let prev,signature,tex
  function sync(pieces,key,levels){
   if(prev===pieces&&signature===key)return
   prev=pieces;signature=key
   const data=[],rows=[]
-  for(const {polygon,mask,bottom,top,focus,focusMask} of pieces){
+  for(const {polygon,mask,bottom,top,focus,focusMask,supportBottom} of pieces){
    let x=Infinity,z=Infinity,X=-Infinity,Z=-Infinity
    for(const [a,b] of polygon[0]){
     x=Math.min(x,a);X=Math.max(X,a);z=Math.min(z,b);Z=Math.max(Z,b)
@@ -54,7 +55,7 @@ export function zoneLayer(u){
     if(!band)continue
     const offset=data.length
     const code=focusMask&&focusMask!==mask?mask+(focusMask<<8):mask
-    rows.push({x,z,X,Z,band,offset})
+    rows.push({x,z,X,Z,band,offset,source:supportBottom??bottom})
     data.push(x,z,X,Z,...band,focus?code:-mask,0)
     for(const ring of polygon)for(let j=1;j<ring.length;j++)data.push(...ring[j-1],...ring[j])
     data[offset+7]=data.length/4
@@ -63,6 +64,7 @@ export function zoneLayer(u){
   u.zoneSize.value=data.length/4
   if(!data.length)return
   appendGrid(data,rows,u.zoneGrid.value)
+  if(u.zoneRim)appendRim(data,ring,u.zoneRim.value)
   const height=Math.ceil(data.length/1024)
   if(!tex||tex.image.height<height){
    tex?.dispose()
@@ -90,7 +92,56 @@ vec3 zoneColor(int m){
  if((m&128)!=0)return vec3(.86,.245,.067);
  return vec3(.72,.78,.78);
 }
-vec3 zoneInk(vec3 base,vec3 world,bool outside,bool supported,bool floorContact){
+// World containment uses exact segment crossings. Fade inward only,
+// including both halves of every stroke. Navigation keeps its own padding.
+uniform vec4 zoneRim;
+uniform highp sampler2D zoneScreen;
+float insideRim(vec2 p,vec2 dx,vec2 dz){
+ if(zoneRim.z<=0.||p.y<zoneRim.y||p.y>=zoneRim.w)return 0.;
+ vec2 range=readZone(int(zoneRim.x)+min(${rows-1},int((p.y-zoneRim.y)*zoneRim.z))).xy;
+ bool inside=false;
+ float fade=1.;
+ for(int k=int(range.x);k<int(range.y);k++){
+  vec4 e=readZone(k);
+  vec2 d=e.zw-e.xy,q=p-e.xy;
+  if((e.y>p.y)!=(e.w>p.y)&&q.x<q.y*d.x/d.y)inside=!inside;
+  vec2 delta=q-d*clamp(dot(q,d)/max(dot(d,d),1e-12),0.,1.);
+  float dist=length(delta);
+  vec2 n=delta/max(1e-7,dist);
+  float width=max(.0001,length(vec2(dot(n,dx),dot(n,dz))));
+  fade=min(fade,smoothstep(0.,1.,dist/width));
+ }
+ if(!inside)return 0.;
+ int row=int(gl_FragCoord.y);
+ int count=int(texelFetch(zoneScreen,ivec2(0,row),0).r);
+ float x=gl_FragCoord.x;
+ for(int i=0;i<count;i+=4){
+  vec4 a=texelFetch(zoneScreen,ivec2(i/4+1,row),0);
+  float b=min(x-a.x,a.y-x);
+  if(i+2<count)b=max(b,min(x-a.z,a.w-x));
+  if(b>0.)return fade*smoothstep(0.,1.,b);
+ }
+ return 0.;
+}
+
+// Receiver = native terrain, road, optional local floor, receiver kind.
+// A tall trigger is a legal Y interval, not permission to paint every
+// unrelated deck in that interval.
+bool receiverAt(vec4 s,float bottom,float y){
+ if(s.w<0.)return true; // Actual terrain already tested against the Y band.
+ float ref=s.x;
+ bool road=s.y> -4000.;
+ // An elevated receiver must have its own lower-bound evidence. A
+ // missing DEM texel or an artificial sweep boundary is not evidence.
+ bool known=bottom> -4000.;
+ if(road&&(abs(s.y-ref)<1.1||(known&&bottom>ref+1.1&&bottom>=s.y-1.85)))ref=s.y;
+ bool level=s.z> -4000.;
+ if(level&&(abs(s.z-ref)<1.1||(known&&bottom>=s.z-1.1&&bottom<=s.z+.45)))ref=s.z;
+ if(ref< -4000.)return false;
+ if(s.w>1.5)return y>=ref-.45&&y<=ref+1.85;
+ return abs(y-ref)<=.85;
+}
+vec3 zoneInk(vec3 base,vec3 world,vec4 receiver,bool floorContact){
  vec2 p=vec2(-world.x,world.z);
  vec2 dx=dFdx(p),dz=dFdy(p);
  float pad=4.*max(length(dx),length(dz));
@@ -100,8 +151,11 @@ vec3 zoneInk(vec3 base,vec3 world,bool outside,bool supported,bool floorContact)
  ivec2 cell=ivec2(floor((p-zoneGrid.xy)*zoneGrid.zw));
  if(any(lessThan(cell,ivec2(0)))||any(greaterThanEqual(cell,ivec2(${cells}))))return base;
  vec2 spanIndex=readZone(zoneSize+cell.y*${cells}+cell.x).xy;
+ if(spanIndex.x==spanIndex.y)return base;
+ float coverage=insideRim(p,dx,dz);
+ if(coverage<=0.)return base;
  for(int r=int(spanIndex.x);r<int(spanIndex.y);r++){
-  vec3 row=readZone(r).xyz;
+  vec4 row=readZone(r);
   bool lifted=world.y<row.y;
   if(lifted&&(!floorContact||row.y-world.y>.12))break;
   if(world.y>row.z)continue;
@@ -111,9 +165,7 @@ vec3 zoneInk(vec3 base,vec3 world,bool outside,bool supported,bool floorContact)
   vec4 span=readZone(first-1);
   int k=int(span.w);
   int code=int(abs(span.z)),mask=code&255;
-  // Keep the surveyed limit on ambient danger, but never erase a verified
-  // shared trigger where an exit or objective straddles that limit.
-  if(outside?(mask&63)==0:!supported)mask&=63;
+  if(!receiverAt(receiver,row.w,world.y))continue;
   if(lifted)mask&=63;
   if(mask==0||k<=first||k>zoneSize)continue;
   bool inside=false;
@@ -156,8 +208,6 @@ vec3 zoneInk(vec3 base,vec3 world,bool outside,bool supported,bool floorContact)
   vec3 fill=dual?mix(a,b,alt):a;
   vec3 edge=dual&&d<0.?b:a;
   float opacity=focused?(dual?.24:.15):(dual?.11:(hazard?.105:.06));
-  // Preserve a faint wash beyond the map dimmer and legible survey lines.
-  opacity*=mix(focused&&dual?.72:.36,1.,smoothstep(.01,.08,max(base.r,max(base.g,base.b))));
   vec3 paint=inside?mix(base,fill,opacity):base;
   if(quest){
    // Amber needs a dark keyline on stair treads that are already gold.
@@ -168,5 +218,5 @@ vec3 zoneInk(vec3 base,vec3 world,bool outside,bool supported,bool floorContact)
   result=mix(paint,edge,(focused?.98:.78)*rim);
   best=score;
  }
- return result;
+ return mix(base,result,coverage);
 }`

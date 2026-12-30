@@ -95,7 +95,7 @@ flat in float finish;
  flat in vec4 tower;
 #endif
 varying float pavement;
-uniform sampler2D hazardHeight;
+uniform highp sampler2D zoneHeight;
 uniform sampler2D extentMask,storeys;
 flat in float deckSlot;
 ${accessShader}
@@ -353,24 +353,31 @@ void main(){
            lit*mix(.72,1.,smoothstep(.77,.98,coverage)),smoothstep(.02,.23,coverage));
   }
   #ifndef VEGETATION
-   if(zoneSize>0 && !closed && face.y>.56){
-    bool street=drape;
-    bool deck=false;
+   if(zoneSize>0&&!closed){
+    vec4 receiver=vec4(-4096.,-4096.,-4096.,-1.);
+    bool eligible=true,floorContact=false;
     #ifndef GROUND
-     deck=pavement>4.5||finish==.125||(role==1.&&pavement==0.&&
-       (abs(wp.y-originY)<.42||(interior&&abs(wp.y-(selected?baseY:slice.z))<.20)));
+     float floorY=selected?baseY:slice.z;
+     bool cut=selected||linked;
+     bool level=cut&&wp.y>=floorY-.35;
+     bool deck=face.y>.45&&(pavement>4.5||finish==.125||
+       (role==1.&&pavement==0.&&finish==0.&&abs(wp.y-originY)<.42));
+     // Give low relief the same ink as its support, including the sides
+     // of ballast, sleepers, kerbs and sandbags. Exclude roofs and walls.
+     bool relief=role<1.5&&pavement==0.&&finish!=.25&&
+       (role<.5||partFloor<1e4)&&face.y>-.25;
+     eligible=(!cut||level)&&(drape||deck||relief);
+     if(eligible){
+      vec2 uv=(vec2(-wp.x,wp.z)-terrainBox.xy)/terrainBox.zw;
+      if(all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.))))
+       receiver.xy=textureLod(zoneHeight,uv,0.).rg;
+      if(level)receiver.z=floorY;
+      else if(owner>.5&&pavement>4.5)receiver.z=originY;
+      receiver.w=relief&&!deck?2.:1.;
+      floorContact=deck&&level&&abs(wp.y-floorY)<.2;
+     }
     #endif
-    bool onLevel=(!selected&&!linked)||wp.y>=(selected?baseY:slice.z)-.35;
-    if(onLevel&&(street||deck)){
-     vec2 uv=(vec2(-wp.x,wp.z)-terrainBox.xy)/terrainBox.zw;
-     bool mapped=all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.)));
-     float h=mapped?textureLod(hazardHeight,uv,0.).r:4096.;
-     bool supported=deck||h< -4000.||(pavement>2.5?abs(wp.y-h)<.22:h-wp.y<.45);
-     // A trigger may start a few cm above the floor finish. Only a visible
-     // deck on this storey may receive that ink. The volume stays unchanged.
-     bool floorContact=deck&&(selected||linked)&&abs(wp.y-(selected?baseY:slice.z))<.2;
-     lit=zoneInk(lit,wp,h>=4000.,supported,floorContact);
-    }
+    if(eligible)lit=zoneInk(lit,wp,receiver,floorContact);
    }
   #endif
   if(exposure>0.)lit=mix(lit,soilTint(atFloor),exposure);
@@ -388,7 +395,7 @@ export function shaders(){
  let shadow=target(),spare
  const u=Object.fromEntries(Object.entries({house:0,viewFloor:0,cutY:999,baseY:0,winter:0,globalBelow:0,below:0,peel:1,rear:new T.Vector4(0,1,0,0),lowY:.68,detailY:999,
   ice:new T.Color('#2C4454'),deckColor:new T.Color('#a09788'),frost:new T.Color('#384A4B'),eye:new T.Vector3(),aim:new T.Vector3(),sun:new T.Vector3(-.49,.84,.32).normalize(),region:new T.Vector4(),
-  zoneData:null,zoneSize:0,objectData:null,extentMask:null,accessTable:null,storeys:null,zoneGrid:new T.Vector4(),hazardHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,priorDepth:shadow.depthTexture,depthMix:1,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
+  zoneData:null,zoneSize:0,objectData:null,extentMask:null,accessTable:null,storeys:null,zoneGrid:new T.Vector4(),zoneRim:new T.Vector4(),zoneScreen:null,zoneHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,priorDepth:shadow.depthTexture,depthMix:1,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
  // Only draw into untouched background pixels. The projected summer/winter
  // ground remains a muted reference, never a new floor, shadow or pick target.
  u.terrainBox={value:new T.Vector4()}

@@ -1,4 +1,7 @@
 import test from 'node:test'
+import {Matrix4,DataUtils,Vector4} from 'three'
+import {appendRim,scanRim,screenRim,rows} from '../ui/v3/zone-rim.mjs'
+import {drape,zoneSupport} from '../ui/v3/support.mjs'
 import {transitsFor} from '../ui/transit.ts'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -188,4 +191,90 @@ test('tactical zones: spatial lookup preserves a focused task + mine cell and do
  assert.ok(masks.includes((32<<8)|96))
  assert.ok(!masks.includes(-128))
  layer.dispose()
+})
+
+test('tactical zones: exact rim includes the implicit closing edge and both sides of a concave notch',()=>{
+ const data=[1,2,3,4],rim=new Vector4()
+ appendRim(data,[[0,0],[8,0],[8,8],[5,8],[5,3],[2,3],[2,8],[0,8]],rim)
+ assert.deepEqual(rim.toArray(),[1,0,rows/8,8])
+ function hits(z){
+  const j=4*(rim.x+Math.floor(z*rim.z)),xs=[]
+  for(let i=data[j];i<data[j+1];i++){
+   const [x,y,X,Y]=data.slice(4*i,4*i+4)
+   if((z>y)!==(z>Y))xs.push(x+(X-x)*(z-y)/(Y-y))
+  }
+  return xs.sort((a,b)=>a-b)
+ }
+ assert.deepEqual(hits(1),[0,8])
+ assert.deepEqual(hits(4),[0,2,5,8])
+})
+
+const segments=loop=>loop.flatMap((a,i)=>[...a,...loop[(i+1)%loop.length]])
+test('tactical zones: projected gold line has even crossings at the horizon, with no stale rows on resize',()=>{
+ const lines=Array.from({length:8},()=>[]),vp=new Matrix4()
+ const loop=segments([[-1,-1,0],[1,-1,0],[1,1,0],[.5,1,0],[.5,0,0],[0,0,0],[0,1,0],[-1,1,0]])
+ scanRim(loop,vp,8,8,lines)
+ assert.deepEqual(lines[0],[0,8])
+ assert.deepEqual(lines[7],[0,4,6,8])
+ const u={zoneScreen:{}},cache=screenRim(u,loop)
+ const camera={projectionMatrix:vp,matrixWorldInverse:new Matrix4()}
+ cache.update(camera,8,8)
+ const tex=u.zoneScreen.value,v=tex.version
+ cache.update(camera,8,8)
+ assert.equal(tex.version,v)
+ cache.update(camera,12,12)
+ assert.equal(u.zoneScreen.value.image.height,12)
+ cache.dispose()
+ vp.elements[15]=0;vp.elements[11]=1
+ scanRim(segments([[-1,-1,1],[1,-1,1],[1,1,-.5],[-1,1,-.5]]),vp,8,8,lines)
+ assert(lines.every(a=>a.length===2&&a.every(Number.isFinite)))
+})
+
+test('tactical zones: cache bridge and native ground independently, preserving missing ground',()=>{
+ let calls=0
+ const land={bounds:{minX:0,minZ:0,maxX:2,maxZ:1},surface:x=>{calls++;return x<1?-1:null}}
+ const layer=zoneSupport(land,{deck:()=>6},0)
+ layer.sync([])
+ assert.equal(calls,0)
+ const volume=[{polygon:[[[0,0],[1,0],[1,1]]]}]
+ layer.sync(volume);layer.sync(volume.slice())
+ assert.equal(calls,2)
+ assert.deepEqual(Array.from(layer.tex.image.data,n=>DataUtils.fromHalfFloat(n)),[-1,6,-4096,6])
+ layer.dispose()
+})
+
+test('tactical zones: mesh streets fill sparse queries from the lowest paving, never an isolated bridge',()=>{
+ const bin=new ArrayBuffer(42)
+ new Float32Array(bin,0,9).set([0,0,0,2,0,0,0,0,2])
+ new Uint16Array(bin,36,3).set([0,1,2])
+ const scene={prototypes:[{position_offset:0,index_offset:36,index_count:3,vertex_count:3}],
+  instances:[['bridge',10],['road',3],['pavement',3.2]].map(([category,y])=>({
+   category,matrix:new Matrix4().makeTranslation(0,y,0).toArray(),prototype_id:0}))}
+ const land={bounds:{minX:0,minZ:0,maxX:1,maxZ:1},surface:()=>null,queryOnly:true}
+ function sample(){
+  const layer=zoneSupport(land,drape(scene,bin,land),0)
+  layer.sync([{polygon:[[[0,0],[1,0],[1,1]]]}])
+  const heights=Array.from(layer.tex.image.data,n=>DataUtils.fromHalfFloat(n))
+  layer.dispose()
+  return heights
+ }
+ assert.deepEqual(sample(),[3,10])
+ scene.instances.length=1
+ assert.deepEqual(sample(),[-4096,10])
+})
+
+test('tactical zones: missing legacy Y preserves a real top of zero',()=>{
+ const {hazards}=playLayers({spawns:[],hazards:[
+  {kind:'Minefield',rings:[[[0,0],[2,0],[2,2],[0,2]]]},
+  {kind:'SniperFiringZone',outline:rect(5,0,1,1).outline,bottom:-2,top:0},
+  {kind:'Minefield',outline:rect(7,0,1,1).outline,top:0}]})
+ const parts=tactical([],hazards)
+ assert.deepEqual(parts.map(p=>[p.bottom,p.top]),[[-4096,4096],[-2,0],[-4096,0]])
+})
+
+test('tactical zones: a volume split by another Y slab never jumps from the ground to an overpass',()=>{
+ const ps=tactical([],[danger('Minefield',0,0,10,10,0,9),danger('SniperFiringZone',4,4,3,3,1,3)])
+ const upper=ps.find(p=>p.bottom===3)
+ assert.equal(upper.top,9)
+ assert.equal(upper.supportBottom,0)
 })
