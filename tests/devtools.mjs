@@ -76,6 +76,12 @@ test('perf: local-only lifecycle, auto-stop, manual stop, long tasks and display
   Object.assign(globalThis,real)
  }
 })
+test('perf: scene sub-stages are CPU spans separate from browser long tasks',()=>{
+ const events=['apertureBuild','focusMask','shadowUpdate','longtask'].map((name,i)=>({name,ts:i,duration:.5,detail:'sample'}))
+ const {traceEvents}=JSON.parse(encode({frames:[],events,summary:stats([])}))
+ assert.deepEqual(traceEvents.filter(e=>e.ph==='X').map(e=>[e.name,e.tid,e.dur]),
+  events.map(e=>[e.name,e.name==='longtask'?4:5,500]))
+})
 test('perf: Chrome trace timestamps, instant scope, counters, absent heap and slow details',()=>{
  const f={...frame(),ts:1.25,frameMs:20.5,map:'customs',drawCalls:77}
  f.phase[2]=4.5;f.offset[2]=1

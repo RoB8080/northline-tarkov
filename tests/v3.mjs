@@ -3,6 +3,7 @@ import {surveyDepth} from '../ui/depth.ts'
 import {patchSet} from '../ui/v3/scene-revisions.mjs'
 import {openingField} from '../ui/v3/terrain.mjs'
 import {projectOpening} from '../ui/v3/aperture.mjs'
+import {apertureAtlas,focusCache,sceneMasks} from '../ui/v3/mask-cache.mjs'
 import {markWalkovers,rampSupports,supportField,supportTexture,verticalPart,verticalField} from '../ui/v3/local-support.mjs'
 import {localLevel,matchLevel} from '../ui/sections.ts'
 import {writeStoreys,coCut,indexDecks,selectDecks,selectShells,writeShells} from '../ui/v3/co-cut.mjs'
@@ -26,6 +27,73 @@ import {primaryMap} from '../ui/map-modes.ts'
 import {loadMapPrefs,saveLayers} from '../ui/map-preferences.ts'
 
 const read=name=>readFileSync(new URL('../maps/'+name,import.meta.url))
+test('focus masks use scene-local level identity, promote hits and never evict a displayed texture during speculation',()=>{
+ const a={},b={},c={},d={},disposed=[]
+ const build=id=>()=>({dispose:()=>disposed.push(id)})
+ const lru=focusCache(2)
+ const first=lru.get(a,build('a'))
+ lru.get(b,build('b'))
+ assert.equal(lru.get(a,assert.fail),first)
+ lru.get(c,build('c'))
+ assert.deepEqual(disposed,['b'])
+ lru.get(d,build('d'),a)
+ assert.deepEqual(disposed,['b','c'])
+ lru.dispose();lru.dispose()
+ assert.deepEqual(disposed,['b','c','a','d'])
+ const next=focusCache()
+ assert.notEqual(next.get(a,build('next')),first)
+ next.dispose()
+})
+
+test('far zoom suspends the atlas, preserves holes and lookup rows, and reuses surviving tiles across basement edits',()=>{
+ const records=new Float32Array(4*4*7),made=[],disposed=[]
+ const a={l:{},b:{footprint:[[[],[]]]}},b={l:{},b:{footprint:[[[]]]}}
+ const atlas=apertureAtlas(records,4,({l})=>{
+  made.push(l)
+  return {region:[1,2,3,4],width:1,height:1,opening:{floor:l},
+   sample:{mask:Uint8Array.of(1),w:1,h:1,step:1}}
+ })
+ const first=atlas.select([a,b])
+ first.addEventListener('dispose',()=>disposed.push(1))
+ const saved=records.slice()
+ const copy={...a,opening:null}
+ for(let i=0;i<10;i++){
+  assert.equal(atlas.select([]),null)
+  assert.equal(atlas.select([copy,b]),first)
+  assert.equal(copy.opening,a.opening)
+ }
+ assert.deepEqual(records,saved)
+ assert.equal(made.length,2)
+ assert.deepEqual(disposed,[])
+ const next=atlas.select([a,{...b,l:{}}])
+ assert.notEqual(next,first)
+ assert.equal(made.length,3)
+ assert.deepEqual(disposed,[1])
+ next.addEventListener('dispose',()=>disposed.push(2))
+ atlas.dispose();atlas.dispose()
+ assert.deepEqual(disposed,[1,2])
+})
+
+test('scene teardown cancels idle jobs and ignores late mask worker deliveries',t=>{
+ const pending=new Map()
+ t.after(()=>{delete globalThis.requestIdleCallback;delete globalThis.cancelIdleCallback;delete globalThis.document})
+ globalThis.requestIdleCallback=cb=>{pending.set(1,cb);return 1}
+ globalThis.cancelIdleCallback=id=>pending.delete(id)
+ globalThis.document={createElement:()=>({getContext:()=>({setTransform(){},getImageData(){return {data:[]}}})})}
+ let ended=0
+ const worker={terminate(){ended++},postMessage(){}}
+ const make=()=>sceneMasks([],1,()=>[],()=>worker)
+ const row={l:{ord:1},b:{box:[0,0,2,2],footprint:[]}}
+ const a=make()
+ a.hint(row);a.dispose()
+ assert.equal(pending.size,0)
+ const b=make()
+ b.hint(row);pending.get(1)()
+ const delayed=worker.onmessage
+ b.dispose()
+ assert.equal(ended,1)
+ delayed({data:null})
+})
 test('16 modes share 14 native scenes',()=>{
  const modes=JSON.parse(read('manifest.json')).maps
  assert.equal(modes.length,16)

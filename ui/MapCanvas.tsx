@@ -321,6 +321,7 @@ export function MapCanvas(props:Props){
   document.addEventListener('visibilitychange',stop)
 
   let linked=engine.native?.warmup(engine.qa.camera)
+  let preheated=false
   function tick(t:number){
    clearTimeout(btrTimer)
    const p=frame.current,player=p.actor
@@ -399,7 +400,10 @@ export function MapCanvas(props:Props){
     else if(browsing){
      slicer.inspect({...engine.freeAim(v,t/1000),range:v.range},t,floors.cuts(scene,engine.sites,true),picked?.site)
     }else slicer.free(engine.freeAim(v,t/1000),t)
-    if(slicer.pending)focusTimer=window.setTimeout(invalidate,Math.max(1,181-t+slicer.since))
+    if(slicer.pending){
+     focusTimer=window.setTimeout(invalidate,Math.max(1,181-t+slicer.since))
+     if(browsing&&slicer.since===t)engine.native?.hintFocus(slicer.pending,slicer.cuts.get(slicer.pending))
+    }
    }
    const cuts=dynamic?slicer.cuts:undefined
    const bid=slicer.active?.id??0
@@ -446,6 +450,10 @@ export function MapCanvas(props:Props){
      perf.mark(2,perf.submitAt,rendered)
     }
     perf.draw(engine.renderer,v,mode,dynamic&&bid?floor:0,dynamic?bid:0,view.pois)
+   }
+   if(!preheated&&browsing&&outside&&floors.indoors){
+    preheated=true
+    engine.native?.preheat(floors.cuts(scene,engine.sites,true))
    }
    if(!cancelPresentation&&p.load?.snapshot().status==='busy'){
     cancelPresentation=afterDraw(engine.renderer.getContext() as WebGL2RenderingContext,p.load)

@@ -74,7 +74,7 @@ export function encode(c:Capture){
  function span(name:string,tid:number,t:number,d:number,args?:object){
   traceEvents.push({pid:1,tid,cat:'northline',ph:'X',name,ts:us(t),dur:Math.max(0,us(t+d)-us(t)),args})
  }
- for(const [i,name] of ['Frames','Main thread','React commits','Long tasks'].entries())
+ for(const [i,name] of ['Frames','Main thread','React commits','Long tasks','Scene detail'].entries())
   traceEvents.push({ph:'M',name:'thread_name',pid:1,tid:i+1,ts:0,args:{name}})
  for(const [i,f] of frames.entries()){
   const {phase,offset,ts,frameMs,...snapshot}=f
@@ -87,7 +87,7 @@ export function encode(c:Capture){
   if(f.heapMB!=null)traceEvents.push({pid:1,tid:1,ph:'C',cat:'northline',name:'JS heap',ts:us(ts),args:{MB:f.heapMB}})
  }
  for(const e of events){
-  if(e.duration!=null)span(e.name,4,e.ts,e.duration)
+  if(e.duration!=null)span(e.name,e.name==='longtask'?4:5,e.ts,e.duration,{detail:e.detail})
   else traceEvents.push({pid:1,tid:2,ph:'i',s:'t',cat:'interaction',name:e.name,ts:us(e.ts),args:{detail:e.detail}})
  }
  return JSON.stringify({traceEvents,displayTimeUnit:'ms',northlineMeta:{...meta,

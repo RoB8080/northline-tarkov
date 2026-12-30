@@ -12,7 +12,7 @@ import {LineMaterial} from 'three/addons/lines/LineMaterial.js'
 import {meshJobs} from './jobs.mjs'
 import {assemble,tileGround} from './model.mjs'
 import {inOpening} from './aperture.mjs'
-import {maskFor} from './terrain.mjs'
+import {sceneMasks} from './mask-cache.mjs'
 import {shaders} from './shader.mjs'
 import {vegetation} from './vegetation.mjs'
 import {screenRim} from './zone-rim.mjs'
@@ -209,9 +209,8 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   }
   return true
  }
- // Warm the largest busy ground floor after first paint. Other buildings
- // are prepared on focus. Limit speculation to one section per scene.
- let warmMask
+ const masks=sceneMasks(records,width,world.structures)
+ // Warm one busy ground floor. Other floors use the focus dwell interval.
  const warm=jobs&&setTimeout(()=>{
   if(u.house.value||world.pending)return
   let largest=0,wanted
@@ -225,73 +224,40 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   if(largest>300000){
    world.prepare(...wanted)
    const b=byId.get(wanted[0]),l=b.levels.find(level=>level.ord===1)
-   warmMask={l,texture:maskFor(b,l,world.structures(b.id))}
+   masks.hint({b,l})
   }
  },1500)
  let shellCuts=new Map()
- // Cache the union of independent underground apertures across focus changes.
- // Each tile keeps its own datum, including for the shadow and picking passes.
- let apertureKey='',tiles=new Map()
- function apertures(rows){
-  const key=rows.map(a=>a.b.id+'/'+a.i).join(',')
-  if(key===apertureKey){
-   for(const row of rows)row.opening=tiles.get(row.l).opening
-   return
-  }
-  const previous=tiles
-  tiles=new Map()
-  apertureKey=key
-  u.apertures.value?.dispose();u.apertures.value=null
-  u.apertureCount.value=rows.length
-  if(!rows.length)return
-  const n=Math.ceil(Math.sqrt(rows.length)),side=Math.min(768,Math.floor(4096/n))
-  const channels=rows.some(a=>(a.shape??a.b).footprint.some(p=>p.length>1))?2:1
-  const size=side*n,pixels=new Uint8Array(size*size*channels).fill(255)
-  rows.forEach((row,j)=>{
-   const {b,l,i}=row
-   let tile=previous.get(l)
-   if(!tile||tile.side!==side){
-    const t=maskFor(b,{...l,index:i},world.structures(b.id),side-2)
-    tile={side,image:t.image,...t.userData}
-    t.dispose()
-   }
-   tiles.set(l,tile)
-   row.opening=tile.opening
-   const {width:w,height:h,data}=tile.image
-   const x=(j%n)*side+1,y=Math.floor(j/n)*side+1
-   for(let r=0;r<h;r++){
-    const start=(y+r)*size+x
-    if(channels===1)pixels.set(data.subarray(r*w,r*w+w),start)
-    else for(let k=0;k<w;k++){
-     pixels[(start+k)*2]=data[r*w+k]
-     pixels[(start+k)*2+1]=tile.inner?.[r*w+k]??0
-    }
-   }
-   records.set(tile.region,4*(3*width+j))
-   records.set([x,y,w,h],4*(4*width+j))
-  })
-  const tex=new T.DataTexture(pixels,size,size,channels===2?T.RGFormat:T.RedFormat)
-  tex.magFilter=tex.minFilter=T.LinearFilter;tex.needsUpdate=true
-  u.apertures.value=tex
- }
  let pending=false,lastTable,lastOwner
- function select(frame){
-  const {bid,mode,view}=frame
-  const cuts=mode==='D'?frame.cuts:new Map()
-  // Independently selected tables are immutable until an edit or zoom transition.
-  if(frame.independent&&!pending&&cuts===lastTable&&bid===lastOwner)return
-  lastTable=frame.independent?cuts:undefined;lastOwner=bid
+ function storeys(cuts){
   const levels=[]
   for(const site of sites){
    const ord=cuts?.get(site.id)
    if(ord==null)continue
    const b=byId.get(site.id)
    const i=site.levels.findIndex(l=>l.ordinal===ord)
-   if(i>=0)levels.push({b,l:b.levels[i],i,ord:site.levels[i].ordinal})
+   if(i>=0)levels.push({b,l:b.levels[i],i,ord:site.levels[i].ordinal,shape:ord<0?b.levels[i].shape:undefined})
   }
-  const below=levels.filter(a=>a.ord<0)
-  // One tile per ordinal. Panning changes the focus, never the mask.
-  for(const a of below)a.shape=a.l.shape
+  return levels
+ }
+ function preheat(cuts){
+  masks.warm(storeys(cuts).filter(a=>a.ord<0))
+ }
+ function hintFocus(id,ordinal){
+  const b=byId.get(id)
+  const i=allowed.get(id)?.levels.findIndex(l=>l.ordinal===ordinal)
+  if(i>=0){
+   const row=outerSection({b,l:b.levels[i],i,ord:ordinal})
+   if(row.ord>0)masks.hint(row)
+  }
+ }
+ function select(frame,trace){
+  const {bid,mode,view}=frame
+  const cuts=mode==='D'?frame.cuts:new Map()
+  // Independently selected tables are immutable until an edit or zoom transition.
+  if(frame.independent&&!pending&&cuts===lastTable&&bid===lastOwner)return
+  lastTable=frame.independent?cuts:undefined;lastOwner=bid
+  const levels=storeys(cuts),below=levels.filter(a=>a.ord<0)
   const candidates=below.length?below:levels
   const rank=a=>Math.hypot(a.b.x-view.x,a.b.z-view.z)-(has(a.l.shape??a.b,view.x,view.z)?10000:0)
   active=levels.find(a=>a.b.id===bid)
@@ -314,7 +280,8 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   openings=below
   visibleLevels=[...outer.filter((a,i)=>a!==levels[i]),...levels]
   writeStoreys(selected,outer,access.offsets)
-  apertures(below)
+  u.apertureCount.value=below.length
+  u.apertures.value=masks.apertures(below,trace)
   writeOwnerLimits(records,width,levels,below)
   writeWindows(records,width,below,access.offsets)
   // Row 6 has sparse owner references and dense window references.
@@ -344,14 +311,8 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   u.focusVertical.value=active?.l.vertical
   u.viewFloor.value=i??-1
   u.below.value=Number(surface?.ord<0)
-  u.foot.value?.dispose();u.foot.value=null
-  if(l&&surface.ord>0){
-   if(warmMask?.l===l){
-    u.foot.value=warmMask.texture
-    warmMask=null
-   }else u.foot.value=maskFor(b,l,world.structures(b.id))
-   u.region.value.fromArray(u.foot.value.userData.region)
-  }
+  u.foot.value=l&&surface.ord>0?masks.focus(surface,trace):null
+  if(u.foot.value)u.region.value.fromArray(u.foot.value.userData.region)
  }
  function paint(camera,includeDepth=false){
   if(!includeDepth)renderer.info.reset()
@@ -380,7 +341,8 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   }
   trees?.show(plantsOn)
   if(trees)trees.spatial.casters.visible=plantsOn
-  select(frame)
+  const trace=submit?.timing
+  select(frame,trace)
   zones.sync(patches,signature,visibleLevels)
   if(u.zoneSize.value){
    receivers.sync(patches)
@@ -393,11 +355,15 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   if(moving)invalidate()
   renderer.info.reset()
   const refresh=dirty||moving||lastPlants!==plantsOn||lastPeel!==u.peel.value
+  const shadowStart=trace&&performance.now()
+  let updated=false
   const fading=fx.shadows(renderer,world.spatial.casters,aim,range,(light,lod)=>{
+   updated=true
    world.spatial.update(light,camera.position,focus,true,lod)
    land.spatial?.update(light,camera.position,0,true)
    if(plantsOn)trees.spatial.update(light,camera.position,0,true)
   },refresh,t)
+  if(updated)trace?.('shadowUpdate',shadowStart)
   if(fading)invalidate()
   dirty=moving;lastPeel=u.peel.value;lastPlants=plantsOn
   land.spatial?.update(camera,camera.position,0)
@@ -438,7 +404,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
    for(const m of [o.material,o.userData.pick].flat())if(m?.dispose)materials.add(m)
   }
   clearTimeout(warm)
-  warmMask?.texture.dispose()
+  masks.dispose()
   world.spatial.casters.traverse(collect)
   scene.traverse(collect)
   extent.lines.traverse(collect)
@@ -447,7 +413,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   world.release(geometries)
   for(const g of geometries)g.dispose()
   u.localSupport.value?.dispose()
-  u.apertures.value?.dispose();u.foot.value?.dispose();receivers.dispose();rim.dispose();table.dispose();extent.tex.dispose()
+  receivers.dispose();rim.dispose();table.dispose();extent.tex.dispose()
   fx.dispose(materials);land.dispose()
   world.spatial.casters.clear()
   renderer.renderLists.dispose()
@@ -459,7 +425,9 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   if(!renderer.extensions?.has('KHR_parallel_shader_compile'))return
   const subset=new T.Scene(),seen=new Set()
   for(const o of scene.children){
-   if(!o.isMesh||o.userData.sectionPass)continue
+   // Include the initially invisible stencil variants. Their first compile
+   // must not block the first focused frame.
+   if(!o.isMesh)continue
    const key=Number(!!o.isInstancedMesh)+':'+[o.material].flat().map(m=>m.id).join(',')
    if(seen.has(key))continue
    seen.add(key)
@@ -471,7 +439,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   const deadline=performance.now()+8000
   return ()=>performance.now()>=deadline||pending.every(p=>!p.program||p.isReady())
  }
- return {warmup,setZones(pieces){patches=pieces},get doors(){return doors.active},get sectionPending(){return pending},get navStatus(){return nav.status},sites,roomTarget,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
+ return {warmup,preheat,hintFocus,setZones(pieces){patches=pieces},get doors(){return doors.active},get sectionPending(){return pending},get navStatus(){return nav.status},sites,roomTarget,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
   groundCut:(x,z)=>openings.some(row=>inOpening(row,x,z)),
   includes:(id,x,z)=>{const b=byId.get(id);return b&&has(b,x,z)}}
 }

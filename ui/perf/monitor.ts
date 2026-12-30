@@ -146,7 +146,9 @@ export class Monitor{
   }
  }
  submitAt=0
- submit=()=>{this.submitAt=clock()}
+ submit=Object.assign(()=>{this.submitAt=clock()},{
+  timing:(name:string,start:number,detail='')=>this.event(name,detail,start,clock()-start)
+ })
  draw(renderer:WebGLRenderer,v:Camera,mode:string,floor:number,bid:number,layers:string[]){
   this.webgl=renderer
   const f=this.pending,{render,memory}=renderer.info
