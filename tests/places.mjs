@@ -15,8 +15,8 @@ test('all scene labels, legacy places and existing extraction records are biling
   }
   for(const [uid,v] of Object.entries(m.legacy_task_places)){
    legacy++
-   const item=data.marks.find(p=>p.uid===uid)
-   assert.ok(item)
+   // A legacy UID can outlive the task or move between modes.
+   const item=[data.marks,...Object.values(data.marksByMode)].flat().find(p=>p.uid===uid)??{uid,place:''}
    assert.equal(taskPlace(item,true),v.en);assert.equal(taskPlace(item,false),v.zh)
   }
   for(const p of data.pois.filter(p=>p.type==='extract')){

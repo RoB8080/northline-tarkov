@@ -35,6 +35,9 @@ export function catalogue(root){
  const navigation=read(root+'/navmesh_manifest.json')
  return {schema:2,version:mapVersion(maps,navigation),maps,navigation}
 }
+export function offlineMarks({marks,marksByMode}){
+ return marks?JSON.stringify({marks,marksByMode}):''
+}
 export function prepare(source,out){
  const manifest=catalogue(source+'/maps')
  const files=new Set(Object.values(manifest.maps).flatMap(p=>p.files.map(f=>f.name)))
@@ -44,8 +47,8 @@ export function prepare(source,out){
  if(readdirSync(out).length)throw Error('Staging directory must be empty')
  cpSync(source,out,{recursive:true,filter:p=>!files.has(p.split(/[\\/]/).pop())})
  for(const name of files){
-  const marks=name.endsWith('.json')&&!name.endsWith('.loot.json')?read(source+'/maps/'+name).marks:undefined
-  writeFileSync(out+'/maps/'+name,marks?JSON.stringify({marks}):'')
+  const {marks,marksByMode}=name.endsWith('.json')&&!name.endsWith('.loot.json')?read(source+'/maps/'+name):{}
+  writeFileSync(out+'/maps/'+name,offlineMarks({marks,marksByMode}))
  }
  writeFileSync(out+'/packs.json',JSON.stringify(manifest))
  return manifest

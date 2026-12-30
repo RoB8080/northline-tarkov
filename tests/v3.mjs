@@ -42,7 +42,7 @@ test('native-only maps preserve the offline atlas and every surveyed floor',asyn
   assert.deepEqual(pois.filter(p=>p.type==='lock').map(p=>p.keyId),w.locks.map(p=>p.key))
   assert.equal(pois.filter(p=>p.type==='extract').length,w.extracts.length)
   const loot=JSON.parse(read(key+'.loot.json')).points
-  assert.equal(loot.length,w.lootLoose.length)
+  assert.equal(loot.length,JSON.parse(readFileSync('sources/static-pve-maps.json')).data.maps[w.id].lootLoose.length)
   const zones=data.sections.buildings
   assert.equal(zones.length,key==='terminal'?4:1)
   assert.equal(zones.flatMap(b=>b.levels).length,n)

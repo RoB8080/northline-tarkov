@@ -3,6 +3,26 @@
 @theme{--color-base:#0b0c0e;--color-panel:#131416;--color-sand:#c7b289;--color-brass:#9a8866;--color-task:#e6b854;--color-clear:#94b27e;--color-risk:#df7965}
 :root{color-scheme:dark;--line:#333430;--muted:#a09f96;--paper:#e6e1d7;--mono:Consolas,monospace;font:14px "Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:var(--paper);background:var(--color-base)}
 *{scrollbar-width:thin;scrollbar-color:#51493a #141412}
+/* Keep drag and repeated clicks selection-free, including dialogs portaled to body. */
+body,button,select,[role="button"],[role="slider"],[contenteditable="false"],
+input:is([type="range"],[type="checkbox"],[type="radio"],[type="file"],[type="button"],[type="submit"],[type="reset"]){
+ -webkit-user-select:none;
+ user-select:none;
+}
+
+/* Opt in only editable text, diagnostic values and copyable detail text. */
+:where(input,textarea,[contenteditable]:not([contenteditable="false"]),
+ .pathValue,.directories>p[role="status"],.versionLine,.packMeta code,.packNote,
+ .packRow[data-state="error"] .packSize,.logSync code,.logSync .logCount,
+ p[role="alert"],span[role="alert"],div[role="alert"],.mapLoading [role="alert"]>p,
+ .feedback code,.fbGrid>div,.fbFallback>span,.qa-pos,.qa-box output,
+ .dossier h1,.sheet .objective strong,.sheet .objective p,.sheet .material span,.sheet .keyitem,
+ .wikiPoint,.peekHeading strong,.peekKeys span,.peekRow p,
+ .briefItem h1,.briefItem p,.lootHead strong,.lootRow>span,.stItem strong,.stText){
+ -webkit-user-select:text;
+ user-select:text;
+}
+
 [hidden]{display:none!important}body{margin:0;overflow:hidden}button,input,select{font:inherit;color:inherit}
 button,select{cursor:pointer}button:disabled{cursor:default}button:hover{color:#fff3d9;background:#302b22}button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid var(--color-sand);outline-offset:-1px}
 button{gap:7px;min-height:30px}svg{width:16px;height:16px;stroke-width:1.7;flex-shrink:0}
@@ -71,7 +91,7 @@ section{padding-block:15px}
 .treeTools{padding:9px 20px;border-bottom:1px solid #2b2c29;background:#101211;gap:6px}
 .treeTools small{margin-left:auto}.treeTools button,.actionbar button:not(.primary){background:#1c1e1c;color:#cdc9be;padding:0 12px;border:1px solid #464740;font-size:13px}
 .treeTools output{font:13px var(--mono);width:50px;text-align:center;color:var(--color-sand)}
-.graphArea{position:relative;flex:1;overflow:hidden;touch-action:none;user-select:none;cursor:grab;background:radial-gradient(#ffffff10 1px,transparent 1px) 0 0/19px 19px,radial-gradient(ellipse at 40% 48%,#1e201d,#0e1010)}
+.graphArea{position:relative;flex:1;overflow:hidden;touch-action:none;cursor:grab;background:radial-gradient(#ffffff10 1px,transparent 1px) 0 0/19px 19px,radial-gradient(ellipse at 40% 48%,#1e201d,#0e1010)}
 .graphArea:active{cursor:grabbing}.graphPlane{position:absolute;transform-origin:0 0;inset:0}
 .graphPlane>.connections{position:absolute;inset:0;max-width:none;max-height:none;pointer-events:none;overflow:visible;stroke-width:1px}
 .qnode{position:absolute;background:linear-gradient(120deg,#232522,#1a1b1b);color:#d4d2c9;display:flex;align-items:stretch;flex-direction:column;justify-content:center;padding:10px 15px;gap:7px;text-align:left;border:1px solid #53564e;border-left:3px solid #767871}
@@ -230,11 +250,10 @@ section{padding-block:15px}
 .gateDialog footer{justify-content:flex-end}.gateDialog footer button{padding:7px 14px}
 .gateDialog footer button.primary{background:#e0c28e;color:#161510}
 .focusBar,.advanceHead{background:#161815;border-bottom:1px solid #39392f;min-height:43px;overflow:hidden;position:relative}
-.advanceHead>div{transform-origin:left center;position:absolute;inset:0}
-.advanceHead span{position:absolute;height:100%;width:206px;justify-content:center;white-space:nowrap;color:#c3bda8;letter-spacing:.07em}
+.advanceHead{display:flex;align-items:center;gap:clamp(14px,2vw,36px);padding:0 20px;overflow-x:auto}
+.advanceHead span{white-space:nowrap;color:#c3bda8;font-size:13px}
+.advanceHead span:before{content:"";height:12px;width:3px;background:var(--stage)}
 .advanceHead b,.focusBar b{color:#ecd09a;font:600 15px var(--mono)}
-.advanceBand{position:absolute;top:-12px;width:234px;background:#c8c9a803;pointer-events:none}
-.advanceBand.hot{background:#eaba5410;border-inline:1px solid #d5ae4929}
 .focusBar{padding:6px 20px;gap:20px;color:#bfbba9;font-size:13px}
 .focusBar strong{margin-right:auto;color:#ebc982;font-size:15px}
 .journal .gated{padding:9px;gap:6px}

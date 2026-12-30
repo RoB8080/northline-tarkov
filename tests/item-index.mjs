@@ -64,8 +64,8 @@ test('loot browser keeps all entries under ten localized families',()=>{
  }
 })
 test('bilingual item packs cover the catalog and journal without embedded images',()=>{
- assert.equal(data.items.length,5779)
- assert.equal(new Set(data.items.map(i=>i.id)).size,5779)
+ assert.equal(data.items.length,5787)
+ assert.equal(new Set(data.items.map(i=>i.id)).size,5787)
  assert.equal(Object.keys(data.stations).length,27)
  assert.equal(Object.values(data.stations).flatMap(s=>s.levels).length,69)
  assert.equal(data.rows.length,320)
@@ -76,7 +76,7 @@ test('bilingual item packs cover the catalog and journal without embedded images
   assert.ok(data.prices[i.id]&&alt.prices[i.id])
  }
  for(const mode of [data,alt]){
-  const tasks=new Set([...read('tasks'),...mode.extra].map(t=>t.id))
+  const tasks=new Set(mode.tasks.map(t=>t.id))
   for(const q of mode.quests)assert.ok(tasks.has(q.taskId))
   assert.doesNotMatch(JSON.stringify(mode),/data:image|·/)
  }
@@ -138,7 +138,7 @@ test('all remaining upgrades aggregate by item, FIR first and level storage is m
  const max=Object.fromEntries(Object.entries(data.stations).map(([k,m])=>[k,m.levels.at(-1)]))
  assert.deepEqual(shopping(balance(data,max,idle,[],new Set())),[])
 })
-test('312 supply items agree with every map and mode after seasonal exclusion and pinning',()=>{
+test('334 supply items agree with every map and mode after seasonal exclusion and pinning',()=>{
  const locations={}
  for(const {key} of read('manifest').maps){
   const points=ordinaryLoot(read(key+'.loot').points)
@@ -149,11 +149,11 @@ test('312 supply items agree with every map and mode after seasonal exclusion an
   }
  }
  for(const rows of Object.values(locations))rows.sort((a,b)=>b[1]-a[1])
- assert.equal(Object.keys(locations).length,312)
+ assert.equal(Object.keys(locations).length,334)
  assert.deepEqual(data.spots,locations)
 })
 test('56px virtual rows remain bounded at both ends and after filtering',()=>{
- for(const n of [0,2,5779])for(const y of [0,55,300,60000,400000]){
+ for(const n of [0,2,5787])for(const y of [0,55,300,60000,400000]){
   const [a,b]=listSlice(y,650,n)
   assert.ok(a>=0&&b<=n&&b-a<=22)
   if(y>=n*56)assert.equal(b,n)
@@ -215,9 +215,9 @@ test('map and inventory share precise loose and template sources with independen
  }
  const points=ordinaryLoot(read('customs.loot').points)
  const union=filterLoot(points,{...off,pins:[cable,gas],enabled:['loose']},new Map())
- assert.equal(union.length,384)
+ assert.equal(union.length,399)
  assert.equal(union.filter(h=>h.pinned.length===2).length,213)
- for(const [id,n,m] of [[cable,4,308],[gas,0,285]]){
+ for(const [id,n,m] of [[cable,19,308],[gas,0,285]]){
   const lookup={id,name:items.get(id).name}
   const hits=filterLoot(points,{...off,lookup},new Map())
   assert.deepEqual(hits,filterLoot(points,{...off,pins:[id]},new Map()).map(h=>({...h,pinned:h.pinned.map(i=>i.name===id?{...i,name:lookup.name[0]}:i)})))

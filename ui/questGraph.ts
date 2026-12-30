@@ -6,7 +6,7 @@ export type Filter={term:string;maps:string[];traders:string[];stages:Stage[]}
 export const clean:Filter={term:'',maps:[],traders:[],stages:['active','available']}
 export function stage(t:Task,get:(id:string)=>Status):Stage{
  const state=get(t.id)
- return state==='pending'?t.parents.every(p=>get(p.id)==='done')?'available':'locked':state
+ return state==='pending'?t.parents.every(p=>get(p.id)==='done'||(get(p.id)==='active'&&p.status.includes('active')))?'available':'locked':state
 }
 export function matches(t:Task,f:Filter,get:(id:string)=>Status){
  return (!f.traders.length||f.traders.includes(t.trader))&&(!f.maps.length||t.maps.some(m=>f.maps.includes(m)))&&f.stages.includes(stage(t,get))
@@ -26,13 +26,79 @@ export function zoomAt(v:Viewport,scale:number,x:number,y:number){
  scale=Math.min(1.65,Math.max(.01,scale))
  return {scale,x:x-(x-v.x)*scale/v.scale,y:y-(y-v.y)*scale/v.scale}
 }
-// Pack connected components into shelves. Filtering changes emphasis, never
-// reorders the world under the user's pointer or loses off-filter ancestors.
-export function layout(tasks:Task[],mode:Mode="all",expanded=false){
+type Block={columns:Task[][];w:number;h:number}
+const aspect=1.9 // 995 × 520 and 2204 × 1160 after the journal chrome
+
+// Stable barycentric sweeps in both directions keep siblings together, including
+// at joins with several parents. Coordinates here are local to one component.
+function orderLayers(columns:Task[][],parents:(t:Task)=>Task[],children:Map<string,Task[]>){
+ const pos=new Map<Task,number>()
+ const index=(col:Task[])=>col.forEach((t,i)=>pos.set(t,(i+.5)/col.length))
+ columns.forEach(index)
+ for(let pass=0;pass<4;pass++){
+  const reverse=pass%2===1
+  for(const col of reverse?columns.slice().reverse():columns){
+   if(col.length<2)continue
+   const score=new Map<Task,number>()
+   for(const t of col){
+    const ns=reverse?children.get(t.id)!:parents(t)
+    score.set(t,ns.length?ns.reduce((s,u)=>s+pos.get(u)!,0)/ns.length:pos.get(t)!)
+   }
+   col.sort((a,b)=>score.get(a)!-score.get(b)!)
+   index(col)
+  }
+ }
+}
+
+// Try a few nearby skyline widths. Keep each connected block intact and
+// reserve a final row-major band for the (already sorted) isolated tasks.
+function pack(blocks:Block[],solo:number){
+ const area=blocks.reduce((sum,b)=>sum+b.w*b.h,solo)
+ const ideal=Math.sqrt(area*aspect*DY/DX)
+ const minWidth=Math.max(1,...blocks.map(b=>b.w))
+ function place(limit:number){
+  const skyline=Array<number>(limit).fill(0)
+  let width=0
+  const origins=blocks.map(({w,h})=>{
+   let x=0,y=Infinity
+   for(let start=0;start<=limit-w;start++){
+    let top=0
+    for(let i=start;i<start+w;i++)top=Math.max(top,skyline[i])
+    if(top<y){x=start;y=top}
+    if(!y)break
+   }
+   skyline.fill(y+h,x,x+w)
+   width=Math.max(width,x+w)
+   return {x,y}
+  })
+  const band=Math.max(...skyline)+(blocks.length&&solo ? .4 : 0)
+  const rows=Math.ceil(solo/limit)
+  width=Math.max(width,Math.min(solo,limit))
+  const w=width*DX,h=(band+rows)*DY
+  return {limit,origins,band,width,height:band+rows,cost:Math.max(w,h*aspect)+.05*(w+h*aspect)}
+ }
+ let best=place(Math.max(minWidth,Math.floor(ideal)-2))
+ for(let n=best.limit+1;n<=Math.ceil(ideal)+3;n++){
+  const candidate=place(n)
+  if(candidate.cost<best.cost)best=candidate
+ }
+ return best
+}
+export function layout(tasks:Task[],mode:Mode="all",expanded=false,includeEdge?:(parent:Task,child:Task)=>boolean){
  const table=new Map(tasks.map(t=>[t.id,t]))
  const children=new Map(tasks.map(t=>[t.id,[] as Task[]]))
- for(const child of tasks)for(const {id} of child.parents)children.get(id)?.push(child)
- const parents=(t:Task)=>t.parents.flatMap(p=>table.get(p.id)??[])
+ const incoming=new Map<string,Task[]>()
+ for(const child of tasks){
+  const row:Task[]=[]
+  for(const {id} of child.parents){
+   const parent=table.get(id)
+   if(!parent||includeEdge&&!includeEdge(parent,child))continue
+   row.push(parent)
+   children.get(id)!.push(child)
+  }
+  incoming.set(child.id,row)
+ }
+ const parents=(t:Task)=>incoming.get(t.id)??[]
  const seen=new Set<Task>(),parts:Task[][]=[]
  for(const t of tasks){
   if(seen.has(t))continue
@@ -52,27 +118,35 @@ export function layout(tasks:Task[],mode:Mode="all",expanded=false){
   ranks.set(t.id,k);stack.delete(t.id)
   return k
  }
- const groups=parts.map(nodes=>{
+ const groups:Block[]=[],singles:Task[]=[]
+ for(const nodes of parts){
+  if(nodes.length===1){rank(nodes[0]);singles.push(nodes[0]);continue}
+  const layers:Task[][]=[]
+  for(const t of nodes)(layers[rank(t)]??=[]).push(t)
+  orderLayers(layers,parents,children)
+  // A shared prerequisite can unlock an entire page of tasks at once.
+  // Split broad layers without moving a child before any of its parents.
+  const limit=Math.max(8,Math.ceil(Math.sqrt(nodes.length*DX/(aspect*DY))))
   const columns:Task[][]=[]
-  for(const t of nodes)(columns[rank(t)]??=[]).push(t)
-  return {columns,w:columns.length,h:Math.max(...columns.map(c=>c.length))}
- }).sort((a,b)=>b.h-a.h||b.w-a.w)
- const cols=Math.ceil(Math.sqrt(groups.reduce((s,c)=>s+c.w*c.h,0)*.69))
+  for(const layer of layers){
+   const size=Math.ceil(layer.length/Math.ceil(layer.length/limit))
+   for(let i=0;i<layer.length;i+=size)columns.push(layer.slice(i,i+size))
+  }
+  groups.push({columns,w:columns.length,h:Math.max(...columns.map(c=>c.length))})
+ }
+ groups.sort((a,b)=>b.h-a.h||b.w-a.w)
+ const packed=pack(groups,singles.length)
  const cells=new Map<string,Cell>()
- let x=0,y=0,height=0,width=0
- groups.forEach(({columns,w,h},component)=>{
-  if(x&&x+w>cols){x=0;y+=height+.42;height=0}
+ groups.forEach(({columns,h},component)=>{
+  const {x,y}=packed.origins[component]
   columns.forEach((col,i)=>{
-   const avg=(t:Task)=>{
-    const prev=parents(t).map(p=>cells.get(p.id)!.y)
-    return prev.reduce((s,v)=>s+v,0)/Math.max(prev.length,1)
-   }
-   col.sort((a,b)=>avg(a)-avg(b))
-   col.forEach((t,j)=>cells.set(t.id,{task:t,x:(x+i)*DX,y:(y+(h-col.length)/2+j)*DY,component}))
+   const start=y+Math.floor((h-col.length)/2)
+   col.forEach((task,j)=>cells.set(task.id,{task,x:(x+i)*DX,y:(start+j)*DY,component}))
   })
-  width=Math.max(width,x+w);x+=w+(w===1?0:.4);height=Math.max(height,h)
  })
- const singles=tasks.filter(t=>!t.parents.length&&!children.get(t.id)!.length)
+ singles.forEach((task,i)=>cells.set(task.id,{task,component:groups.length+i,
+  x:(i%packed.limit)*DX,y:(packed.band+Math.floor(i/packed.limit))*DY}))
+ let {width,height}=packed
  const lanes:Lane[]=[]
  const sections:{name:string;x:number;w:number}[]=[]
  // Split crowded depths across consecutive columns. All LL blocks share the
@@ -149,7 +223,7 @@ export function layout(tasks:Task[],mode:Mode="all",expanded=false){
     band(name,tasks.filter(t=>laneName(t,mode)===name))
    }
   }
-  y=top/DY;height=0
+  height=top/DY
  }
  const matrix=lanes.map(l=>sections.map(s=>Array.from(cells.values()).filter(c=>c.lane===l.name&&c.x>=s.x&&c.x<s.x+s.w).sort((a,b)=>a.x-b.x||a.y-b.y)))
  const edges=tasks.flatMap(t=>parents(t).map(p=>({a:cells.get(p.id)!,b:cells.get(t.id)!})))
@@ -164,7 +238,7 @@ export function layout(tasks:Task[],mode:Mode="all",expanded=false){
   }
   return seen
  }
- return {cells,edges,children,parents,width:width*DX,height:(y+height)*DY,lanes,singles,chain,mode,sections,matrix}
+ return {cells,edges,children,parents,width:width*DX,height:height*DY,lanes,singles,chain,mode,sections,matrix}
 }
 export function condition(states:string[]){
  return states.map(k=>({complete:'完成',active:'进行中',failed:'失败'}[k]||k)).join(' 或 ')

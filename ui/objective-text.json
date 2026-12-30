@@ -439,6 +439,14 @@
   "核反应单元控制日志",
   "Nuclear power unit control log"
  ],
+ "6a8993cab2713c27d90e9bb7 Name": [
+  "装有假数据的硬盘",
+  "Hard drive with false data"
+ ],
+ "6a9154224064bf7f20085de6 Name": [
+  "Lightkeeper 的护身符",
+  "Amulet from Lightkeeper"
+ ],
  "67bde1dc5678472f2a0e6167 Name": [
   "G 型越野车上的 U 盘",
   "G-Wagon flash drive"
@@ -486,6 +494,58 @@
  "68ea998f01b9ce77ac07081c Name": [
   "配电箱分布图",
   "Electrical panel layout"
+ ],
+ "67c049bf6df6ad43b3005fb6 Name": [
+  "装有危险货物的箱子",
+  "Case with dangerous cargo"
+ ],
+ "67c04b8de7a5da1e070f6dec Name": [
+  "地形情报军用闪存",
+  "Military flash drive with topographic intel"
+ ],
+ "67c04b062669b12ac6034866 Name": [
+  "工厂厂区地形情报地图",
+  "Factory plant topographic intel maps"
+ ],
+ "67c04b15e7a5da1e070f6dea Name": [
+  "城市地形情报地图",
+  "City topographic intel maps"
+ ],
+ "67c04b286df6ad43b3005fb9 Name": [
+  "海关地形情报地图",
+  "Customs topographic intel maps"
+ ],
+ "67c04b351becc43a45071286 Name": [
+  "自然保护区地形情报地图",
+  "Nature reserve topographic intel maps"
+ ],
+ "67c04b420610e91bea05699c Name": [
+  "灯塔地形情报地图",
+  "Lighthouse topographic intel maps"
+ ],
+ "6908edf0a99bfa6b670f825f Name": [
+  "宿舍 314 房间的神圣护身符",
+  "Sacred Amulet from room 314"
+ ],
+ "6908ef18d3e8386fcc04ac77 Name": [
+  "神秘房间的神圣护身符",
+  "Sacred Amulet from the mysterious room"
+ ],
+ "6908ef2267e0b25ac409e8a9 Name": [
+  "废弃工厂的神圣护身符",
+  "Sacred Amulet from the abandoned factory"
+ ],
+ "6908ef28e594d0dd30029936 Name": [
+  "RB-VO 房间的神圣护身符",
+  "Sacred Amulet from RB-VO"
+ ],
+ "6908ef2f7dbe02178d0c110b Name": [
+  "RB-PKPM 房间的神圣护身符",
+  "Sacred Amulet from RB-PKPM"
+ ],
+ "6908ef62000c157bfb0a3b85 Name": [
+  "RB-BK 房间的神圣护身符",
+  "Sacred Amulet from RB-BK"
  ],
  "68dbc04cd700686fbf0d77bd Name": [
   "Bogatyr 小队臂章",
@@ -542,6 +602,10 @@
  "699f09767852da66a7003061 Name": [
   "AMG-10 液压油",
   "AMG-10 hydraulic fluid"
+ ],
+ "699f0b4c10d277852b0177e9 Name": [
+  "给 Skier 的报告文件夹",
+  "Folder of reports for Skier"
  ],
  "69bbf277f34471232a0ea89a Name": [
   "C-1 舱室找到的硬盘 (2)",
@@ -812,32 +876,40 @@
   "Survive and extract from Factory through the Courtyard Gate"
  ],
  "6a763e19bd8de85aeadb9ae9": [
-  "穿着 Kirasa-N 或 NFM THOR CRV 防弹衣，搭乘装甲列车从灯塔撤离",
+  "穿着 Kirasa-N 或 NFM THOR CRV 防弹衣，在灯塔通过“装甲列车”撤离点撤离",
   "Extract from Lighthouse through the Armored Train while wearing a Kirasa-N or NFM THOR CRV body armor"
  ],
  "6a763f75f576e81b8e6b8f67": [
-  "在灯塔走私者火车站台安放第一台无线摄像机",
+  "在灯塔走私者占据的火车站站台安装第一个 Wi-Fi 摄像头",
   "Plant the first Wi-Fi Camera at the smuggler train platform on Lighthouse"
  ],
  "6a763f7f1ededcaf200ca692": [
-  "在灯塔走私者火车站台安放第二台无线摄像机",
+  "在灯塔走私者占据的火车站站台安装第二个 Wi-Fi 摄像头",
   "Plant the second Wi-Fi Camera at the smuggler train platform on Lighthouse"
  ],
  "6a763f8ad239ab959b01b406": [
-  "在灯塔通往森林的转移点安放第三台无线摄像机",
+  "在灯塔的森林转移点处安装第三个 Wi-Fi 摄像头",
   "Plant the third Wi-Fi Camera at the Woods transit on Lighthouse"
  ],
  "6a7644d7cd5859d2bae67b94": [
-  "在灯塔废弃岛村找到第一处游荡者藏匿点并用 MS2000 标记",
+  "在灯塔废弃村庄内找到第一个游荡者物资藏匿点，并使用 MS2000 指示器标记",
   "Locate and mark the first Rogue stash at the abandoned island village with an MS2000 Marker on Lighthouse"
  ],
  "6a7644e7e4bd2d87892d3cfb": [
-  "在灯塔废弃岛村找到第二处游荡者藏匿点并用 MS2000 标记",
+  "在灯塔废弃村庄内找到第二个游荡者物资藏匿点，并使用 MS2000 指示器标记",
   "Locate and mark the second Rogue stash at the abandoned island village with an MS2000 Marker on Lighthouse"
  ],
  "6a7644f49281c8eb4d773659": [
-  "在灯塔岩洞找到游荡者藏匿点并用 MS2000 标记",
+  "在灯塔海边洞穴内找到游荡者物资藏匿点，并使用 MS2000 指示器标记",
   "Locate and mark the Rogue stash at the grotto with an MS2000 Marker on Lighthouse"
+ ],
+ "6a76466e752258ce02073d0b": [
+  "在灯塔消灭游荡者",
+  "Eliminate Rogues on Lighthouse"
+ ],
+ "6a885ad91006f9d30a0ed61d": [
+  "在灯塔消灭 PMC 行动人员",
+  "Eliminate PMC operatives on Lighthouse"
  ],
  "5ec1398886f7561e047757a5": [
   "在战局中找到气体分析仪",
@@ -1707,6 +1779,30 @@
   "上交加密U盘",
   "Hand over the Flash drives"
  ],
+ "6aad73ddedf6e9696e0f60d8": [
+  "消灭 PMC 行动人员",
+  "Eliminate PMC operatives"
+ ],
+ "6aad73ddedf6e9696e0f60da": [
+  "以幸存状态撤离实验室",
+  "Survive and extract from The Lab"
+ ],
+ "6aad73ddedf6e9696e0f60dc": [
+  "上交任意在战局中找到的 PMC 玩偶",
+  "Hand over any found in raid PMC figurine"
+ ],
+ "6aad73ddedf6e9696e0f60dd": [
+  "上交任意在战局中找到的 Scav 玩偶",
+  "Hand over any found in raid Scav figurine"
+ ],
+ "6aad73ddedf6e9696e0f60de": [
+  "上交任意在战局中找到的 Boss 玩偶",
+  "Hand over any found in raid Boss figurine"
+ ],
+ "6aad73ddedf6e9696e0f60df": [
+  "上交任意在战局中找到的商人玩偶",
+  "Hand over any found in raid Trader figurine"
+ ],
  "59624d5386f77446b872d5f7": [
   "在储备站使用 9x39 口径武器消灭 Scav",
   "Eliminate Scavs with 9x39 caliber weapons on Reserve"
@@ -2151,9 +2247,145 @@
   "同场战局中在立交桥区消灭任意目标",
   "Eliminate any target on Interchange (In one raid)"
  ],
+ "6a880bd44001082437c05d53": [
+  "将装有假数据的硬盘藏在实验室武器测试区附近的服务器机房内（在同场战局中完成）",
+  "Stash the Hard drive with false data in the server room near the weapon testing area in The Lab (In one raid)"
+ ],
+ "6a8eae2837473cc3dbdc7945": [
+  "藏匿硬盘后，你必须从通风管道悄悄离开，才能顺利完成任务",
+  "After stashing the drive, you must extract through the Ventilation Shaft to complete the task"
+ ],
+ "6a880c1633a2b62af22085cf": [
+  "从“通风管道”撤离点离开实验室（在同场战局中完成）",
+  "Extract from The Lab through the Ventilation Shaft (In one raid)"
+ ],
+ "6391e2f9e705511c8a4a1b85": [
+  "获得V3 U盘",
+  "Obtain the V3 Flash drive on Lighthouse"
+ ],
+ "6391e31bfa894f0a866afdec": [
+  "使用 V3 U 盘重新写入无线电发射器",
+  "Reflash the Radio transmitter using the V3 Flash drive"
+ ],
+ "6391e329c115f907b14700b1": [
+  "上交U盘",
+  "Hand over the flash drive"
+ ],
+ "63ab727b1287ef0b827d0c95": [
+  "前往灯塔",
+  "Visit the Lighthouse building"
+ ],
+ "6a88103d0ee84846e1e5082e": [
+  "在海关于 21:00–06:00 期间消灭 Scav（在同场战局中完成）",
+  "Eliminate Scavs during 21:00-06:00 on Customs (In one raid)"
+ ],
+ "6a88104524e9ca5fd7e49390": [
+  "在海关于 21:00–06:00 期间消灭 PMC 行动人员（在同场战局中完成）",
+  "Eliminate PMC operatives during 21:00-06:00 on Customs (In one raid)"
+ ],
+ "6a8811ef8bf6d40f4d233b16": [
+  "在海关大桥附近便利店的空调机组处藏匿一个 Wi-Fi 摄像头（在同场战局中完成）",
+  "Hide a Wi-Fi Camera at the AC unit at the convenience store near the bridge on Customs (In one raid)"
+ ],
+ "6a884c7b2b8b030e6ab462b8": [
+  "在海关向海岸线的转移点大门后的巴士旁发射一枚黄色信号弹（在同场战局中完成）",
+  "Launch a yellow signal flare next to the bus behind the gate at the Shoreline transit on Customs (In one raid)"
+ ],
+ "6a882691ba99684bb7ee794f": [
+  "在储备站将 TerraGroup“蓝色文件夹”材料藏匿在任意一个神秘符号房间内",
+  "Stash the TerraGroup \"Blue Folders\" materials in any marked room on Reserve"
+ ],
+ "6a8826a6bf5264603897739a": [
+  "在塔科夫街区将 TerraGroup“蓝色文件夹”材料藏匿在任意一个神秘符号房间内",
+  "Stash the TerraGroup \"Blue Folders\" materials in any marked room on Streets of Tarkov"
+ ],
+ "6a8826b7496918fb7c186c54": [
+  "在海关将 TerraGroup“蓝色文件夹”材料藏匿在宿舍 314 神秘符号房间内",
+  "Stash the TerraGroup \"Blue Folders\" materials in the marked room on Customs"
+ ],
+ "6a881cff1a7c88e19404feef": [
+  "上交能够证明幕后扰乱者身份的证据",
+  "Hand over the evidence implicating the person behind the disruptions"
+ ],
+ "6a881ca757d0f3664a38b173": [
+  "将 Lightkeeper 的护身符交给 Peacekeeper",
+  "Hand over the Amulet from Lightkeeper to Peacekeeper"
+ ],
+ "6a8d558fab6e67b504260eb7": [
+  "返回藏身处",
+  "Return to the Hideout"
+ ],
+ "6a8d55b31114675d5bc5b78a": [
+  "返回藏身处",
+  "Return to the Hideout"
+ ],
+ "6a882169d4e88560a8d502c4": [
+  "单场战局中在实验室消灭 PMC 行动人员",
+  "Eliminate PMC operatives within one raid in The Lab"
+ ],
+ "6a8855a0d3d692d4e7cdc228": [
+  "上交战局中找到的物品：PMC 狗牌（30 级或更高）",
+  "Hand over the found in raid item: PMC dogtag (Level 30 or higher)"
+ ],
+ "6a88159cbdede7eda07cc034": [
+  "在森林山顶气象站处安装信号干扰器（在同场战局中完成）",
+  "Plant a Signal jammer at the weather station on the mountain on Woods (In one raid)"
+ ],
+ "6a88198560482e63f34d17de": [
+  "在森林锯木厂警卫室内安装信号干扰器（在同场战局中完成）",
+  "Plant a Signal jammer at the sawmill guardhouse on Woods (In one raid)"
+ ],
+ "6a882dd21d79b3fd476e84ee": [
+  "使用转移功能从森林转移到海关（在同场战局中完成）",
+  "Use the transit from Woods to Customs (In one raid)"
+ ],
+ "6a882f2172a90c8a1ce5a88c": [
+  "在海关主路旁的建筑工地二楼安装信号干扰器（在同场战局中完成）",
+  "Plant a Signal jammer on the second floor of the roadside construction site on Customs (In one raid)"
+ ],
+ "6a882f6114e73e55ffe7d539": [
+  "使用转移功能从海关转移到海岸线（在同场战局中完成）",
+  "Use the transit from Customs to Shoreline (In one raid)"
+ ],
+ "6a885119e48c1d77ffbc248d": [
+  "在海岸线疗养院行政大楼二楼档案室内安装信号干扰器（在同场战局中完成）",
+  "Plant a Signal jammer at the second floor archives in the Health Resort admin building on Shoreline (In one raid)"
+ ],
  "5ae4479686f7744f6c79b7b3": [
   "按照要求改装AS VAL",
   "Modify an AS VAL to comply with the given specifications"
+ ],
+ "6aad73e67a336545ed0657f7": [
+  "消灭 PMC 行动人员",
+  "Eliminate PMC operatives"
+ ],
+ "6aad73e67a336545ed0657f9": [
+  "击杀掠夺者",
+  "Eliminate Raiders"
+ ],
+ "6aad73e67a336545ed0657fb": [
+  "以幸存状态撤离实验室",
+  "Survive and extract from The Lab"
+ ],
+ "6aad73e67a336545ed0657fd": [
+  "以幸存状态撤离塔科夫街区",
+  "Survive and extract from Streets of Tarkov"
+ ],
+ "6aad73e67a336545ed0657ff": [
+  "上交任意在战局中找到的 PMC 玩偶",
+  "Hand over any found in raid PMC figurine"
+ ],
+ "6aad73e67a336545ed065800": [
+  "上交任意在战局中找到的 Scav 玩偶",
+  "Hand over any found in raid Scav figurine"
+ ],
+ "6aad73e67a336545ed065801": [
+  "上交任意在战局中找到的 Boss 玩偶",
+  "Hand over any found in raid Boss figurine"
+ ],
+ "6aad73e67a336545ed065802": [
+  "上交任意在战局中找到的商人玩偶",
+  "Hand over any found in raid Trader figurine"
  ],
  "5c0d0dfd86f7747f482a89a5": [
   "达到指定的健康技能等级",
@@ -3044,7 +3276,7 @@
   "Locate and obtain the AK-50 barrel on Reserve"
  ],
  "6840711071516aad97bd9156": [
-  "在储备站找到Glukhar 的车间",
+  "在储备站找到格鲁哈的车间",
   "Locate Glukhar's workshop on Reserve"
  ],
  "684070a1a550c194cf2f833a": [
@@ -3122,14 +3354,6 @@
  "65e19abadf39d26751b3bb1e": [
   "在中心区击杀PMC",
   "Eliminate PMC operatives on Ground Zero"
- ],
- "67af727750e1b6f21d9f5511": [
-  "以幸存状态撤离实验室",
-  "Survive and extract from The Lab"
- ],
- "67af730c69887224a61084ac": [
-  "在实验室消灭任意目标",
-  "Eliminate any target in The Lab"
  ],
  "67af6dd0f5685508d9050158": [
   "上交物品：Trijicon REAP-IR热成像瞄准镜",
@@ -4524,7 +4748,7 @@
   "Locate and neutralize Tagilla"
  ],
  "60cfa590f81cc57f471718cc": [
-  "在战局中找到 Tagilla 的 BOSS 鸭舌帽",
+  "在战局中找到BOSS鸭舌帽",
   "Find Tagilla's BOSS cap in raid"
  ],
  "60cfa5a85f9e6175514de2e3": [
@@ -4564,7 +4788,7 @@
   "Hand over the found in raid item: Dogtag USEC (Prestige 1 or higher)"
  ],
  "6ab4f1aeeb4a3127eba52703": [
-  "消灭 PMC 干员",
+  "消灭 PMC 行动人员",
   "Eliminate PMC operatives"
  ],
  "60e7434ed1a062318d3d2260": [
@@ -4911,9 +5135,9 @@
   "在储备站找到并消灭 Glukhar 或他的保镖（在同一场战斗中完成）",
   "Locate and neutralize Glukhar or his guards on Reserve (In one raid)"
  ],
- "6a8735fd06a97914ea936857": [
-  "将一枚黄色信号弹带入战局",
-  "Bring a yellow signal flare into raid"
+ "6397ae672e519e69d2139b28": [
+  "消灭Glukhar的保镖",
+  "Eliminate Glukhar's guards"
  ],
  "63a9ad4cc31b00242d28a99d": [
   "在储备站雷达站发射一枚黄色信号弹（在同一场战斗中完成）",
@@ -4951,6 +5175,10 @@
   "在立交桥将厕纸藏匿在秘密物资箱里",
   "Stash a Toilet paper inside the secret container stash on Interchange"
  ],
+ "639a79785e3c9b787264d672": [
+  "以幸存状态撤离该区域",
+  "Survive and extract from the location"
+ ],
  "639adf3edbf1d842d260cda6": [
   "在实验室消灭任意目标",
   "Eliminate any target in The Lab"
@@ -4987,6 +5215,14 @@
   "在山羊床底下藏匿一个Trijicon REAP-IR热成像步枪瞄准镜",
   "Hide Trijicon REAP-IR thermal scope under Makhors' bed"
  ],
+ "639c3e21a1c5f814670c35e8": [
+  "以幸存状态撤离该区域",
+  "Survive and extract from the location"
+ ],
+ "639a169e6cd47c525121a116": [
+  "达到指定的栓动式步枪操作技能等级",
+  "Reach the required Bolt-action Rifles skill level"
+ ],
  "6397ac912e519e69d2139b26": [
   "从 200 米外消灭狙击 Scav",
   "Eliminate Sniper Scavs from over 200 meters away"
@@ -4995,21 +5231,9 @@
   "在塔科夫街区找到装有货物的装甲车队",
   "Locate the armored convoy holding the cargo on Streets of Tarkov"
  ],
- "6a873af3498d10cbc7991405": [
-  "将一个 MS2000 标记器带入战局",
-  "Bring an MS2000 Marker into raid"
- ],
- "6a873b146d658e33f8c105c8": [
-  "将一枚黄色信号弹带入战局",
-  "Bring a yellow signal flare into raid"
- ],
  "639ae7423174277743234bb7": [
   "在塔科夫街区消灭 PMC 行动人员",
   "Eliminate PMC operatives on Streets of Tarkov"
- ],
- "6a8739e3690e17bca39a4664": [
-  "在塔科夫街区找到并消灭任意 Boss 或其保镖",
-  "Locate and neutralize any Boss or their guards on Streets of Tarkov"
  ],
  "639aea2228d8a21b593a3491": [
   "使用MS2000指示器标记货物所在区域",
@@ -5018,6 +5242,10 @@
  "63bd64ba3d34b0e64b0d0a17": [
   "在装甲车队附近发射一枚黄色信号弹",
   "Launch a yellow flare near the armored convoy"
+ ],
+ "639b002fda859817035a344b": [
+  "以幸存状态撤离该区域",
+  "Survive and extract from the location"
  ],
  "63987404e5163c24b3029356": [
   "按照要求改装OP-SKS",
@@ -5479,10 +5707,6 @@
   "找到 BTR 的备用路轮，并使用 MS2000 标记器标记",
   "Locate and mark the spare BTR wheels with an MS2000 Marker"
  ],
- "673f5065cdfe082966842575": [
-  "尽快达成主要任务",
-  "Complete the main objective as soon as possible"
- ],
  "673f5a9537550b9d7fd30777": [
   "在储备站找到 BTR 的备用路轮，并使用 MS2000 标记器标记",
   "Locate and mark the spare BTR wheels with an MS2000 Marker on Reserve"
@@ -5588,7 +5812,7 @@
   "Hand over the item: 6-STEN-140-M military battery"
  ],
  "683db86c1090d855fb0f2c23": [
-  "找到 6-STEN-140-M 军用电池",
+  "找到物品：6-STEN-140-M 军用电池",
   "Find the item: 6-STEN-140-M military battery"
  ],
  "6744a9dfef61d56e020b5c54": [
@@ -5991,6 +6215,14 @@
   "上交 1 瓶“凶狠跑刀崽”私酒",
   "Hand over a Bottle of Fierce Hatchling moonshine"
  ],
+ "67af727750e1b6f21d9f5511": [
+  "以幸存状态撤离实验室",
+  "Survive and extract from The Lab"
+ ],
+ "67af730c69887224a61084ac": [
+  "在实验室消灭任意目标",
+  "Eliminate any target in The Lab"
+ ],
  "68ee1cc7e8b13097f525e6f2": [
   "上交战局中找到的物品：Red Rebel 冰镐",
   "Hand over the found in raid item: Red Rebel ice pick"
@@ -6179,21 +6411,49 @@
   "在灯塔或储备站通过“装甲列车”撤离点撤离",
   "Extract from Lighthouse or Reserve through the Armored Train"
  ],
- "61e6f5a1eea2935bc018a2c7": [
-  "上交卢布",
-  "Hand over RUB"
+ "626171a0f7308432be1d44cd": [
+  "在储备站击杀掠夺者",
+  "Eliminate Raiders on Reserve"
+ ],
+ "6391d9c5f8e5dd32bf4e3ab4": [
+  "在灯塔获得V3 U盘",
+  "Obtain the V3 Flash drive on Lighthouse"
+ ],
+ "6391dc3e744e45201147080b": [
+  "重置无线电发射器",
+  "Reflash the Radio transmitter"
+ ],
+ "6391dc554ed9512be67647e1": [
+  "上交U盘",
+  "Hand over the flash drive"
+ ],
+ "63ab7189b4313a7bac606706": [
+  "前往灯塔",
+  "Visit the Lighthouse building"
+ ],
+ "63ca9ffa9ca47f0e03035bab": [
+  "在污水处理厂附近南部大桥上的黄色公交车处放置WI-FI摄像头",
+  "Place a WI-FI Camera at the yellow bus on the southern bridge approaching the water treatment plant on Lighthouse"
+ ],
+ "63caa01f36708dc7f80c138b": [
+  "在污水处理厂东南角的黄色推土机处放置WI-FI摄像头",
+  "Place a WI-FI Camera at the yellow bulldozer in the south-eastern part of the water treatment plant on Lighthouse"
+ ],
+ "63caa0367b2aee263d0f018c": [
+  "在污水处理厂西边的警车处放置WI-FI摄像头",
+  "Place a WI-FI Camera at the police truck in the western part of the water treatment plant on Lighthouse"
+ ],
+ "63caa0439ca47f0e03035bac": [
+  "在污水处理厂北边工业区附近的军车处放置WI-FI摄像头",
+  "Place a WI-FI Camera at the army truck near the industrial zone in the northern part of the water treatment plant on Lighthouse"
  ],
  "69ce213a298a6529b30d7136": [
   "在战局中找到物品：Aceso Xpress 半自动生化分析仪",
   "Find the item in raid: Aceso Xpress semi-automatic biochemical analyzer"
  ],
- "69ce1f84ebbdbf36a200627e": [
-  "在破冰船上找到并获取核反应单元控制日志",
-  "Locate and obtain the nuclear power unit control log on Icebreaker"
- ],
- "69ce1f84ebbdbf36a200627f": [
-  "上交找到的物品",
-  "Hand over the found item"
+ "69ce213a298a6529b30d7137": [
+  "上交物品",
+  "Hand over the items"
  ],
  "69e5593e3f425636f1d762d9": [
   "修复破冰船通往轮机舱路上自动化控制室内的设备",
@@ -6210,6 +6470,42 @@
  "69e559bf4b53b554a2779130": [
   "在破冰船主控室内安放黑客入侵装置",
   "Install the hacking device in the central control station room on Icebreaker"
+ ],
+ "69ce1f84ebbdbf36a200627e": [
+  "在破冰船上找到并获取核反应单元控制日志",
+  "Locate and obtain the nuclear power unit control log on Icebreaker"
+ ],
+ "69ce1f84ebbdbf36a200627f": [
+  "上交找到的物品",
+  "Hand over the found item"
+ ],
+ "61e6f5a1eea2935bc018a2c7": [
+  "上交卢布",
+  "Hand over RUB"
+ ],
+ "626676e1c48e6c62a440faba": [
+  "上交在战局中找到的加密U盘",
+  "Hand over the found in raid Secure Flash drives"
+ ],
+ "62692a8a161ea75b3470d90e": [
+  "在实验室的隔离区内放置WI-FI摄像头",
+  "Place a WI-FI Camera inside the quarantine zone in The Lab"
+ ],
+ "6391d9ba4b15ca31f76bc325": [
+  "在灯塔获得V3 U盘",
+  "Obtain the V3 Flash drive on Lighthouse"
+ ],
+ "6391d9e7ee79ee703e3012e5": [
+  "重置无线电发射器",
+  "Reflash the Radio transmitter"
+ ],
+ "6391d9fd8ba6894d155e77db": [
+  "上交U盘",
+  "Hand over the flash drive"
+ ],
+ "63ab6a89e842787ad2135719": [
+  "前往灯塔",
+  "Visit the Lighthouse building"
  ],
  "674dbf593bee1152d407f005 Name": [
   "转生 1 级狗牌",
@@ -6526,5 +6822,125 @@
  "5f04983ffbed7a08077b4367": [
   "以幸存状态撤离该区域",
   "Survive and extract from the location"
+ ],
+ "6a8735fd06a97914ea936857": [
+  "将一枚黄色信号弹带入战局",
+  "Bring a yellow signal flare into raid"
+ ],
+ "6a873af3498d10cbc7991405": [
+  "将一个 MS2000 标记器带入战局",
+  "Bring an MS2000 Marker into raid"
+ ],
+ "6a873b146d658e33f8c105c8": [
+  "将一枚黄色信号弹带入战局",
+  "Bring a yellow signal flare into raid"
+ ],
+ "6a8739e3690e17bca39a4664": [
+  "在塔科夫街区找到并消灭任意 Boss 或其保镖",
+  "Locate and neutralize any Boss or their guards on Streets of Tarkov"
+ ],
+ "6b1476bd0403e5faa9011923 Name": [
+  "装有Ragman货物的箱子",
+  "Case with Ragman's goods"
+ ],
+ "6b1034229f76a381cf0c9670 Name": [
+  "俄罗斯联邦技术监督局报告",
+  "Rostekhnadzor report"
+ ],
+ "6a55f339fe4be93a04090acc Name": [
+  "A.P. 的命令",
+  "A.P.'s order"
+ ],
+ "6b1033fb898e494eb505351a Name": [
+  "给 Pyotr 的留言",
+  "Note to Pyotr"
+ ],
+ "6afed72b4601112ca30c930e Name": [
+  "装有 NODE-3 研发报告的箱子",
+  "Case with NODE-3 research reports"
+ ],
+ "6b1465b1b88f0211d906858d Name": [
+  "注射器收纳包",
+  "Injector pouch"
+ ],
+ "6afee7e64dfc8a77d309b83e Name": [
+  "装有会议室数据的 U 盘",
+  "Flash drive with meeting room data"
+ ],
+ "6b1033978c74d72161075212 Name": [
+  "NODE-3 物流枢纽的、货运单据",
+  "NODE-3 logistics hub invoices"
+ ],
+ "6b0a9402de295a8a6d0729ef Name": [
+  "RSC-1 守军报告",
+  "RSC-1 garrison report"
+ ],
+ "6b23950e626dbe7e720e00a9": [
+  "Hand over the found in raid item: Salty Dog beef sausage",
+  "Hand over the found in raid item: Salty Dog beef sausage"
+ ],
+ "6b23950e626dbe7e720e00aa": [
+  "Hand over the found in raid item: Can of green peas",
+  "Hand over the found in raid item: Can of green peas"
+ ],
+ "6b23950e626dbe7e720e00ab": [
+  "Hand over the found in raid item: Jar of DevilDog mayo",
+  "Hand over the found in raid item: Jar of DevilDog mayo"
+ ],
+ "6b23950e626dbe7e720e00ac": [
+  "Hand over the found in raid item: Bottle of Tarkovskaya vodka",
+  "Hand over the found in raid item: Bottle of Tarkovskaya vodka"
+ ],
+ "6b23950e626dbe7e720e00ad": [
+  "Hand over the found in raid item: Bottle of Dan Jackiel whiskey",
+  "Hand over the found in raid item: Bottle of Dan Jackiel whiskey"
+ ],
+ "6b23950e626dbe7e720e00ae": [
+  "Hand over the found in raid item: Jar of pickles",
+  "Hand over the found in raid item: Jar of pickles"
+ ],
+ "6b23954a94fc85aa490af7d6": [
+  "在藏身处内建立圣诞树",
+  "Construct a Christmas Tree in the Hideout"
+ ],
+ "6b2396a07833ef20140f9f66": [
+  "穿戴圣诞老人或森林爷爷帽子与假胡子消灭 PMC 行动人员",
+  "Eliminate PMC operatives while dressed as Ded Moroz or Santa (hat and beard)"
+ ],
+ "6b239795eceaeca68203fa4f": [
+  "Eliminate Scavs in the forest area during 22:00-10:00 on Woods",
+  "Eliminate Scavs in the forest area during 22:00-10:00 on Woods"
+ ],
+ "6b239795eceaeca68203fa51": [
+  "Eliminate Scavs in the forest area during 22:00-10:00 on Shoreline",
+  "Eliminate Scavs in the forest area during 22:00-10:00 on Shoreline"
+ ],
+ "6b239795eceaeca68203fa53": [
+  "Eliminate Scavs in the forest area during 22:00-10:00 on Lighthouse",
+  "Eliminate Scavs in the forest area during 22:00-10:00 on Lighthouse"
+ ],
+ "6b239795eceaeca68203fa55": [
+  "Eliminate Scavs in the forest area during 22:00-10:00 on Customs",
+  "Eliminate Scavs in the forest area during 22:00-10:00 on Customs"
+ ],
+ "6afff81825e7cd0e1237ed80": [
+  "Mark the Trailer Park extract with an MS2000 Marker on Customs",
+  "Mark the Trailer Park extract with an MS2000 Marker on Customs"
+ ],
+ "6afff81825e7cd0e1237ed82": [
+  "Mark the Road to Customs extract with an MS2000 Marker on Shoreline",
+  "Mark the Road to Customs extract with an MS2000 Marker on Shoreline"
+ ],
+ "6afff81825e7cd0e1237ed83": [
+  "Locate and obtain Ragman's case marked by the GPS",
+  "Locate and obtain Ragman's case marked by the GPS"
+ ],
+ "6afff81825e7cd0e1237ed84": [
+  "Hand over the case",
+  "Hand over the case"
+ ],
+ "6afff81825e7cd0e1237ed89": [
+  "Eliminate Scavs at the cottage village on Shoreline",
+  "Eliminate Scavs at the cottage village on Shoreline"
  ]
 }

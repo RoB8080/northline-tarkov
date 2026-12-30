@@ -2,11 +2,11 @@ export type Vec=number[]
 export type StairPart={paths:Vec[][][]} & ({low:Vec;high:Vec}|{y:number})
 export interface Feature{feature?:string;playable_top_y?:number;state?:string;source?:string;profile?:number[][];profileSamples?:number|null;triangles?:Vec[][];surfaceIndex?:number;coverOrdinal?:number|null;exitY?:number;footing?:number;stairId?:string;stairSource?:'collider'|'navmesh_fallback';parts?:StairPart[];upperLevel?:number;navOnly?:boolean;extrudeM?:number;connect?:string;tower?:string;altitude?:number;baseY?:number;topY?:number;kind:string;group:string;level:number;bid:number;rings:Vec[][]}
 export interface TerrainLayout{capTrims?:number[][];legacyEnd?:number;solidStairs?:[number,number][];flightRanges?:[number,number][];wallRanges?:[number,number][];cuts?:[number,number,number,number][];landmarkRanges?:[number,number][];groundVertices:number;stairBodies?:[number,number,number,number,number][];hazards:[number,number][]}
-export interface World{sections?:import('./sections.ts').Sections;relief?:ArrayBuffer;raster?:{tileSize:number;transform:[number,number,number,number];floors:number[]};terrain?:TerrainLayout;key:string;features:Feature[];bounds:Vec[];author:string;labels:{text:string;zh?:string;position:Vec;size?:number}[];heights:{lo:number;hi:number;a:Vec;b:Vec;floor:number}[]}
+export interface World{id?:string;sections?:import('./sections.ts').Sections;relief?:ArrayBuffer;raster?:{tileSize:number;transform:[number,number,number,number];floors:number[]};terrain?:TerrainLayout;key:string;features:Feature[];bounds:Vec[];author:string;labels:{text:string;zh?:string;position:Vec;size?:number}[];heights:{lo:number;hi:number;a:Vec;b:Vec;floor:number}[]}
 export interface Position{x:number;z:number;y:number;floor?:number;bid?:number;yaw?:number}
 export interface Actor extends Position{floor:number;bid:number;h:number}
 export interface Fix extends Actor{approachFloor?:number;k:number;snap:number}
-export interface Goal extends Position{preview?:boolean;priority?:boolean;floor_label?:string;uid:string;task:string;objectives:string[];name:string;place:string;floor:number;bid:number;keys:string[];nearby:string[];candidate:boolean}
+export interface Goal extends Position{outline?:Position[];top?:number;bottom?:number;zones?:import('./zones').Region[];preview?:boolean;priority?:boolean;floor_label?:string;uid:string;task:string;objectives:string[];name:string;place:string;floor:number;bid:number;keys:string[];nearby:string[];candidate:boolean}
 export interface NavConfig{
  frame:Vec;scale:number;generic:boolean;raster?:number[];bankDivider?:number
  links:{a:Vec;b:Vec}[];fords:{a:Vec;b:Vec}[];portals:Vec[]
@@ -22,13 +22,14 @@ export interface Result{
  direct:{legs:(Leg&{from:number;to:number})[];meters:number}
 }
 export type MapEntry={nativeOnly?:boolean;key:string;name:string;scene:string;points:number;stairs:number}
-export type Bundle={bosses?:[number,number,number,string][];seasonal?:import('./seasonal.ts').Seasonal[];transits?:ReturnType<typeof import("./transit.ts").transitsFor>;btr?:import('./btr.ts').BtrData;lootCounts:import('./loot.ts').Counts;data:World;cfg:NavConfig;marks:Goal[];spawn:Position;pois:import('./extracts.ts').POI[]}
+export type Bundle={extractFees?:Partial<Record<import('./profile').Game,Record<string,{item:string;count:number}|null>>>;marksByMode?:Partial<Record<import('./profile').Game,Goal[]>>;bosses?:[number,number,number,string][];seasonal?:import('./seasonal.ts').Seasonal[];transits?:ReturnType<typeof import("./transit.ts").transitsFor>;btr?:import('./btr.ts').BtrData;lootCounts:import('./loot.ts').Counts;data:World;cfg:NavConfig;marks:Goal[];spawn:Position;pois:import('./extracts.ts').POI[]}
 export type Log={active:string[];done:string[];objectives:string[];at:string|number
  failed?:string[];roots?:string[];events?:number;errors?:number
  status?:'ok'|'error'|'empty'|'missing'|'noMode'|'noEvents'|'unreadable'}
 export type Status='active'|'pending'|'done'
 export type State={tasks:Record<string,Status>;skip:string[];checked?:string[]}
 export type TraderGate={trader:string;type:'level'|'reputation';value:number;op:string}
-export type Task={wikiLink?:string;factionName:'BEAR'|'USEC'|'Any';gates?:TraderGate[];ll?:number;id:string;name:string;level:number;xp:number;trader:string;parents:{id:string;status:string[]}[];keys:{map:string;items:string[]}[];goals:{id:string;type:string;count?:number;items:string[];itemIds:string[];fir?:boolean;optional?:boolean;targets:string[];keys:string[];maps:string[]}[];maps:string[]}
+export type TaskZone={id:string;map:string;position:Position;outline:Position[];top:number;bottom:number;name?:string;size?:unknown;terrainElevation?:number}
+export type Task={wikiLink?:string;factionName:'BEAR'|'USEC'|'Any';gates?:TraderGate[];ll?:number;id:string;name:string;level:number;xp:number;trader:string;parents:{id:string;status:string[]}[];keys:{map:string;items:string[]}[];goals:{id:string;type:string;zones?:TaskZone[];possibleLocations?:{map:string;positions:Position[]}[];count?:number;items:string[];itemIds:string[];fir?:boolean;optional?:boolean;targets:string[];keys:string[];maps:string[]}[];maps:string[]}
 export type Message={bundle?:Bundle;position:Position;goals:Goal[];seq:number}
 export type Reply={seq:number;result?:Result;error?:string}

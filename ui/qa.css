@@ -29,7 +29,7 @@
 .qa-pins button:before{top:100%;height:16px;width:2px}
 .qa-pins button:after{top:calc(100% + 12px);width:9px;height:9px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 4px #ff553366}
 .qa-pins button[aria-current=true]{background:#cc422d;border-color:white}
-.qa-box output code{display:block;user-select:text;white-space:normal;color:#ddd;margin-top:4px}
+.qa-box output code{display:block;white-space:normal;color:#ddd;margin-top:4px}
 
 .pinModes button[aria-pressed=true]{background:#c7b28918;color:#efd6a5;border-color:#967649}
 .pinColors{display:flex;gap:14px;padding:14px 4px}

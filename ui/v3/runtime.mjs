@@ -3,6 +3,7 @@ import {sandTable} from './diorama.mjs'
 import {writeStoreys,selectDecks,selectShells,writeShells} from './co-cut.mjs'
 import {doorFrames} from './door-frames.mjs'
 import {accessIndex} from './access.mjs'
+import {zoneLayer} from './zones.mjs'
 import {navigation} from './navigation.mjs'
 import * as T from 'three'
 import {LineSegments2} from 'three/addons/lines/LineSegments2.js'
@@ -85,7 +86,8 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  const fx=shaders(),{u}=fx
  const nav=navigation(base.map,pack.revision,overlay,u,invalidate)
  const doors=doorFrames(base.doors_v1,overlay)
- let navLevels=[]
+ const zones=zoneLayer(u)
+ let patches=[],navLevels=[]
  const jobs=typeof Worker==='function'?meshJobs():null
  const world=assemble(base,bin,fx,buildings,pack.plan,jobs,invalidate)
  function restore(){world.restore();dirty=true;invalidate()}
@@ -284,6 +286,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   trees?.show(plantsOn)
   if(trees)trees.spatial.casters.visible=plantsOn
   select(frame)
+  zones.sync(patches,signature,navLevels)
   doors.sync(!pending&&range<190&&!flags.includes('hide-doors'),signature,navLevels)
   nav.sync(flags.includes('ai-nav'),signature,navLevels,camera)
   const focus=u.house.value
@@ -323,6 +326,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   released=true
   renderer.domElement?.removeEventListener("webglcontextrestored",restore)
   plinth?.dispose()
+  zones.dispose()
   nav.dispose()
   access.texture?.dispose()
   const geometries=new Set(),materials=new Set()
@@ -346,7 +350,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   renderer.renderLists.dispose()
   renderer.info.autoReset=true
  }
- return {get doors(){return doors.active},get sectionPending(){return pending},get navStatus(){return nav.status},sites,roomTarget,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
+ return {setZones(pieces){patches=pieces},get doors(){return doors.active},get sectionPending(){return pending},get navStatus(){return nav.status},sites,roomTarget,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
   groundCut:(x,z)=>!!u.globalBelow.value||!!u.below.value&&buildings.some(b=>selected[b.id*4+3]&&has(b,x,z)),
   includes:(id,x,z)=>{const b=byId.get(id);return b&&has(b,x,z)}}
 }

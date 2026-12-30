@@ -13,8 +13,8 @@ const state={tasks:{},skip:[]},log=read('maps/progress.json')
 const data=pack('customs'),goals=selected(data.marks,log,state)
 test('map:sync compiles both cached public SVGs, preserves local overrides and produces loadable mesh / raster',()=>{
  const raw=read('.local/downloads.json'),worlds=Object.values(read(raw.pve).data.maps)
- const cat=read('../tarkov-stash-engine/progress_sync/catalog.json').data
- const {tasks,byMap}=tasksFrom(cat,worlds)
+ const cat=read('sources/static-pve-catalog.json')
+ const {tasks,byMap}=tasksFrom(cat,Object.values(read('sources/static-pve-maps.json').data.maps))
  assert.deepEqual(JSON.parse(JSON.stringify(tasks)),read('maps/tasks.json'))
  assert.equal(tasks.length,cat.tasks.length)
  const originals=read('overrides/customs.shortcuts.json')
@@ -94,7 +94,7 @@ test('partial passive refresh cannot retire active tasks or revive verified comp
  assert.ok(!refresh(next,log).active.includes(id))
 })
 import {appendTrail,observation,visibleTrail} from '../ui/trail.ts'
-import {layout,matches,clean,zoomAt,W} from '../ui/questGraph.ts'
+import {layout,matches,clean,zoomAt,W,H} from '../ui/questGraph.ts'
 
 test('footprints use only raw samples independently of the route, hidden and clearable',()=>{
  const geo=model(data.data)
@@ -139,12 +139,13 @@ test('loot packets preserve coordinates, quantities, item IDs and normalized con
  const raw=read('.local/downloads.json'),maps=Object.values(read(raw.pve).data.maps)
  for(const id of ['customs','woods']){
   const w=maps.find(x=>x.normalizedName===id)
+  const latest=Object.values(read('sources/static-pve-maps.json').data.maps).find(x=>x.normalizedName===id)
   const {points,counts}=read('maps/'+id+'.loot.json')
   assert.deepEqual(counts,pack(id).lootCounts)
-  assert.equal(points.reduce((n,p)=>n+p.count,0),w.lootContainers.length+w.lootLoose.length)
+  assert.equal(points.reduce((n,p)=>n+p.count,0),w.lootContainers.length+latest.lootLoose.length)
   const loose=points.filter(p=>p.group==='loose')
-  assert.deepEqual(loose.map(p=>p.items.map(i=>i.itemId)),w.lootLoose.map(p=>p.items))
-  assert.deepEqual(loose.map(({x,y,z})=>[x,y,z]),w.lootLoose.map(({position:p})=>[p.x,p.y,p.z]))
+  assert.deepEqual(loose.map(p=>p.items.map(i=>i.itemId)),latest.lootLoose.map(p=>p.items))
+  assert.deepEqual(loose.map(({x,y,z})=>[x,y,z]),latest.lootLoose.map(({position:p})=>[p.x,p.y,p.z]))
   assert.ok(loose.some(p=>p.items.some(i=>/[一-龥]/.test(i.name))))
   assert.ok(points.some(p=>p.group==='drawer'&&p.count===4))
  }
@@ -423,7 +424,7 @@ test('Ground Zero variants preserve their own loot, goals, locks and mapped elev
   const raw=worlds.find(w=>w.normalizedName===key)
   const bundle=pack(key),loot=read('maps/'+key+'.loot.json')
   assert.equal(bundle.data.id,raw.id)
-  assert.equal(loot.counts.loose,raw.lootLoose.length)
+  assert.equal(loot.counts.loose,read('sources/static-pve-maps.json').data.maps[raw.id].lootLoose.length)
   assert.equal(bundle.pois.filter(p=>p.type==='lock').length,raw.locks.length)
   assert.deepEqual(new Set(loot.points.map(p=>p.floor)),new Set([-1,1,2,3]))
   assert.ok(bundle.marks.length>0)
@@ -547,6 +548,73 @@ test('真实任务前沿展开无重叠，无悬空边',()=>{
  assert.ok(graph.edges.every(({a,b})=>graph.cells.has(a.task.id)&&graph.cells.has(b.task.id)))
 })
 
+function checkPacking(graph){
+ const nodes=[...graph.cells.values()]
+ for(const [i,a] of nodes.entries()){
+  assert.ok(a.x>=0&&a.x+W<=graph.width&&a.y>=0&&a.y+H<=graph.height)
+  for(const b of nodes.slice(i+1)){
+   assert.ok(Math.abs(a.x-b.x)>=W||Math.abs(a.y-b.y)>=H,a.task.id+' overlaps '+b.task.id)
+  }
+ }
+ for(const {a,b} of graph.edges){
+  assert.equal(a.component,b.component)
+  assert.ok(a.x+W<b.x)
+ }
+ const w=Math.max(...nodes.map(c=>c.x))+W,h=Math.max(...nodes.map(c=>c.y))+H
+ return {aspect:w/h,fill:nodes.length*W*H/(w*h)}
+}
+test('前沿按可见分量排布，长链只保留直连前置，显式历史和聚焦可回溯',()=>{
+ const tasks=[]
+ for(let i=0;i<300;i++)tasks.push(i%50?sampleQuest('p'+i,'p'+(i-1)):sampleQuest('p'+i))
+ for(let i=0;i<60;i++)tasks.push(i<6?sampleQuest('t'+i,'p'+(i*50+49)):sampleQuest('t'+i))
+ const base=layout(tasks),get=id=>id.startsWith('p')?'done':'active'
+ const {graph,legend}=frontier(base,get,false,false)
+ assert.equal(graph.cells.size,66)
+ assert.equal(graph.edges.length,6)
+ assert.equal(graph.singles.length,54)
+ assert.equal(legend.reduce((n,x)=>n+x.count,0),66)
+ assert.ok(!graph.cells.has('p48')&&graph.cells.has('p49'))
+ const {aspect,fill}=checkPacking(graph)
+ assert.ok(aspect>1.4&&aspect<2.5&&fill>.40)
+ const history=frontier(base,get,true,false).graph
+ assert.equal(history.cells.size,360)
+ assert.equal(history.edges.length,300)
+ checkPacking(history)
+ assert.equal(frontier(base,get,false,false,'t0').graph.cells.size,51)
+})
+test('无可见依赖的活跃任务按商人和状态组成稳定多列网格',()=>{
+ const tasks=Array.from({length:60},(_,i)=>({...sampleQuest(String(i)),trader:i%2?'Therapist':'Prapor'}))
+ const ordered=ts=>frontier(layout(ts),()=> 'active',false,false).graph
+ const g=ordered(tasks),{aspect,fill}=checkPacking(g)
+ assert.equal(g.cells.size,60)
+ assert.ok(aspect>1.4&&aspect<2.5&&fill>.47)
+ assert.deepEqual([...g.cells.keys()],[...ordered(tasks.reverse()).cells.keys()])
+ assert.deepEqual([...g.cells.values()].map(c=>c.task.trader),tasks.map(t=>t.trader).sort())
+})
+test('共享前置的宽分支按子列分摊，不把已完成直连前置串回历史',()=>{
+ const tasks=[sampleQuest('p'),sampleQuest('q','p'),sampleQuest('r','p')]
+ for(let i=0;i<60;i++)tasks.push(sampleQuest('t'+i,'q'))
+ const base=layout(tasks),get=id=>['p','q'].includes(id)?'done':'active'
+ const {graph}=frontier(base,get,false,false)
+ assert.equal(graph.edges.length,61)
+ assert.equal(frontier(base,get,true,false).graph.edges.length,62)
+ const {aspect,fill}=checkPacking(graph)
+ assert.ok(aspect>1.3&&aspect<2.6&&fill>.35)
+ assert.ok(graph.chain('q').has('t59'))
+})
+test('中后期前沿和展开历史都保持紧凑，实际卡片区域无重叠',()=>{
+ const tasks=read('maps/tasks.json'),base=layout(tasks)
+ const rows=[...base.cells.values()].sort((a,b)=>a.x-b.x||a.y-b.y)
+ const done=new Set(rows.slice(0,300).map(c=>c.task.id))
+ const active=new Set(rows.slice(300,360).map(c=>c.task.id))
+ for(const history of [false,true])for(const isolates of [false,true]){
+  const {graph}=frontier(base,id=>done.has(id)?'done':active.has(id)?'active':'pending',history,isolates)
+  for(const id of active)assert.ok(graph.cells.has(id))
+  const {aspect,fill}=checkPacking(graph)
+  assert.ok(aspect>1.35&&aspect<2.6&&fill>.27,JSON.stringify({history,isolates,aspect,fill}))
+ }
+})
+
 test('任务信标在各层普通地板上方 5 cm，缩放不改变落点',()=>{
  for(const f of [-1,1,2,3]){
   const near=beacon(f,18),far=beacon(f,850)
@@ -612,24 +680,24 @@ test('撤离点不显示空条件或海关共用开关 ID，保留已知要求',
 import {scope,identity} from '../ui/profile.ts'
 test('阵营按单边日志命中探测，空白、冲突及手动覆盖',()=>{
  const rows=read('maps/tasks.json')
- assert.deepEqual(['Any','BEAR','USEC'].map(side=>rows.filter(t=>t.factionName===side).length),[456,23,23])
+ assert.deepEqual(['Any','BEAR','USEC'].map(side=>rows.filter(t=>t.factionName===side).length),[477,23,23])
  const bear=rows.find(t=>t.factionName==='BEAR').id,usec=rows.find(t=>t.factionName==='USEC').id
  for(const [done,active,result] of [[[],[],'全部'],[[bear],[bear],'BEAR'],[[],[usec],'USEC'],[[bear],[usec],'全部']]){
   assert.equal(identity(rows,{done,active},'自动探测').side,result)
   assert.equal(identity(rows,{done,active},'USEC').side,'USEC')
  }
- assert.equal(scope(rows,'全部').length,502)
+ assert.equal(scope(rows,'全部').length,523)
  for(const side of ['BEAR','USEC']){
   const tasks=scope(rows,side),ids=new Set(tasks.map(t=>t.id))
-  assert.equal(tasks.length,479)
+  assert.equal(tasks.length,500)
   assert.ok(tasks.every(t=>t.parents.every(p=>ids.has(p.id))&&[side,'Any'].includes(t.factionName)))
-  assert.equal(layout(tasks).cells.size,479)
+  assert.equal(layout(tasks).cells.size,500)
  }
 })
 
 test('new regions preserve PvE extractions, independent task sets and local floor images',()=>{
  const all=Object.values(read('sources/atlas-pve.json').data.maps)
- const {byMap}=tasksFrom(read('../tarkov-stash-engine/progress_sync/catalog.json').data,all)
+ const {byMap}=tasksFrom(read('sources/static-pve-catalog.json'),all)
  for(const key of ['factory','night-factory','reserve','interchange','shoreline','the-lab','the-labyrinth']){
   const region=all.find(m=>m.normalizedName===key),bundle=pack(key)
   const ids=new Set(bundle.pois.flatMap(p=>p.exits||[]).map(e=>e.id))

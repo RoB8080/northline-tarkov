@@ -80,7 +80,7 @@ test('All 16 entries retain every ordinary item while separating seasonal pools'
   const pack=json('maps/'+key+'.loot.json')
   const docs=key==='end-of-the-line'?map.seasonal:historicalPoints(key)
   const ordinary=ordinaryLoot(pack.points)
-  if(key==="icebreaker"||key==="terminal")assert.equal(docs.length,0)
+  if(key==="terminal")assert.equal(docs.length,0)
   else assert.ok(docs.length)
   assert.equal(new Set(docs.map(x=>x.id)).size,docs.length)
   assert.equal(ordinaryCount(pack.counts.loose,docs),ordinary.filter(p=>p.group==='loose').length)
@@ -106,7 +106,7 @@ test('All 16 entries retain every ordinary item while separating seasonal pools'
   assert.deepEqual(ordinary,expected)
   rows+=docs.length
  }
- assert.deepEqual([rows,mixed,dual,reference],[391,129,8,331])
+ assert.deepEqual([rows,mixed,dual,reference],[424,184,18,364])
 })
 test('Sandbox variants share one set of 30 S1 points including unbound floors',()=>{
  const a=historicalPoints('ground-zero'),b=historicalPoints('ground-zero-21')

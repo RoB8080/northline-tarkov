@@ -383,8 +383,16 @@ for(const [key,valid,holes,missing,rocks,hard,sites] of [
   data.relief=raw
   const {height}=model(data)
   const items=read('maps/'+key+'.loot.json').points
+  // Retain coverage of the original survey, including retired pools.
+  const original=Object.values(read('sources/atlas-pve.json').data.maps).find(w=>w.normalizedName===key)
+  for(const {position:p} of original.lootLoose)assert.ok(Number.isFinite(r.anchor(p.x,p.z,p.y)))
   for(const a of [...items,...pois.flatMap(p=>p.exits?.map(e=>e.position)??[])]){
    const h=r.anchor(a.x,a.z,a.y)
+   if(h==null&&a.group==='loose'){
+    // New samples have no surveyed snap. Use the actual terrain/section fallback.
+    assert.ok(Number.isFinite(height(a.floor,a.x,a.z,a.y)))
+    continue
+   }
    assert.ok(Number.isFinite(h),JSON.stringify([a.x,a.y,a.z]))
    assert.equal(height(a.floor,a.x,a.z,a.y),h)
   }

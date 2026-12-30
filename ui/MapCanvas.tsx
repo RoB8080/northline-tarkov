@@ -33,6 +33,7 @@ import {taskName,uiText} from './i18n'
 import type {Layer} from './btr'
 import {LootLevels} from './loot-levels'
 import {LootMotion} from './loot-motion'
+import {useZoneSelection} from './ZoneDetails'
 import {mapLabels} from './extracts'
 import {Slicer} from './sections'
 import {pick} from './qa-pick'
@@ -105,6 +106,9 @@ export function MapCanvas(props:Props){
  const winter=useWinter()
  const ice=useRef(winter);ice.current=winter
  const {view,bundle,binary,goals,route,update}=props
+ const language=useLocale(),en=language==='en'
+ const zones=useZoneSelection(bundle,view.pois,!props.hidden&&!props.mini&&!!prepared(binary),en,props.quests.tasks,peek?.points,props.pin)
+ const zoneRef=useRef(zones);zoneRef.current=zones
  const frame=useRef(props)
  if(frame.current.mini!==props.mini){
   gesture.current={}
@@ -117,7 +121,6 @@ export function MapCanvas(props:Props){
  const visible=useMemo(()=>new Set([...goals.map(g=>g.uid),props.pin?.uid||'']),[goals,props.pin])
  const active=useRef(visible);active.current=visible
  const drag=useRef<{x:number;z:number;u:number;v:number;startYaw:number;rotate:boolean}|null>(null)
- const language=useLocale()
  const state=useRef<Slicer|null>(null)
  const savedCut=useRef<{locked:boolean;id?:number;cuts:Map<number,number>}|undefined>(undefined)
  useEffect(()=>{
@@ -139,7 +142,7 @@ export function MapCanvas(props:Props){
  const clickSite=useRef((_u:number,_v:number,_label?:{x:number;z:number}):boolean=>false)
  const [hasGround,setGround]=useState(false)
  const [panel,setPanel]=useState('')
- const ctrl=state.current,site=ctrl?.active,en=language==='en'
+ const ctrl=state.current,site=ctrl?.active
  function restore(){ctrl?.reset();wake.current()}
  function step(by:number){ctrl?.step(by);wake.current()}
  const pools=useMemo(()=>selectedPools(props.quests.game==='pvp-season'?bundle.seasonal??[]:[],view.pois),[bundle,view.pois,props.quests.game])
@@ -155,7 +158,7 @@ export function MapCanvas(props:Props){
    x:p.x,y:p.y,z:p.z,bid:p.bid,floor:p.floor,icon:p.icon,matched:p.matched,mixed:'mixed' in p&&p.mixed,type:'seasonal',label:'',title:seasonalTitle(p,language==='en')
   }))
   const transits=view.pois.includes('transit')?(bundle.transits??[]).map(p=>({
-   x:p.x,y:p.y,z:p.z,floor:p.floor??undefined,type:'transit',label:'',title:transitTitle(p,language==='en')
+   transit:p,x:p.x,y:p.y,z:p.z,floor:p.floor??undefined,type:'transit',label:'',title:transitTitle(p,language==='en')
   })):[]
   const sites=bundle.data.labels.filter(l=>!l.size).map(({text,zh,position:[x,z]})=>({x,z,type:'site',floor:1,title:language==='en'?text:zh||text,label:language==='en'?text:zh||translations[text]||text}))
   const native=prepared(binary),play=native?.play
@@ -399,6 +402,7 @@ export function MapCanvas(props:Props){
     })
    }
    const loot=localLoot,labels=projected
+   engine.native?.setZones(zoneRef.current.plan)
    engine.setWinter(ice.current)
    engine.draw({doorY:aimedDoor?.y,exterior:!!pause,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail&&!p.replay)},t/1000,p.btr,view.pois)
    if(!cancelPresentation&&p.load?.snapshot().status==='busy'){
@@ -437,13 +441,14 @@ export function MapCanvas(props:Props){
    }
    if(import.meta.env.DEV&&window.northlineProbe)Object.assign(window.northlineProbe,{framesOnFloor:engine.native?.doors.length,doorHits:doorHits.map(h=>[h.sx,h.sy,h.anchor?.title])})
    hits.current=result.hits
+   zoneRef.current.position(result.hits,engine.size.x,engine.size.y)
    if(opened.current)viewport.dispatchEvent(new Event('questmove'))
    if(import.meta.env.DEV&&window.northlineProbe)Object.assign(window.northlineProbe,{
     layerHits:result.hits.map(h=>[h.sx,h.sy,h.anchor?.type??h.group?.group,h.anchor?.title,h.ghost,h.anchor?.bid,h.anchor?.floor]),markers:result.hits.flatMap(h=>h.anchor?.uid?[{x:h.sx,y:h.sy,id:h.anchor.uid}]:[])
    })
    if(import.meta.env.DEV&&window.northlineProbe)Object.assign(window.northlineProbe,{bosses:result.hits.filter(h=>h.anchor?.type==='spawn-boss').length,locks:result.hits.filter(h=>h.anchor?.type==='lock').map(h=>h.anchor?.title),seasonal:result.hits.filter(h=>h.anchor?.type==='seasonal').map(h=>[h.sx,h.sy,h.anchor?.title]),transits:result.hits.filter(h=>h.anchor?.type==='transit').map(h=>[h.sx,h.sy,h.anchor?.title])})
-   hover.current=null;fx.current.hover=undefined
-   if(tip.current&&!tip.current.hidden){tip.current.hidden=true;c.style.cursor=''}
+   if(!hover.current?.anchor?.exit&&!hover.current?.anchor?.goal&&!hover.current?.anchor?.transit){hover.current=null;fx.current.hover=undefined}
+   if(!hover.current&&tip.current&&!tip.current.hidden){tip.current.hidden=true;c.style.cursor=''}
    if(window.northlineProbe)top.dataset.highlight=String(layout.focus)
    if(window.northlineProbe){
     window.northlineProbe.camera={...v}
@@ -468,7 +473,7 @@ export function MapCanvas(props:Props){
    const rail=viewport.querySelector<HTMLElement>('.localFloors')
    viewport.style.setProperty('--rail-bottom',(rail?rail.offsetTop+Math.ceil(rail.getBoundingClientRect().height):56)+'px')
    blocks=Array.from(viewport.children).flatMap(item=>{
-    if(!(item instanceof HTMLElement)||item===tip.current||item.matches('.taskPeek,.goalMenu,.goalUndo,.lootCard')||item.classList.contains('replayPins')||item instanceof HTMLCanvasElement)return []
+    if(!(item instanceof HTMLElement)||item===tip.current||item.matches('.taskPeek,.goalMenu,.goalUndo,.lootCard,.areaCard')||item.classList.contains('replayPins')||item instanceof HTMLCanvasElement)return []
     const left=item.offsetLeft,top=item.offsetTop
     return [{left,top,right:left+item.offsetWidth,bottom:top+item.offsetHeight}]
    })
@@ -476,7 +481,7 @@ export function MapCanvas(props:Props){
   })
   const observePanels=()=>{
    observer.disconnect()
-   for(const item of Array.from(viewport.children))if(item!==tip.current&&!item.matches('.taskPeek,.goalMenu,.goalUndo,.lootCard'))observer.observe(item)
+   for(const item of Array.from(viewport.children))if(item!==tip.current&&!item.matches('.taskPeek,.goalMenu,.goalUndo,.lootCard,.areaCard'))observer.observe(item)
   }
   const changes=new MutationObserver(observePanels)
   changes.observe(viewport,{childList:true})
@@ -511,7 +516,7 @@ export function MapCanvas(props:Props){
   })
   return ()=>{cancelled=true;unmount?.()}
  },[binary,bundle,props.mini,props.replay])
- useEffect(()=>wake.current(),[winter,view,labels,path,props.actor,props.history,props.hidden,props.loot,props.btr,tools.marks])
+ useEffect(()=>wake.current(),[zones.plan,winter,view,labels,path,props.actor,props.history,props.hidden,props.loot,props.btr,tools.marks])
  function commit(){
   clearTimeout(timer.current)
   if(Object.keys(gesture.current).length)frame.current.update(gesture.current)
@@ -542,11 +547,12 @@ export function MapCanvas(props:Props){
    },160)
   }
   if(hover.current===h)return
+  zones.point(h)
   hover.current=h
   fx.current.hover=h?.anchor?.goal??h?.anchor??h?.group;fx.current.since=performance.now();repaint.current()
   const box=tip.current!
-  box.hidden=!h||!!h.group||!!lootCard?.locked
-  canvas.current!.style.cursor=h?.anchor?.uid||h?.anchor?.type==='transit'||h?.anchor?.type==='seasonal'?'pointer':h?'zoom-in':''
+  box.hidden=!h||!!h.group||!!lootCard?.locked||!!(!props.mini&&h.anchor?.exit&&currentBoard.current?.native)
+  canvas.current!.style.cursor=h?.anchor?.uid||h?.anchor?.exit||h?.anchor?.type==='transit'||h?.anchor?.type==='seasonal'?'pointer':h?'zoom-in':''
   if(!h||h.group)return
   const tag=h.tag??levelTag(h.anchor?.floor??1)
   const content=(describe(h,props.required,en)+(h.ghost?'\n'+(en?'Click to view ':'点击切换至 ')+tag:'')).split('\n').map(line=>uiText(line)).join('\n')
@@ -689,6 +695,7 @@ export function MapCanvas(props:Props){
    if(props.mini||moved.current)return
    if(picking){const end=ground(e.clientX,e.clientY)?.world;if(end)tools.patch({measure:{...measure,end,fixed:true}});return}
    const h=hit(e.nativeEvent)
+   zones.select(h)
    if(h?.group){clearTimeout(leaveLoot.current);setLootCard({group:h.group,x:h.sx,y:h.sy,tag:h.tag,locked:true})}
    const dest=h?.anchor??h?.group?.points[0]
    if(!props.replay&&h&&dest&&!h.anchor?.members){
@@ -711,6 +718,7 @@ export function MapCanvas(props:Props){
      return
     }
    }
+   if(h?.anchor?.exit&&currentBoard.current?.native){hint(h);return}
    if(h?.anchor?.type==='door-frame'||h?.anchor?.type==='transit'||h?.anchor?.type==='seasonal'){hint(h);return}
    if(h?.anchor?.station){props.station(h.anchor.station);return}
    if(h?.group&&h.group.points.length===1)return
@@ -768,6 +776,7 @@ export function MapCanvas(props:Props){
     mode:target.bid?'D':'A',floor:target.bid?0:p.floor,replayCuts:target.bid?[[target.bid,target.floor]]:undefined})
   }}/>}</Presence>
  {lootCard&&<LootCard selection={lootCard} entries={props.lootEntries} notes={props.taskNotes} en={en} close={()=>setLootCard(undefined)}/>}
+ {zones.details}
  <div className="lootTip" ref={tip} role="tooltip" hidden/>
  </>
 }

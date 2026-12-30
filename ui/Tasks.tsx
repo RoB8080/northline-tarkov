@@ -17,7 +17,7 @@ import {floorName} from './model'
 import type {Bundle,Task,Status,Log,Goal} from './types'
 const statusName={active:'进行中',done:'已完成',pending:'未接取'}
 const action:Record<string,string>={shoot:'消灭目标',visit:'到达指定地点',giveItem:'提交物品',findItem:'找到物品',findQuestItem:'搜寻任务物品',giveQuestItem:'上交任务物品',extract:'成功撤离',plantItem:'放置物品',mark:'放置信标',skill:'提升技能',taskStatus:'完成指定任务',useItem:'使用物品',traderLevel:'提升商人等级',playerLevel:'提升等级',experience:'获得经验',buildWeapon:'组装武器',plantQuestItem:'放置任务物品',globalVariable:'满足任务条件',sellItem:'出售物品',traderStanding:'提升商人声望',dialogue:'对话'}
-type Props=ObjectiveControls&{back?:()=>void;jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;open:(key:string,uid?:string,preview?:string)=>void;maps:string[];sync:Sync;hidden:boolean}
+type Props=ObjectiveControls&{game:import('./profile').Game;back?:()=>void;jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;open:(key:string,uid?:string,preview?:string)=>void;maps:string[];sync:Sync;hidden:boolean}
 const stages={active:'进行中',available:'可接取',locked:'未解锁',done:'已完成'}
 type JournalMode=Mode|'frontier'
 const modes={frontier:'推进前沿',all:'全图',ll:'好感 × 深度',trader:'商人 × 深度',matrix:'商人 × 好感',clusters:'依赖链簇'}
@@ -36,10 +36,14 @@ export function Tasks(props:Props){
  const [history,showHistory]=useState(false),[isolates,showIsolates]=useState(false)
  const [target,aim]=useState('')
  const base=useMemo(()=>layout(tasks),[tasks])
- const [id,select]=useState(()=>tasks.find(t=>get(t.id)==='active'&&t.parents.length&&base.children.get(t.id)!.length>=3)?.id||tasks[0].id)
  const statuses=tasks.map(t=>get(t.id)).join(',')
  const projection=useMemo(()=>target||mode==='frontier'?project(base,get,history,isolates,target):undefined,[base,target,mode,history,isolates,statuses])
  const graph=useMemo(()=>projection?.graph??(mode==='frontier'||mode==='all'?base:layout(tasks,mode,expanded)),[projection,base,mode,tasks,expanded])
+ const [id,select]=useState(()=>{
+  const active=Array.from(graph.cells.values(),c=>c.task).filter(t=>get(t.id)==='active')
+  return (active.find(t=>graph.parents(t).length&&graph.children.get(t.id)?.length)
+   ??active.find(t=>graph.parents(t).length||graph.children.get(t.id)?.length)??active[0]??tasks[0]).id
+ })
  const [focus,recenter]=useState(0)
  const [more,openMore]=useState(false)
  useEffect(()=>{
@@ -138,10 +142,10 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
    const r=await fetch('./maps/'+k+'.json',{signal:abort.signal})
    if(!r.ok)throw Error(k)
    const b:Bundle=await r.json()
-   return [k,b.marks.filter(g=>g.task===t.id)] as const
+   return [k,(b.marksByMode?.[props.game]??b.marks).filter(g=>g.task===t.id)] as const
   })).then(data=>{if(!abort.signal.aborted)load(Object.fromEntries(data))}).catch(()=>{if(!abort.signal.aborted)error(true)})
   return ()=>abort.abort()
- },[t.id])
+ },[t.id,props.game])
  const keys=[...new Set([...t.keys.flatMap(k=>k.items),...t.goals.flatMap(g=>g.keys)])]
  const label=(m:string)=>names[m]||m
  function chips(rows:Task[],before:boolean){
