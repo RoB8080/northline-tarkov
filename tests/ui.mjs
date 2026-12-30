@@ -1,19 +1,22 @@
 // Serve only the web bundle. Chrome Headless Shell has no interactive browser UI.
 import {createServer} from 'node:http'
+import {checkPageSwitches} from './page-switch.mjs'
 import {spawn} from 'node:child_process'
 import {readFile,writeFile,mkdtemp,mkdir} from 'node:fs/promises'
 import {extname,join,resolve,sep} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
-const types={'.webp':'image/webp','.png':'image/png','.bin':'application/octet-stream','.html':'text/html','.js':'text/javascript','.json':'application/json','.css':'text/css'}
+const pageSwitch=process.argv.includes('--page-switch')
+const types={'.pack':'application/octet-stream','.gz':'application/octet-stream','.webp':'image/webp','.png':'image/png','.bin':'application/octet-stream','.html':'text/html','.js':'text/javascript','.json':'application/json','.css':'text/css'}
 const root=resolve('dist')
 const serve=createServer(async(req,res)=>{
  try{
-  const path=resolve(root,'.'+(req.url==='/'?'/index.html':req.url))
+  const url=req.url.split('?')[0]
+  const path=resolve(root,'.'+(url==='/'?'/index.html':url))
   if(!path.startsWith(root+sep)||!types[extname(path)])throw Error()
   // The distributed snapshot is neutral. Only the loopback test server uses local progress.
-  const body=await readFile(req.url==='/maps/progress.json'?resolve('maps/progress.json'):path)
+  const body=await readFile(url==='/maps/progress.json'&&!pageSwitch?resolve('maps/progress.json'):path)
   res.writeHead(200,{'content-type':types[extname(path)]+';charset=utf-8'}).end(body)
  }catch{res.writeHead(404).end()}
 })
@@ -22,12 +25,12 @@ await mkdir('.local',{recursive:true})
 const dir=await mkdtemp(resolve('.local/chrome-'))
 await mkdir('preview',{recursive:true})
 const child=spawn(process.env.CHROME_HEADLESS || 'chrome-headless-shell',
- ['--headless','--renderer-process-limit=1','--js-flags=--max-old-space-size=80','--disable-gpu-shader-disk-cache','--disable-extensions','--user-data-dir='+dir,'--remote-debugging-port=0','--no-first-run','--disable-background-networking',
+ ['--headless','--renderer-process-limit=1',...(pageSwitch?[]:['--js-flags=--max-old-space-size=80']),'--disable-gpu-shader-disk-cache','--disable-extensions','--user-data-dir='+dir,'--remote-debugging-port=0','--no-first-run','--disable-background-networking',
  '--disable-sync','--disable-crash-reporter','--disable-breakpad','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',
  '--window-size=1440,900','about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe']})
 const delay=ms=>new Promise(ok=>setTimeout(ok,ms))
 let ws,call
-try{
+checks:try{
  const endpoint=await new Promise((ok,reject)=>{
   child.stderr.on('data',chunk=>{const url=String(chunk).match(/ws:\/\/127\.0\.0\.1:(\d+)/);if(url)ok('http://127.0.0.1:'+url[1])})
   child.on('error',reject);child.on('exit',code=>reject(Error('shell exit '+code)))
@@ -56,8 +59,15 @@ try{
  await call('Runtime.enable')
  await call('Page.enable')
 
- await call('Page.addScriptToEvaluateOnNewDocument',{source:await readFile('tests/raid-fixture.js','utf8')})
- await call('Page.addScriptToEvaluateOnNewDocument',{source:`
+ if(pageSwitch){
+  await call('Page.addScriptToEvaluateOnNewDocument',{source:`
+   localStorage.setItem('northline.map.v1.dismissed','true')
+   window.glErrors=[]
+   const proto=WebGL2RenderingContext.prototype,read=proto.getError
+   proto.getError=function(){const code=read.call(this);if(code)glErrors.push(code);return code}
+  `})
+ }else await call('Page.addScriptToEvaluateOnNewDocument',{source:await readFile('tests/raid-fixture.js','utf8')})
+ if(!pageSwitch)await call('Page.addScriptToEvaluateOnNewDocument',{source:`
   window.northlineProbe={frames:[],tree:0,map:0}
   // Check geometry as submitted to Canvas, including the inside of the 1px stroke.
   window.chips=[]
@@ -115,6 +125,14 @@ try{
   await delay(650)
   const {data}=await call('Page.captureScreenshot',{format:'png'})
   await writeFile('preview/'+name+'.png',Buffer.from(data,'base64'))
+ }
+ if(pageSwitch){
+  await waitFor('!!document.querySelector("#dock")')
+  console.log('PASS page switching',await checkPageSwitches({click,run,waitFor}))
+  assert.deepEqual(await run('glErrors'),[])
+  assert.equal(await run('document.querySelector("canvas[aria-label]").getContext("webgl2").isContextLost()'),false)
+  assert.deepEqual(errors,[])
+  break checks
  }
  await waitFor('!!document.querySelector("#plan")')
  assert.equal(await run('!!document.querySelector("#distance")'),false)

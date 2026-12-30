@@ -4,6 +4,27 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {activeMode,emptyProgress,loadProgress,modes,progressKey,updateSlot} from '../ui/profile.ts'
 import {balance,shopping} from '../ui/item-index.ts'
+test('Session siblings have unique stable key namespaces, including hidden pages',async()=>{
+ const {default:ts}=await import('typescript')
+ const tree=ts.createSourceFile('main.tsx',readFileSync('ui/main.tsx','utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX)
+ const session=tree.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='Session')
+ const root=session.body.statements.find(ts.isReturnStatement).expression
+ assert.ok(ts.isJsxFragment(root))
+ // Only siblings share React's reconciliation map. Do not descend into a panel.
+ const keys=new Set()
+ function check(node){
+  if(ts.isJsxElement(node))node=node.openingElement
+  if(!ts.isJsxOpeningElement(node)&&!ts.isJsxSelfClosingElement(node))return ts.forEachChild(node,check)
+  const key=node.attributes.properties.find(a=>a.name?.text==='key')?.initializer
+  const prefix=key&&(ts.isStringLiteral(key)?key.text:key.expression?.head?.text)
+  assert.ok(prefix?.includes(':'),node.tagName.getText()+' needs a page-specific key')
+  assert.ok(!keys.has(prefix),'duplicate shell key '+prefix)
+  keys.add(prefix)
+ }
+ root.children.forEach(check)
+ assert.ok(keys.has('profile:')&&keys.has('raids:')&&keys.has('tasks:'))
+})
+
 const store=values=>({getItem:key=>JSON.stringify(values[key]??null)})
 test('both legacy profile sets migrate without cross-filling or reviving a reset',()=>{
  const data={

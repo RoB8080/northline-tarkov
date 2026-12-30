@@ -341,8 +341,8 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const change=(id:string,s:Status)=>setState(prev=>({...prev,tasks:{...prev.tasks,[id]:s},skip:prev.skip.filter(k=>!k.startsWith(id+'/'))}))
  function open(k:string,uid='',preview?:string){book.play(undefined);focus(uid?{map:k,uid,preview}:undefined);choose(k);setPage('map')}
  return <>
- {shell&&<FloatingControls hud={hud} capturedAt={fix?sample?.capturedAt:undefined}/>}
- <header className="flex items-center">
+ {shell&&<FloatingControls key="shell:floating" hud={hud} capturedAt={fix?sample?.capturedAt:undefined}/>}
+ <header key="shell:header" className="flex items-center">
  <div className="brand">
   <span className="wordmark" role="img" aria-label={uiText(__PRODUCT_NAME__)}>
    {/^n/i.test(__PRODUCT_NAME__)?<><svg aria-hidden="true" viewBox="70.2 60 115.6 136" fill="none">
@@ -354,7 +354,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  </div>
  {!floating&&<nav ref={tabIndicator}>{['map','raids','tasks','stash','items','hideout','profile'].map((k,i)=>{
   const Icon=[MapIcon,History,NotebookTabs,Boxes,Package,House,UserRound][i]
-  return <Button key={k} {...hints(k)} id={k+'-tab'} aria-pressed={page===k} onClick={()=>setPage(k)}><Icon/>{(language==='en'?['Map','Raids','Tasks','Stash','Items','Hideout','Profile']:['战术地图','战局','任务','仓库','物品','藏身处','角色'])[i]}</Button>
+  return <Button key={`tab:${k}`} {...hints(k)} id={k+'-tab'} aria-pressed={page===k} onClick={()=>setPage(k)}><Icon/>{(language==='en'?['Map','Raids','Tasks','Stash','Items','Hideout','Profile']:['战术地图','战局','任务','仓库','物品','藏身处','角色'])[i]}</Button>
  })}</nav>}
  <div className="right">
   {hud.mini&&!clock&&<span className="raidClock idleTimer">--:--</span>}
@@ -363,7 +363,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
    <div className="saveSwitcher">
     <button id="save-mode" aria-expanded={archives} title={language==='en'?'Switch save':'切换存档'} onClick={()=>showArchives(!archives)}>{modeName(game,language==='en')}<ChevronDown/></button>
     {archives&&<div className="saveMenu" role="group" aria-label={uiText('游戏模式')}>
-     {modes.map(g=><button key={g} data-game={g} aria-pressed={game===g} onClick={()=>{chooseGame(g);showArchives(false)}}>{modeName(g,language==='en')}<small>{uiText(profilesByMode[g].profile.side)}</small>{game===g&&<Check/>}</button>)}
+     {modes.map(g=><button key={`mode:${g}`} data-game={g} aria-pressed={game===g} onClick={()=>{chooseGame(g);showArchives(false)}}>{modeName(g,language==='en')}<small>{uiText(profilesByMode[g].profile.side)}</small>{game===g&&<Check/>}</button>)}
     </div>}
    </div>
    <Feedback core={shell?.core} game={game} en={language==='en'} map={key} name={regionName(entries,key,language==='en')} visible={mapVisible} issue={loader?.snapshot().issue}/>
@@ -372,32 +372,33 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   {(saveFailed||!replay&&message&&mapVisible)&&<span role="status" className="mapNotice">{saveFailed?(language==='en'?'Progress could not be saved':'进度未能保存'):uiText(message)}</span>}
  </div>
  </header>
- {!floating&&waiting&&<div className="pad" role="status">{retryPanel?<Button onClick={retryPanel}>{language==='en'?'Retry':'重新加载'}</Button>:(language==='en'?'Loading…':'正在加载…')}</div>}
- {!floating&&Stash&&<Stash hidden={page!=='stash'} invoke={shell?.core.invoke}/>}
- {page==='profile'&&ProfilePage&&<ProfilePage key={game} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} log={log} sync={sync}/>}
- {page==='settings'&&<Paths entries={entries} core={shell?.core} updated={id=>{if((id==='*'||id===primaryMap(key))&&loader?.snapshot().status==='error')reload(n=>n+1)}} updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);nlToast(uiText('路径已更新'),'success');void readLogs(true)}}/>}
- {!floating&&items&&Items&&<Items ll={profile.ll} map={key} data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={openIndex}
+ {/* Keep stable hosts mounted. Mode-scoped siblings must never share a React key. */}
+ {!floating&&waiting&&<div key="status:panel" className="pad" role="status">{retryPanel?<Button onClick={retryPanel}>{language==='en'?'Retry':'重新加载'}</Button>:(language==='en'?'Loading…':'正在加载…')}</div>}
+ {!floating&&Stash&&<Stash key="page:stash" hidden={page!=='stash'} invoke={shell?.core.invoke}/>}
+ {page==='profile'&&ProfilePage&&<ProfilePage key={`profile:${game}`} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} log={log} sync={sync}/>}
+ {page==='settings'&&<Paths key="page:settings" entries={entries} core={shell?.core} updated={id=>{if((id==='*'||id===primaryMap(key))&&loader?.snapshot().status==='error')reload(n=>n+1)}} updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);nlToast(uiText('路径已更新'),'success');void readLogs(true)}}/>}
+ {!floating&&items&&Items&&<Items key={`items:${game}`} ll={profile.ll} map={key} data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={openIndex}
   levels={hideout} save={apply=>update(slot=>({...slot,hideout:apply(slot.hideout)}))}
   showTask={id=>{journal({id});setPage('tasks')}}
   showMap={(map,item,door)=>{choose(map);focus(door?{map,door:item}:{map,item});setPage('map')}}/>}
- {showIndex&&!waiting&&!items&&<div className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading items…':'读取物品库…')}</div>}
- {!floating&&Tasks&&<Tasks game={game} verified={verified} toggleGoal={toggleGoal} back={jump?.fromMap?()=>setPage('map'):undefined} key={game+side} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
- {!floating&&<Raids key={game} book={book} tasks={tasks} visible={page==='raids'} enter={(r,focusPoint)=>{book.play({...r,focusPoint});setPage('map')}}/>}
- <main hidden={!mapVisible} className="atlas">
- {flash&&<div role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'#c7b289',borderRadius:5,fontSize:13}}>{flash}</div>}
- {sceneEnabled&&pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage levels={hideout} exit={()=>{book.play(undefined);setPage('raids')}} back={back} book={book} quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={primaryMap(key)} hud={hud} side={side} sample={sample} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
+ {showIndex&&!waiting&&!items&&<div key="status:items" className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading items…':'读取物品库…')}</div>}
+ {!floating&&Tasks&&<Tasks key={`tasks:${game}:${side}`} game={game} verified={verified} toggleGoal={toggleGoal} back={jump?.fromMap?()=>setPage('map'):undefined} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
+ {!floating&&<Raids key={`raids:${game}`} book={book} tasks={tasks} visible={page==='raids'} enter={(r,focusPoint)=>{book.play({...r,focusPoint});setPage('map')}}/>}
+ <main key="page:map" hidden={!mapVisible} className="atlas">
+ {flash&&<div key="map:notice" role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'#c7b289',borderRadius:5,fontSize:13}}>{flash}</div>}
+ {sceneEnabled&&pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage levels={hideout} exit={()=>{book.play(undefined);setPage('raids')}} back={back} book={book} quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={`scene:${primaryMap(key)}`} hud={hud} side={side} sample={sample} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
   toggle={()=>{listen(!live);setFix(undefined);note(live?'':'等待坐标')}}
-/> : sceneEnabled&&<OverlayLayoutManager className="viewport" storageKey={mapLayoutKey} defaults={mapDefaults} en={language==='en'} active={mapVisible&&!floating}>
+/> : sceneEnabled&&<OverlayLayoutManager key="map:placeholder" className="viewport" storageKey={mapLayoutKey} defaults={mapDefaults} en={language==='en'} active={mapVisible&&!floating}>
   {!floating&&<OverlayWindow label={language==='en'?'Map tools':'地图工具'}>
    <div className="mapRegion"><Region current={key} entries={entries} en={language==='en'} open={open}/></div>
   </OverlayWindow>}
  </OverlayLayoutManager>}
- {!sceneEnabled&&!floating&&hud.state.shown&&<div className="scenePaused"><RadarIcon/>{language==='en'?'3D view on minimap':'小地图正在显示 3D 视图'}<Button onClick={()=>hud.mode('off')}>{language==='en'?'Return to map':'返回战术地图'}</Button></div>}
- {sceneEnabled&&loader?.key===key&&<MapLoading key={loader.started} load={loader} core={shell?.core} title={regionName(entries,key,language==='en')} en={language==='en'}
+ {!sceneEnabled&&!floating&&hud.state.shown&&<div key="map:paused" className="scenePaused"><RadarIcon/>{language==='en'?'3D view on minimap':'小地图正在显示 3D 视图'}<Button onClick={()=>hud.mode('off')}>{language==='en'?'Return to map':'返回战术地图'}</Button></div>}
+ {sceneEnabled&&loader?.key===key&&<MapLoading key={`loading:${loader.started}`} load={loader} core={shell?.core} title={regionName(entries,key,language==='en')} en={language==='en'}
    retry={()=>{setPack(undefined);reload(n=>n+1)}}/>}
  </main>
- {!floating&&<PerformanceHost page={page} map={key} en={language==='en'} invoke={shell?.core.invoke}/>}
- {reactStart!==undefined&&<Commit start={reactStart}/>}
+ {!floating&&<PerformanceHost key="shell:performance" page={page} map={key} en={language==='en'} invoke={shell?.core.invoke}/>}
+ {reactStart!==undefined&&<Commit key="shell:commit" start={reactStart}/>}
  </>
 }
 
