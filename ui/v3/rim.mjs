@@ -44,9 +44,9 @@ export function perimeter(rings,surface){
  const width=Math.max(...xs)+band+4-x0,depth=Math.max(...zs)+band+4-z0
  const step=Math.max(.56,Math.max(width,depth)/1580)
  const w=Math.ceil(width/step)+1,h=Math.ceil(depth/step)+1
- const field=new Uint8Array(w*h).fill(255)
+ const field=new Float32Array(w*h).fill(255)
  const heights=new Float32Array(w*h)
- const near=new Uint8Array(w*h).fill(255)
+ const near=new Float32Array(w*h).fill(255)
  const atX=i=>x0+i*step,atZ=j=>z0+j*step
  const samplesY=[]
  let low=Infinity
@@ -76,8 +76,8 @@ export function perimeter(rings,surface){
      for(let i=start;i<=end;i++){
       const u=atX(i)-a,t=Math.min(1,Math.max(0,(u*dx+v*dz)/(len*len)))
       const ds=(u-t*dx)**2+(v-t*dz)**2,p=j*w+i
-      if(ds>band*band||ds>=(near[p]*.1+.05)**2)continue
-      const d=Math.round(Math.sqrt(ds)*10)
+      if(ds>band*band||ds>=(near[p]*.1)**2)continue
+      const d=Math.sqrt(ds)*10
       if(d>=near[p])continue
       near[p]=d
       const l=Math.min(samples-1,Math.floor(t*samples))
@@ -96,9 +96,11 @@ export function perimeter(rings,surface){
  const edge=[]
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
   const p=j*w+i,t=(j>>3)*stride+(i>>3)
-  if(field[p])field[p]=near[p]
-  if(field[p]<tiles[t])tiles[t]=field[p]
-  if(i&&j&&i<w-1&&j<h-1&&near[p]<band*10&&(field[p]||near[p]<=step*16))edge.push(p)
+  // Keep the sign through interpolation: clamping the inner half to zero
+  // displaces a straight isocontour on each crossing of the sample grid.
+  field[p]=field[p]?near[p]:-near[p]
+  if(field[p]<tiles[t])tiles[t]=Math.max(0,field[p])
+  if(i&&j&&i<w-1&&j<h-1&&near[p]<band*10&&(field[p]>0||near[p]<=step*16))edge.push(p)
  }
  // Reject only boxes whose entire footprint lies outside. Scene X is reflected.
  function outside({min,max},margin){
@@ -115,6 +117,48 @@ export function perimeter(rings,surface){
  const level=samplesY[Math.floor(.035*samplesY.length)]-.45
  const box=new T.Vector4(x0-step/2,z0-step/2,w*step,h*step)
  return {field,w,h,step,box,low,level,heights,edge:Int32Array.from(edge),outside}
+}
+
+// Sample in metres, including the half-cell origin shared with the shader.
+export function distanceAt({box,step,field,w,h},x,z){
+ const u=(x-box.x)/step-.5,v=(z-box.y)/step-.5
+ if(u<0||u>=w-1||v<0||v>=h-1)return 25.5
+ const p=(v|0)*w+(u|0),a=u%1,b=v%1
+ return ((field[p]*(1-a)+field[p+1]*a)*(1-b)+(field[p+w]*(1-a)+field[p+w+1]*a)*b)*.1
+}
+
+// Round the decorative perimeter in plan, independently from the playable
+// cut. Smooth only the outside turns; limit inward motion at convex tips.
+export function finishFrame(grid,source){
+ const {field,w,step,edge}=grid
+ const smooth=field.slice(),scratch=field.slice()
+ const radius=Math.ceil(4/step),weights=[]
+ for(let k=-radius;k<=radius;k++)weights.push(Math.exp(-.5*(k*step/1.65)**2))
+ const sum=weights.reduce((a,b)=>a+b)
+ for(let k=0;k<weights.length;k++)weights[k]/=sum
+ function blur(src,dst,stride,limit){
+  for(const p of edge){
+   if(field[p]>limit)continue
+   let v=0
+   for(let k=0;k<weights.length;k++)v+=weights[k]*src[p+(k-radius)*stride]
+   dst[p]=v
+  }
+ }
+ blur(field,scratch,1,215)
+ blur(scratch,smooth,w,185)
+ // Reclaim the simplifier's exterior allowance on long straight runs.
+ // Smooth union with the original survey keeps every protrusion protected.
+ for(const p of edge){
+  smooth[p]=Math.min(field[p]+2,smooth[p])
+  if(!source||field[p]<0)continue
+  const x=grid.box.x+(p%w+.5)*step,z=grid.box.y+((p/w|0)+.5)*step
+  const actual=distanceAt(source,x,z)*10
+  const inset=Math.min(23,step*32)*T.MathUtils.smoothstep(field[p],0,35)
+  const proposed=smooth[p]+inset
+  const blend=Math.max(0,1-Math.abs(proposed-actual)/14)
+  smooth[p]=Math.min(proposed,actual)-3.5*blend*blend
+ }
+ return {...grid,field:smooth}
 }
 
 // Intersect every perimeter cell with a metric contour. Non-overlapping
@@ -205,6 +249,10 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
  // Equal angle samples round the upper edge through a full quarter circle.
  const breaks=Array.from({length:4},(_,i)=>outer-bevel*(1-Math.sin(i*Math.PI/8)))
  const positions=[],profile=[],indices=[],walls=[],vertices=new Map()
+ // Use one uninterrupted top, from just inside the survey to the roundover.
+ // The actual terrain still ends at margin and hides the join from above.
+ const inset=-.08
+ const survey=i=>distanceAt(source,positions[i*3],positions[i*3+2])
  function vertex(x,y,z,d,v){
   const id=positions.length/3
   positions.push(x,y,z)
@@ -221,21 +269,24 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
   return id
  }
  const distance=i=>profile[2*i]
- function soil(id,y){
+ function contact(id,y){
   const x=positions[id*3],z=positions[id*3+2]
-  return vertex(x,(surface?.(x,z)??y)-.06,z,distance(id),-1)
+  return vertex(x,(surface?.(x,z)??y)+.015,z,distance(id),-1)
  }
  function clip(poly,d,keepOuter,wall=false){
+  const read=keepOuter?survey:distance
   const out=[],ends=[]
   let a=poly.at(-1)
   for(const b of poly){
-   if((distance(a)<d)!==(distance(b)<d)){
-    const f=(d-distance(a))/(distance(b)-distance(a))
+   const da=read(a),db=read(b)
+   if((da<d)!==(db<d)){
+    const f=(d-da)/(db-da)
     const coord=k=>T.MathUtils.lerp(positions[3*a+k],positions[3*b+k],f)
-    const id=vertex(coord(0),top,coord(2),d,1)
+    const depth=keepOuter?T.MathUtils.lerp(distance(a),distance(b),f):d
+    const id=vertex(coord(0),top,coord(2),depth,1)
     out.push(id);ends.push(id)
    }
-   if((distance(b)>=d)===keepOuter)out.push(b)
+   if((db>=d)===keepOuter)out.push(b)
    a=b
   }
   if(wall&&ends.length===2){
@@ -243,7 +294,7 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
    const [l,r]=inside?ends.map(i=>vertex(positions[3*i],top,positions[3*i+2],d,-4)):ends
    const bottom=i=>vertex(positions[i*3],base,positions[i*3+2],d,inside?-5:0)
    const L=bottom(l),R=bottom(r)
-   if(!inside)walls.push([l,r,L,R])
+   walls.push([l,r,L,R])
    indices.push(l,r,L,r,R,L)
   }
   return out
@@ -264,49 +315,25 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
     const x=box.x+(T.MathUtils.lerp(i%w,j%w,f)+.5)*step
     const z=box.y+(T.MathUtils.lerp(i/w|0,j/w|0,f)+.5)*step
     const end=vertex(x,top,z,margin,-2)
-    const start=soil(end,T.MathUtils.lerp(heights[i],heights[j],f))
+    const start=contact(end,T.MathUtils.lerp(heights[i],heights[j],f))
     ends.push(start,end)
    }
    i=j
   }
   if(ends.length){
    const [l,L,r,R]=ends
+   walls.push([l,r,L,R])
    indices.push(l,L,r,r,L,R)
-   if(source!==grid){
-    const foot=i=>vertex(positions[3*i],base,positions[3*i+2],margin,-3)
-    const A=foot(L),B=foot(R)
-    indices.push(L,A,R,R,A,B)
-   }
   }
  }
- // Return the inside of the frame towards the play line. Keep the insert
- // underneath intact terrain, exposed only at holes, drop-offs and notches.
- // Cull interior cells on the CPU and trim the remainder to both fields in
- // the fragment shader. The insert belongs to the non-pickable plinth.
- const lining=new Map()
- function insert(i,j){
-  const p=j*w+i
-  if(!lining.has(p))lining.set(p,vertex(box.x+(i+.5)*step,top,box.y+(j+.5)*step,0,-6))
-  return lining.get(p)
- }
- const stride=4,half=stride/2
- const sx=(box.x-source.box.x)/source.step,sz=(box.y-source.box.y)/source.step
- const ratio=step/source.step
- function exterior(i,j){
-  const a=Math.round(sx+(i+.5)*ratio-.5),b=Math.round(sz+(j+.5)*ratio-.5)
-  return a<0||a>=source.w||b<0||b>=source.h||source.field[b*source.w+a]>0
- }
- for(let j=0;j+stride<grid.h;j+=stride)for(let i=0;i+stride<w;i+=stride){
-  const x=i+stride,z=j+stride
-  if(field[(j+half)*w+i+half]/10>margin+stride*step)continue
-  if(!exterior(i,j)&&!exterior(x,j)&&!exterior(i,z)&&!exterior(x,z)&&!exterior(i+half,j+half))continue
-  const a=insert(i,j),b=insert(i,z),c=insert(x,j),d=insert(x,z)
-  indices.push(a,b,c,c,b,d)
- }
  walkBand(source,margin,margin,cutEarth)
- walkBand(grid,margin,outer,(a,b,c,lo,hi)=>{
+ function plank(a,b,c){
+  const lo=Math.min(field[a],field[b],field[c])*.1,hi=Math.max(field[a],field[b],field[c])*.1
+  if(lo>=outer)return
   let poly=[point(a),point(b),point(c)]
-  if(lo<margin)poly=clip(poly,margin,true,source!==grid)
+  const da=survey(poly[0]),db=survey(poly[1]),dc=survey(poly[2])
+  if(Math.max(da,db,dc)<inset)return
+  if(Math.min(da,db,dc)<inset)poly=clip(poly,inset,true,true)
   if(hi>=outer)poly=clip(poly,outer,false,true)
   if(hi>=breaks[0])for(const limit of breaks){
    if(lo>=limit||hi<limit)continue
@@ -314,7 +341,27 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
    poly=clip(poly,limit,true)
   }
   face(poly)
- })
+ }
+ // Reject interior tiles before allocating vertices. Wide, uninterrupted wood
+ // (e.g. rectangular bases) uses a fan with a shared full-resolution border.
+ const size=8,reach=size*step*.75
+ for(let j=0;j<grid.h-1;j+=size)for(let i=0;i<w-1;i+=size){
+  const endX=Math.min(i+size,w-1),endZ=Math.min(j+size,grid.h-1)
+  const x=(i+endX)>>1,z=(j+endZ)>>1,p=z*w+x
+  const d=distanceAt(source,box.x+(x+.5)*step,box.y+(z+.5)*step)
+  if(d<inset-reach||field[p]*.1>outer+reach+step)continue
+  if(d>inset+reach&&field[p]*.1<breaks[0]-reach-step&&endX-i===size&&endZ-j===size){
+   const center=point(p)
+   function fan(a,b){indices.push(center,point(a),point(b))}
+   for(let k=0;k<size;k++){
+    const left=i+(j+k)*w,right=left+size,top=i+k+j*w,bottom=top+size*w
+    fan(left,left+w);fan(right+w,right);fan(top+1,top);fan(bottom,bottom+1)
+   }
+  }else for(let y=j;y<endZ;y++)for(let x=i;x<endX;x++){
+   const q=y*w+x
+   plank(q,q+w,q+1);plank(q+1,q+w,q+w+1)
+  }
+ }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
  g.setAttribute('rim',new T.Float32BufferAttribute(profile,2))

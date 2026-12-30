@@ -8,7 +8,7 @@ export function elevationGuide(grid,sample){
  const queue=new Int32Array(values.length)
  let next=0,last=0
  for(const p of edge){
-  if(!field[p]||field[p]>step*15)continue
+  if(field[p]<=0||field[p]>step*15)continue
   const x=(p%w+.5)*step,z=((p/w|0)+.5)*step
   const i=Math.round(x/pitch)+Math.round(z/pitch)*cols
   const y=sample?.(box.x+x,box.y+z)??heights[p]

@@ -1088,7 +1088,7 @@ test('sloping ground reaches one horizontal rim with a four-segment roundover an
   assert.ok([...arcLengths].some(len=>len>150))
   for(let i=0;i<g.index.count;i+=3){
    const a=g.index.array.slice(i,i+3)
-   if(r.getY(a[0])===-6)continue
+   if(r.getY(a[0])<=-4)continue
    if(r.getY(a[0])<0){
     assert.ok(a.every(j=>r.getX(j)===2),'vertical cap only, no synthetic soil in the margin')
     assert.ok(a.some(j=>r.getY(j)===-2))
@@ -1198,9 +1198,10 @@ test('rim relief smooths local spikes, retains broad slopes and respects a const
  assert.ok(smooth(140,0)-smooth(20,0)>9)
 })
 
-test('lining bridges missing exterior terrain independently of the surveyed cut and flat basement',async()=>{
+test('continuous walnut covers simplified bays up to the survey with no exposed liner step',async()=>{
+ const {finishFrame,distanceAt}=await import('../ui/v3/rim.mjs')
  const raw=perimeter([[[4,4],[45,4],[45,30],[4,30]]],()=>2)
- const frame=perimeter([[[0,0],[50,0],[50,36],[0,36]]],()=>0)
+ const frame=finishFrame(perimeter([[[0,0],[50,0],[50,36],[0,36]]],()=>0),raw)
  const {g,base}=rimGeometry(frame,{margin:2,rimWidth:5,skirtDepth:10,bevel:.25,rimElevation:3},-21,()=>null,raw)
  assert.equal(base,-31)
  const {rim,position}=g.attributes
@@ -1208,9 +1209,39 @@ test('lining bridges missing exterior terrain independently of the surveyed cut 
  for(const i of g.index.array){
   const tag=rim.getY(i)
   tags.add(tag)
-  if(tag===0||tag===-3||tag===-5)assert.equal(position.getY(i),base)
+  if(tag===0||tag===-5)assert.equal(position.getY(i),base)
   if(tag===-1)assert.equal(rim.getX(i),2)
+  if(tag===-4)assert.ok(Math.abs(distanceAt(raw,position.getX(i),position.getZ(i))+.08)<.13)
  }
- for(const t of [-6,-5,-4,-3,-2,-1,0,1])assert.ok(tags.has(t))
+ for(const t of [-5,-4,-2,-1,0,1])assert.ok(tags.has(t))
+ assert.ok(!tags.has(-6)&&!tags.has(-3))
+ // Probe right through the former join at x=-2. Only the common top is hit.
+ const mesh=new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide}))
+ const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0))
+ for(let x=-3.5;x<4;x+=.125){
+  ray.ray.origin.set(x,20,15)
+  const hits=ray.intersectObject(mesh)
+  assert.ok(hits.length&&Math.abs(hits[0].point.y-4.55)<1e-4,'at '+x)
+ }
+ mesh.material.dispose()
  g.dispose()
+})
+
+test('oblique survey edges stay straight through zero on CPU and half-float texture',async()=>{
+ const {distanceAt,finishFrame}=await import('../ui/v3/rim.mjs')
+ const {distanceTexture}=await import('../ui/v3/diorama.mjs')
+ const grid=perimeter([[[0,0],[80,60],[20,140],[-60,80]]],()=>0)
+ const texture=distanceTexture(grid)
+ assert.equal(texture.type,T.HalfFloatType)
+ const gpu={...grid,field:Float32Array.from(texture.image.data,v=>255*T.DataUtils.fromHalfFloat(v))}
+ const outer=finishFrame(grid)
+ assert.ok(outer.field.every(Number.isFinite))
+ for(let t=10;t<90;t+=.13){
+  for(const d of [-.08,0,.04,.5,2]){
+   const x=t*.8+d*.6,z=t*.6-d*.8
+   assert.ok(Math.abs(distanceAt(grid,x,z)-d)<1e-5)
+   assert.ok(Math.abs(distanceAt(gpu,x,z)-d)<.003)
+  }
+ }
+ texture.dispose()
 })
