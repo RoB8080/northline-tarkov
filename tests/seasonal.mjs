@@ -226,7 +226,19 @@ test('Dock and tooltip share short season labels without mixing pools',()=>{
  }
 })
 
-import {documentFit,documentTileSize,iconSize,documentBadge} from '../ui/icon-layout.ts'
+import {documentFit,documentTileSize,iconSize,documentBadge,documentFootprint} from '../ui/icon-layout.ts'
+test('Cross-floor file icons, count badges and floor labels fit their collision bounds',()=>{
+ for(const n of [1,2,7,11])for(const width of [18,24,32]){
+  const badge=documentBadge(n,true)
+  const {w,h,tagX,tagY}=documentFootprint(n,width)
+  assert.ok(tagX-width>iconSize/2&&tagX<=w&&tagY>=-h&&tagY+15<=h)
+  if(badge){
+   assert.ok(badge.y+badge.h<tagY&&badge.y>=-h)
+   assert.ok(badge.x>iconSize/2&&badge.x+badge.w<=w)
+  }
+ }
+})
+
 test('document sprites fit the container square with room for the halo and an outside badge',()=>{
  assert.equal(documentTileSize,3*iconSize)
  for(const [w,h] of [[14,52],[52,14],[20,20]]){

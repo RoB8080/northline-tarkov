@@ -12,7 +12,7 @@ import {estimate,left,type Layer} from './btr'
 import {formatTime} from './raid-clock'
 import type {LootLevels} from './loot-levels'
 import type {LootMotion,Chip} from './loot-motion'
-import {iconSize,documentBadge} from './icon-layout'
+import {iconSize,documentBadge,documentFootprint} from './icon-layout'
 import {documentTile} from './document-icons'
 import {mapSprite} from './sprites'
 import type {Badge} from './extracts'
@@ -22,7 +22,7 @@ import type {Actor} from './types'
 import type {board} from './scene'
 
 type Anchor=TaskSource&import('./zones').Target&{preview?:boolean;priority?:boolean;total?:number;tint?:string;uid?:string;bid?:number;highlighted?:boolean;floor_label?:string;icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
-export type Hit={ghost?:boolean;tag?:string;sx:number;sy:number;w:number;h:number;anchor?:Anchor;group?:Cluster;alpha?:number}
+export type Hit={doc?:ReturnType<typeof documentFootprint>;ghost?:boolean;tag?:string;sx:number;sy:number;w:number;h:number;anchor?:Anchor;group?:Cluster;alpha?:number}
 export type Exclusion={left:number;right:number;top:number;bottom:number}
 type Engine=ReturnType<typeof board>
 // Choose the nearest free vertical slot before displacing a label a full row.
@@ -100,6 +100,8 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   else groups.set(a,{rows:[row],priority:!!a.priority})
  }
  for(const g of clusterTasks(projected,cuts))groups.set(g.rows[0].anchor,g)
+ const floors=new Map(engine.sites.map(s=>[s.id,s.levels]))
+ const floorText=(bid:number,floor:number)=>floors.get(bid)?.find(l=>l.ordinal===floor)?.label||levelTag(floor)
  // Reserve task and exit boxes before allocating space for loot.
  function place(a:Anchor){
   const task=a.type==='task'||a.type==='highlight'
@@ -114,13 +116,19 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   const [x,y]=rows?[rows[0].sx,rows[0].sy]:project(a.x,a.station&&engine.native?engine.native.height(a.x,a.z)+.55:(a.type==='transit'||a.type==='seasonal'||a.type==='lock')&&a.y!=null?a.y:engine.surfaceY(a.floor??1,a.x,a.z,a.y??undefined)+.4,a.z)
   if(x<0||x>width||y<0||y>height)return
   if(task&&!cluster)a={...a,label:shorten(a.label,s=>measure(ctx,s).width+(a.preview?16:0))}
-  const badge=a.type==='seasonal'&&documentBadge(a.matched)
-  const w=cluster?cluster.w:a.type==='spawn-boss'?15:a.type==='seasonal'?(badge?badge.x+badge.w:iconSize/2+2):a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(measure(ctx,a.label).width/2)+padX+(a.preview?8:0):12
-  const h=cluster?cluster.h:task?11:a.type==='spawn-boss'?15:a.type==='seasonal'?12:a.type==='site'?10:a.badge||a.type==='transit'?15:12
+  let floorWidth=0
+  if(a.type==='seasonal'&&a.bid&&a.floor&&across(a,cuts)){
+   ctx.save();ctx.font='700 9px monospace'
+   floorWidth=Math.max(18,Math.ceil(measure(ctx,floorText(a.bid,a.floor)).width)+6)
+   ctx.restore()
+  }
+  const doc=a.type==='seasonal'?documentFootprint(a.matched,floorWidth):undefined
+  const w=cluster?cluster.w:a.type==='spawn-boss'?15:doc?doc.w:a.station?(btr?.sight?38:14):a.badge||a.type==='transit'?15:a.label?Math.ceil(measure(ctx,a.label).width/2)+padX+(a.preview?8:0):12
+  const h=cluster?cluster.h:task?11:a.type==='spawn-boss'?15:doc?doc.h:a.type==='site'?10:a.badge||a.type==='transit'?15:12
   const stopOffset=a.station&&btr?.sight?.stop===a.station&&range<180?Math.min(88,3200/range):0
   const sx=Math.round(x+stopOffset),sy=Math.round(y)-(task?h:0)
   if(stopOffset)leaders.push([sx,sy,sy,x])
-  for(const dy of task?labelOffsets:a.type==='seasonal'?(a.mixed&&loot.length?[34,-34,62,-62,90,-90,0]:[0,26,-26,52,-52,78,-78,104,-104]):(a.type==='extract'||a.type==='transit')?[0,-33,33,-66,66]:[0]){
+  for(const dy of task?labelOffsets:a.type==='seasonal'?(a.mixed&&loot.length?[34,-34,62,-62,90,-90,0]:labelOffsets):(a.type==='extract'||a.type==='transit')?[0,-33,33,-66,66]:[0]){
    if(task&&(sy+dy<h||sy+dy>height-h))continue
    if(!a.station&&crowded(sx,sy+dy,w,h))continue
    if(task&&dy)leaders.push([sx,sy+h,sy+dy+(dy<0?h:-h)])
@@ -137,7 +145,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
      if(Number.isFinite(u+v))leaders.push([sx,sy,v,u])
     }
    }
-   add({sx,sy:sy+dy,w,h,anchor:a});break
+   add({sx,sy:sy+dy,w,h,anchor:a,doc});break
   }
  }
  if(btr)for(const stop of btr.data.stops){
@@ -194,11 +202,10 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   if(h.ghost)return 0
   return a?.uid?5:a?.badge||a?.station||a?.type==='seasonal'||a?.type==='transit'?4:a?.tint?3:2
  }
- const floors=new Map(engine.sites.map(s=>[s.id,s.levels]))
  for(const h of [...hits,...rings]){
   const p=source(h)
   h.ghost=across(p,cuts)
-  if(p?.bid&&p.floor)h.tag=floors.get(p.bid)?.find(l=>l.ordinal===p.floor)?.label||levelTag(p.floor)
+  if(p?.bid&&p.floor)h.tag=floorText(p.bid,p.floor)
  }
  const arrows:number[][]=[]
  if(btr?.route&&!mini&&floor>=0){
@@ -213,7 +220,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
 
  motion.layout(chips,t,reduce||rebuilt,changed)
  const atlas=markerAtlas(ctx,ratio)
- function body(ctx:CanvasRenderingContext2D,{w,h,anchor:a,group:g}:Hit,sx:number,sy:number){
+ function body(ctx:CanvasRenderingContext2D,{w,h,anchor:a,group:g,ghost}:Hit,sx:number,sy:number){
   function icon(tile:HTMLCanvasElement,x:number,y:number,w:number,h:number){
    if(!winter)return ctx.drawImage(tile,x,y,w,h)
    ctx.save();ctx.shadowColor='rgba(12,15,20,0.90)';ctx.shadowBlur=3*ratio
@@ -255,7 +262,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   if(exit){
    const size=type==='seasonal'?iconSize:30
    icon(exit,sx-size/2,sy-size/2,size,size)
-   const badge=a?.type==='seasonal'&&documentBadge(a.matched)
+   const badge=a?.type==='seasonal'&&documentBadge(a.matched,ghost)
    if(badge){
     const {x,y,w,h,text}=badge
     ctx.save()
@@ -362,9 +369,10 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    }
    if(p?.bid&&p.floor&&(hit.ghost||a?.uid)){
     const tag=hit.tag??levelTag(p.floor)
-    const stacked=a?.type==='seasonal'&&(a.matched??0)>1
+    const {doc}=hit
     const muted=hit.ghost&&!hover
-    const x=Math.round(a?.members?sx:sx+w+2),y=Math.round(a?.members?sy+10:sy+h-12+(a?.uid?8:stacked?14:0))
+    const x=Math.round(sx+(doc?.tagX??(a?.members?0:w+2)))
+    const y=Math.round(sy+(doc?.tagY??(a?.members?10:h-12+(a?.uid?8:0))))
     stamp(ctx,atlas,'floor/'+Number(muted)+'/'+Number(!!a?.members)+'/'+tag,x,y,Math.max(42,tag.length*10+10),18,c=>{
      c.font='700 9px monospace'
      const bw=Math.max(18,Math.ceil(measure(c,tag).width)+6),left=(a?.members?Math.round(-bw/2):-bw)+.5
