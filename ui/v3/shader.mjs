@@ -399,23 +399,21 @@ void main(){
     lit=mix(lit,albedo*.82,edge);
    }
   #endif
-  // Preserve the outdoor palette until a floor is actually cut.
-  if(house>.5||interior){
-   if(interior){
-    float rise=wp.y-(selected?baseY:slice.z);
-    if(rise<-.7&&abs(face.y)>.8)lit*=.847;
-    if(finish==.125)lit=vec3(.82,.504,.098)*(.68+.40*light);
-    else if(finish==.375){
-     float gray=dot(lit,vec3(.26,.62,.12));
-     lit=mix(vec3(.338,.332,.308),vec3(gray),.42)*(.8+.2*light);
-    }else if(role>.5){
-     if(abs(wp.y-(selected?ceiling:slice.x))<.06&&abs(face.y)>.67)lit=${charcoal};
-     else if(abs(face.y)>.8&&(abs(rise)<.28||(basement&&abs(pavement-1.)<.25&&rise>=-.28)))
-      lit=mix(lit,vec3(.554,.536,.49)*(.86+.14*light),.87);
-     else if(finish==.25||abs(face.y)<.5)lit=mix(lit,vec3(.204,.225,.237)*light,.65);
-    }
-   }else if((abs(face.y)>.57||pavement>.5)&&wp.y<cutY+1.)lit*=vec3(.55,.595,.65);
-   if(interior&&lit.g>lit.r+.008&&lit.g>lit.b+.045)
+  // Only surveyed interior surfaces receive section paint.
+  if(interior){
+   float rise=wp.y-(selected?baseY:slice.z);
+   if(rise<-.7&&abs(face.y)>.8)lit*=.847;
+   if(finish==.125)lit=vec3(.82,.504,.098)*(.68+.40*light);
+   else if(finish==.375){
+    float gray=dot(lit,vec3(.26,.62,.12));
+    lit=mix(vec3(.338,.332,.308),vec3(gray),.42)*(.8+.2*light);
+   }else if(role>.5){
+    if(abs(wp.y-(selected?ceiling:slice.x))<.06&&abs(face.y)>.67)lit=${charcoal};
+    else if(abs(face.y)>.8&&(abs(rise)<.28||(basement&&abs(pavement-1.)<.25&&rise>=-.28)))
+     lit=mix(lit,vec3(.554,.536,.49)*(.86+.14*light),.87);
+    else if(finish==.25||abs(face.y)<.5)lit=mix(lit,vec3(.204,.225,.237)*light,.65);
+   }
+   if(lit.g>lit.r+.008&&lit.g>lit.b+.045)
     lit=mix(lit,vec3(.217,.229,.235)*light,.47);
   }
   if(closed)lit*=.58;

@@ -400,8 +400,12 @@ test('cut paint follows owned interiors, never the shared 1F elevation',()=>{
   const shader=fx.solid.fragmentShader
   assert.ok(shader.includes('owner>.5&&slice.w>0.&&!closed'))
   assert.ok(shader.includes('interior=paintMask[surface]>.5'))
-  const indoor=shader.split('if(interior){')[1].split('}else if((abs(face.y)')[0]
-  assert.ok(indoor.includes('abs(rise)<.28'))
+  // Cut height selects geometry, never the brightness of surrounding scenery.
+  for(const material of [fx.solid,fx.ground,fx.facade,fx.plants]){
+   const paint=material.fragmentShader.split('vec3 lit=albedo')[1].split('if(closed)')[0]
+   assert.doesNotMatch(paint,/\b(?:house|cutY)\b/)
+   assert.match(paint,/if\(interior\)\{[^]*abs\(rise\)<\.28/)
+  }
   assert.ok(shader.includes('bool indoorDeck=interior&&'))
  }finally{fx.dispose()}
 })
