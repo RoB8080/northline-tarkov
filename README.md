@@ -13,9 +13,21 @@ Northline 将楼层、撤离点、物资和任务目标放在一张地图上。�
 - **战局计时和截图定位**　从本地明文日志识别地图和开局时间。使用游戏内截图键后，从文件名解析自己的坐标与朝向。位置显示距上次更新的时间，下一次截图才会刷新。倒计时缺少精确时间时可手动校准。
 - **任务前沿树**　按状态、地图和商人组合筛选，聚焦目标的前置链。角色页支持从已接或已完成的阵营专属任务推断 BEAR 或 USEC，也可手动覆盖。商人等级与 PMC 等级参与门槛提示。任务进度同步依赖本地兼容的进度快照，发行包不附带个人进度。
 
+## Code signing policy
+
+[English](README.en.md#code-signing-policy) | [隐私政策](PRIVACY.md)
+
+Northline 正在准备申请。下列致谢仅适用于获批后由基金会签名的版本，当前下载请逐件核对 Windows 数字签名。
+
+> Free code signing provided by SignPath.io, certificate by SignPath Foundation
+
+- 拟定签名团队为仓库所有者 [@RoB8080](https://github.com/RoB8080)，承担作者、外部贡献审查者和签名审批人三个角色。启用前须确认成员与授权，变动时同步更新本页。成员在 GitHub 与 SignPath 均须使用多因素认证。
+- 仅接受本仓库公开源码经 [GitHub 托管的 Windows 构建](.github/workflows/release-signpath.yml) 生成的 Northline 程序和安装包。审批人核对变更、工作流、提交和产物来源后，在 [SignPath.io](https://about.signpath.io/) 逐项手动批准。机器人仅提交请求。
+- [SignPath Foundation](https://signpath.org/terms) 的证书范围限上述程序和安装包。外置地图、资源清单和应用更新使用独立验证机制。
+
 ## 安装与更新
 
-1. 在[Northline 发布页](https://github.com/RoB8080/northline-tarkov/releases) 中选择已发布的 Windows x64 版本。下载以 `x64-setup.exe` 结尾的安装包，选择简体中文或英文，按向导为当前用户安装。独立版 `northline.exe` 需要系统已有 WebView2。
+1. 在[Northline 发布页](https://github.com/RoB8080/northline-tarkov/releases) 中选择已发布的 Windows x64 版本。下载 `Northline-Setup.exe` 或以 `x64-setup.exe` 结尾的安装包，选择简体中文或英文，按向导为当前用户安装。独立版 `northline.exe` 需要系统已有 WebView2。
 2. 打开「设置」，确认战局日志与截图目录。自动识别失败时可手动选择目录。在「战术地图」右上角开启小地图，默认用 Alt+M 切换显隐，Alt+L 切换锁定。
 3. 配置好发布源和公钥的版本会在启动时检查更新。也可以在「设置」的「应用版本与更新」中点击「检查更新」。确认版本后选择「立即更新」，客户端校验下载包签名并启动安装器。未配置发布源时不会自动联网检查。
 

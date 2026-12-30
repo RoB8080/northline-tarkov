@@ -1,11 +1,17 @@
 # Windows 发布
 
-## 第一次发版
+## Code signing policy
+
+[Windows 代码签名政策](README.en.md#code-signing-policy) | [隐私政策](PRIVACY.md)
+
+推送 `vX.Y.Z` 标签只触发纯程序壳签名和草稿流程。未获批时请手动运行无签名预演。以下 CDN 与更新清单流程另行管理。
+
+## 旧版 CDN 发布
 
 1. 把应用工程放到准备发布的 GitHub 仓库。提交 package-lock.json、src-tauri/Cargo.lock、public、maps/manifest.json、maps/tasks.json、maps/raid-minutes.json、各地图 JSON、BIN 和 WebP 文件。不要提交个人进度、游戏日志、开发机临时文件、安装密钥或截图。确认有权再分发地图和图标，保留原作者及许可说明。
 2. 核对 src-tauri/tauri.conf.json 内的 identifier、产品名与更新公钥，已分发客户端依赖原公钥验签。用 npm run icons 从 public/logo.svg 更新图标。
 3. 按 [Tauri 更新签名说明](https://v2.tauri.app/plugin/updater/) 保管并备份签名材料。仅在仓库 Actions Secrets 配置 TAURI_SIGNING_PRIVATE_KEY 和 TAURI_SIGNING_PRIVATE_KEY_PASSWORD。不要提交密钥。安装包更新签名与 Windows Authenticode 代码签名是两套机制。
-4. 配置 R2_ENDPOINT、R2_BUCKET 和对应的 R2_ACCESS_KEY_ID、R2_SECRET_ACCESS_KEY。推送 vX.Y.Z 稳定标签会自动发布。工作流在临时 checkout 写入标签版本，生成同一份瘦版 NSIS 与签名，发布 GitHub 镜像和稳定版后同步 R2。手动运行默认只预演。
+4. 配置 R2_ENDPOINT、R2_BUCKET 和对应的 R2_ACCESS_KEY_ID、R2_SECRET_ACCESS_KEY。旧版发布必须在对应标签上手动运行 Legacy CDN release 并勾选 publish，操作会直接公开，严禁复用 SignPath 草稿标签。工作流在临时 checkout 写入标签版本，生成同一份瘦版 NSIS 与签名，发布 GitHub 镜像和稳定版后同步 R2。手动运行默认只预演。
 
 ## 本地与 CI
 

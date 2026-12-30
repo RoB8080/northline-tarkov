@@ -1,0 +1,37 @@
+# Northline 隐私政策 / Privacy policy
+
+[English](#english)
+
+## 本地数据
+
+Northline 在本机运行，无需注册账号，不做账号追踪、行为遥测或自动崩溃上报。进度、标点、偏好、缓存和用户主动录制的性能跟踪保存在本机。导出文件可能含地图、坐标和设备信息，分享前请检查。
+
+应用仅在你授权的系统访问范围内只读使用游戏明文日志和截图文件名。桌面端会自动查找可访问的游戏目录，也可在设置中指定目录。日志用于判断战局、模式与任务进度。定位从文件名解析本人坐标和朝向，无需读取截图像素。前台窗口和显示器信息用于小地图显隐与放置。独立的仓库识别功能在本地处理你提供的图像。应用不读取游戏内存，不修改游戏文件。
+
+## 网络与分享
+
+- 已配置更新源的安装版启动时可自动检查更新，也可手动检查。外置资源版在缺少本地数据时会向项目 CDN（dl.imsjj.xyz）请求签名清单和所需文件，首次使用需要联网。地图和公共图标按需加载。Wiki 查询和外链可能联系第三方。
+- 这些请求会向服务提供方暴露 IP 地址、请求的资源或查询词等常规网络信息。应用不会随此类请求上传本地日志、截图、本人位置或进度。
+- 反馈由你主动提交。启用在线反馈时，标题、正文、选填联系方式、勾选的上下文和附件可经反馈服务发布为公开 GitHub Issue。请勿提交个人信息、密钥或敏感图像。删除本地副本不会删除已公开内容。
+- 在设置中可修改路径，在角色页可重置手动进度。移除本机数据前请退出应用、备份需要保留的文件，并检查 NorthlineData、浏览器本地存储及单独导出的文件。原始游戏日志和截图由游戏管理。
+
+## English
+
+Northline runs locally. It has no account requirement, account tracking, usage telemetry or automatic crash reporting. Progress, pins, preferences, caches and manually recorded performance traces stay local. Review exported files for coordinates and device details before sharing.
+
+Within the access you grant on your system, the desktop app automatically discovers readable game folders or uses directories you select. It reads plain-text game logs for raid state, mode and quest progress. Position and heading come from your screenshot filenames without reading image pixels for location. Window and display metadata control the minimap. Separate stash recognition processes images you supply locally. Northline does not read game memory or modify game files.
+
+Configured installations can check for updates at startup or on request. The external-data edition requests signed manifests and missing files from the project CDN (dl.imsjj.xyz), requiring a connection on first use. Maps and public icons load on demand. Wiki queries and external links can contact other services. Providers receive normal request information including IP address, requested paths or search terms. These requests do not upload personal logs, screenshots, positions or progress.
+
+Feedback is voluntary. When online feedback is configured, submitted text, optional contact details, selected context and attachments can become public GitHub Issues. Exclude sensitive details. Deleting local files does not remove public posts.
+
+You can change paths in Settings and reset manual progress on the character page. Quit the app and back up wanted files before removing local data. Check NorthlineData, browser storage and separate exports. Original game logs and screenshots remain under the game's control.
+
+## 服务与隐私链接 / Services and privacy links
+
+[GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) |
+[Cloudflare](https://www.cloudflare.com/privacypolicy/) |
+[Microsoft WebView2](https://privacy.microsoft.com/privacystatement) |
+[Fandom](https://www.fandom.com/privacy-policy) |
+[tarkov.dev](https://tarkov.dev/) |
+[项目反馈 / Project issues](https://github.com/RoB8080/northline-tarkov/issues)

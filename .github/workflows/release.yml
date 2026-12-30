@@ -1,10 +1,15 @@
-name: Windows release
+name: Legacy CDN release (publishes immediately)
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish legacy CDN assets and update feed for the selected release tag
+        type: boolean
+        default: false
 permissions:
   contents: write
 jobs:
   windows:
+    if: inputs.publish && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     uses: ./.github/workflows/release-cdn.yml
     secrets: inherit
