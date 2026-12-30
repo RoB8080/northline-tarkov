@@ -7,7 +7,7 @@ import {locale as placeLocale} from './i18n'
 import {Presence,tabIndicator,nlToast} from './motion'
 import {DoorFilter} from './DoorFilter'
 import {type Selection,type Door,groupDoors,chosen,readKeys,saveKeys} from './door-keys'
-import {loadScene,prepared,sceneKey} from './v3/runtime.mjs'
+import {clearMaps,loadScene,prepared,sceneKey} from './v3/runtime.mjs'
 import {documentURL,useDocumentIcons} from './document-icons'
 import {historicalPoints,ordinaryCount,documentGroups,docKey} from './seasonal'
 import {transitsFor,type TransitPack} from './transit'
@@ -20,10 +20,13 @@ import {Raids} from './Raids'
 import {ReplayBar,useRecords,type Records} from './RaidHistory'
 import {MapHelp,useMapPanel} from './MapHelp'
 import {loadMapPrefs,saveCut,saveLayers} from './map-preferences'
-import {Stash} from './Stash'
+import {usePanels} from './usePanels'
+import './stash.css'
 import {Boxes,Package,House} from 'lucide-react'
 import {catalog as loadCatalog,type Catalog} from './item-index'
-import {Items} from './Items'
+import './loot-card.css'
+import './loot-command.css'
+import './items.css'
 import {useLocale} from './Language'
 import {PerformanceHost} from './perf/Panel'
 import {active as monitor} from './perf/monitor'
@@ -44,12 +47,12 @@ import {LegendIcon} from './LegendIcon'
 import {LootBar,LootModal,LootFilters,useLoot} from './LootFilters'
 import type {Journal} from './TaskPeek'
 import {effectiveLog,toggleObjective,outstanding} from './objectives'
-import {useCallback,useState,useEffect,useMemo,useRef} from 'react'
+import {startTransition,useCallback,useState,useEffect,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Map as MapIcon,Settings,UserRound,NotebookTabs,RadarIcon,SlidersHorizontal,Truck,Layers3,ScanLine,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {Switch} from '@base-ui/react/switch'
-import {Tasks} from './Tasks'
+import './wiki.css'
 import {Region,regionName} from './Region'
 import {mapLoad,type MapLoad} from './map-load'
 import {ensurePack} from './packs'
@@ -64,7 +67,6 @@ import {appendTrail,observation} from './trail'
 import {goalLocation,model} from './model'
 import type {Actor,Bundle,MapEntry,Position,Reply,Result,State,Log,Status,Task,Goal,Fix,Message} from './types'
 import './style.css'
-import {ProfilePage} from './ProfilePage'
 import {identity,scope,activeMode,emptyProgress,loadProgress,modeName,modes,progressKey,updateSlot,type Progress,type Profile,type Game,type Side} from './profile'
 import {useViewportOwner} from './viewport-owner'
 import {useMirror,publish,floating,forwardPaused} from './mirror'
@@ -144,11 +146,10 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  useEffect(()=>{
   let current=true
   setUnavailable(false)
-  // The three small mode packs share one decoded item list.
-  for(const mode of floating?[game]:modes)if(!catalogs[mode]){
-   loadCatalog(mode).then(data=>{
-    if(current)setCatalogs(prev=>({...prev,[mode]:data}))
-   }).catch(()=>{if(current&&mode===game)setUnavailable(true)})
+  if(!catalogs[game]){
+   loadCatalog(game).then(data=>{
+    if(current)setCatalogs(prev=>({...prev,[game]:data}))
+   }).catch(()=>{if(current)setUnavailable(true)})
   }
   return ()=>{current=false}
  },[game,showIndex])
@@ -169,6 +170,11 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const sync:Sync=shell&&!floating?()=>readLogs(true):undefined
  const [pack,setPack]=useState<Pack>()
  const [loader,setLoader]=useState<MapLoad>()
+ const warmCatalog=useCallback(async(mode:Game)=>{
+  const data=await loadCatalog(mode)
+  startTransition(()=>setCatalogs(prev=>prev[mode]===data?prev:{...prev,[mode]:data}))
+ },[])
+ const {tasks:Tasks,items:Items,stash:Stash,profile:ProfilePage,hints,waiting,retry:retryPanel}=usePanels(page,loader,game,warmCatalog)
  const [retry,reload]=useState(0)
  const [listening,listen]=useState(locationDefault(!!shell)),[pointSample,setFix]=useState<{raid:string;point:Position;capturedAt?:number}>()
  const live=mirror?.live??listening,sample=mirror?.sample??pointSample
@@ -236,6 +242,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
    clearTimeout(timer);notify(text);timer=window.setTimeout(()=>notify(''),1500)
   }
   async function load(refresh:boolean){
+   if(refresh)clearMaps()
    const id=++revision
    controller?.abort()
    controller=new AbortController()
@@ -313,7 +320,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   // React has unmounted the previous keyed MapPage. Let its cleanup
   // release GL and worker resources before starting the next allocation.
   const start=window.setTimeout(()=>{if(!revision)void load(false)},0)
-  function changed({keys}:{keys:string[]}){if(keys.includes(key))void load(true)}
+  function changed({keys}:{keys:string[]}){clearMaps();if(keys.includes(key))void load(true)}
   function shortcut(e:KeyboardEvent){
    if(!refreshKey(e)||document.querySelector('main.atlas[hidden]'))return
    e.preventDefault();e.stopPropagation()
@@ -347,7 +354,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  </div>
  {!floating&&<nav ref={tabIndicator}>{['map','raids','tasks','stash','items','hideout','profile'].map((k,i)=>{
   const Icon=[MapIcon,History,NotebookTabs,Boxes,Package,House,UserRound][i]
-  return <Button key={k} id={k+'-tab'} aria-pressed={page===k} onClick={()=>setPage(k)}><Icon/>{(language==='en'?['Map','Raids','Tasks','Stash','Items','Hideout','Profile']:['战术地图','战局','任务','仓库','物品','藏身处','角色'])[i]}</Button>
+  return <Button key={k} {...hints(k)} id={k+'-tab'} aria-pressed={page===k} onClick={()=>setPage(k)}><Icon/>{(language==='en'?['Map','Raids','Tasks','Stash','Items','Hideout','Profile']:['战术地图','战局','任务','仓库','物品','藏身处','角色'])[i]}</Button>
  })}</nav>}
  <div className="right">
   {hud.mini&&!clock&&<span className="raidClock idleTimer">--:--</span>}
@@ -365,15 +372,16 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   {(saveFailed||!replay&&message&&mapVisible)&&<span role="status" className="mapNotice">{saveFailed?(language==='en'?'Progress could not be saved':'进度未能保存'):uiText(message)}</span>}
  </div>
  </header>
- {!floating&&<Stash hidden={page!=='stash'} invoke={shell?.core.invoke}/>}
- {page==='profile'&&<ProfilePage key={game} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} log={log} sync={sync}/>}
+ {!floating&&waiting&&<div className="pad" role="status">{retryPanel?<Button onClick={retryPanel}>{language==='en'?'Retry':'重新加载'}</Button>:(language==='en'?'Loading…':'正在加载…')}</div>}
+ {!floating&&Stash&&<Stash hidden={page!=='stash'} invoke={shell?.core.invoke}/>}
+ {page==='profile'&&ProfilePage&&<ProfilePage key={game} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} log={log} sync={sync}/>}
  {page==='settings'&&<Paths entries={entries} core={shell?.core} updated={id=>{if((id==='*'||id===primaryMap(key))&&loader?.snapshot().status==='error')reload(n=>n+1)}} updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);nlToast(uiText('路径已更新'),'success');void readLogs(true)}}/>}
- {!floating&&items&&<Items map={key} data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={openIndex}
+ {!floating&&items&&Items&&<Items map={key} data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={openIndex}
   levels={hideout} save={apply=>update(slot=>({...slot,hideout:apply(slot.hideout)}))}
   showTask={id=>{journal({id});setPage('tasks')}}
   showMap={(map,item,door)=>{choose(map);focus(door?{map,door:item}:{map,item});setPage('map')}}/>}
- {showIndex&&!items&&<div className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading items…':'读取物品库…')}</div>}
- {!floating&&<Tasks game={game} verified={verified} toggleGoal={toggleGoal} back={jump?.fromMap?()=>setPage('map'):undefined} key={game+side} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
+ {showIndex&&!waiting&&!items&&<div className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading items…':'读取物品库…')}</div>}
+ {!floating&&Tasks&&<Tasks game={game} verified={verified} toggleGoal={toggleGoal} back={jump?.fromMap?()=>setPage('map'):undefined} key={game+side} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
  {!floating&&<Raids key={game} book={book} tasks={tasks} visible={page==='raids'} enter={(r,focusPoint)=>{book.play({...r,focusPoint});setPage('map')}}/>}
  <main hidden={!mapVisible} className="atlas">
  {flash&&<div role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'#c7b289',borderRadius:5,fontSize:13}}>{flash}</div>}

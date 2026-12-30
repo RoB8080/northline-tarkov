@@ -2,6 +2,9 @@ import type * as T from 'three'
 import type {Frame} from '../ribbon'
 import type {Site} from '../sections'
 export type Spawn={type:string;x:number;y:number;z:number}
+export function warmMap(key:string):void
+export function clearMaps():void
+export function warmFieldWorker():void
 export function sceneKey(key:string):string|null
 export function loadScene(key:string,signal?:AbortSignal,report?:import("../map-load").MapLoad["report"]):Promise<ArrayBuffer|null>
 export function retire(binary:ArrayBuffer):void

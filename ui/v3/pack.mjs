@@ -8,7 +8,8 @@ import {planModel,bakeChunks} from './model.mjs'
 import {meshJobs} from './jobs.mjs'
 import {prepareInteriors} from './indoor.mjs'
 
-import {prepareFog} from './fog-field.mjs'
+import {cachedFog} from './field-cache.mjs'
+import {readMap} from './preload.mjs'
 import {boundary} from '../boundary.ts'
 import {layout,expand} from './delta.mjs'
 
@@ -101,18 +102,17 @@ export function retire(buffer){
  if(packs.delete(buffer))buffer.transfer?.(0)
 }
 export async function loadScene(key,signal,report){
- const r=await fetch('./maps/'+key+'-v3.bin',{cache:'no-store',signal})
- if(r.status===404||r.headers.get('Content-Type')?.includes('text/html'))return null
- if(!r.ok)throw Error('Scene read failed '+key)
- const archive=await r.arrayBuffer()
+ const source=await readMap(key,signal)
+ if(!source)return null
+ const {archive,record}=source
  signal?.throwIfAborted()
  report?.('decode')
  let play,fog
  // Overlap the distance field with the large members' decode and mesh jobs.
  const files=await unpack(archive,key,signal,true,report,data=>{
   play=data
-  if(boundary().style==='fog'&&typeof Worker==='function'&&play?.map===key&&play.version===1&&play.extent?.clip?.length)
-   fog=prepareFog(play.extent,signal)
+  if(boundary().style==='fog'&&play?.map===key&&play.version===1&&play.extent?.clip?.length)
+   fog=cachedFog(key,play.extent,signal,record)
  })
  signal?.throwIfAborted()
  const asset=async(name,binary)=>{

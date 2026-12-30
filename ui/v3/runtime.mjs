@@ -20,6 +20,8 @@ import {prepared} from './pack.mjs'
 import {exteriorRing,paintNavBounds} from './play.mjs'
 import {has,levelTarget} from './focus.mjs'
 export {prepared,loadScene,retire} from './pack.mjs'
+export {clearMaps,warmMap} from './preload.mjs'
+export {warmFieldWorker} from './fog-field.mjs'
 export {sceneKey} from './play.mjs'
 
 function extentLayer(extent,bounds,height){

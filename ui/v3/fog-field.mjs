@@ -27,7 +27,33 @@ export function wasmScan({memory,scan}){
  }
 }
 
-export async function prepareFog(extent,signal,make=()=>new Worker(new URL('./fog-worker.mjs',import.meta.url),{type:'module'})){
+let spare,expiry
+function createWorker(){
+ return new Worker(new URL('./fog-worker.mjs',import.meta.url),{type:'module'})
+}
+function discard(){
+ clearTimeout(expiry)
+ spare?.terminate()
+ spare=undefined
+}
+export function warmFieldWorker(){
+ if(spare||typeof Worker!=='function')return
+ try{
+  const start=performance.now()
+  spare=createWorker()
+  performance.clearMeasures('nl:idle-worker')
+  performance.measure('nl:idle-worker',{start})
+  spare.onerror=e=>{e.preventDefault();discard()}
+  expiry=setTimeout(discard,45000)
+ }catch{discard()}
+}
+function acquire(){
+ clearTimeout(expiry)
+ const worker=spare??createWorker()
+ spare=undefined
+ return worker
+}
+export async function prepareFog(extent,signal,make=acquire){
  if(signal?.aborted)return
  let worker,stop
  try{

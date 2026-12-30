@@ -113,7 +113,18 @@ async function load(name:string){
  return new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json()
 }
 let sharedPack:ReturnType<typeof load>|undefined
-export async function catalog(game:Game):Promise<Catalog>{
+const modes=new Map<Game,Promise<Catalog>>()
+export function catalog(game:Game){
+ let result=modes.get(game)
+ if(!result){
+  result=unpack(game).catch(e=>{modes.delete(game);throw e})
+  modes.set(game,result)
+ }
+ return result
+}
+async function unpack(game:Game):Promise<Catalog>{
+ const start=performance.now()
  const [shared,mode]=await Promise.all([sharedPack??=load('shared').catch(e=>{sharedPack=undefined;throw e}),load(game)])
+ performance.measure('nl:catalog-'+game,{start})
  return {...shared,...mode}
 }
