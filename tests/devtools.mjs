@@ -55,7 +55,7 @@ test('perf: local-only lifecycle, auto-stop, manual stop, long tasks and display
   m.context('customs','map')
   Object.assign(globalThis,{innerWidth:1280,innerHeight:800,devicePixelRatio:1})
   m.begin(15)
-  const now=m.running.start
+  const now=Math.ceil(m.running.start) // Integral test timestamps keep the synthetic 1 ms phase exact.
   m.advance(now);m.advance(now);m.mark(0,now,now+1)
   m.advance(now+20);m.advance(now+65)
   task({getEntries:()=>[{startTime:now+1,duration:55}]})
