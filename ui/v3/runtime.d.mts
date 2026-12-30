@@ -5,7 +5,7 @@ export type Spawn={type:string;x:number;y:number;z:number}
 export function sceneKey(key:string):string|null
 export function loadScene(key:string,signal?:AbortSignal,report?:import("../map-load").MapLoad["report"]):Promise<ArrayBuffer|null>
 export function retire(binary:ArrayBuffer):void
-export function prepared(binary:ArrayBuffer):{sites:Site[];plants:unknown[];play:{spawns:Spawn[];mines:[number,number,number][];hazards:{group:string}[]}}|undefined
+export function prepared(binary:ArrayBuffer):{sites:Site[];plants:unknown[];play:{spawns:Spawn[];mines:[number,number,number][];hazards:import('../zones').Hazard[]}}|undefined
 export function nativeScene(binary:ArrayBuffer,renderer:T.WebGLRenderer,overlay:T.Scene,invalidate:()=>void):{
  readonly doors:{door:import('./door-frames.mjs').DoorFrame;top:number}[]
  setZones:(pieces:import('../zones').ZonePiece[])=>void

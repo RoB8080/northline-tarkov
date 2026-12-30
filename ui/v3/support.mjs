@@ -1,44 +1,40 @@
 import * as T from 'three'
-const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
-// Encode separate fill and perimeter channels. The shader samples the same
-// mask at the world coordinate of both terrain and raised road fragments.
-export function hazardTexture(features,b,boundary,sample){
- const w=2048,h=2048,c=canvas(w,h),ctx=c.getContext('2d')
- function trace(rings){
-  for(const ring of rings){
-   ring.forEach(([x,z],i)=>ctx[i?'lineTo':'moveTo']((x-b.minX)/(b.maxX-b.minX)*w,(z-b.minZ)/(b.maxZ-b.minZ)*h))
-   ctx.closePath()
+// Cache native terrain and the highest road independently. Sampling a
+// single maximum would move a ground trigger up onto a bridge. Only sample
+// tiles under active volumes, and never fabricate a DEM surface over a hole.
+export function zoneSupport(land,support,datum){
+ const {minX,minZ,maxX,maxZ}=land.bounds
+ const w=Math.ceil(maxX-minX),h=Math.ceil(maxZ-minZ)
+ const data=new Uint16Array(w*h*2),known=new Uint8Array(w*h)
+ const tex=new T.DataTexture(data,w,h,T.RGFormat,T.HalfFloatType)
+ const encode=y=>T.DataUtils.toHalfFloat(Number.isFinite(y)?y:-4096)
+ data.fill(encode(null))
+ const sx=(maxX-minX)/w,sz=(maxZ-minZ)/h
+ let prior
+ function sync(pieces){
+  if(pieces===prior)return
+  prior=pieces
+  let dirty=false
+  for(const {polygon:[ring]} of pieces){
+   const xs=ring.map(p=>(p[0]-minX)/sx),zs=ring.map(p=>(p[1]-minZ)/sz)
+   const x0=Math.max(0,Math.floor(Math.min(...xs))-2),x1=Math.min(w,Math.ceil(Math.max(...xs))+2)
+   const z0=Math.max(0,Math.floor(Math.min(...zs))-2),z1=Math.min(h,Math.ceil(Math.max(...zs))+2)
+   for(let j=z0;j<z1;j++)for(let i=x0;i<x1;i++){
+    const k=j*w+i
+    if(known[k])continue
+    known[k]=1;dirty=true
+    const x=minX+(i+.5)*sx,z=minZ+(j+.5)*sz
+    // Mesh-only scenes have sparse query triangles between real streets.
+    // Use the lowest non-bridge paving hit there, never a DEM hole or the
+    // topmost deck. Without a hit the support remains explicitly unknown.
+    const ground=land.surface(x,z,datum)
+    data[k*2]=encode(ground??(land.queryOnly?support.paving(x,z):null))
+    data[k*2+1]=encode(support.deck(x,z))
+   }
   }
+  if(dirty)tex.needsUpdate=true
  }
- ctx.beginPath()
- for(const polygon of boundary)trace(polygon)
- ctx.clip('evenodd')
- for(const f of features){
-  const mine=/mine/i.test(f.group)
-  ctx.beginPath();trace(f.rings)
-  ctx.fillStyle=mine?'#ff0000':'#000000';ctx.fill('evenodd')
-  ctx.save();ctx.clip('evenodd')
-  ctx.strokeStyle=mine?'#ff00ff':'#0000ff';ctx.lineWidth=1.8;ctx.stroke();ctx.restore()
- }
- const tex=new T.CanvasTexture(c);tex.flipY=false
- // A separate height reference prevents the same ink from appearing on the
- // terrain underneath an elevated road. Pigment goes directly into each
- // visible support's own fragment, so there is no co-planar overlay to fight.
- const rgba=ctx.getImageData(0,0,w,h).data,top=new Uint16Array(w*h)
- top.fill(T.DataUtils.toHalfFloat(-4096))
- let covered=0,raised=0
- for(let j=0;j<h;j++)for(let i=0,k=j*w;i<w;i++,k++){
-  if(!rgba[k*4+3])continue
-  const x=b.minX+(i+.5)*(b.maxX-b.minX)/w,z=b.minZ+(j+.5)*(b.maxZ-b.minZ)/h
-  const y=sample.deck(x,z)
-  if(!Number.isFinite(y))continue
-  const base=sample.base(x,z)
-  top[k]=T.DataUtils.toHalfFloat(Math.max(base??-Infinity,y))
-  covered++;if(y>(base??-Infinity)+.25)raised++
- }
- const height=new T.DataTexture(top,w,h,T.RedFormat,T.HalfFloatType)
- height.needsUpdate=true
- return {tex,height,covered,raised,dispose(){tex.dispose();height.dispose()}}
+ return {tex,sync,dispose:()=>tex.dispose()}
 }
 // The route path contains X,Z,cumulative metres. Resample Y on native faces,
 // taking the higher deck where the route crosses a bridge.
@@ -54,7 +50,7 @@ export function drape(meta,bin,land){
    const a=v[ix[i]],b=v[ix[i+1]],c=v[ix[i+2]],u=b.x-a.x,w=b.z-a.z,r=c.x-a.x,s=c.z-a.z,d=u*s-w*r
    const v1=b.y-a.y,v2=c.y-a.y
    if(Math.abs(d)<.00001||Math.abs(d)<.56*Math.hypot(d,v1*s-v2*w,u*v2-r*v1))continue
-   const triangle={a,b,c,u,w,r,s,d}
+   const triangle={a,b,c,u,w,r,s,d,bridge:row.category==='bridge'}
    for(let x=Math.floor(Math.min(a.x,b.x,c.x)/8);x<=Math.floor(Math.max(a.x,b.x,c.x)/8);x++)
     for(let z=Math.floor(Math.min(a.z,b.z,c.z)/8);z<=Math.floor(Math.max(a.z,b.z,c.z)/8);z++){
      const k=x*65536+z
@@ -63,13 +59,18 @@ export function drape(meta,bin,land){
     }
   }
  }
- function deck(x,z){
-  let y=-Infinity
-  for(const {a,b,c,u,w,r,s,d} of grid.get(key(x,z))??[]){
+ function hit(x,z,low){
+  let y=low?Infinity:-Infinity
+  for(const {a,b,c,u,w,r,s,d,bridge} of grid.get(key(x,z))??[]){
+   if(low&&bridge)continue
    const i=((x-a.x)*s-(z-a.z)*r)/d,j=(u*(z-a.z)-w*(x-a.x))/d
-   if(i>=0&&j>=0&&i+j<=1)y=Math.max(y,a.y*(1-i-j)+b.y*i+c.y*j)
+   if(i>=0&&j>=0&&i+j<=1){
+    const h=a.y*(1-i-j)+b.y*i+c.y*j
+    y=low?Math.min(y,h):Math.max(y,h)
+   }
   }
   return y
  }
- return Object.assign((x,z)=>Math.max(base(x,z),deck(x,z)),{deck,base:land.surface??base})
+ const deck=(x,z)=>hit(x,z,false),paving=(x,z)=>hit(x,z,true)
+ return Object.assign((x,z)=>Math.max(base(x,z),deck(x,z)),{deck,paving,base:land.surface??base})
 }

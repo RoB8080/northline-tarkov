@@ -3,7 +3,7 @@ import type {Bundle,Goal,Task} from './types'
 import type {Hit} from './overlay'
 import {activeExits,type Exit} from './extracts'
 import {uiText} from './i18n'
-import {indexQuestZones,planZones,type Target} from './zones'
+import {indexQuestZones,planZones,type Target,type Hazard} from './zones'
 import './zones.css'
 
 type Focus=Target&{x:number;y:number}
@@ -13,7 +13,7 @@ function target(h?:Hit|null):Focus|undefined{
  const tasks=a.members??(a.goal?[a.goal]:undefined)
  if(a.exit||a.transit||tasks)return {exit:a.exit,transit:a.transit,tasks,x:h.sx,y:h.sy}
 }
-export function useZoneSelection(bundle:Bundle,on:string[],enabled:boolean,en:boolean,catalog:Task[],points?:Goal[],pin?:Goal){
+export function useZoneSelection(bundle:Bundle,on:string[],enabled:boolean,en:boolean,catalog:Task[],hazards?:Hazard[],points?:Goal[],pin?:Goal){
  const [hot,hover]=useState<Focus>(),[pinned,lock]=useState<Focus>(),[row,emphasize]=useState<Exit>()
  const active=hot??pinned,exit=active?.exit
  const leave=useRef(0),card=useRef<HTMLDivElement>(null)
@@ -30,10 +30,10 @@ export function useZoneSelection(bundle:Bundle,on:string[],enabled:boolean,en:bo
  const single=row&&entries?.includes(row)?row:undefined
  const index=useMemo(()=>indexQuestZones(catalog,bundle.data),[catalog,bundle.data])
  const plan=useMemo(()=>{
-  if(!enabled)return []
+  if(!enabled)return hazards?planZones(bundle,on.filter(k=>k!=='exit-zones'),undefined,undefined,index,hazards):[]
   const tasks=points??(pin?[pin]:undefined)
-  return planZones(bundle,on,active??(tasks?{tasks}:undefined),single,index)
- },[bundle,on,enabled,points,pin,active,single,index])
+  return planZones(bundle,on,active??(tasks?{tasks}:undefined),single,index,hazards)
+ },[bundle,on,enabled,points,pin,active,single,index,hazards])
  function point(h:Hit|null){
   if(!enabled)return
   cancel()

@@ -12,7 +12,8 @@ import {assemble,tileGround} from './model.mjs'
 import {maskFor} from './terrain.mjs'
 import {shaders} from './shader.mjs'
 import {vegetation} from './vegetation.mjs'
-import {drape,hazardTexture} from './support.mjs'
+import {screenRim} from './zone-rim.mjs'
+import {drape,zoneSupport} from './support.mjs'
 import {prepared} from './pack.mjs'
 import {exteriorRing,paintNavBounds} from './play.mjs'
 import {has,levelTarget} from './focus.mjs'
@@ -60,7 +61,7 @@ function extentLayer(extent,bounds,height){
    lines.add(line)
   }
  }
- return {tex,lines}
+ return {tex,lines,ring,points:new Float32Array(points)}
 }
 
 export function nativeScene(bin,renderer,overlay,invalidate){
@@ -72,7 +73,6 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  const fx=shaders(),{u}=fx
  const nav=navigation(base.map,pack.revision,overlay,u,invalidate)
  const doors=doorFrames(base.doors_v1,overlay)
- const zones=zoneLayer(u)
  let patches=[],navLevels=[]
  const jobs=typeof Worker==='function'?meshJobs():null
  const world=assemble(base,bin,fx,buildings,pack.plan,jobs,invalidate)
@@ -107,8 +107,10 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  const extent=extentLayer(play.extent,land.bounds,draw_terrain===false||land.queryOnly?()=>datum:height)
  overlay.add(extent.lines)
  u.extentMask.value=extent.tex
- const risk=play.hazards.length?hazardTexture(play.hazards,land.bounds,land.boundary,support):null
- if(risk){u.hazardMap.value=risk.tex;u.hazardHeight.value=risk.height}
+ const zones=zoneLayer(u,extent.ring)
+ const rim=screenRim(u,extent.points)
+ const receivers=zoneSupport(land,support,datum)
+ u.zoneHeight.value=receivers.tex
  const selected=new Float32Array(pack.decks.size*8)
  const table=new T.DataTexture(selected,pack.decks.size,2,T.RGBAFormat,T.FloatType)
  u.storeys.value=table
@@ -241,7 +243,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   const dt=T.MathUtils.clamp(t-last,.001,.1);last=t
   const {range}=frame.view
   u.eye.value.copy(camera.position);u.aim.value.copy(aim)
-  u.hazards.value=(flags.includes('hide-mine')?0:1)+(flags.includes('hide-sniper')?0:2)
+
   u.peel.value=flags.includes('no-peel')?0:1
   const plantsOn=!(frame.mode==='A'&&frame.floor<0)&&flags.includes('vegetation')&&plants.length>0
   if(plantsOn&&!trees){
@@ -257,6 +259,10 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   if(trees)trees.spatial.casters.visible=plantsOn
   select(frame)
   zones.sync(patches,signature,navLevels)
+  if(u.zoneSize.value){
+   receivers.sync(patches)
+   rim.update(camera,renderer.domElement.width,renderer.domElement.height)
+  }
   doors.sync(!pending&&range<190&&!flags.includes('hide-doors'),signature,navLevels)
   nav.sync(flags.includes('ai-nav'),signature,navLevels,camera)
   const focus=u.house.value
@@ -313,7 +319,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   scene.clear()
   world.release(geometries)
   for(const g of geometries)g.dispose()
-  u.foot.value?.dispose();risk?.dispose();table.dispose();extent.tex.dispose()
+  u.foot.value?.dispose();receivers.dispose();rim.dispose();table.dispose();extent.tex.dispose()
   fx.dispose(materials);land.dispose()
   world.spatial.casters.clear()
   renderer.renderLists.dispose()
