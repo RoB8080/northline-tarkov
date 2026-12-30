@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {has} from './focus.mjs'
 
 // Survey states describe the original scene, never a live door or an unlock guarantee.
 export const finishes={
@@ -27,7 +28,7 @@ export function doorFrames(rows=[],overlay){
  overlay.add(mesh)
  const mat=new T.Matrix4(),scale=new T.Vector3(),color=new T.Color()
  let last
- function sync(on,signature,levels){
+ function sync(on,signature,levels,openings=[]){
   if(!on){mesh.visible=false;return}
   if(signature!==last){
    last=signature
@@ -38,7 +39,7 @@ export function doorFrames(rows=[],overlay){
      const [x,y,z]=d.center,[w,t,h]=d.size
      const angle=d.axis_deg*Math.PI/180
      const base=y-h/2,top=Math.min(base+h,l.cut-.025)
-     if(top<=base+.1)continue
+     if(top<=base+.1||openings.some(a=>base>a.l.cut&&has(a.l.shape??a.b,x,z)))continue
      const edge=Math.min(w*.12,d.kind==='normal'?.062:.094)
      const depth=t+(d.kind==='normal'?.13:.23)
      color.set(finishes[d.kind][2])

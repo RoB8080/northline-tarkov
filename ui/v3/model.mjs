@@ -664,10 +664,38 @@ export function planModel(meta,bin,sites=[]){
    (rows.length>=24||rows.length>5&&rows[0].g.index.count>3600)&&
    (groups.size<128||rows.length*rows[0].g.attributes.position.count>4700))
    .sort((a,b)=>savings(b)-savings(a)).slice(0,140))
+ // A local basement window keeps the ground floor resident. Pack sparse
+ // repetitions up through that floor into existing spatial batches rather than
+ // submitting another draw for each chair, door or pipe prototype.
+ const ground=new Map()
+ for(const b of sites)if(!b.below&&b.levels.some(l=>l.ord<0)){
+  const l=b.levels.find(f=>f.ord===1)
+  if(l)ground.set(b.id,l)
+ }
+ const candidates=new Map()
+ for(const rows of repeated)for(const row of rows){
+  const l=ground.get(row.i.building_id)
+  if(l&&row.i.minY<=l.cut)group(candidates,rows,row)
+ }
+ const weight=rows=>rows.length*(23*rows[0].g.attributes.position.count+4*rows[0].g.index.count)
+ // Cap additional vertex and index payload per scene, even for dense sites.
+ let budget=8*1024*1024
+ const packed=new Set()
+ for(const part of [...candidates.values()].sort((a,b)=>weight(a)-weight(b))){
+  budget-=weight(part)
+  if(budget<0)break
+  for(const row of part)packed.add(row)
+ }
+ const batches=[]
  for(const rows of groups.values()){
-  if(repeated.has(rows)){
-   instanced+=rows.length
-  }else for(const row of rows){
+  const inst=repeated.has(rows)
+  if(inst){
+   const batch=candidates.has(rows)?rows.filter(row=>!packed.has(row)):rows
+   if(batch.length)batches.push(batch)
+   instanced+=batch.length
+  }
+  for(const row of rows){
+   if(inst&&!packed.has(row))continue
    const {aabb_min:a,aabb_max:b}=row.i
    row.detail=detailPixels(row.i,Math.max(b[0]-a[0],b[1]-a[1],b[2]-a[2]))
    group(chunks,cellKey((a[0]+b[0])*.5,(a[2]+b[2])*.5,128),row)
@@ -678,7 +706,7 @@ export function planModel(meta,bin,sites=[]){
  for(const rows of chunks.values())rows.sort((a,b)=>a.detail-b.detail)
  let slot=0
  for(const groups of [chunks,facades])for(const rows of groups.values())for(const row of rows)row.slot=slot++
- return {walls,repeated:[...groups.values()].filter(rows=>repeated.has(rows)),chunks:[...chunks.values()],facades:[...facades.values()],faces,mirrored,instanced,paintFaces}
+ return {walls,repeated:batches,chunks:[...chunks.values()],facades:[...facades.values()],faces,mirrored,instanced,paintFaces}
 }
 
 // Copy only the prototype slices used by this job, once per prototype.
@@ -730,12 +758,40 @@ function sectionPacket(rows,{low,top}){
  if(source)g.computeBoundingBox()
  return {edges,position:g.attributes.position.array,source,tiles,bounds:g.boundingBox}
 }
+// Seal each material independently so edges from unrelated skins cannot
+// join. The closed volumes all share one neutral cap and profile; batch
+// their winding counts, but keep separately gated shell profiles isolated.
+function capPackets(packets){
+ const ordinary=[],isolated=[]
+ for(const [key,p] of packets){
+  if(!p.source?.length)continue
+  if(typeof key==='number')isolated.push([key,p])
+  else ordinary.push(p)
+ }
+ if(ordinary.length===1)isolated.push(['body',ordinary[0]])
+ if(ordinary.length>1){
+  const position=new Float32Array(ordinary.reduce((n,p)=>n+p.position.length,0))
+  const source=new Uint32Array(ordinary.reduce((n,p)=>n+p.source.length,0))
+  const tiles=[],bounds=new T.Box3()
+  let v=0,k=0
+  for(const p of ordinary){
+   bounds.union(p.bounds)
+   position.set(p.position,v)
+   for(const tile of p.tiles)tiles.push({...tile,start:tile.start+k})
+   for(const i of p.source)source[k++]=i+v/3
+   v+=p.position.length
+  }
+  isolated.push(['body',{position,source,tiles,bounds}])
+ }
+ return isolated
+}
 function completeSection(packets){
  const proxy=new Map(),lines=[]
  let bytes=0
- for(const [color,{edges,position,source,tiles,bounds}] of packets){
+ for(const [color,{edges}] of packets){
   if(typeof color==='string')for(let j=0;j<edges.length;j+=7)lines.push({x:edges[j],z:edges[j+1],X:edges[j+2],Z:edges[j+3],d:edges[j+4],u:edges[j+5],v:edges[j+6]})
-  if(!source?.length)continue
+ }
+ for(const [color,{position,source,tiles,bounds}] of capPackets(packets)){
   // Reserve the worst-case size of the dynamic page as well as the source.
   bytes+=2*(source.byteLength+position.byteLength)+position.length/3*4+tiles.length*192
   const g=new T.BufferGeometry()
@@ -910,15 +966,9 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
   mesh.renderOrder=1001
   mesh.layers.disable(1)
  }
- // One stencil volume per paint group; all share a single rear profile.
  const draws=nodes.length,u=shaders.u
- const colors=new Map()
- for(const rows of walls.values())for(const {i} of rows){
-  const order=i.category==='door'?2:i.category==='window'?1:0
-  colors.set(i.color,Math.max(order,colors.get(i.color)??0))
- }
- const passes=new Map([...colors].sort((a,b)=>a[1]-b[1]).map(([color],n)=>[color,sectionPass(u,n)]))
- // Numeric keys identify isolated shell volumes, separate from paint groups.
+ const passes=new Map([['body',sectionPass(u)]])
+ // Numeric keys identify isolated shell volumes.
  const shellRows=new Map()
  for(const rows of walls.values())for(const row of rows)if(row.i.shellSlot){
   const slot=row.i.shellSlot

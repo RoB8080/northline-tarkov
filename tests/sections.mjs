@@ -542,7 +542,7 @@ test('city variants bind stable building keys even if section records are reorde
 })
 
 import {FloorSession} from '../ui/floor-session.ts'
-import {writeStoreys,writeOwnerLimits} from '../ui/v3/co-cut.mjs'
+import {outerSection,writeWindows,writeStoreys,writeOwnerLimits} from '../ui/v3/co-cut.mjs'
 import {across} from '../ui/marker-level.ts'
 
 const pair=[site,{...site,id:12,key:'annex',bounds:[20,0,30,10],rings:[footprint.map(([x,z])=>[x+20,z])]}]
@@ -614,4 +614,37 @@ test('owner limits pair independent basement apertures with their own detail hei
  writeOwnerLimits(records,13,[a],[])
  assert.equal(row[3],0);assert.equal(row.at(-3),0)
  assert.throws(()=>writeOwnerLimits(records,13,[{...a,b:{id:13}}],[]),RangeError)
+})
+
+test('one B2 aperture retains the actual 1F exterior and independent neighbouring storey',()=>{
+ const b={id:4,levels:[{ord:-2,y:-6,cut:-4,detail:-3},{ord:-1,y:-3,cut:-1,detail:0},{ord:1,y:0,cut:3,detail:2}]}
+ const adjacent={b:{id:6},ord:2,l:{y:5,detail:7},i:2,rim:8}
+ const width=8,records=new Float32Array(24*width),offsets=new Map(b.levels.map((l,i)=>[l,100+i]))
+ const texel=(x,y)=>[...records.slice(4*(y*width+x),4*(y*width+x+1))]
+ for(const i of [0,1,0]){
+  const l=b.levels[i],requested={b,l,i,ord:l.ord,rim:l.cut}
+  const levels=[requested,adjacent],outside=levels.map(outerSection)
+  assert.equal(outside[1],adjacent)
+  writeStoreys(records.subarray(0,8*width),outside,offsets)
+  writeOwnerLimits(records,width,levels,[requested])
+  writeWindows(records,width,[requested],offsets)
+  assert.deepEqual(texel(4,0),[3,2,0,102])
+  assert.deepEqual(texel(4,1),[1,0,0,0])
+  assert.deepEqual(texel(6,0),[8,2,5,1])
+  assert.deepEqual(texel(4,2),[l.detail,1,l.ord,0])
+  assert.deepEqual(texel(0,5),[l.cut,1,l.y,100+i])
+  assert.deepEqual(texel(1,5),[0,0,0,0])
+  assert.equal(requested.i,i)
+ }
+})
+
+test('dedicated underground sites and basements without 1F have no synthetic exterior',()=>{
+ const l={ord:-1,cut:-5,y:-8}
+ for(const b of [{below:true,levels:[l,{ord:1}]},{levels:[l,{ord:2}]}]){
+  const row={ord:-1,b,l}
+  assert.equal(outerSection(row),row)
+  const table=new Float32Array(24)
+  writeWindows(table,1,[row],new Map())
+  assert.deepEqual([...table.slice(20)],[-5,0,-8,1])
+ }
 })

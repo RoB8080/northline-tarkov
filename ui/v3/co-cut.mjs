@@ -125,8 +125,27 @@ export function selectDecks(table,groups,focus){
  }
 }
 
+// Keep the chosen ordinal for navigation and the aperture. The outer
+// section is an existing storey, never a second selection or inferred level.
+export function outerSection(row){
+ if(row.ord>=0||row.b.below)return row
+ const i=row.b.levels.findIndex(l=>l.ord===1)
+ if(i<0)return row
+ const l=row.b.levels[i]
+ return {b:row.b,l,i,ord:1,rim:l.cut}
+}
+
+// Dense row 5 is indexed by aperture, independent of owner table order.
+// y marks a local opening within an otherwise above-ground building.
+export function writeWindows(records,width,holes,offsets){
+ for(const [j,row] of holes.entries()){
+  const {l}=row
+  records.set([l.cut,Number(outerSection(row)!==row),l.y,offsets.get(l)??1],4*(5*width+j))
+ }
+}
+
 // Row 2 combines sparse owner-indexed limits (xyz) and dense aperture -> owner (w).
-// The last two rows are reserved for the aperture atlas and survive focus changes.
+// The tile bounds in rows 3 and 4 survive focus changes.
 export function writeOwnerLimits(records,width,levels,holes){
  const base=8*width
  records.fill(0,base,base+4*width)

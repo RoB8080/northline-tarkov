@@ -1476,3 +1476,39 @@ test('fog skips frame construction, respects both seasons and releases subscript
   fx.dispose()
  }
 })
+
+test('aperture priority is shared across solid, terrain, shadow, picking and stencil',async()=>{
+ const {sectionPass}=await import('../ui/v3/shader.mjs')
+ const fx=shaders()
+ for(const material of [fx.solid,fx.ground,fx.depth,fx.depthGround,fx.plants,fx.facade]){
+  const fs=material.fragmentShader
+  const cut=fs.indexOf('int opening=windowAt(')
+  assert.ok(cut>0&&cut<fs.indexOf('if(deckSlot>0.)')&&cut<fs.indexOf('bool selected='))
+  assert.ok(fs.indexOf('if(p.y<=hole.x)continue;')<cut)
+  assert.ok(fs.includes('if(d<=0.)return j;'))
+ }
+ for(const slot of [0,4]){
+  const pass=sectionPass(fx.u,0,slot)
+  for(const node of pass.nodes){
+   for(const material of [node.material,node.userData.pick].filter(Boolean)){
+    assert.match(material.fragmentShader,/windowAt\(wp,cameraPosition,false,exposure\)>=0\)discard/)
+    material.dispose()
+   }
+   node.geometry.dispose()
+  }
+ }
+ fx.dispose()
+})
+
+test('single basement aperture keeps outside ground doors and removes even a crossing neighbour door inside',()=>{
+ const door={center:[0,1,0],size:[1,.08,2],axis_deg:90,canonical_id:2,ordinal:1,kind:'normal'}
+ const frames=doorFrames([door,{...door,center:[3,1,0]},{...door,canonical_id:3},{...door,ordinal:-2,center:[0,-5,0]}],new T.Scene())
+ const shape={box:[-1,-1,1,1],footprint:[[[[-1,-1],[1,-1],[1,1],[-1,1]]]]}
+ const lower={b:{id:2},l:{ord:-2,shape,cut:-3}}
+ const ground=id=>({b:{id},l:{ord:1,cut:3}})
+ frames.sync(true,'lower',[ground(2),ground(3),lower],[lower])
+ assert.deepEqual(frames.active.map(({door:d})=>d.center),[[3,1,0],[0,-5,0]])
+ assert.equal(frames.mesh.count,6)
+ frames.sync(true,'upper',[ground(2),ground(3)],[])
+ assert.equal(frames.mesh.count,9)
+})

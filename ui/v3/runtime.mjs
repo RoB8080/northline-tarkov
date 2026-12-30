@@ -1,6 +1,6 @@
 import {waterline} from './rim.mjs'
 import {sandTable} from './diorama.mjs'
-import {writeOwnerLimits,writeStoreys,selectDecks,selectShells,writeShells} from './co-cut.mjs'
+import {outerSection,writeWindows,writeOwnerLimits,writeStoreys,selectDecks,selectShells,writeShells} from './co-cut.mjs'
 import {doorFrames} from './door-frames.mjs'
 import {accessIndex} from './access.mjs'
 import {zoneLayer} from './zones.mjs'
@@ -91,7 +91,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  const fx=shaders(),{u}=fx
  const nav=navigation(base.map,pack.revision,overlay,u,invalidate)
  const doors=doorFrames(base.doors_v1,overlay)
- let patches=[],navLevels=[]
+ let patches=[],navLevels=[],visibleLevels=[],openings=[]
  const jobs=typeof Worker==='function'?meshJobs():null
  const world=assemble(base,bin,fx,buildings,pack.plan,jobs,invalidate)
  function restore(){world.restore();dirty=true;invalidate()}
@@ -121,7 +121,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   spatial.casters.scale.x=1
   world.spatial.casters.add(spatial.casters)
  }
- scene.add(fx.context,...world.nodes)
+ scene.add(...world.nodes)
  const water=waterline(land.water.surfaces)
  const extent=extentLayer(play.extent,land.bounds,draw_terrain===false||land.queryOnly?()=>datum:(x,z)=>water(x,z,height(x,z)))
  overlay.add(extent.lines)
@@ -131,11 +131,12 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  const receivers=zoneSupport(land,support,datum)
  u.zoneHeight.value=receivers.tex
  // Same instanced batches and draw passes. Rows 0/1 are the legacy owner
- // and paint records, 2 contains per-owner detail limits, 3/4 aperture bounds.
+ // and paint records for the outer section, 2 holds owner limits,
+ // 3/4 aperture bounds, 5 the actual underground cut and access offset.
  const width=pack.decks.size
- const records=new Float32Array(width*20)
+ const records=new Float32Array(width*24)
  const selected=records.subarray(0,width*8)
- const table=new T.DataTexture(records,width,5,T.RGBAFormat,T.FloatType)
+ const table=new T.DataTexture(records,width,6,T.RGBAFormat,T.FloatType)
  u.storeys.value=table
  const access=accessIndex(buildings)
  u.accessTable.value=access.texture
@@ -186,10 +187,13 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   for(const [id,ord] of local?[[owner.id,cuts.get(owner.id)]]:cuts){
    const b=byId.get(id)
    if(!b||!has(b,point.x,point.z))continue
-   const level=allowed.get(b.id).levels.find(l=>l.ordinal===ord)
+   const chosen=b.levels.find(l=>l.ord===ord)
+   const outer=ord<0&&chosen&&!has(chosen.shape??b,point.x,point.z)
+   const floor=outer?outerSection({b,ord}).ord:ord
+   const level=allowed.get(b.id).levels.find(l=>l.ordinal===floor)
    if(!level)continue
    if(Number.isFinite(point.y))return point.y>=level.floor_y-.65&&point.y<=level.ceiling_y+.2
-   return !point.floor||point.floor===ord
+   return !point.floor||point.floor===floor
   }
   return true
  }
@@ -260,38 +264,38 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   if(!active&&!frame.independent)active=candidates.sort((a,b)=>rank(a)-rank(b))[0]
   const key=[active?.b.id,frame.independent,...levels.map(a=>a.b.id+'/'+a.i)].join(',')
   if(key===signature&&!pending)return
-  // Keep trusses above a neighbouring cut out of the occupied layer.
+  // Keep trusses above an adjacent cut out of the occupied layer.
   for(const a of levels)a.rim=!frame.independent&&a!==active&&a.ord>0?Math.min(a.l.cut,a.l.y+1.45):a.l.cut
-  const gates=selectShells(pack.decks.shells,levels,active)
-  pending=!world.prepare(active?.b.id??0,active?.l.cut,active?.l.low,gates)
+  // Prepare proxies for the highest visible section. Preparing only the
+  // basement here loses the ground storey before the GPU can mask it.
+  const outer=levels.map(outerSection)
+  const surface=active&&outer[levels.indexOf(active)]
+  const gates=selectShells(pack.decks.shells,outer,surface)
+  pending=!world.prepare(surface?.b.id??0,surface?.l.cut,surface?.l.low,gates)
   if(pending||key===signature)return
   signature=key;dirty=true
   navLevels=levels
-  writeStoreys(selected,levels,access.offsets)
-  const holes=frame.independent?below:[]
-  apertures(holes)
-  writeOwnerLimits(records,width,levels,holes)
+  openings=below
+  visibleLevels=[...outer.filter((a,i)=>a!==levels[i]),...levels]
+  writeStoreys(selected,outer,access.offsets)
+  apertures(below)
+  writeOwnerLimits(records,width,levels,below)
+  writeWindows(records,width,below,access.offsets)
   shellCuts=gates
   writeShells(selected,gates)
   selectDecks(selected,pack.decks.groups,active?.b.id)
   table.needsUpdate=true
-  const {b,l,i}=active??{}
+  const {b,l,i}=surface??{}
   u.house.value=b?.id??0
   u.baseY.value=l?.y??0
   u.lowY.value=l?.low??999
   u.cutY.value=l?.cut??999
   u.detailY.value=l?.detail??999
   u.viewFloor.value=i??-1
-  u.below.value=Number(active?.ord<0)
-  fx.context.visible=!!u.below.value&&!holes.length
+  u.below.value=Number(surface?.ord<0)
   u.foot.value?.dispose();u.foot.value=null
-  if(l&&(navLevels.length===1||!frame.independent||active.ord>=0)){
-   if(!frame.independent&&active.ord<0&&below.length>1){
-    const shapes=below.map(a=>a.l.shape??a.b)
-    const box=[0,1,2,3].map(k=>(k<2?Math.min:Math.max)(...shapes.map(s=>s.box[k])))
-    const shape={box,footprint:shapes.flatMap(s=>s.footprint)}
-    u.foot.value=maskFor(b,{...l,shape},[])
-   }else if(warmMask?.l===l){
+  if(l&&surface.ord>0){
+   if(warmMask?.l===l){
     u.foot.value=warmMask.texture
     warmMask=null
    }else u.foot.value=maskFor(b,l,world.structures(b.id))
@@ -326,13 +330,13 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   trees?.show(plantsOn)
   if(trees)trees.spatial.casters.visible=plantsOn
   select(frame)
-  zones.sync(patches,signature,navLevels)
+  zones.sync(patches,signature,visibleLevels)
   if(u.zoneSize.value){
    receivers.sync(patches)
    rim.update(camera,renderer.domElement.width,renderer.domElement.height,extent.points)
   }
-  doors.sync(!pending&&range<190&&!flags.includes('hide-doors'),signature,navLevels)
-  nav.sync(flags.includes('ai-nav'),signature,navLevels,camera)
+  doors.sync(!pending&&range<190&&!flags.includes('hide-doors'),signature,visibleLevels,openings)
+  nav.sync(flags.includes('ai-nav'),signature,visibleLevels,camera)
   const focus=u.house.value
   const moving=world.reveal(focus,dt,camera,shellCuts)
   if(moving)invalidate()
@@ -361,7 +365,9 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   const pos=new T.Vector3(2*x-1,1-2*y,.5).unproject(cam).sub(cam.position)
   pos.multiplyScalar(depth/pos.dot(cam.getWorldDirection(new T.Vector3()))).add(cam.position)
   const site=allowed.get(id)
-  const level=site?.levels[selected[4*id+3]?selected[4*id+1]:-1]
+  const chosen=navLevels.find(row=>row.b.id===id&&row.ord<0)
+  const local=chosen&&has(chosen.l.shape??chosen.b,-pos.x,pos.z)
+  const level=site?.levels[local?chosen.i:selected[4*id+3]?selected[4*id+1]:-1]
   const sealed=(level?[level]:site?.levels)?.some(l=>l.sealedAt?.(-pos.x,pos.z,pos.y))
   return {id,pos,sealed}
  }

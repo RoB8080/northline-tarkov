@@ -151,8 +151,10 @@ export function navLayer(data,u){
   candidates=!limits.length?chunks:chunks.filter(({min:a,max:c})=>limits.some(({box,band})=>
    a[1]<=band[1]&&c[1]>=band[0]&&(!box||a[0]<=box[2]&&c[0]>=box[0]&&a[2]<=box[3]&&c[2]>=box[1])))
   releaseMasks()
-  uniforms.scope.value=Math.min(levels.length,2)
-  if(levels.length===1){
+  // Underground apertures use the atlas, not the focus facade texture.
+  const single=levels.length===1&&(levels[0].ord??1)>0
+  uniforms.scope.value=single?1:levels.length?2:0
+  if(single){
    uniforms.region.value.copy(u.region.value)
    uniforms.band.value.fromArray(navBand(levels[0].l))
   }else if(levels.length){
