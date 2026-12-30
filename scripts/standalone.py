@@ -10,6 +10,26 @@ from survey import survey,attach_stairs,level as floor_number
 
 MAPS=('reserve','ground-zero','interchange','shoreline','woods','customs','lighthouse','streets-of-tarkov')
 
+def site_labels(rows):
+    labels=[]
+    for row in sorted(rows,key=lambda a:a['rank']):
+        label=dict(text=row['en'],zh=row['zh'],position=[row['x'],row['z']])
+        if 'scope' in row:
+            scope=row['scope']
+            if not isinstance(scope,dict) or not isinstance(scope.get('canonical_id'),str) or not scope['canonical_id']:
+                raise ValueError('Missing sign owner')
+            role=scope.get('role')
+            if role=='primary' and scope['canonical_id']==row['id']:
+                label['scope']=dict(role=role,canonical_id=row['id'])
+            elif (role=='floor' and scope.get('source_id')==row['id']!=scope['canonical_id']
+                  and isinstance(scope.get('sheet_floor'),str) and scope['sheet_floor']
+                  and type(scope.get('ordinal')) is int and scope['ordinal']):
+                label['scope']={k:scope[k] for k in ('role','canonical_id','source_id','sheet_floor','ordinal')}
+            else:
+                raise ValueError('Invalid sign scope')
+        labels.append(label)
+    return labels
+
 def cut_paths(rings,mask):
     if mask.is_empty:
         yield rings
@@ -340,7 +360,7 @@ def build(name,layer,d2=None):
             fs.append(dict(tower=site,group='Underground/Entry',kind='access',level=-1,navOnly=True,
                 rings=[[[p[0],p[2]] for p in (ends[0],ends[-1])]]))
     pack['surfaces']=[a for a in pack['surfaces'] if a.get('name') not in runs]
-    labels=[dict(text=a['en'],zh=a['zh'],position=[a['x'],a['z']]) for a in sorted(get('labels'),key=lambda a:a['rank'])]
+    labels=site_labels(get('labels'))
     meta=dict(bounds=[[dem['maxX'],dem['minZ']],[dem['minX'],dem['maxZ']]],coordinateRotation=180,
               layers=[dict(name=a['name'],extents=a.get('extents',[])) for a in layer['layers']],labels=labels,author='Northline')
     paint=bridge_paint(pack['surfaces'],zones)

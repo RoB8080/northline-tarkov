@@ -114,7 +114,7 @@ export function raster(cost:Uint8Array){
 function surveyNames(data:World){
  if(data.key!=='customs')return
  const names=places.maps.customs.by_id
- for(const [tower,text,zh] of [['fort','Fortress',names[3].zh],['frame','Construction',names[11].zh]]){
+ for(const [tower,text,zh] of [['fort','Fortress',names[3].zh],['power','Power',names[7].zh],['frame','Construction',names[11].zh]]){
   for(const label of data.labels??[])if(label.text===text)label.zh=zh
   for(const f of data.features)if(f.tower===tower&&f.kind==='extent'&&f.group.startsWith('Buildings/'))f.group='Buildings/'+zh
  }

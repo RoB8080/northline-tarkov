@@ -21,7 +21,7 @@ import {groups,type Match,type Cluster,type Needs} from './loot'
 import type {Actor} from './types'
 import type {board} from './scene'
 
-type Anchor=TaskSource&import('./zones').Target&{preview?:boolean;priority?:boolean;total?:number;tint?:string;uid?:string;bid?:number;highlighted?:boolean;floor_label?:string;icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
+type Anchor=TaskSource&import('./zones').Target&{local?:boolean;preview?:boolean;priority?:boolean;total?:number;tint?:string;uid?:string;bid?:number;highlighted?:boolean;floor_label?:string;icon?:string;matched?:number;mixed?:boolean;y?:number|null;station?:number;badge?:Badge;x:number;z:number;floor?:number;type:string;label:string;title:string}
 export type Hit={ghost?:boolean;tag?:string;sx:number;sy:number;w:number;h:number;anchor?:Anchor;group?:Cluster;alpha?:number}
 export type Exclusion={left:number;right:number;top:number;bottom:number}
 type Engine=ReturnType<typeof board>
@@ -120,11 +120,14 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   const stopOffset=a.station&&btr?.sight?.stop===a.station&&range<180?Math.min(88,3200/range):0
   const sx=Math.round(x+stopOffset),sy=Math.round(y)-(task?h:0)
   if(stopOffset)leaders.push([sx,sy,sy,x])
-  for(const dy of task?labelOffsets:a.type==='seasonal'?(a.mixed&&loot.length?[34,-34,62,-62,90,-90,0]:[0,26,-26,52,-52,78,-78,104,-104]):(a.type==='extract'||a.type==='transit')?[0,-33,33,-66,66]:[0]){
+  // Floor signs often share a small room with an exit. Keep the exit fixed
+  // and give the sign the same vertical escape slots as other POIs.
+  const floorSign=a.type==='site'&&a.local
+  for(const dy of task?labelOffsets:a.type==='seasonal'?(a.mixed&&loot.length?[34,-34,62,-62,90,-90,0]:[0,26,-26,52,-52,78,-78,104,-104]):(floorSign||a.type==='extract'||a.type==='transit')?[0,-33,33,-66,66]:[0]){
    if(task&&(sy+dy<h||sy+dy>height-h))continue
    if(!a.station&&crowded(sx,sy+dy,w,h))continue
    if(task&&dy)leaders.push([sx,sy+h,sy+dy+(dy<0?h:-h)])
-   if(dy&&(a.badge||a.station||a.type==='seasonal'||a.type==='transit')){
+   if(dy&&(floorSign||a.badge||a.station||a.type==='seasonal'||a.type==='transit')){
     leaders.push([sx,sy,sy+dy])
    }
    // Keep surveyed pins in place. A neutral leader identifies a road snap,
@@ -186,7 +189,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   if(alpha>0)add(chip)
  }
  ctx.restore()
- for(const a of anchors)if(a.type==='site')place(a)
+ for(const a of anchors)if(a.type==='site'&&(engine.native?.visible(a,cuts)??!a.local))place(a)
  const focus=hits.some(m=>m.anchor?.type==='highlight')
  const source=(h:Hit)=>h.anchor??h.group?.points[0]
  const order=(h:Hit)=>{

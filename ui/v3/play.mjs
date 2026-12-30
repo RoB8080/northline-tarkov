@@ -1,5 +1,33 @@
 import {coCut} from './co-cut.mjs'
 import {closedAt,closedRooms} from './access.mjs'
+// Only the exported sheet lineage can associate a sign with a local cut.
+// Resolve stable keys once, since runtime building numbers can change per pack.
+export function siteSigns(labels,sites){
+ const signs=labels.filter(l=>!l.size)
+ const owners=new Map(sites.map(s=>[s.key,s]))
+ const children=new Map()
+ for(const {scope} of signs){
+  if(scope?.role!=='floor')continue
+  const site=owners.get(scope.canonical_id)
+  if(!site?.levels.some(l=>l.ordinal===scope.ordinal))continue
+  if(!children.has(site.id))children.set(site.id,new Set())
+  children.get(site.id).add(scope.ordinal)
+ }
+ return signs.map(({text,zh,position:[x,z],scope})=>{
+  const sign={x,z,text,zh,floor:1}
+  const site=scope&&owners.get(scope.canonical_id)
+  if(!scope)return sign
+  if(scope.role==='primary')return {...sign,replacedBy:children.get(site?.id),owner:site?.id}
+  const level=site?.levels.find(l=>l.ordinal===scope.ordinal)
+  return {...sign,owner:site?.id,local:true,floor:scope.ordinal,y:level?.floor_y}
+ })
+}
+export function signVisible(sign,cuts){
+ const ordinal=cuts?.get(sign.owner)
+ if(sign.local)return ordinal===sign.floor&&Number.isFinite(sign.y)
+ return !sign.replacedBy?.has(ordinal)
+}
+
 export function playLayers(play){
  const spawns=new Map(),hazards=[],mines=[]
  for(const {pos:[x,y,z],role} of play.spawns){
