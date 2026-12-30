@@ -157,7 +157,21 @@ export function distanceTexture(grid){
 export const fogDefaults={fogStart:-3,fogWidth:4}
 export function fogEnvelope(extent){
  const grid=perimeter([fogOutline(extent)],()=>0)
- return {texture:distanceTexture(grid),box:grid.box,outside:grid.outside}
+ const texture=distanceTexture(grid)
+ const {box,w,h,step}=grid
+ const {data}=texture.image
+ // A coarse eight-cell rejection alone can admit detached towers several
+ // metres outside the line. Inspect the texels supporting the actual box.
+ function outside({min,max},margin){
+  const left=Math.max(0,Math.floor((-max.x-box.x)/step-.5))
+  const right=Math.min(w-1,Math.ceil((-min.x-box.x)/step-.5))
+  const first=Math.max(0,Math.floor((min.z-box.y)/step-.5))
+  const last=Math.min(h-1,Math.ceil((max.z-box.y)/step-.5))
+  for(let j=first;j<=last;j++)for(let i=left;i<=right;i++)
+   if(T.DataUtils.fromHalfFloat(data[j*w+i])*25.5<=margin)return false
+  return true
+ }
+ return {texture,box,outside}
 }
 
 export function sandTable({scene,u,land,water,buildings,datum,extent,id,canvas,change,outline}){
@@ -275,6 +289,8 @@ export function sandTable({scene,u,land,water,buildings,datum,extent,id,canvas,c
   const switched=u.boardField.value!==(mist?mistField.texture:tex)
   u.boardField.value=mist?mistField.texture:tex
   u.boardBox.value.copy(active.box)
+  // X is zoom-dependent; Y is the altitude reference for the whole map.
+  u.boardAir.value.y=datum
   const start=settings.fogStart,end=start+settings.fogWidth
   u.boardMist.value.set(mist?start:0,mist?end:0)
   u.boardSky.value.set(u.winter.value?settings.snowSky:settings.sky)
@@ -286,7 +302,7 @@ export function sandTable({scene,u,land,water,buildings,datum,extent,id,canvas,c
   outline(woodOn?(follow?grid.low-.24:top+.15):-Infinity,redraw?surveyOutline(grid,sample,margin):undefined)
   if(refresh){
    u.boardCut.value=cut
-   filter=enabled?box=>active.outside(box,cut):undefined
+   filter=enabled?box=>active.outside(box,mist?Math.max(0,end):cut):undefined
    change(filter,true)
   }else change(filter,false)
  }

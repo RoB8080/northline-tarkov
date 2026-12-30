@@ -394,7 +394,7 @@ export function spatialIndex(uniforms,solid){
    // Shadow eligibility is independent of camera culling and building focus.
    const tier=i.cut_role==='interior_prop'&&i.category!=='vehicle'?(extent<=1.5?1:extent<=3.5?2:0):0
    const entry={box,tier,first,tower:i.tower,cover:i.cover,count:inst?1:i.indices,stamp:0,owner:i.building_id,
-    deck:i.deck,role:i.role,storey:i.cut_floor??-1,origin:i.cut_floor_y??y,
+    deck:i.deck,role:i.role,wall:i.category==='wall'||i.category==='structure',storey:i.cut_floor??-1,origin:i.cut_floor_y??y,
     batch,shown:false,ratio:pixels?extent/pixels:0,far:false}
    first+=entry.count
    cell.box.union(box);cell.entries.push(entry);cell.generation=-1;cell.outside=false
@@ -582,7 +582,37 @@ export function spatialIndex(uniforms,solid){
   return {active,scanned,total:cells.size,visible,culledSmall,culledLevel,culledIndoor,changed}
  }
  function setBoundary(reject){
-  for(const {entries} of cells.values())for(const r of entries)r.outside=reject?.(r.box)
+  const mist=uniforms?.boardMist?.value
+  const fog=reject&&mist&&mist.y>mist.x
+  const shells=new Set(),outer=[],walls=new Map()
+  for(const {entries} of cells.values())for(const r of entries){
+   r.outside=reject?.(r.box)
+   if(!fog||!r.role)continue
+   // Never use a component's AABB alone to remove the far wall of a
+   // crossing shell. Keep related parts together in eye and light streams.
+   if(r.outside){outer.push(r);continue}
+   if(r.tower)shells.add(r.tower)
+   if(r.owner)shells.add(r.owner)
+   else if(r.wall&&r.box.max.y-r.box.min.y>6){
+    const wall=r.box.clone().expandByScalar(.3)
+    visit(wall,key=>{
+     if(!walls.has(key))walls.set(key,[])
+     walls.get(key).push(wall)
+    })
+   }
+  }
+  // Unregistered scenery often arrives as separate wall and roof meshes.
+  // Use direct contact only; never grow a chain through the entire district.
+  function visit({min,max},fn){
+   for(let x=Math.floor(min.x/48);x<=Math.floor(max.x/48);x++)
+    for(let z=Math.floor(min.z/48);z<=Math.floor(max.z/48);z++)
+     if(fn(x+','+z))return true
+   return false
+  }
+  for(const r of outer){
+   if(shells.has(r.tower)||shells.has(r.owner)||
+      (!r.owner&&visit(r.box,key=>walls.get(key)?.some(box=>box.intersectsBox(r.box)))))r.outside=false
+  }
   generation++
  }
  return {add,update,casters,setBoundary}

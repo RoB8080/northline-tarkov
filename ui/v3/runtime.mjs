@@ -266,6 +266,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  function draw(camera,aim,frame,t,flags){
   const dt=T.MathUtils.clamp(t-last,.001,.1);last=t
   const {range}=frame.view
+  if(u.boardMist.value.y>u.boardMist.value.x)u.boardAir.value.x=T.MathUtils.smoothstep(range,70,850)
   u.eye.value.copy(camera.position);u.aim.value.copy(aim)
   u.hazards.value=(flags.includes('hide-mine')?0:1)+(flags.includes('hide-sniper')?0:2)
   u.peel.value=flags.includes('no-peel')?0:1

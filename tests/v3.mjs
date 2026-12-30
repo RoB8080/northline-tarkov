@@ -1350,3 +1350,37 @@ test('fog closes small survey notches and smooths the closing corner without rou
  assert.ok(loop.every(([x,z])=>Math.hypot(x,z)>.5))
  assert.ok(loop.some(([x,z])=>x>4&&x<30&&Math.abs(z)<.02))
 })
+
+test('fog keeps an exterior facade with its shell, without rescuing a chain of scenery',()=>{
+ const fx=shaders(),s=spatialIndex(fx.u)
+ const tower={alpha:1}
+ const row=(x,X,building_id=0,extra={})=>({aabb_min:[x,0,-1],aabb_max:[X,24,1],indices:3,role:1,category:'wall',building_id,...extra})
+ const rows=[row(-3,1),row(1.2,6),row(6,10),row(-9,-4,7),row(12,13,7),
+  row(14,18,8),row(-6,1,12,{tower}),row(18,20,0,{tower}),row(1,7,0,{role:0}),row(22,23,12)]
+ const g=new T.BufferGeometry().setIndex(Array.from({length:3*rows.length},(_,i)=>i))
+ const mesh=new T.Mesh(g,fx.solid)
+ s.add(mesh,rows)
+ const cam=new T.OrthographicCamera(-50,50,50,-50,.1,200)
+ cam.position.set(0,5,50);cam.updateMatrixWorld()
+ function visible(start,end){
+  fx.u.boardMist.value.set(start,end)
+  s.setBoundary(box=>box.max.x<0)
+  s.update(cam,cam.position,0)
+  return Array.from(g.index.array.slice(0,g.drawRange.count)).filter(i=>i%3===0).map(i=>i/3)
+ }
+ assert.deepEqual(visible(0,0),[0,3,6])
+ assert.deepEqual(visible(-3,1),[0,1,3,4,6,7,9])
+ assert.deepEqual(visible(-12,-6),[0,1,3,4,6,7,9])
+ assert.deepEqual(visible(0,0),[0,3,6])
+ g.dispose();fx.dispose()
+})
+
+test('fog rejects a detached block even when it shares a coarse tile with the survey',async()=>{
+ const {fogEnvelope}=await import('../ui/v3/diorama.mjs')
+ const {texture,outside}=fogEnvelope({clip:[[[[0,0],[80,0],[80,80],[0,80]]]],borders:[]})
+ const block=(a,b)=>new T.Box3(new T.Vector3(-b,0,20),new T.Vector3(-a,42,60))
+ assert.equal(outside(block(76,96),1),false)
+ assert.equal(outside(block(83,96),1),true)
+ assert.equal(outside(block(83,96),5),false)
+ texture.dispose()
+})
