@@ -1,3 +1,4 @@
+import {keepPinned,mapHover,mapWheelTarget} from '../ui/map-pointer.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {magnet,drop,fit,safeArea,dropdownSlots,dockSlots,restore,collide,cleanKey,exclusive} from '../ui/overlay-kit/layout.ts'
@@ -105,4 +106,61 @@ test('clean view ignores text input, editing, modifiers and repeats',()=>{
  assert(!cleanKey(key,{isContentEditable:true}))
  for(const field of ['input','textarea','select','textbox','combobox'])
   assert(!cleanKey(key,{closest:query=>query.includes(field)}))
+})
+
+test('zoom ignores stationary reprojections and rearms only after travel beyond the last cooldown',()=>{
+ const gate=mapHover(),at=clientX=>({clientX,clientY:120})
+ assert.ok(gate.move(at(50),0))
+ for(const now of [10,115,235,440]){
+  gate.suspend(at(50),now)
+  assert.equal(gate.move(at(50),now+5),false)
+ }
+ assert.equal(gate.move(at(51),710),false)
+ assert.equal(gate.move(at(51.75),1400),false)
+ assert.ok(gate.move(at(52),1401))
+ assert.equal(gate.move(at(52),1500),false)
+})
+
+test('drag release uses the final position even after a long pan',()=>{
+ const gate=mapHover()
+ gate.suspend({clientX:100,clientY:100},0)
+ gate.suspend({clientX:100,clientY:320},1300)
+ assert.equal(gate.move({clientX:100,clientY:320},2000),false)
+ assert.ok(gate.move({clientX:100,clientY:321},2001))
+})
+
+test('map wheel continues over short interactive markers but native scroll owns long lists including at boundaries',()=>{
+ const canvas={},style=el=>el
+ assert.equal(mapWheelTarget(canvas,canvas,style),true)
+ for(const name of ['lootCard','areaCard','taskPeek','inspect','qa-pins','goalMenu','spotMenu']){
+  const panel={clientHeight:300,scrollHeight:300,overflowY:'auto'}
+  const list={parentElement:panel,clientHeight:200,scrollHeight:200,overflowY:'auto'}
+  const button={parentElement:list,closest:s=>s.split(',').includes('.'+name)?panel:null}
+  const zoom=()=>mapWheelTarget(button,canvas,style)
+  assert.ok(zoom())
+  list.scrollHeight=450
+  for(const scrollTop of [0,120,250]){list.scrollTop=scrollTop;assert.equal(zoom(),false)}
+  list.scrollHeight=180
+  assert.ok(zoom())
+  panel.scrollHeight=320
+  assert.equal(zoom(),false)
+ }
+ assert.equal(mapWheelTarget({closest:()=>null},canvas,style),false)
+})
+
+test('continuous zoom dismisses a preview while a deliberate click can pin immediately and survive the next wheel',()=>{
+ const canvas={},gate=mapHover(),p={clientX:11,clientY:70}
+ const short={clientHeight:90,scrollHeight:90,closest:()=>short}
+ const preview={locked:false},clicked={locked:true}
+ let card=gate.move(p,0)?preview:undefined
+ assert.equal(card,preview)
+ for(const [i,target] of [short,canvas,canvas,short].entries()){
+  assert.ok(mapWheelTarget(target,canvas,()=>({overflowY:'auto'})))
+  gate.suspend(p,100*i+1)
+  card=keepPinned(card)
+  assert.equal(gate.move(p,100*i+10),false)
+  assert.equal(card,i<2?undefined:clicked)
+  if(i===1)card=clicked
+ }
+ assert.ok(gate.move({...p,clientY:71},600))
 })

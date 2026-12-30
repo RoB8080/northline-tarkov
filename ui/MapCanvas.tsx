@@ -1,5 +1,6 @@
 import {placeCard} from './overlay-kit/position'
 import {LootCard,type LootSelection} from './LootCard'
+import {keepPinned,mapHover,mapWheelTarget} from './map-pointer'
 import {hasMotion} from './controls'
 import {forceRows,factions} from './hostiles'
 import {levelTag,shortPress,type Emphasis} from './marker-level'
@@ -125,6 +126,7 @@ export function MapCanvas(props:Props){
  overlay.current=path
  const visible=useMemo(()=>new Set([...goals.map(g=>g.uid),props.pin?.uid||'']),[goals,props.pin])
  const active=useRef(visible);active.current=visible
+ const hoverGate=useMemo(mapHover,[])
  const drag=useRef<{x:number;z:number;u:number;v:number;startYaw:number;rotate:boolean}|null>(null)
  const state=useRef<Slicer|null>(null)
  const savedCut=useRef<{locked:boolean;id?:number;cuts:Map<number,number>}|undefined>(undefined)
@@ -514,8 +516,20 @@ export function MapCanvas(props:Props){
    else if(result.moving)schedule()
    else if(result.nextBtr)btrTimer=window.setTimeout(result.drive?invalidate:schedule,result.nextBtr)
   }
-  // HUD geometry only changes on resize, sidebar changes or mounting a panel.
   const viewport=c.parentElement!
+  // A marker card is a sibling of the canvas, so listen at their common root.
+  function wheel(e:WheelEvent){
+   if(e.defaultPrevented||!(e.target instanceof Element)||!mapWheelTarget(e.target,c))return
+   e.preventDefault()
+   suspendHover(e)
+   const {view,mini}=frame.current
+   if(e.altKey&&!mini&&state.current?.active){step(e.deltaY<0?1:-1);return}
+   if(e.shiftKey&&!mini)gesture.current.pitch=clamp((gesture.current.pitch??view.pitch)-(e.deltaY||e.deltaX)*.055,22,89)
+   else gesture.current.range=clamp((gesture.current.range??view.range)*Math.exp(e.deltaY*.001),18,2400)
+   defer()
+  }
+  viewport.addEventListener('wheel',wheel,{passive:false})
+  // HUD geometry only changes on resize, sidebar changes or mounting a panel.
   const readBlocks=()=>{
    const bounds=viewport.getBoundingClientRect()
    blocks=Array.from(viewport.querySelectorAll<HTMLElement>(':scope > :not([data-hint]),[data-drawer]')).flatMap(item=>{
@@ -536,6 +550,7 @@ export function MapCanvas(props:Props){
   changes.observe(viewport,{childList:true})
   observePanels();invalidate()
   return ()=>{
+   viewport.removeEventListener('wheel',wheel)
    cancelPresentation?.()
    const keep=frame.current.binary!==binary&&frame.current.bundle.data.key===bundle.data.key&&props.mini===frame.current.mini
    if(keep)swap.current={pose:cameraFrame(v,engine.pivot()),slicer,aim:engine.qa.target.y,renderer:engine.renderer}
@@ -590,6 +605,16 @@ export function MapCanvas(props:Props){
   // Positions identify markers without exporting user-entered labels.
   const a=h.anchor
   return a?[a.type,a.x.toFixed(1),a.z.toFixed(1)].join(' '):'group'
+ }
+ function suspendHover(e:Pick<MouseEvent,'clientX'|'clientY'>){
+  hoverGate.suspend(e,performance.now())
+  clearTimeout(leaveLoot.current)
+  setLootCard(keepPinned)
+  zoneRef.current.clearHover()
+  hover.current=null
+  fx.current.hover=undefined
+  if(tip.current)tip.current.hidden=true
+  if(canvas.current)canvas.current.style.cursor=''
  }
  function hint(h:Hit|null){
   if(!lootCard?.locked&&!props.mini){
@@ -732,8 +757,9 @@ export function MapCanvas(props:Props){
      if(pin)showSpot({x,y,pin,station:a?.station,reserved:props.btr?.data.reserved,kind:relevant?a!.type:'ground'})
     }
    }
+   if(d&&moved.current)suspendHover(e)
    end()
-  }} onPointerCancel={end} onPointerLeave={()=>hint(null)}
+  }} onPointerCancel={e=>{suspendHover(e);end()}} onPointerLeave={()=>hint(null)}
   onPointerMove={e=>{
    if(props.mini)return
    const d=drag.current
@@ -746,9 +772,13 @@ export function MapCanvas(props:Props){
     })
     return
    }
-   if(!d||!e.buttons){hint(hit(e.nativeEvent));return}
+   if(!d||!e.buttons){
+    if(!d&&!e.buttons&&hoverGate.move(e,performance.now()))hint(hit(e.nativeEvent))
+    return
+   }
    if(Math.hypot(e.clientX-d.u,e.clientY-d.v)<(d.rotate?4:2)&&!moved.current)return
-   moved.current=true;hint(null)
+   if(!moved.current)suspendHover(e)
+   moved.current=true
    if(d.rotate){
     Object.assign(gesture.current,{x:d.x,z:d.z,yaw:dragYaw(d.startYaw,e.clientX-d.u),follow:false})
     wake.current()
@@ -759,12 +789,6 @@ export function MapCanvas(props:Props){
    const delta=shift(yaw,view.pitch,-u,v)
    Object.assign(gesture.current,{x:d.x+delta.x,z:d.z+delta.z,yaw,follow:false})
    wake.current()
-  }}
-  onWheel={e=>{
-   if(e.altKey&&!props.mini&&ctrl?.active){step(e.deltaY<0?1:-1);return}
-   if(e.shiftKey&&!props.mini)gesture.current.pitch=clamp((gesture.current.pitch??view.pitch)-(e.deltaY||e.deltaX)*.055,22,89)
-   else gesture.current.range=clamp((gesture.current.range??view.range)*Math.exp(e.deltaY*.001),18,2400)
-   defer()
   }}
   onClick={e=>{
    if(props.mini||moved.current)return

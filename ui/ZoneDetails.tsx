@@ -19,7 +19,8 @@ export function useZoneSelection(bundle:Bundle,on:string[],enabled:boolean,en:bo
  const active=hot??pinned,exit=active?.exit
  const leave=useRef(0),card=useRef<HTMLDivElement>(null)
  const cancel=()=>clearTimeout(leave.current)
- const reset=()=>{cancel();hover(undefined);lock(undefined);emphasize(undefined)}
+ const clearHover=()=>{cancel();hover(undefined);emphasize(undefined)}
+ const reset=()=>{clearHover();lock(undefined)}
  useEffect(()=>{reset();return cancel},[bundle,enabled])
  useEffect(()=>{
   if(!active)return
@@ -72,12 +73,12 @@ export function useZoneSelection(bundle:Bundle,on:string[],enabled:boolean,en:bo
    onPointerLeave={()=>{emphasize(undefined);point(null)}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))point(null)}}>
    {entries.map(e=>{
     const [title,...extra]=activeExits({...exit,exits:[e]},on,bundle.data.key,en)!.title.split('\n')
-    return <button key={e.id} type="button" data-side={e.faction} onPointerEnter={()=>emphasize(e)} onPointerLeave={()=>emphasize(undefined)}
+    return <button key={e.id} type="button" data-side={e.faction} onPointerMove={()=>emphasize(e)} onPointerLeave={()=>emphasize(undefined)}
       onFocus={()=>{cancel();emphasize(e)}} onBlur={()=>emphasize(undefined)}>
       <strong data-side={e.faction}>{uiText(title)}</strong>
       {extra.filter(Boolean).map((line,j)=><span key={j}>{uiText(line)}</span>)}
     </button>
    })}
   </div>:null
- return {plan,details,position,point,select,reset}
+ return {plan,details,position,point,select,clearHover,reset}
 }
