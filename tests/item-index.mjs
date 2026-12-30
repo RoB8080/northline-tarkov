@@ -6,7 +6,8 @@ import {gunzipSync} from 'node:zlib'
 import {ordinaryLoot} from '../ui/seasonal.ts'
 import {lootRank,matchesDemand,canSelectResults,toggleResults} from '../ui/loot-index.ts'
 import {looseCatalog,filterLoot,off,needs} from '../ui/loot.ts'
-import {balance,compactCost,materialFit,itemSubtitle,materialLabel,shopping,levelKey,readLevels,listSlice,perSlot,photo,normalize,terms} from '../ui/item-index.ts'
+import {parseFlea,marketFeed,refreshMs} from '../ui/live-prices.ts'
+import {stackRanks,reference,compareValues,balance,compactCost,materialFit,itemSubtitle,materialLabel,shopping,levelKey,readLevels,listSlice,perSlot,photo,normalize,terms} from '../ui/item-index.ts'
 
 const load=k=>JSON.parse(gunzipSync(readFileSync('public/catalog/'+k+'.pack')))
 const base=load('shared'),data={...base,...load('pve')}
@@ -73,17 +74,17 @@ test('bilingual item packs cover the catalog and journal without embedded images
  for(const i of data.items){
   assert.ok([...i.name,...i.short,...i.category,...i.group].every(Boolean),i.id)
   assert.match(photo(i),/^https:\/\/assets\.tarkov\.dev\/[\w-]+-base-image\.webp$/)
-  assert.ok(data.prices[i.id]&&alt.prices[i.id])
  }
- for(const mode of [data,alt]){
+ for(const mode of [data,alt,load('pvp-season')]){
+  assert.ok(!('prices' in mode))
   const tasks=new Set(mode.tasks.map(t=>t.id))
   for(const q of mode.quests)assert.ok(tasks.has(q.taskId))
   assert.doesNotMatch(JSON.stringify(mode),/data:image|·/)
  }
  const scope=data.items.find(i=>i.short[1]==='OScope')
  for(const s of ['检眼镜','ophth','ＯsCope'])assert.ok(terms(scope).includes(normalize(s)))
- assert.equal(perSlot({prices:{x:[null,120]}},{id:'x',w:3,h:2}),20)
- assert.equal(perSlot({prices:{x:[null,null]}},{id:'x',w:3,h:2}),null)
+ assert.equal(perSlot({x:{sell:120}},{id:'x',w:3,h:2}),20)
+ assert.equal(perSlot({},{id:'x',w:3,h:2}),null)
 })
 test('English headers omit identical, missing or Chinese subtitles',()=>{
  const i={name:['检眼镜','Ophthalmoscope'],short:['检眼镜','OScope']}
@@ -285,3 +286,93 @@ for(const [mode,n,craftTasks,barterTasks] of [['regular',856,31,62],['pve',856,3
   }
  })
 }
+
+const rub='a'.repeat(24),eur='b'.repeat(24)
+const sample=()=>parseFlea({data:{prices:{
+ [rub]:{EUR:{avg24hPrice:10},RUB:{avg24hPrice:123,lastLowPrice:105}},
+ [eur]:{EUR:{avg24hPrice:0,lastLowPrice:180}}
+}}})
+test('live quotes prefer rubles, preserve seasonal euros and never substitute 24-hour minima',()=>{
+ const book=sample()
+ assert.deepEqual(book[rub],{avg:123,low:105,currency:'RUB',sell:null})
+ assert.deepEqual(book[eur],{avg:null,low:180,currency:'EUR',sell:null})
+ assert.throws(()=>parseFlea({data:{prices:{[rub]:{RUB:{low24hPrice:10,avg24hPrice:-1}}}}}))
+ assert.throws(()=>parseFlea({}))
+})
+test('value and slot sort keep missing quotes last and refresh without comparing euros to rubles',()=>{
+ const book=sample(),ids=['missing',eur,rub]
+ const sorted=data=>ids.slice().sort((a,b)=>compareValues(data,a,b,reference(data,a)??-1,reference(data,b)??-1))
+ assert.deepEqual(sorted({}),ids)
+ assert.deepEqual(sorted(book),[rub,eur,'missing'])
+ assert.deepEqual(stackRanks(book,[{id:eur},{id:rub},{id:rub,stack:2},{id:null},{id:rub}]),[1,3,4,0,3])
+ assert.equal(perSlot(book,{id:eur,w:3,h:2}),30)
+ assert.equal(perSlot(book,{id:'missing',w:1,h:1}),null)
+})
+function cache(){
+ const map=new Map()
+ return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)}
+}
+test('warm cache, expiration, manual bypass, stale fallback, and independent modes',async()=>{
+ const store=cache(),calls=[]
+ let now=1,offline=false
+ const create=mode=>marketFeed(mode,store,async game=>{
+  calls.push(game)
+  if(offline)throw Error('offline')
+  return sample()
+ },()=>now)
+ const first=create('pve')
+ await first.refresh()
+ const resumed=create('pve')
+ now+=refreshMs-1
+ await resumed.refresh()
+ assert.deepEqual(calls,['pve'])
+ await resumed.refresh(true)
+ now+=refreshMs
+ offline=true
+ await resumed.refresh()
+ assert.equal(resumed.read().fetchedAt,refreshMs)
+ assert.equal(resumed.read().prices[rub].avg,123)
+ assert.ok(resumed.read().offline)
+ const other=create('pvp-season')
+ await other.refresh()
+ assert.deepEqual(other.read().prices,{})
+ assert.ok(other.read().offline)
+ assert.deepEqual(calls,['pve','pve','pve','pvp-season'])
+ offline=false
+ await other.refresh(true)
+ assert.equal(other.read().offline,false)
+})
+test('slow mode requests are deduplicated and cannot overwrite a different mode',async()=>{
+ let resolve,calls=0
+ const store=cache()
+ const a=marketFeed('pve',store,()=>{calls++;return new Promise(r=>resolve=r)})
+ const b=marketFeed('regular',store,async()=>({[eur]:sample()[eur]}))
+ const pending=a.refresh()
+ await a.refresh(true)
+ assert.equal(calls,1)
+ assert.ok(a.read().loading)
+ await b.refresh()
+ resolve(sample())
+ await pending
+ assert.equal(b.read().prices[rub],undefined)
+ assert.equal(a.read().prices[rub].low,105)
+})
+
+import traderAdapter,{projectTraders} from '../scripts/trader-prices.mjs'
+import {parseTraders,mergePrices} from '../ui/live-prices.ts'
+test('trader projection keeps highest RUB offer and preserves original flea currencies',async()=>{
+ const only='c'.repeat(24)
+ const compact=projectTraders({data:{items:[
+  {id:eur,sellToTrader:[{priceRUB:10},{priceRUB:42},{priceRUB:20}]},
+  {id:only,sellToTrader:[{priceRUB:100}]},{id:rub,sellToTrader:[{price:555}]}
+ ]}})
+ assert.deepEqual(compact.sell,{[eur]:42,[only]:100})
+ const book=mergePrices(sample(),parseTraders(compact))
+ assert.equal(book[eur].currency,'EUR')
+ assert.equal(book[eur].sell,42)
+ assert.equal(reference(book,only),100)
+ assert.equal(book[only].currency,'RUB')
+ assert.throws(()=>projectTraders({data:{items:[]}}))
+ assert.throws(()=>parseTraders({sell:{[rub]:0}}))
+ assert.equal((await traderAdapter.fetch(new Request('https://example.org/prices/v1/unknown/traders'))).status,404)
+})

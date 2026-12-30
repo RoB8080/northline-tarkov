@@ -1,9 +1,12 @@
+import type {Game} from './profile'
+import {useMarket} from './use-market'
+import {stackRanks} from './item-index'
 import {useState,useEffect,useRef} from 'react'
 import {FileUp,ArrowLeft,Ellipsis,ScanLine,PackageCheck,ChevronRight,Check,LockKeyhole,ArrowRight,RotateCw,Search,ShieldCheck} from 'lucide-react'
 import {useLocale} from './Language'
 import './stash.css'
 type Rect={x:number,y:number,w:number,h:number}
-type Entry={id:string,n:string,zh:string,en:string,category:string,price:number,preset:boolean}
+type Entry={id:string,n:string,zh:string,en:string,category:string,preset:boolean}
 type Box=Rect&{id:string|null,fir:boolean|null,stack:number|null,candidates:[string,string,number][],sale?:boolean,locked?:boolean,parts?:string[],strip?:{body:number[],parts:number[][]}}
 type Grid={x:number,y:number,cell_px:number,rows:number,cols:number}
 type Scan={items:Box[],grid:Grid,timing_ms:{total:number}}
@@ -38,12 +41,13 @@ async function still(file?:File){
  if(!c.width||c.width*c.height>18000000)throw 'image'
  return c.toDataURL()
 }
-export function Stash({invoke,hidden}:{invoke?:Invoke,hidden:boolean}){
+export function Stash({invoke,hidden,game}:{invoke?:Invoke,hidden:boolean,game:Game}){
  const [crop,setCrop]=useState(''),[origin,drag]=useState<number[]>(),[end,move]=useState<number[]>()
  const en=useLocale()==='en',t=(zh:string,eng:string)=>en?eng:zh
  const [dim,setDim]=useState([1,1]);const [db,setDb]=useState<Map<string,Entry>>(new Map()),[busy,setBusy]=useState(false),[error,setError]=useState('')
  const [scan,setScan]=useState<Scan>(),[img,setImg]=useState(''),[index,select]=useState(0),[query,setQuery]=useState(''),[matches,setMatches]=useState<string[]>([])
  const [rules,rule]=useState({top:0,bottom:0,sort:'category',protect:true,strip:true,staging:false})
+ const market=useMarket(game,!hidden&&rules.sort==='value')
  const [plan,setPlan]=useState<Plan>(),[step,next]=useState(0),[paused,pause]=useState(false),[mode,setMode]=useState<'scan'|'rules'|'guide'>('scan')
  const [partText,setPart]=useState(''),[detailText,details]=useState(''),[preview,previewTarget]=useState(false)
  const pack=useRef<HTMLInputElement>(null),photo=useRef<HTMLInputElement>(null),detail=useRef<HTMLInputElement>(null)
@@ -93,7 +97,8 @@ export function Stash({invoke,hidden}:{invoke?:Invoke,hidden:boolean}){
  setCrop('');void run(()=>recognize(c.toDataURL().split(',')[1]))
  }
  function solve(){void run(async()=>{
- const a=await api<Plan>(invoke,'plan',{...rules,...g,items:boxes.map(b=>{const item=db.get(b.id||'');return {...b,category:item?.category||'other',price:(item?.price||0)*(b.stack||1)}})})
+ const ranks=stackRanks(market.prices,boxes)
+ const a=await api<Plan>(invoke,'plan',{...rules,...g,items:boxes.map((b,i)=>({...b,category:db.get(b.id||'')?.category||'other',price:ranks[i]}))})
  setPlan(a);next(0);pause(false);setMode('guide');previewTarget(false)
  })}
  const m=plan?.steps[step],positions:Rect[]=boxes.slice()
@@ -198,6 +203,7 @@ export function Stash({invoke,hidden}:{invoke?:Invoke,hidden:boolean}){
  <div className="stPair">{t('待核锁定','Unresolved locks')}<b>{count}</b></div>
  <h3>{t('排列顺序','Sort by')}</h3>
  <div className="stTwo">{['category','value','size'].map((k,i)=><button key={k} aria-pressed={rules.sort===k} onClick={()=>{reset();rule({...rules,sort:k})}}>{[t('类别','Category'),t('估价','Value'),t('尺寸','Size')][i]}</button>)}</div>
+ {rules.sort==='value'&&<small>{market.loading?t('正在刷新价格','Refreshing prices'):!market.fetchedAt?t('暂无价格，按默认顺序排列','No prices, using default order'):market.offline?t('使用缓存价','Using cached prices'):t('按币种分组估价','Values grouped by currency')}</small>}
  {flag('protect',t('优先保护战局内找到物品','Protect FIR'))}{flag('strip',t('拆件净收益建议','Strip to save space'))}
  <h3>{t('外部中转','External staging')}</h3>
  {flag('staging',t('启用中转空区','Use staging area')+' ('+g.cols+'×6)')}

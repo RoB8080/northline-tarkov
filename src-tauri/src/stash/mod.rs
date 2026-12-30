@@ -137,7 +137,6 @@ impl Db {
             let m = &cat[i["id"].as_str().unwrap()];
             i["en"] = m[0].clone();
             i["category"] = m[1].clone();
-            i["price"] = m[2].clone();
         }
         let letters = serde_json::from_slice(&bytes("charset.json")).unwrap();
         let weights = |n: &str| bytes(n).into_iter().map(|x| x as i8).collect::<Vec<_>>();

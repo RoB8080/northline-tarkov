@@ -4,6 +4,7 @@ mod perf;
 mod feedback;
 mod pin_export;
 mod packs;
+mod prices;
 #[cfg_attr(not(any(test,feature="custom-protocol")),allow(dead_code))]
 mod map_assets;
 mod credits;

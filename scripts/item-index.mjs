@@ -92,8 +92,6 @@ for(const mode of modes){
  const labels={...itemNames,...dict(Object.values(raw.questItems),q=>title(q.name)[0])}
  const cat=staticCatalog(raw,source(mode+'/tasks_zh'),labels)
  const {tasks,byMap}=tasksFrom(cat,Object.values(maps))
- const prices=dict(Object.values(source(mode+'/items').items),i=>[i.avg24hPrice,Math.max(0,...(i.sellToTrader??[]).map(s=>s.priceRUB))||null])
- assert(items.every(i=>prices[i.id]))
  modesData[mode]={maps,byMap}
  const recipes=compileRecipes(source(mode+'/crafts'),source(mode+'/barters'),id=>title(raw.questItems[id].name))
  for(const r of [...recipes.crafts,...recipes.barters]){
@@ -101,7 +99,7 @@ for(const mode of modes){
   if(r.task)assert(taskNames[r.task],r.id)
   for(const [id] of [...r.inputs,r.output])assert(index.items[id],id)
  }
- pack(mode,{prices,tasks,taskNames,quests:requirements(cat.tasks),recipes})
+ pack(mode,{tasks,taskNames,quests:requirements(cat.tasks),recipes})
  if(mode==='pve'){
   output.set('maps/tasks.json',tasks)
   output.set('sources/static-pve-catalog.json',cat)

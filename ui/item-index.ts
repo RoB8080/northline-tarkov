@@ -1,3 +1,4 @@
+import type {Prices} from './live-prices.ts'
 import {goalDone} from './objectives.ts'
 import type {Task,Status} from './types.ts'
 import type {Game} from './profile.ts'
@@ -55,7 +56,7 @@ export type Catalog={
  recipes?:Recipes
  doors?:import('./door-keys.ts').DoorIndex
  items:Entry[];stations:Record<string,Station>;rows:[string,string,number,string,number,boolean][]
- spots:Record<string,[string,number][]>;prices:Record<string,[number|null,number|null]>
+ spots:Record<string,[string,number][]>;game:Game
  quests:QuestRow[];taskNames:Record<string,Pair>;tasks:Task[]
 }
 export type Levels=Record<string,number>
@@ -127,10 +128,29 @@ export function shopping(totals:Map<string,Balance>){
 }
 export const normalize=(q:string)=>q.normalize('NFKC').toLowerCase().replace(/\s+/g,'')
 export const terms=(i:Entry)=>normalize([...i.name,...i.short].join(' '))
-export const reference=(data:Catalog,id:string)=>data.prices[id]?.[0]??data.prices[id]?.[1]??null
-export const perSlot=(data:Catalog,i:Entry)=>{
- const price=reference(data,i.id)
+export const reference=(prices:Prices,id:string)=>prices[id]?.avg??prices[id]?.low??prices[id]?.sell??null
+export const perSlot=(prices:Prices,i:Entry)=>{
+ const price=reference(prices,i.id)
  return price==null?null:Math.round(price/Math.max(1,i.w*i.h))
+}
+// Keep missing values last and never compare raw amounts in unlike currencies.
+export function compareValues(prices:Prices,a:string,b:string,left:number,right:number){
+ if(left>=0&&right>=0){
+  const order={RUB:0,EUR:1,USD:2}
+  const diff=order[prices[a].currency]-order[prices[b].currency]
+  if(diff)return diff
+ }
+ return right-left
+}
+// The planner uses price only as a descending key. Preserve ties and never
+// compare currencies or mutate an in-progress plan when a refresh finishes.
+export function stackRanks(prices:Prices,boxes:{id:string|null;stack?:number|null}[]){
+ const rows=boxes.map(({id,stack},i)=>({i,id:id??'',amount:(reference(prices,id??'')??0)*(stack||1)}))
+ const ranks=rows.map(()=>0)
+ const compare=(a:typeof rows[number],b:typeof rows[number])=>compareValues(prices,a.id,b.id,a.amount,b.amount)
+ const known=rows.filter(r=>r.amount>0).sort(compare)
+ known.forEach((r,i)=>{ranks[r.i]=i&&compare(known[i-1],r)===0?ranks[known[i-1].i]:known.length-i})
+ return ranks
 }
 export function listSlice(scroll:number,h:number,n:number){
  const start=Math.max(0,Math.min(Math.floor(scroll/56),n-Math.ceil(h/56))-4)
@@ -159,5 +179,8 @@ async function unpack(game:Game):Promise<Catalog>{
  const start=performance.now()
  const [shared,mode]=await Promise.all([sharedPack??=load('shared').catch(e=>{sharedPack=undefined;throw e}),load(game)])
  performance.measure('nl:catalog-'+game,{start})
- return {...shared,...mode}
+ // Discard legacy prices when using an older external catalogue.
+ const result={...shared,...mode,game}
+ delete result.prices
+ return result
 }

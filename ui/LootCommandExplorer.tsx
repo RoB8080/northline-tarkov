@@ -4,7 +4,8 @@ import {CheckCircle2,ChevronRight,Search,X,MapPin} from 'lucide-react'
 import {useLocale} from './Language'
 import {uiText} from './i18n'
 import {LootArt} from './LootCard'
-import {normalize,terms,perSlot,reference,type Catalog,type Entry,type Balance} from './item-index'
+import {useMarket} from './use-market'
+import {normalize,terms,perSlot,reference,compareValues,type Catalog,type Entry,type Balance} from './item-index'
 import {browseLabels} from './loot-taxonomy'
 import {locations,lootRank,matchesDemand,canSelectResults,toggleResults} from './loot-index'
 import './loot-command.css'
@@ -20,6 +21,8 @@ export function LootCommandExplorer(p:Props){
  const [draft,pick]=useState(modal?p.pins:[]),[cursor,focus]=useState(0)
  const box=useRef<HTMLDivElement>(null),input=useRef<HTMLInputElement>(null),dialog=useRef<HTMLDialogElement>(null)
  const hidden=!modal&&p.hidden
+ const valueSort=sort==='price'||sort==='slot'
+ const {prices}=useMarket(data.game,!hidden&&modal&&valueSort)
  useLayoutEffect(()=>{
   const d=dialog.current
   d?.showModal()
@@ -68,13 +71,14 @@ export function LootCommandExplorer(p:Props){
    const leaf=root.children.get(s)??{title:i.category[lang],n:0}
    leaf.n++;root.children.set(s,leaf)
    if(group&&(group!==g||sub&&sub!==s))continue
-   const score=sort==='price'?reference(data,i.id)??-1:sort==='slot'?perSlot(data,i)??-1:sort==='name'?0:sort==='need'?b?.total??0:
+   const score=sort==='price'?reference(prices,i.id)??-1:sort==='slot'?perSlot(prices,i)??-1:sort==='name'?0:sort==='need'?b?.total??0:
     lootRank(modal,source,modal?required.has(i.id):!!required.get(i.id),!!b?.needed,!!spots[i.id]?.length)
    rows.push({i,n:source?.[1]??0,m:source?.[2]??0,score})
   }
-  rows.sort((a,b)=>b.score-a.score||rank.get(a.i.name[lang])!-rank.get(b.i.name[lang])!)
+  rows.sort((a,b)=>(valueSort?compareValues(prices,a.i.id,b.i.id,a.score,b.score):b.score-a.score)
+   ||rank.get(a.i.name[lang])!-rank.get(b.i.name[lang])!)
   return {rows,total,tree:[...tree].sort((a,b)=>compare(a[1].title,b[1].title))}
- },[q,index,compare,rank,lang,local,map,filter,sort,group,sub,totals,spots,required,modal])
+ },[q,index,compare,rank,lang,local,map,filter,sort,group,sub,totals,spots,required,modal,valueSort,prices])
  const virtual=useVirtualizer({count:rows.length,getScrollElement:()=>box.current,estimateSize:()=>height,overscan:5,enabled:!hidden})
  const visible=virtual.getVirtualItems()
  const selected=modal?'':p.selected

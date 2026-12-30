@@ -374,7 +374,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  </header>
  {/* Keep stable hosts mounted. Mode-scoped siblings must never share a React key. */}
  {!floating&&waiting&&<div key="status:panel" className="pad" role="status">{retryPanel?<Button onClick={retryPanel}>{language==='en'?'Retry':'重新加载'}</Button>:(language==='en'?'Loading…':'正在加载…')}</div>}
- {!floating&&Stash&&<Stash key="page:stash" hidden={page!=='stash'} invoke={shell?.core.invoke}/>}
+ {!floating&&Stash&&<Stash key="page:stash" game={game} hidden={page!=='stash'} invoke={shell?.core.invoke}/>}
  {page==='profile'&&ProfilePage&&<ProfilePage key={`profile:${game}`} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} log={log} sync={sync}/>}
  {page==='settings'&&<Paths key="page:settings" entries={entries} core={shell?.core} updated={id=>{if((id==='*'||id===primaryMap(key))&&loader?.snapshot().status==='error')reload(n=>n+1)}} updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);nlToast(uiText('路径已更新'),'success');void readLogs(true)}}/>}
  {!floating&&items&&Items&&<Items key={`items:${game}`} ll={profile.ll} map={key} data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={openIndex}

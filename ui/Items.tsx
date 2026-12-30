@@ -1,3 +1,4 @@
+import {useMarket} from './use-market'
 import {WindowRows} from './WindowRows'
 import {browseLabels} from './loot-taxonomy'
 import {LootCommandExplorer} from './LootCommandExplorer'
@@ -11,13 +12,29 @@ import {uiText} from './i18n'
 import type {Log,Status,Task} from './types'
 import {modeName,type Game} from './profile'
 import {locations} from './loot-index'
-import {recipeGate,recipeIndex,type Recipe,type Ingredient,balance,compactCost,materialFit,itemSubtitle,materialLabel,normalize,perSlot,photo,reference,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
+import {recipeGate,recipeIndex,type Recipe,type Ingredient,balance,compactCost,materialFit,itemSubtitle,materialLabel,normalize,perSlot,photo,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
 import './items.css'
 
 type Props={ll:Record<string,number>;map:string;home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(apply:(levels:Record<string,number>)=>Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string,door?:boolean)=>void}
 type Tr=(zh:string,en:string)=>string
 const num=(n:number)=>n.toLocaleString('en-US')
-const cash=(n?:number|null)=>n!=null&&n>0?'₽ '+num(n):'—'
+const cash=(n?:number|null,currency='RUB')=>n!=null&&n>0?(currency==='EUR'?'€ ':currency==='USD'?'$ ':'₽ ')+num(n):'—'
+function PriceStatus({market,t}:{market:ReturnType<typeof useMarket>;t:Tr}){
+ const {loading,offline,fetchedAt,refresh}=market
+ const [now,tick]=useState(Date.now)
+ useEffect(()=>{
+  const timer=setInterval(()=>tick(Date.now()),30000)
+  return ()=>clearInterval(timer)
+ },[])
+ const minutes=Math.floor((now-fetchedAt)/60000)
+ const time=minutes<1?t('刚刚','just now'):minutes<60?t(minutes+' 分钟前',minutes+' min ago'):new Date(fetchedAt).toLocaleString()
+ return <div className="marketStatus">
+  <small role="status" title={fetchedAt?new Date(fetchedAt).toLocaleString():undefined}>
+   {loading?t('正在刷新','Refreshing'):offline?fetchedAt?t('离线缓存 ','Cached ')+time:t('离线，无缓存','Offline, no cache'):fetchedAt?t('更新于','Updated ')+time:'—'}
+  </small>
+  <button disabled={loading} onClick={()=>void refresh(true)}><RotateCcw size={12}/>{t('刷新价格','Refresh prices')}</button>
+ </div>
+}
 const stationIcons:Record<string,typeof Layers3>={
  stash:Boxes,heating:Flame,generator:Power,vents:Fan,security:ShieldCheck,lavatory:ShowerHead,
  'water-collector':Droplets,medstation:HeartPulse,'nutrition-unit':Utensils,'rest-space':Armchair,workbench:Wrench,
@@ -95,6 +112,7 @@ function filterBox(ref:ReturnType<typeof useSearch>,q:string,set:(value:string)=
 export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,get,names,showTask,showMap}:Props){
  const lang=useLocale()==='en'?1:0
  const t:Tr=(zh,en)=>lang?en:zh
+ const market=useMarket(game,!hidden&&!home)
  const [drawer,expand]=useState(false)
  const [reset,confirm]=useState(false)
  const [hq,search]=useState(''),[state,choose]=useState(0),[station,jump]=useState('')
@@ -153,7 +171,7 @@ export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,ge
   </div>}
   <div className="itemSplit" hidden={home}>
    <LootCommandExplorer key={revision} mode="items-tab" {...{map,data,spots,required,totals,names,showMap}} hidden={hidden||home} selected={id} select={select}/>
-   <div className="itemScroll" ref={detail}>{current?<Decision {...{data,spots,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust,recipes}}/>:special?<div className="decision">
+   <div className="itemScroll" ref={detail}>{current?<Decision {...{market,data,spots,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust,recipes}}/>:special?<div className="decision">
     <article className="summaryCard"><div className="briefItem"><div><h1>{special[lang]}</h1><p>{t('任务专属物品','Quest item')}</p></div></div></article>
     {recipes}
    </div>:<div className="itemEmpty"><PackageOpen/>{t('没有符合条件的物品','No matches')}</div>}</div>
@@ -203,13 +221,13 @@ export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,ge
  </main>
 }
 
-type Details={recipes:ReactNode}&Pick<Props,'data'|'names'|'showTask'|'showMap'>&{spots:ReturnType<typeof locations>;item:Entry;b?:Balance;lang:0|1;t:Tr;adjust:(key:string)=>void}
-function Decision({data,spots,item:i,b,lang,t,showTask,showMap,names,adjust,recipes}:Details){
+type Details={recipes:ReactNode;market:ReturnType<typeof useMarket>}&Pick<Props,'data'|'names'|'showTask'|'showMap'>&{spots:ReturnType<typeof locations>;item:Entry;b?:Balance;lang:0|1;t:Tr;adjust:(key:string)=>void}
+function Decision({market,data,spots,item:i,b,lang,t,showTask,showMap,names,adjust,recipes}:Details){
  const sources=spots[i.id]??[]
  const doors=new Map<string,number>()
  for(const [map] of data.doors?.[i.id]??[])doors.set(map,(doors.get(map)??0)+1)
  const mapName=(map:string)=>map==='factory'?t('工厂 / 日','Factory / Day'):map==='night-factory'?t('工厂 / 夜','Factory / Night'):uiText(names[map])
- const [avg,sell]=data.prices[i.id]??[]
+ const {avg,low,sell,currency}=market.prices[i.id]??{}
 
  const subtitle=itemSubtitle(i,lang)
  const need=b?.total??0
@@ -226,10 +244,15 @@ function Decision({data,spots,item:i,b,lang,t,showTask,showMap,names,adjust,reci
  return <div className="decision" key={i.id}>
   <article className="summaryCard">
    <div className="briefItem"><Art item={i}/>
-    <div><h1>{i.name[lang]}</h1>{subtitle&&<p>{subtitle}</p>}<div className="itemMeta">{browseLabels(i).category[lang]}<span>{i.w} × {i.h}</span><span>{t('单格','Per slot')} {cash(perSlot(data,i))}</span></div></div>
+    <div><h1>{i.name[lang]}</h1>{subtitle&&<p>{subtitle}</p>}<div className="itemMeta">{browseLabels(i).category[lang]}<span>{i.w} × {i.h}</span><span>{t('单格','Per slot')} {cash(perSlot(market.prices,i),currency)}</span></div></div>
     <div className={'keepMark'+(need?' needed':'')}><Package/>{need?t('需留 '+num(need)+' 个','Keep '+num(need)):satisfied?t('进度已满','Complete'):t('可出售','Can sell')}{!!b?.fir&&<em>FIR {num(b.fir)}</em>}</div>
    </div>
-   <div className="market"><Coins/>{t('跳蚤均价','Flea average')} <small>24H</small><b>{cash(avg)}</b><span/>{t('商人最高收购','Best trader offer')}<b>{cash(sell)}</b></div>
+   <div className="market">
+    <div>{t('跳蚤均价 24H','Flea avg 24h')}<b>{cash(avg,currency)}</b></div>
+    <div>{t('最近低价','Last low')}<b>{cash(low,currency)}</b></div>
+    <div>{t('商人最高收购','Best trader offer')}<b title={market.traderTime?new Date(market.traderTime).toLocaleString():undefined}>{cash(sell)}{market.traderCached&&sell?t(' 缓存',' cached'):null}</b></div>
+    <PriceStatus market={market} t={t}/>
+   </div>
   </article>
   <article>
    <h2><ClipboardList/>{t('留存与缺口','Requirements')}<small>{t('按进度计算，未扣库存','Progress only, before inventory')}</small></h2>

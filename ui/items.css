@@ -52,9 +52,13 @@ header nav button{min-width:105px;padding-inline:15px}
 .itemMeta span{border-left:1px solid #484641;padding-left:12px;line-height:1}
 .keepMark{margin-left:auto;background:#1c2820;border:1px solid #415e44;border-radius:5px;color:#a4c9a6;padding:10px 14px;gap:9px;font-weight:600;font-size:15px;white-space:nowrap}
 .keepMark.needed{background:#332b1c;color:#eed097;border-color:#796340}
-.market{border-top:1px solid #383731;background:#10121366;padding:13px 22px;color:#aeafa9;gap:9px}
-.market b{font-size:16px;color:#dedbd2;margin-left:6px}
-.market span{height:16px;border-left:1px solid #454541;margin:0 14px}
+.itemsPage .market{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #383731;background:#10121366;padding:10px 16px;color:#aeafa9;font-size:12px;gap:8px}
+.market b{display:block;margin-top:3px;font:600 14px var(--mono);color:#f2efe9;overflow-wrap:anywhere}
+.marketStatus{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.marketStatus small{font-size:11px}
+.marketStatus button{border:1px solid #554c39;border-radius:4px;color:var(--gold);gap:5px;padding:3px 7px;font-size:11px}
+.marketStatus button:hover{background:#c7b28914}
+.marketStatus button:disabled{opacity:.55}
 .itemsPage h2{font-size:15px;letter-spacing:.025em;min-height:48px;padding:0 20px;border-bottom:1px solid #323434}
 .itemsPage h2 small{margin-left:auto}
 .uses{display:grid;grid-template-columns:1fr 1fr}
