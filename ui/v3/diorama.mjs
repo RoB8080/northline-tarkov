@@ -1,9 +1,8 @@
 import * as T from 'three'
 import {perimeter,rimGeometry,surveyOutline,finishFrame} from './rim.mjs'
-import {frameRings} from './outline.mjs'
+import {frameRings,fogOutline} from './outline.mjs'
 import {elevationGuide} from './elevation.mjs'
 import {walnutMaps} from './walnut.mjs'
-import {signedField} from './terrain.mjs'
 import {controls} from './sand-controls.mjs'
 
 export const defaultGrainSpan=.64,defaultSmoothing=32
@@ -153,27 +152,12 @@ export function distanceTexture(grid){
  return tex
 }
 
-// A map can end only a few metres outside its survey. Measure the distance
-// back from missing terrain instead of assuming the entire fade band exists.
-// The second channel is a local upper bound on the length of the fade.
-export function mistTexture(grid,surface){
- const {field,w,h,step,edge,box}=grid
- const mask=new Uint8Array(field.length).fill(1)
- for(const i of edge){
-  if(field[i]<=0)continue
-  const x=box.x+(i%w+.5)*step,z=box.y+((i/w|0)+.5)*step
-  if(surface(x,z)==null)mask[i]=0
- }
- const missing=signedField(mask,w,h,step)
- const data=new Uint16Array(field.length*2)
- for(let i=0;i<field.length;i++){
-  data[i*2]=T.DataUtils.toHalfFloat(field[i]/255)
-  data[i*2+1]=T.DataUtils.toHalfFloat((127.5-missing[i])*12/127.5)
- }
- const texture=new T.DataTexture(data,w,h,T.RGFormat,T.HalfFloatType)
- texture.minFilter=texture.magFilter=T.LinearFilter
- texture.needsUpdate=true
- return texture
+// Keep the full signed distance in a single filtered R16F channel.
+// The soft band can straddle zero or fall completely inside the survey.
+export const fogDefaults={fogStart:-3,fogWidth:4}
+export function fogEnvelope(extent){
+ const grid=perimeter([fogOutline(extent)],()=>0)
+ return {texture:distanceTexture(grid),box:grid.box,outside:grid.outside}
 }
 
 export function sandTable({scene,u,land,water,buildings,datum,extent,id,canvas,change,outline}){
@@ -224,7 +208,7 @@ export function sandTable({scene,u,land,water,buildings,datum,extent,id,canvas,c
  plate.renderOrder=989
  plate.material.depthWrite=false
  scene.add(lip,plate)
- const defaults={enabled:true,boundaryStyle:'wood',fogStart:3,fogWidth:19,finish:'walnut',sky:'#11171b',snowSky:'#a5b1ba',shape:'simple',heightMode:'terrain',smoothing:defaultSmoothing,margin:2,rimElevation:0,rimWidth:5.5,skirtDepth:Math.max(9,Math.round(Math.max(grid.box.z,grid.box.w)*.016)),
+ const defaults={enabled:true,boundaryStyle:'wood',...fogDefaults,finish:'walnut',sky:'#11171b',snowSky:'#a5b1ba',shape:'simple',heightMode:'terrain',smoothing:defaultSmoothing,margin:2,rimElevation:0,rimWidth:5.5,skirtDepth:Math.max(9,Math.round(Math.max(grid.box.z,grid.box.w)*.016)),
   bevel:.28,highlight:.92,grain:.72,grainSpan:defaultGrainSpan,satin:.65,walnut:'#3a2b22',brightness:1}
  const guide=elevationGuide(grid)
  const surface=meshOnly?null:(x,z)=>water(x,z,land.surface(x,z))
@@ -286,16 +270,23 @@ export function sandTable({scene,u,land,water,buildings,datum,extent,id,canvas,c
   uniforms.highlight.value=highlight
   uniforms.brightness.value=brightness
   plate.visible=lip.visible=woodOn
-  if(mist&&!mistField&&surface)mistField=mistTexture(grid,surface)
-  u.boardField.value=mist&&mistField?mistField:tex
-  u.boardMist.value.set(mist?settings.fogWidth:0,datum,mist&&mistField?grid.step:0)
+  if(mist&&!mistField)mistField=fogEnvelope(extent)
+  const active=mist?mistField:grid
+  const switched=u.boardField.value!==(mist?mistField.texture:tex)
+  u.boardField.value=mist?mistField.texture:tex
+  u.boardBox.value.copy(active.box)
+  const start=settings.fogStart,end=start+settings.fogWidth
+  u.boardMist.value.set(mist?start:0,mist?end:0)
   u.boardSky.value.set(u.winter.value?settings.snowSky:settings.sky)
-  const cut=mist?settings.fogStart+settings.fogWidth:enabled?margin:-1
-  const redraw=rings.length>1&&enabled&&u.boardCut.value!==cut
-  outline(woodOn?(follow?grid.low-.24:top+.15):-Infinity,redraw?surveyOutline(grid,sample,mist?0:margin):undefined)
-  if(u.boardCut.value!==cut){
+  // Negative boardCut disables clipping. Leave a fully fogged guard past
+  // the end of the blend before rejecting geometry, even for negative ends.
+  const cut=mist?Math.max(0,end+.5):enabled?margin:-1
+  const refresh=switched||u.boardCut.value!==cut
+  const redraw=rings.length>1&&woodOn&&refresh
+  outline(woodOn?(follow?grid.low-.24:top+.15):-Infinity,redraw?surveyOutline(grid,sample,margin):undefined)
+  if(refresh){
    u.boardCut.value=cut
-   filter=enabled?box=>grid.outside(box,cut):undefined
+   filter=enabled?box=>active.outside(box,cut):undefined
    change(filter,true)
   }else change(filter,false)
  }
@@ -306,7 +297,7 @@ export function sandTable({scene,u,land,water,buildings,datum,extent,id,canvas,c
  },dispose(){
   if(remove)remove()
   if(uniforms.linerField.value!==tex)uniforms.linerField.value.dispose()
-  mistField?.dispose()
+  mistField?.texture.dispose()
   tex.dispose()
   wood.dispose()
  }}

@@ -1323,20 +1323,30 @@ test('raised rectangular frame drops matching XZ pairs to one base independently
  g.dispose();varied.dispose()
 })
 
-test('fog shares the metric cut and measures clearance before native terrain runs out',async()=>{
- const {mistTexture}=await import('../ui/v3/diorama.mjs')
- const grid=perimeter([[[0,0],[80,0],[80,80],[0,80]]],()=>0)
- const texture=mistTexture(grid,(x,z)=>z< -4?null:0)
- assert.equal(texture.format,T.RGFormat)
+test('fog uses one signed survey distance independent of terrain and frame settings',async()=>{
+ const {fogEnvelope,fogDefaults}=await import('../ui/v3/diorama.mjs')
+ const {distanceAt}=await import('../ui/v3/rim.mjs')
+ const extent={clip:[[[[0,0],[80,0],[80,80],[0,80]]]],borders:[]}
+ const {box,texture}=fogEnvelope(extent)
+ assert.equal(texture.format,T.RedFormat)
+ assert.equal(texture.type,T.HalfFloatType)
+ assert.equal(texture.minFilter,T.LinearFilter)
  assert.equal(texture.magFilter,T.LinearFilter)
- const texel=(i,c)=>T.DataUtils.fromHalfFloat(texture.image.data[i*2+c])
- for(const i of grid.edge){
-  const d=grid.field[i]/10
-  if(d>31)continue
-  assert.ok(Math.abs(texel(i,0)*25.5-d)<.04)
-  const x=grid.box.x+(i%grid.w+.5)*grid.step,z=grid.box.y+((i/grid.w|0)+.5)*grid.step
-  if(x>10&&x<70&&z<-4)assert.ok(texel(i,1)<0)
-  if(x>10&&x<70&&z>80&&z<95)assert.ok(texel(i,1)>11)
- }
+ const {width:w,height:h,data}=texture.image
+ assert.equal(data.length,w*h)
+ const grid={box,w,h,step:box.z/w,field:Float32Array.from(data,v=>T.DataUtils.fromHalfFloat(v)*255)}
+ for(const z of [-32,-12,-1,0,.25,4,12])assert.ok(Math.abs(distanceAt(grid,40,z)+z)<.04)
+ const {fogStart,fogWidth}=fogDefaults
+ assert.ok(fogStart<0&&fogWidth>=4&&fogStart+fogWidth<=1)
  texture.dispose()
+})
+
+test('fog closes small survey notches and smooths the closing corner without rounding off long straights',async()=>{
+ const {fogOutline}=await import('../ui/v3/outline.mjs')
+ const ring=[[0,0],[39.5,0],[40,1],[40.5,0],[80,0],[80,80],[0,80]]
+ const loop=fogOutline({clip:[[ring]],borders:[]})
+ const notch=loop.filter(([x,z])=>x>30&&x<50&&z<5)
+ assert.ok(notch.length&&Math.max(...notch.map(q=>q[1]))<.4)
+ assert.ok(loop.every(([x,z])=>Math.hypot(x,z)>.5))
+ assert.ok(loop.some(([x,z])=>x>4&&x<30&&Math.abs(z)<.02))
 })

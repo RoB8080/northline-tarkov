@@ -1,6 +1,6 @@
 const sliders=[
- ['fogStart','迷雾起始距离','Fog start',0,6,.25,'m'],
- ['fogWidth','渐变宽度','Fade width',4,25,.5,'m'],
+ ['fogStart','迷雾起始距离','Fog start',-12,12,.25,'m'],
+ ['fogWidth','渐变宽度','Fade width',2,20,.25,'m'],
  ['margin','边界缓冲','Margin',.5,5,.25,'m'],
  ['rimWidth','木沿宽度','Rim width',2,12,.5,'m'],
  ['smoothing','地形平滑度','Smoothing',1,96,1,'m'],
@@ -156,6 +156,9 @@ export function controls(canvas,id,defaults,apply){
   saved=JSON.parse(current??localStorage.getItem('dev.sandtable.walnut4.'+id)??localStorage.getItem('dev.sandtable.walnut3.'+id)??localStorage.getItem('dev.sandtable.walnut2.'+id)??localStorage.getItem('dev.sandtable.quarter.'+id))
   if(!current&&saved){delete saved.smoothing;delete saved.grain;delete saved.satin;delete saved.fogWidth}
  }catch{}
+ // Discard the former terrain-relative distances only, preserving all other tuning.
+ if(saved&&!saved.fogEnvelope){delete saved.fogStart;delete saved.fogWidth}
+ settings.fogEnvelope=true
  if(saved&&!saved.fillet){delete saved.bevel;delete saved.highlight}
  for(const [name,list] of Object.entries(options))if(list.some(([id])=>id===saved?.[name]))settings[name]=saved[name]
  settings.fillet=true

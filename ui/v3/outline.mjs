@@ -89,3 +89,41 @@ export function frameRings(rings,mode,indoor){
  if(simple.length>1)return [exteriorRing({clip:simple.map(p=>[p]),borders:[]})]
  return simple
 }
+
+// Use the same survey as the gold line, independent of render meshes, water
+// and the decorative frame. Resample uniformly so densely surveyed corners
+// carry no extra weight. A periodic Gaussian suppresses small recesses and
+// rounds both kinds of turn without an open seam at the first vertex.
+export function fogOutline(extent){
+ const ring=exteriorRing(extent),segments=[]
+ let length=0,a=ring.at(-1)
+ for(const b of ring){
+  const span=Math.hypot(b[0]-a[0],b[1]-a[1])
+  if(span>0)segments.push({a,b,start:length,span})
+  length+=span
+  a=b
+ }
+ if(length<2)return ring
+ const n=Math.max(16,Math.ceil(length/.4)),step=length/n
+ const sigma=Math.min(1.85,length/16),radius=Math.ceil(3.5*sigma/step)
+ const weights=Array.from({length:radius+1},(_,k)=>Math.exp(-.5*(k*step/sigma)**2))
+ const total=2*weights.reduce((x,y)=>x+y)-1
+ const samples=[]
+ for(let i=0,j=0;i<n;i++){
+  const s=i*step
+  while(j+1<segments.length&&s>=segments[j+1].start)j++
+  const {a,b,start,span}=segments[j],t=(s-start)/span
+  samples.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])])
+ }
+ const smooth=samples.map(([x,z],i)=>{
+  for(let k=1;k<=radius;k++){
+   const left=samples[(i-k+n)%n],right=samples[(i+k)%n]
+   x+=weights[k]*(left[0]+right[0])
+   z+=weights[k]*(left[1]+right[1])
+  }
+  return [x/total,z/total]
+ })
+ // Remove redundant collinear samples before computing metric distances.
+ const result=simplify([...smooth,smooth[0]],.012)
+ return result.length>=3?result:ring
+}
