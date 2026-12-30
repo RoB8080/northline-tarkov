@@ -1,3 +1,7 @@
+import {saveDock} from './map-preferences'
+import {resetLayout} from './overlay-kit'
+import {mapLayoutKey} from './map-layout'
+import {nlToast} from './motion'
 import {Language} from './Language'
 import {MapPackages,type ManagerProps} from './MapPackages'
 import {supportLinks,bolt} from './support-links'
@@ -54,7 +58,12 @@ export function Paths({invoke,reset,hud,updates,...manager}:ManagerProps&{update
    })}
    <p role="status">{uiText(error||(busy?'读取中…':''))}</p></div>
    <OverlaySettings hud={hud} windowOnly monitors={screens} closeOption={invoke&&<div>{locale()==='en'?'Minimize to tray on close':'关闭主窗时最小化到托盘'}<Button id="close-tray" aria-label={locale()==='en'?'Minimize to tray on close':'关闭主窗时最小化到托盘'} disabled={busy||tray===undefined} aria-pressed={!!tray} onClick={toggleTray}>{uiText(tray?'已开启':'已关闭')}</Button></div>}/><MapPackages {...manager}/><VersionPanel updates={updates}/></div>
-   <aside className="settingsRight"><OverlaySettings hud={hud}/>
+   <aside className="settingsRight">
+    <div className="mapLayoutReset">
+     <h2>{locale()==='en'?'Map layout':'地图布局'}</h2>
+     <p>{locale()==='en'?'Drag either grip to dock left or right. Press H to hide or restore controls.':'拖动手柄可在左右两侧停靠。按 H 隐藏或恢复控件。'}</p>
+     <Button id="reset-map-layout" onClick={()=>{resetLayout(mapLayoutKey);saveDock(false);nlToast(locale()==='en'?'Layout restored':'已恢复默认布局','success')}}>{locale()==='en'?'Restore default layout':'恢复默认布局'}</Button>
+    </div><OverlaySettings hud={hud}/>
     {supportLinks.length>0&&<div className="supportPanel">
      <h2>{locale()==='en'?'Support Northline':'支持 Northline'}</h2>
      <div>{supportLinks.map(({id,href,en,zh})=><a key={id} href={href} target="_blank" rel="noopener noreferrer" onClick={e=>{if(updates.openCredit){e.preventDefault();void updates.openCredit(id)}}}>

@@ -243,7 +243,7 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
   if(!pos.bid&&[...f?.cuts?.values()??[]].some(n=>n<0))update({mode:'D',floor:0,exterior:performance.now(),replayCuts:undefined,follow:false})
   if(a.color){toggle(true);switchTab(true);tint(a.color as TempPin['color']);edit(a)}else jump(a)}} aria-current={a.id===(draft?.id??focus)}><span>#{a.id}</span></button>)}</div>
  {open&&<>
- <section className="qa-box" onKeyDown={e=>e.stopPropagation()}>
+ <section data-drawer="map-tools" className="qa-box" onKeyDown={e=>e.stopPropagation()}>
  <div className="qa-line"><b>{temporary?(en?'Temporary pins':'临时标点'):uiText("地图标记")}</b><small>{uiText(names[mapId]??mapId)}　/　{rows.length}</small><button aria-label={uiText("关闭标记")} onClick={close}><X/></button></div>
  <div className="routeSlot" ref={routeSlot}/>
  {!draft&&<div className="qa-actions pinModes">{[false,true].map(t=><button key={String(t)} disabled={busy} aria-pressed={temporary===t} onClick={()=>{switchTab(t);clear(false);notice('');setPath('')}}>{t?(en?'Temporary':'临时标点'):(en?'Saved pins':'常驻标记')}</button>)}</div>}

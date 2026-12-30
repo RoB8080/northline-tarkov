@@ -1,3 +1,5 @@
+import {obstacles} from '../overlay-kit/position'
+import {fit,safeArea} from '../overlay-kit/layout'
 import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react'
 import {Activity,Check,Copy,Download,ChevronDown,ChevronUp,FolderOpen,GripVertical,Radio,Square,X} from 'lucide-react'
 import {attach,Monitor,defaults,preferences,type Preferences} from './monitor'
@@ -125,11 +127,11 @@ function Enabled({map,page,en,invoke,hud,pill,limit}:HostProps&Preferences){
  }
  if(!hud||page==='settings')return null
  const retry=()=>{if(last?.state==='failed')void output(last,last.data)}
- return <Hud {...{monitor,pill,en,recording,toggle,last,invoke,retry}}/>
+ return <Hud {...{monitor,pill,en,recording,toggle,last,invoke,retry,page}}/>
 }
 
-type Controls=Platform&{monitor:Monitor;pill:boolean;recording:boolean;toggle:()=>void;last?:Result;retry:()=>void}
-function Hud({monitor:m,en,pill,recording,toggle,last,invoke,retry}:Controls){
+type Controls=Platform&{monitor:Monitor;page:string;pill:boolean;recording:boolean;toggle:()=>void;last?:Result;retry:()=>void}
+function Hud({monitor:m,en,pill,recording,toggle,last,invoke,retry,page}:Controls){
  const [s,refresh]=useState(()=>m.sample())
  useEffect(()=>{const id=setInterval(()=>refresh(m.sample()),300);return ()=>clearInterval(id)},[m])
  const box=useRef<HTMLDivElement>(null)
@@ -147,7 +149,30 @@ function Hud({monitor:m,en,pill,recording,toggle,last,invoke,retry}:Controls){
   const axis=(v:number,min:number,max:number)=>snap?(v<(min+max)/2?min:max):Math.max(min,Math.min(max,v))
   return {x:axis(x,14,right),y:axis(y,116,bottom)}
  }
- useLayoutEffect(()=>{if(dock)move(clamp(dock.x,dock.y))},[bounds,pill,last,recording])
+ // The HUD lives across route changes. Project its preferred position into
+ // the current viewport without persisting temporary drawer avoidance.
+ useLayoutEffect(()=>{
+  const el=box.current!
+  function place(){
+   const w=el.offsetWidth,h=el.offsetHeight
+   if(!w)return
+   const root=document.querySelector<HTMLElement>('.atlas:not([hidden]) [data-overlay-root]')
+   const origin=root?.getBoundingClientRect()
+   const top=origin?.top??56,left=origin?.left??0
+   const safe=safeArea(root?.clientWidth??innerWidth,root?.clientHeight??innerHeight-top)
+   const preferred=dock??{x:innerWidth-w-16,y:116}
+   const avoid=root&&!drag.current?obstacles(root):[]
+   const next=fit({x:preferred.x-left,y:preferred.y-top,w,h},safe,avoid)
+   el.style.left=next.x+left+'px'
+   el.style.top=next.y+top+'px'
+  }
+  place()
+  const observer=new ResizeObserver(place)
+  observer.observe(el)
+  document.addEventListener('overlaylayout',place,true)
+  return ()=>{observer.disconnect();document.removeEventListener('overlaylayout',place,true)}
+ },[dock,bounds,page])
+
  const f=m.latest,c=f.camera
  const rec=recording?(en?'Stop':'停止'):(en?'Record trace':'录制 Trace')
  const fold=pill?(en?'Expand':'展开'):(en?'Collapse':'折叠')
@@ -156,7 +181,7 @@ function Hud({monitor:m,en,pill,recording,toggle,last,invoke,retry}:Controls){
  const action=<button className="perfRec" data-recording={recording} disabled={last?.state==='saving'} aria-label={rec} title={rec} onClick={toggle}>
   {recording?<Square fill="currentColor"/>:<Radio/>}{!pill&&rec}{recording&&<span>{s.seconds.toFixed(1)}s</span>}</button>
  const count=<strong className="perfNumber">{s.fps.toFixed(0)} <small>FPS</small></strong>
- return <div ref={box} className={'perfHud'+(pill?' pill':'')} style={dock?{left:dock.x,top:dock.y,right:'auto'}:undefined}
+ return <div ref={box} className={'perfHud'+(pill?' pill':'')}
   role="region" aria-label={heading}
   onMouseDown={e=>{if((e.target as Element).closest('button'))e.preventDefault()}}
   onWheel={e=>{

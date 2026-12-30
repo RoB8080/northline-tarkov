@@ -2,80 +2,60 @@ import {useExiting} from './motion'
 import {useEffect,useState} from 'react'
 import {useLocale} from './Language'
 import {panelKey} from './controls'
-import {dismissHelp,escapePanel,helpInitiallyOpen,loadDock,saveDock,toggleDock,type Dock} from './map-preferences'
+import {dismissHelp,helpInitiallyOpen,loadDock,saveDock} from './map-preferences'
+import {exclusive} from './overlay-kit/layout'
 import './map-help.css'
 
-type Panel='help'|'tasks'|'radar'
+type Panel='help'|'tasks'|'radar'|'layers'|'btr'
 export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
- const [tasksOpen,setTasks]=useState(false)
- const [helpOpen,setHelp]=useState(()=>!mini&&helpInitiallyOpen())
- const [display,setDisplay]=useState<'main'|'mini'>()
- const [stack,arrange]=useState<Dock[]>(()=>!mini&&loadDock()?['layers']:[])
- const [wide,resize]=useState(()=>window.innerWidth>=1200)
- useEffect(()=>{
-  const query=matchMedia('(min-width: 1200px)')
-  const change=()=>resize(query.matches)
-  query.addEventListener('change',change)
-  return ()=>query.removeEventListener('change',change)
- },[])
- useEffect(()=>{
-  if(!wide)arrange(old=>old.slice(-1))
- },[wide])
- function togglePanel(next:Panel|Dock){
-  // Help belongs to the camera controls and never takes the right dock.
-  if(next==='radar'){
-   if(helpOpen){dismissHelp();setHelp(false)}
-   setDisplay(old=>old?undefined:'main');return
-  }
-  if(next==='help'){
-   setDisplay(undefined)
-   if(helpOpen)dismissHelp()
-   setHelp(v=>!v)
-   return
-  }
-  if(next==='tasks'){
-   setTasks(v=>!v)
-   return
-  }
+ const [active,setActive]=useState<Panel|undefined>(()=>mini?undefined:helpInitiallyOpen()?'help':loadDock()?'layers':undefined)
+ const [display,setDisplay]=useState<'main'|'mini'>('main')
+ function closePanels(){
+  if(active==='help')dismissHelp()
   window.dispatchEvent(new Event('northline-open-dock'))
-  if(next==='layers'||next==='btr'){
-   const updated=toggleDock(stack,next,wide)
-   arrange(updated)
-   if(next==='layers'||!wide)saveDock(updated.includes('layers'))
-  }
+  setActive(undefined);saveDock(false)
+ }
+ function togglePanel(next:Panel){
+  if(active==='help')dismissHelp()
+  window.dispatchEvent(new Event('northline-open-dock'))
+  const value=exclusive(active,next)
+  saveDock(value==='layers')
+  setActive(value);setDisplay('main')
  }
  useEffect(()=>{
-  if(hidden||mini)return
-  function hide(){
-   arrange([])
+  if(mini)return
+  if(hidden){
+   window.addEventListener('overlay-layout-reset',closePanels)
+   return ()=>window.removeEventListener('overlay-layout-reset',closePanels)
+  }
+  function pins(){
+   if(active==='help')dismissHelp()
+   setActive(undefined);saveDock(false)
   }
   function canvasClick(e:MouseEvent){
-   if(e.target instanceof Element&&e.target.matches('.viewport,.viewport > canvas')){
-    if(helpOpen)togglePanel('help')
-    setDisplay(undefined)
-   }
+   if((active==='help'||active==='radar')&&e.target instanceof Element&&e.target.matches('.viewport,.viewport > canvas'))closePanels()
   }
-  window.addEventListener('click',canvasClick,true)
   function keys(e:KeyboardEvent){
-   if(document.querySelector('dialog[open]')||e.key==='Escape'&&document.querySelector('.taskPeek,.goalMenu,.spotMenu'))return
-   if(e.key==='Escape'&&display){e.preventDefault();e.stopImmediatePropagation();setDisplay(undefined);return}
+   if(document.querySelector('dialog[open]')||e.key==='Escape'&&document.querySelector('.taskPeek,.goalMenu,.spotMenu,#region-list:not([hidden])'))return
    const action=panelKey(e,e.target instanceof HTMLElement?e.target:document.activeElement as HTMLElement|null)
-   if(!action||e.repeat||(action==='btr'&&!hasBtr))return
-   const next=action==='close'?escapePanel(helpOpen,false,stack,tasksOpen):action
-   if(!next)return
-   e.preventDefault()
-   e.stopImmediatePropagation()
-   togglePanel(next)
+   if(!action||e.repeat||action==='btr'&&!hasBtr||action==='close'&&!active)return
+   e.preventDefault();e.stopImmediatePropagation()
+   if(action==='close')closePanels()
+   else togglePanel(action)
   }
+  window.addEventListener('overlay-layout-reset',closePanels)
+  window.addEventListener('click',canvasClick,true)
   window.addEventListener('keydown',keys,true)
-  window.addEventListener('northline-open-pins',hide)
+  window.addEventListener('northline-open-pins',pins)
   return ()=>{
+   window.removeEventListener('overlay-layout-reset',closePanels)
    window.removeEventListener('click',canvasClick,true)
    window.removeEventListener('keydown',keys,true)
-   window.removeEventListener('northline-open-pins',hide)
+   window.removeEventListener('northline-open-pins',pins)
   }
- },[helpOpen,display,stack,wide,hidden,mini,hasBtr,tasksOpen])
- return {helpOpen,display,setDisplay,togglePanel,tasksOpen,layers:stack.includes('layers'),btrOpen:stack.includes('btr')}
+ },[active,hidden,mini,hasBtr])
+ return {helpOpen:active==='help',display:active==='radar'?display:undefined,setDisplay,togglePanel,closePanels,
+  tasksOpen:active==='tasks',layers:active==='layers',btrOpen:active==='btr'}
 }
 
 type Row=[string[],string]
@@ -89,6 +69,7 @@ export function MapHelp({close,altReserved,hasBtr}:{hasBtr:boolean;close:()=>voi
   [[en?'Click building':'单击建筑'],en?'Lock floor':'锁定楼层剖切'],
   [['Alt',wheel],en?'Switch floor':'切换楼层'],
   [['PgUp','/','PgDn'],en?'Switch floor':'切换楼层'],
+  [['H'],en?'Hide controls':'隐藏控件'],
   [[']'],en?'Filters':'筛选'],
   ...(hasBtr?[[['['],en?'BTR routes':'BTR 线路'] as Row]:[]),
   [['?'],en?'Guide':'操作说明'],
@@ -98,7 +79,7 @@ export function MapHelp({close,altReserved,hasBtr}:{hasBtr:boolean;close:()=>voi
   [[en?'Screenshot key':'游戏截图键'],en?'Locate (Borderless)':'无边框局内定位']
  ]
  const title=en?'Map controls':'地图操作'
- return <div id="map-guide" inert={useExiting()} role="region" aria-label={title}>
+ return <div data-drawer="map-tools" id="map-guide" inert={useExiting()} role="region" aria-label={title}>
    <div className="guideTitle">{title}<button type="button" aria-label={en?'Close':'关闭'} onClick={()=>{close();document.getElementById('map-help')?.focus()}}>×</button></div>
    {rows.map(([keys,label],i)=><div className="guideRow" key={i}>
     <span>{keys.map((k,j)=>k==='/'?<small key={k}>/</small>:<kbd key={j} title={i===rows.length-1?(en?'Press the in-game screenshot key (default PrintScreen) to locate automatically.':'在游戏内按截图键（默认 PrintScreen）即可自动定位。'):undefined}>{k}</kbd>)}</span>

@@ -1,3 +1,6 @@
+import './map-layout.css'
+import {OverlayLayoutManager,OverlayWindow} from './overlay-kit'
+import {mapDefaults,mapLayoutKey} from './map-layout'
 import {forceKeys,forceRows,factions} from './hostiles'
 import {taskPlace} from './places'
 import {locale as placeLocale} from './i18n'
@@ -372,9 +375,11 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {flash&&<div role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'#c7b289',borderRadius:5,fontSize:13}}>{flash}</div>}
  {sceneEnabled&&pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage levels={hideout} exit={()=>{book.play(undefined);setPage('raids')}} back={back} book={book} quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={primaryMap(key)} hud={hud} side={side} sample={sample} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
   toggle={()=>{listen(!live);setFix(undefined);note(live?'':'等待坐标')}}
-/> : sceneEnabled&&<div className="viewport">
-  {!floating&&<div className="mapRegion"><Region current={key} entries={entries} en={language==='en'} open={open}/></div>}
- </div>}
+/> : sceneEnabled&&<OverlayLayoutManager className="viewport" storageKey={mapLayoutKey} defaults={mapDefaults} en={language==='en'} active={mapVisible&&!floating}>
+  {!floating&&<OverlayWindow id="map-nav" label={language==='en'?'Map & floors':'地图与楼层'}>
+   <div className="mapRegion"><Region current={key} entries={entries} en={language==='en'} open={open}/></div>
+  </OverlayWindow>}
+ </OverlayLayoutManager>}
  {!sceneEnabled&&!floating&&hud.state.shown&&<div className="scenePaused"><RadarIcon/>{language==='en'?'3D view on minimap':'小地图正在显示 3D 视图'}<Button onClick={()=>hud.mode('off')}>{language==='en'?'Return to map':'返回战术地图'}</Button></div>}
  {sceneEnabled&&loader?.key===key&&<MapLoading key={loader.started} load={loader} core={shell?.core} title={regionName(entries,key,language==='en')} en={language==='en'}
    retry={()=>{setPack(undefined);reload(n=>n+1)}}/>}
@@ -481,7 +486,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
    return mini?{...shared,...radarCamera({camera,cut,zoom,dock},home,actor)}:shared
  },
    [view,mirror,mini,actor,camera,cut,zoom,dock,home.x,home.z])
- const {helpOpen,display,setDisplay,togglePanel,layers,btrOpen,tasksOpen}=useMapPanel(floating,hidden||!!replay,!!network)
+ const {helpOpen,display,setDisplay,togglePanel,layers,btrOpen,tasksOpen,closePanels}=useMapPanel(floating,hidden||!!replay,!!network)
  function miniZoom(p:Partial<View>){
   if(p.range!==undefined)void hud.save({...hud.state,zoom:clampRange(p.range)}).catch(e=>hud.note(String(e)))
  }
@@ -585,39 +590,38 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  const overview:View={...view,...home,pois:[],mode:'D',floor:0,trail:true,door:undefined,replayCuts:undefined}
  const turn=leg?.edges.find(e=>e.kind==='bridge'||e.kind==='stairs')
  return <>
- <div className="viewport">
+ <OverlayLayoutManager className="viewport" storageKey={mapLayoutKey} defaults={mapDefaults} en={english} active={!hidden&&!mini&&!replay}>
  {!replay&&routing&&next&&leg&&<div className="miniGoal"><strong>{uiText(next.name)}</strong><b>{Math.round(leg.meters)} m</b></div>}
- <MapCanvas routeSlot={setRouteSlot} cameraControls={!replay&&<div className="cameraControls">
+ <MapCanvas navigation={<div className="mapRegion"><Region current={key} entries={entries} en={english} open={open} onShow={closePanels}/></div>} routeSlot={setRouteSlot} cameraControls={!replay&&<div className="cameraControls">
  <Button title={english?'Locate me':'定位到我'} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,mode:'D',floor:0,exterior:performance.now(),range:Math.min(80,view.range)})}><LocateFixed/></Button>
  <Button title={english?'Reset view':'重置视角'} onClick={()=>{focusPin(undefined);update({...home,mode:'D',floor:0,exterior:performance.now()})}}><ScanLine/></Button>
- <Button id="map-display" aria-expanded={!!display} aria-label={displayTitle} title={displayTitle} onClick={()=>togglePanel('radar')}><SlidersHorizontal/></Button>
  <Button id="map-help" aria-controls="map-guide" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls  ?':'地图操作  ?'} aria-expanded={helpOpen} onClick={()=>togglePanel('help')}>?</Button>
  </div>} underground={underground} globalCut={globalCut} keyNames={keyNames} load={pack.load} quests={quests} tools={tools} calibrate={btr.mark} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} lootEntries={loot.entries} taskNotes={loot.taskNotes} {...{bundle,binary,hidden}} {...(replay?{
   routing:false,view:replayView??overview,update:(q:Partial<View>)=>pan(v=>({...v??overview,...q})),goals:archived,actor:samples.at(-1)??null,history:samples
  }:{routing,view:radar,update:mini?miniZoom:update,goals:visibleGoals,route,pin:taskPins?pin:undefined,actor,history})}/>
  {replay?<ReplayBar raid={replay} tasks={tasks} exit={leave} step={step} seek={seek}/>:<>
- <div className="mapRegion"><Region current={key} entries={entries} en={english} open={open}/>
- </div>
+ {!mini&&<OverlayWindow id="map-tools" label={english?'Map tools':'地图工具'} onFold={closePanels}>
  <div className="tool" role="group" aria-label={english?'Map tools':'地图工具'}>
+ <Button id="map-tasks" className="toolTasks" title={english?'Map tasks':'本图任务'} aria-expanded={tasksOpen} onClick={()=>togglePanel('tasks')}>
+  <Flag/>{english?'Map tasks':'本图任务'}{goalCount>0&&<small>{goalCount} / {goals.length}</small>}
+ </Button>
  <Button id="dock" title={uiText("图层筛选")+'  ]'} aria-expanded={layers} onClick={()=>togglePanel('layers')}><Layers3/>{english?'Layers':'图层'}</Button>
  <span className="pinSlot" data-reserved={!!shell&&hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>
-</div>
+ <Button id="map-display" aria-expanded={!!display} aria-label={displayTitle} title={displayTitle} onClick={()=>togglePanel('radar')}><SlidersHorizontal/>{english?'View':'视图'}</Button>
+</div></OverlayWindow>}
  {routeSlot&&createPortal(<Button disabled={noGraph||!!data.raster} title={uiText(noGraph?"此地图暂无路线数据":data.raster?"瓦片底图缺少可通行边界":routing?'收起路线':'规划路线')} id="plan" onClick={()=>plan(!routing)} aria-pressed={routing}><Route/>{routing?(english?'Close route':'收起路线'):(english?'Plan route':'规划路线')}</Button>,routeSlot)}
  <Presence exit={130}>{helpOpen&&<MapHelp hasBtr={!!network} close={()=>togglePanel('help')}
   altReserved={hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>}</Presence>
- <Presence exit={120}>{pin&&<div className="inspect"><Button onClick={()=>focusPin(undefined)} aria-label={uiText("关闭目标详情")}>×</Button><small>{uiText(goalLocation({...pin,place:taskPlace(pin,placeLocale()==='en')}))}{uiText(pin.candidate?'　候选':'')}</small><h2>{uiText(pin.name)}</h2>
+ <Presence exit={120}>{pin&&<div className="inspect" data-corner="top"><Button onClick={()=>focusPin(undefined)} aria-label={uiText("关闭目标详情")}>×</Button><small>{uiText(goalLocation({...pin,place:taskPlace(pin,placeLocale()==='en')}))}{uiText(pin.candidate?'　候选':'')}</small><h2>{uiText(pin.name)}</h2>
  {pin.keys.length||pin.nearby.length?<p>{uiText(pin.keys.length?'需要 '+pin.keys.join('、'):'附近锁房 '+pin.nearby.join('、'))}</p>:null}
  <small>X {pin.x.toFixed(1)}　Z {pin.z.toFixed(1)}</small>{!mini&&<WikiGuide key={pin.task} link={tasks.find(t=>t.id===pin.task)?.wikiLink}/>}</div>}</Presence>
- {routing?<div className="navbox">
+ {routing?<div className="navbox" data-corner="bottom">
  <div className="flex items-center gap-2"><Route/> <small>{uiText("下一目标　 /")}　 {goals.length} {uiText("个位置")}</small><strong id="distance">{busy?'…':leg?Math.round(leg.meters)+' m':'—'}</strong></div>
  <h2>{uiText(warning||(!pos?'等待位置':next?.name||(busy?'计算中':goals.length?'暂无可达目标':'未选择任务')))}</h2>
  <p>{uiText(next&&goalLocation({...next,place:taskPlace(next,placeLocale()==='en')}))}{next?.approachFloor?(english?' / Perimeter only':' / 仅引导至楼外'):''}　{uiText(turn?.kind==='bridge'?'经海关大桥':turn?'经楼梯换层':'')}</p>
  {pos&&<div className="metrics">{uiText("全程")} {Math.round(route?.direct.meters||0)} m <small>{uiText(route&&!route.exact?'近似排序 ':'')}{uiText(busy?'更新中':route?.blocked.length?'部分未连通':'')}</small></div>}
  </div>:null}
- <div className="raidButtons">
- <Button id="map-tasks" className="questSummary" title={english?'Map tasks':'本图任务'} aria-expanded={tasksOpen} onClick={()=>togglePanel('tasks')}>
-  <Flag/>{english?'Map tasks':'本图任务'}{goalCount>0&&<small>{goalCount} / {goals.length}</small>}
- </Button>
+ <div className="raidButtons" data-secondary="">
  {(tools.count+Number(!!btr.layer?.sight)>0)&&<button className="clearRaid" onClick={()=>tools.clear(english?'Cleared':'已清空',btr.clear())}>{english?'Clear':'清空标记'} ({tools.count+Number(!!btr.layer?.sight)})</button>}
  </div>
  {command&&items&&<LootModal {...{tasks,get,log}} data={items} map={key} levels={levels} names={names} control={loot} close={()=>setCommand(false)} apply={pins=>{
@@ -625,7 +629,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
   if(!layers)togglePanel('layers')
   setCommand(false)
  }}/>}
- <Presence exit={130}>{display&&<div className="mapDock rail scroll" id="display-panel">
+ <Presence exit={130}>{display&&<div className="mapDock rail scroll" data-drawer="map-tools" id="display-panel">
  {display==='mini'?<div id="radar-panel">
  <Button className="backLayers" onClick={()=>setDisplay('main')}>← {english?'Minimap':'小地图'}</Button>
  <OverlaySettings hud={hud} controls/>
@@ -647,8 +651,8 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  </>}
  </div>}
  </div>}</Presence>
- <Presence exit={130}>{btrOpen&&network&&<div className="mapDock scroll" id="btr-panel" data-paired={layers}><BtrPanel data={network} control={btr} close={()=>togglePanel('btr')}/></div>}</Presence>
- <Presence exit={150}>{layers&&<div className="mapDock rail scroll" id="filter-panel">
+ <Presence exit={130}>{btrOpen&&network&&<div className="mapDock scroll" data-drawer="map-tools" id="btr-panel" data-paired={layers}><BtrPanel data={network} control={btr} close={()=>togglePanel('btr')}/></div>}</Presence>
+ <Presence exit={150}>{layers&&<div className="mapDock rail scroll" data-drawer="map-tools" id="filter-panel">
  <LootBar control={loot} open={()=>setCommand(true)}/>
  <section className="layerFilters" aria-labelledby="layers-heading">
  <h2 id="layers-heading"><Layers3/>{english?"Tactical":"战术点位"}</h2>
@@ -686,14 +690,14 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  {quests.game==='pvp-season'&&!!bundle.seasonal?.length&&<DocumentFilters points={bundle.seasonal} pois={view.pois} toggle={showPoi}/>}
  </section>
  </div>}</Presence>
- <Presence exit={150}>{tasksOpen&&<div className="mapDock rail scroll" id="task-panel"><section><h2><Flag/>{english?'Map tasks':'本图任务'} <small>{goals.length}</small></h2>
+ <Presence exit={150}>{tasksOpen&&<div className="mapDock rail scroll" data-drawer="map-tools" id="task-panel"><section><h2><Flag/>{english?'Map tasks':'本图任务'} <small>{goals.length}</small></h2>
  <LogSync log={log} sync={sync} place="map"/>
  <LocalObjectives tools={tools} marks={marks} en={english} q={quests} sites={native?.sites??[]} jump={p=>{focusPin(undefined);tools.fly({...p})}}/>
  {routing&&!!route?.blocked.length&&<p className="warning">{route.blocked.length} {uiText("个位置未连通，仍保留在清单")}</p>}
  </section>
  </div>}</Presence>
  </>}
- </div></>
+ </OverlayLayoutManager></>
 }
 const root=createRoot(document.getElementById('root')!)
 Promise.all([file<{maps:MapEntry[]}>('manifest'),file<Task[]>('tasks'),shell?blank:file<Log>('progress'),loadIcons()]).then(([m,t,l])=>root.render(<App entries={m.maps} tasks={t} initial={l}/>)).catch(e=>root.render(<div className="pad">{uiText("地图数据不可用")}　{String(e)}</div>))

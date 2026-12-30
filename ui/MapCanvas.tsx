@@ -1,3 +1,5 @@
+import {placeCard} from './overlay-kit/position'
+import {OverlayWindow} from './overlay-kit'
 import {LootCard,type LootSelection} from './LootCard'
 import {hasMotion} from './controls'
 import {forceRows,factions} from './hostiles'
@@ -50,7 +52,7 @@ import {visibleTrail} from './trail'
 import type {Actor,Goal,Fix,Bundle,Result} from './types'
 
 export type View={door?:Door;cutRadius?:number;exterior?:number;replayCuts?:[number,number][];x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode:string;floor:number;trail:boolean;pois:string[]}
-type Props={lootEntries:Map<string,import('./item-index').Entry>;taskNotes:Map<string,string[]>;tools:RaidTools;calibrate:(depart:boolean,id:number)=>void;routeSlot:(el:HTMLDivElement|null)=>void;cameraControls:React.ReactNode;underground:boolean;globalCut:(floor:number)=>void;keyNames:ReadonlyMap<string,string>;replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
+type Props={lootEntries:Map<string,import('./item-index').Entry>;taskNotes:Map<string,string[]>;tools:RaidTools;calibrate:(depart:boolean,id:number)=>void;routeSlot:(el:HTMLDivElement|null)=>void;cameraControls:React.ReactNode;navigation:React.ReactNode;underground:boolean;globalCut:(floor:number)=>void;keyNames:ReadonlyMap<string,string>;replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
 const translations:Record<string,string>={Silos:'筒仓区','Blue Containers':'蓝色集装箱',Rafters:'高架走道',Maze:'迷宫','Big Red':'大红仓库',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'老烂尾','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'新烂尾',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
 
 function buildingTitle(site:{name:string;en:string},en:boolean){
@@ -486,16 +488,18 @@ export function MapCanvas(props:Props){
   }
   // HUD geometry only changes on resize, sidebar changes or mounting a panel.
   const viewport=c.parentElement!
-  const observer=new ResizeObserver(()=>{
-   const rail=viewport.querySelector<HTMLElement>('.localFloors')
-   viewport.style.setProperty('--rail-bottom',(rail?rail.offsetTop+Math.ceil(rail.getBoundingClientRect().height):56)+'px')
-   blocks=Array.from(viewport.children).flatMap(item=>{
-    if(!(item instanceof HTMLElement)||item===tip.current||item.matches('.taskPeek,.goalMenu,.goalUndo,.lootCard,.areaCard')||item.classList.contains('replayPins')||item instanceof HTMLCanvasElement)return []
-    const left=item.offsetLeft,top=item.offsetTop
+  const readBlocks=()=>{
+   const bounds=viewport.getBoundingClientRect()
+   blocks=Array.from(viewport.querySelectorAll<HTMLElement>(':scope > :not([data-rail]),[data-window],[data-drawer]')).flatMap(item=>{
+    if(!item.offsetWidth||item===tip.current||item.matches('.taskPeek,.goalMenu,.goalUndo,.lootCard,.areaCard,.replayPins,canvas,.qa-host'))return []
+    const r=item.getBoundingClientRect()
+    const left=r.left-bounds.left,top=r.top-bounds.top
     return [{left,top,right:left+item.offsetWidth,bottom:top+item.offsetHeight}]
    })
    invalidate()
-  })
+  }
+  const observer=new ResizeObserver(readBlocks)
+  viewport.addEventListener('overlaylayout',readBlocks)
   const observePanels=()=>{
    observer.disconnect()
    for(const item of Array.from(viewport.children))if(item!==tip.current&&!item.matches('.taskPeek,.goalMenu,.goalUndo,.lootCard,.areaCard'))observer.observe(item)
@@ -514,7 +518,7 @@ export function MapCanvas(props:Props){
    window.removeEventListener('keydown',press);window.removeEventListener('keyup',release)
    window.removeEventListener('blur',stop);window.removeEventListener('pointerdown',stop,true)
    document.removeEventListener('focusin',stop);document.removeEventListener('visibilitychange',stop)
-   clearTimeout(btrTimer);clearTimeout(timer.current);changes.disconnect();observer.disconnect();frames.dispose();engine.dispose(keep)
+   clearTimeout(btrTimer);clearTimeout(timer.current);viewport.removeEventListener('overlaylayout',readBlocks);changes.disconnect();observer.disconnect();frames.dispose();engine.dispose(keep)
   }
  },[binary,props.mini])
  useEffect(()=>{
@@ -602,8 +606,7 @@ export function MapCanvas(props:Props){
    }))
   }else box.textContent=content
   const x=h.sx+330>canvas.current!.clientWidth?h.sx-320:h.sx+18
-  box.style.left=Math.max(0,x)+'px'
-  box.style.top=clamp(h.sy-16,5,height.current-235)+'px'
+  placeCard(box,x,h.sy-16)
  }
  const measure=tools.marks.measure
  const pickFrame=useRef(0)
@@ -639,6 +642,27 @@ export function MapCanvas(props:Props){
   update({x:p.x,z:p.z,range:54,mode:'D',follow:false,floor:0,door:undefined,replayCuts:pos.bid?[[pos.bid,pos.floor]]:undefined,exterior:pos.bid?undefined:performance.now()})
   tools.fly(undefined)
  },[tools.focus])
+ const floors=<>
+ {!props.mini&&!props.replay&&!view.follow&&(hasGround||props.underground)&&(!panel||!site)&&<div className="localFloors" data-global="true">
+  <strong>{en?'Map view':'全图视角'}</strong>
+  <div>{hasGround&&<button aria-pressed={view.mode==='A'&&view.floor===1} onClick={()=>props.globalCut(1)}>{en?'All 1F':'全图 1F'}</button>}
+   {props.underground&&<button id="global-underground" aria-pressed={view.mode==='A'&&view.floor<0} onClick={()=>props.globalCut(-1)}>{en?'Underground':'全图地下'}</button>}
+   <button aria-pressed={view.mode==='D'} onClick={()=>props.globalCut(0)}>{en?'Exterior':'全景'}</button></div>
+ </div>}
+ {!props.mini&&panel&&site&&ctrl&&<div className="localFloors" data-deck={!!deckTitle(bundle.data.key,1,en)} data-count={ctrl.cuts.size}>
+  {view.follow&&ctrl.auto.size>1?<label className="buildingPicker">
+   <span>{buildingTitle(site,en)}</span><ChevronDown size={13} aria-hidden="true"/>
+   <select aria-label={en?'Building':'建筑'} value={site.id} onChange={e=>{ctrl.preferred=Number(e.target.value);wake.current()}}>{ctrl.sites.filter(s=>ctrl.auto.has(s.id)).map(s=><option value={s.id} key={s.id}>{buildingTitle(s,en)}</option>)}</select>
+  </label>:<strong>{buildingTitle(site,en)}</strong>}
+  <small className={!view.follow&&ctrl.locked?'cutLocked':undefined}>{view.follow
+   ?ctrl.manual.size?(en?'Manual':'手动'):ctrl.auto.size>1?(en?`Following (${ctrl.auto.size})`:`跟随 ${ctrl.auto.size} 栋`):(en?'Following':'自动跟随')
+   :ctrl.locked?<><LockKeyhole size={11} aria-hidden="true"/>{en?'Locked':'已锁定'}</>:(en?'Focus':'聚焦')}</small>
+  {!view.follow&&ctrl.linkedCount>1&&<small>{en?`Linked (${ctrl.linkedCount})`:`联动 ${ctrl.linkedCount} 栋`}</small>}
+  {!view.follow&&site.levels.some(l=>l.subsurface&&l.ordinal<ctrl.cuts.get(site.id)!)&&<small>{en?'Linked underground':'联动地下通道'}</small>}
+  <div>{undergroundOnly(site)&&<button aria-pressed={!ctrl.cuts.has(site.id)} onClick={()=>{ctrl.surface();wake.current()}}>{en?'Surface':'地面'}</button>}{site.levels.slice().reverse().map(l=><button key={l.ordinal} aria-pressed={ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>{if(!view.follow&&site.levels.length===1)ctrl.lock(site);ctrl.choose(l.ordinal);wake.current()}}>{l.subsurface?'B'+(-l.ordinal):l.ordinal===1.5?(en?'M':'夹层'):l.label}{deckTitle(bundle.data.key,l.ordinal,en)&&<span>{deckTitle(bundle.data.key,l.ordinal,en)}</span>}</button>)}</div>
+  {!view.follow&&site.levels.length===1&&!undergroundOnly(site)?<button onClick={()=>{ctrl.reset();props.globalCut(0);wake.current()}}>{ctrl.locked?(en?'Unlock':'解锁'):(en?'Exterior':'全景')}</button>:view.follow?ctrl.manual.size>0&&<button onClick={restore}>{en?'Resume auto':'恢复自动'}</button>:<button onClick={()=>{if(ctrl.locked)props.update({exterior:performance.now()});ctrl.lock(ctrl.locked?undefined:site);wake.current()}}>{ctrl.locked?(en?'Unlock':'解锁'):(en?'Lock':'锁定')}</button>}
+ </div>}
+ </>
  return <>
  {spot&&!props.replay&&<SpotMenu s={spot} tools={tools} en={en} close={()=>showSpot(undefined)} calibrate={props.calibrate} update={update} cut={!!ctrl?.cuts.size||view.mode==='A'&&view.floor!==0}/>}
  {picking&&<div className="measureHint">{en?'Left click to finish  /  Right click or Esc to cancel':'左键定终点 / 右键或 Esc 取消'}</div>}
@@ -774,25 +798,7 @@ export function MapCanvas(props:Props){
     <path d="M9 0 17 16 9 12 1 16Z" fill="currentColor"/><path d="M9 26 16 17 9 14 2 17Z" fill="#827967"/>
    </svg></span>
  </button></div>}
- {!props.mini&&!props.replay&&!view.follow&&(hasGround||props.underground)&&(!panel||!site)&&<div className="localFloors" data-global="true">
-  <strong>{en?'Map view':'全图视角'}</strong>
-  <div>{hasGround&&<button aria-pressed={view.mode==='A'&&view.floor===1} onClick={()=>props.globalCut(1)}>{en?'All 1F':'全图 1F'}</button>}
-   {props.underground&&<button id="global-underground" aria-pressed={view.mode==='A'&&view.floor<0} onClick={()=>props.globalCut(-1)}>{en?'Underground':'全图地下'}</button>}
-   <button aria-pressed={view.mode==='D'} onClick={()=>props.globalCut(0)}>{en?'Exterior':'全景'}</button></div>
- </div>}
- {!props.mini&&panel&&site&&ctrl&&<div className="localFloors" data-deck={!!deckTitle(bundle.data.key,1,en)} data-count={ctrl.cuts.size}>
-  {view.follow&&ctrl.auto.size>1?<label className="buildingPicker">
-   <span>{buildingTitle(site,en)}</span><ChevronDown size={13} aria-hidden="true"/>
-   <select aria-label={en?'Building':'建筑'} value={site.id} onChange={e=>{ctrl.preferred=Number(e.target.value);wake.current()}}>{ctrl.sites.filter(s=>ctrl.auto.has(s.id)).map(s=><option value={s.id} key={s.id}>{buildingTitle(s,en)}</option>)}</select>
-  </label>:<strong>{buildingTitle(site,en)}</strong>}
-  <small className={!view.follow&&ctrl.locked?'cutLocked':undefined}>{view.follow
-   ?ctrl.manual.size?(en?'Manual':'手动'):ctrl.auto.size>1?(en?`Following (${ctrl.auto.size})`:`跟随 ${ctrl.auto.size} 栋`):(en?'Following':'自动跟随')
-   :ctrl.locked?<><LockKeyhole size={11} aria-hidden="true"/>{en?'Locked':'已锁定'}</>:(en?'Focus':'聚焦')}</small>
-  {!view.follow&&ctrl.linkedCount>1&&<small>{en?`Linked (${ctrl.linkedCount})`:`联动 ${ctrl.linkedCount} 栋`}</small>}
-  {!view.follow&&site.levels.some(l=>l.subsurface&&l.ordinal<ctrl.cuts.get(site.id)!)&&<small>{en?'Linked underground':'联动地下通道'}</small>}
-  <div>{undergroundOnly(site)&&<button aria-pressed={!ctrl.cuts.has(site.id)} onClick={()=>{ctrl.surface();wake.current()}}>{en?'Surface':'地面'}</button>}{site.levels.slice().reverse().map(l=><button key={l.ordinal} aria-pressed={ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>{if(!view.follow&&site.levels.length===1)ctrl.lock(site);ctrl.choose(l.ordinal);wake.current()}}>{l.subsurface?'B'+(-l.ordinal):l.ordinal===1.5?(en?'M':'夹层'):l.label}{deckTitle(bundle.data.key,l.ordinal,en)&&<span>{deckTitle(bundle.data.key,l.ordinal,en)}</span>}</button>)}</div>
-  {!view.follow&&site.levels.length===1&&!undergroundOnly(site)?<button onClick={()=>{ctrl.reset();props.globalCut(0);wake.current()}}>{ctrl.locked?(en?'Unlock':'解锁'):(en?'Exterior':'全景')}</button>:view.follow?ctrl.manual.size>0&&<button onClick={restore}>{en?'Resume auto':'恢复自动'}</button>:<button onClick={()=>{if(ctrl.locked)props.update({exterior:performance.now()});ctrl.lock(ctrl.locked?undefined:site);wake.current()}}>{ctrl.locked?(en?'Unlock':'解锁'):(en?'Lock':'锁定')}</button>}
- </div>}
+ {props.replay?floors:!props.mini&&<OverlayWindow id="map-nav" label={en?'Map & floors':'地图与楼层'} extra={floors}>{props.navigation}</OverlayWindow>}
  <Presence exit={120}>{!props.replay&&peek&&!props.hidden&&!props.mini&&<TaskPeek key={peek.points.map(p=>p.uid).join('/')} quests={props.quests} placement={peek} anchor={anchor}
   close={()=>inspect(undefined)} locate={p=>{
    const target=spawnLevel(currentBoard.current?.sites??[],p)

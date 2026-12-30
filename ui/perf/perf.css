@@ -16,8 +16,8 @@
 #paths #developer-settings .perfSwitch[aria-checked=true]{background:#ccb487;border-color:#ccb487;justify-content:flex-end}
 .perfSwitch[aria-checked=true] i{background:#1e211f}
 .perfHud{color:#efe8da;background:#151919f7;border:1px solid #645844;box-shadow:0 8px 28px #0006;border-radius:9px;font:13px/1.4 "Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-.perfHud{position:fixed;top:116px;right:16px;width:302px;padding:9px 12px 11px;z-index:58;pointer-events:none;user-select:none}
-body:has(.mapDock) .perfHud{right:min(410px,35vw)}
+.perfHud{position:fixed;top:116px;left:calc(100% - 318px);width:302px;padding:9px 12px 11px;z-index:58;pointer-events:none;user-select:none}
+body:has(.atlas:not([hidden]) [data-clean=true]) .perfHud{display:none}
 .perfHud.pill{width:max-content;max-width:97vw;padding:5px 9px;border-radius:22px}
 .perfHud button,.perfGrip,.perfHud b,.perfNumber,.perfLocation span,.perfGrid span{pointer-events:auto}
 .perfHud b,.perfNumber,.perfLocation span,.perfGrid span{user-select:text}
