@@ -81,7 +81,7 @@ function bake(rows,record=false){
  }
  return {index,slot,positions,normals,road,parts}
 }
-function geometry({index,slot,positions,normals,road,parts}){
+function geometry({index,slot,positions,normals,road,parts,sphere}){
  const out=new T.BufferGeometry()
  out.setIndex(new T.BufferAttribute(index.slice(),1))
  out.setAttribute('position',new T.BufferAttribute(positions,3))
@@ -90,6 +90,7 @@ function geometry({index,slot,positions,normals,road,parts}){
   out.setAttribute('roadway',new T.BufferAttribute(road,1))
   out.setAttribute('materialSlot',new T.BufferAttribute(slot,1))
  }
+ if(sphere)out.boundingSphere=new T.Sphere(new T.Vector3().fromArray(sphere),sphere[3])
  if(parts.length)out.userData.parts=parts
  return out
 }
@@ -709,7 +710,14 @@ export function meshTask({entries,cut}){
   }
   return {g,mt:new T.Matrix4().fromArray(matrix),slot,lane,i:{minY,maxY}}
  })
- if(!cut)return bake(rows)
+ if(!cut){
+  const packet=bake(rows)
+  const geom=new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(packet.positions,3))
+  geom.computeBoundingSphere()
+  const {center,radius}=geom.boundingSphere
+  packet.sphere=[center.x,center.y,center.z,radius]
+  return packet
+ }
  return sectionPacket(rows,cut)
 }
 function sectionPacket(rows,{low,top}){
@@ -873,7 +881,7 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
  function add(mesh,rows){
   if(!mesh.isInstancedMesh){
    const g=mesh.geometry
-   g.computeBoundingSphere()
+   if(!g.boundingSphere)g.computeBoundingSphere()
    for(const attr of Object.values(g.attributes))attr.onUpload(dropVertexCopy)
    // A restored WebGL context needs a fresh upload. Rebuild from the same
    // compact prototypes instead of retaining a second copy of every vertex.

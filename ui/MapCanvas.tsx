@@ -245,6 +245,7 @@ export function MapCanvas(props:Props){
   currentBoard.current=engine
   const unregisterFeedback=registerScene(()=>frame.current.hidden||frame.current.mini||!engine.qa.frame?undefined:{canvas:c,engine})
   const top=layer.current!,ctx=top.getContext('2d')!
+  const doorEnds=new WeakMap<object,[number,number]>()
   const v={...frame.current.view}
   if(prior){
    const {x,z,range,yaw,pitch}=prior.pose
@@ -323,10 +324,15 @@ export function MapCanvas(props:Props){
   document.addEventListener('focusin',stop)
   document.addEventListener('visibilitychange',stop)
 
+  let linked=engine.native?.warmup(engine.qa.camera)
   function tick(t:number){
    clearTimeout(btrTimer)
    const p=frame.current,player=p.actor
    if(p.hidden||!engine.size.y){motion.clear();layout=undefined;stop();return}
+   if(linked){
+    if(!linked()){invalidate();return}
+    linked=undefined
+   }
    const start=performance.now()
    const perf=monitor
    perf?.advance(t)
@@ -474,13 +480,19 @@ export function MapCanvas(props:Props){
    })
    const doorHits=doorTargets.current
    doorHits.length=0
+   const language=document.documentElement.lang==='en'?1:0
    for(const {door:d,top} of engine.native?.doors??[]){
     const [x,,z]=d.center
     const [sx,sy]=engine.project(x,top,z)
     if(sx<0||sy<0||sx>engine.size.x||sy>engine.size.y)continue
-    const a=d.axis_deg*Math.PI/180,r=d.size[0]/2
-    const [u,v]=engine.project(x+r*Math.cos(a),top,z+r*Math.sin(a))
-    const label=finishes[d.kind][document.documentElement.lang==='en'?1:0]
+    let end=doorEnds.get(d)
+    if(!end){
+     const a=d.axis_deg*Math.PI/180,r=d.size[0]/2
+     end=[x+r*Math.cos(a),z+r*Math.sin(a)]
+     doorEnds.set(d,end)
+    }
+    const [u,v]=engine.project(end[0],top,end[1])
+    const label=finishes[d.kind][language]
     const key=d.kind==='keyed'&&d.key_id?(p.keyNames.get(d.key_id)||d.key_id):''
     doorHits.push({sx,sy,w:Math.abs(u-sx)+5,h:Math.abs(v-sy)+5,anchor:{type:'door-frame',x,z,label:'',title:key?label+'\n'+key:label}})
    }

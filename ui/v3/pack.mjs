@@ -8,6 +8,9 @@ import {planModel,bakeChunks} from './model.mjs'
 import {meshJobs} from './jobs.mjs'
 import {prepareInteriors} from './indoor.mjs'
 
+import {cachedFog} from './field-cache.mjs'
+import {readMap} from './preload.mjs'
+import {boundary} from '../boundary.ts'
 import {layout,expand} from './delta.mjs'
 
 const decoder=new TextDecoder()
@@ -48,7 +51,7 @@ async function binary(entry,metadata,signal){
  }
 }
 
-export async function unpack(buffer,key,signal,owned=false,report){
+export async function unpack(buffer,key,signal,owned=false,report,onPlay){
  signal?.throwIfAborted()
  const bytes=new Uint8Array(buffer),end=bytes.indexOf(10)
  if(end<0||end>8192)throw Error('Invalid scene header')
@@ -72,6 +75,7 @@ export async function unpack(buffer,key,signal,owned=false,report){
  function accept(name,data){
   signal?.throwIfAborted()
   files.set(name,data)
+  if(onPlay&&name==='v3_play.json')onPlay(json(data))
   verified+=data.byteLength
   report?.('decode',verified,total)
  }
@@ -98,13 +102,18 @@ export function retire(buffer){
  if(packs.delete(buffer))buffer.transfer?.(0)
 }
 export async function loadScene(key,signal,report){
- const r=await fetch('./maps/'+key+'-v3.bin',{cache:'no-store',signal})
- if(r.status===404||r.headers.get('Content-Type')?.includes('text/html'))return null
- if(!r.ok)throw Error('Scene read failed '+key)
- const archive=await r.arrayBuffer()
+ const source=await readMap(key,signal)
+ if(!source)return null
+ const {archive,record}=source
  signal?.throwIfAborted()
  report?.('decode')
- const files=await unpack(archive,key,signal,true,report)
+ let play,fog
+ // Overlap the distance field with the large members' decode and mesh jobs.
+ const files=await unpack(archive,key,signal,true,report,data=>{
+  play=data
+  if(boundary().style==='fog'&&play?.map===key&&play.version===1&&play.extent?.playable?.length>=3)
+   fog=cachedFog(key,play.extent,signal,record)
+ })
  signal?.throwIfAborted()
  const asset=async(name,binary)=>{
   const data=files.get(name)
@@ -141,17 +150,16 @@ export async function loadScene(key,signal,report){
  const stop=()=>jobs?.close()
  signal?.addEventListener('abort',stop,{once:true})
  const batches=jobs?bakeChunks(plan,jobs,complete).catch(()=>{}).finally(()=>jobs.close()):null
- const [land]=await Promise.all([landReady,batches,prepareInteriors(buildings,plan,signal)]).finally(()=>{
+ const [land,field]=await Promise.all([landReady,fog,batches,prepareInteriors(buildings,plan,signal)]).finally(()=>{
   signal?.removeEventListener('abort',stop)
   stop()
  })
  if(signal?.aborted){land.dispose();signal.throwIfAborted()}
  if(land.bounds.map!==key||land.water.surfaces.some(s=>meta.instances[s.instance_index]?.category!=='water'))throw Error('Scene references')
  for(const b of buildings)b.entry=entry(b,base.instances)
- const play=await asset('v3_play.json')
- if(play.map!==key||play.version!==1)throw Error('Invalid play data')
+ if(play?.map!==key||play.version!==1)throw Error('Invalid play data')
  const plants=await asset('v3_vegetation.json')
  files.clear()
- packs.set(bin,{decks,revision:files.revision,sites,land,buildings,byId,plants,play:playLayers(play),base:model,plan})
+ packs.set(bin,{field,decks,revision:files.revision,sites,land,buildings,byId,plants,play:playLayers(play),base:model,plan})
  return bin
 }

@@ -1,3 +1,4 @@
+import {useVirtualizer} from '@tanstack/react-virtual'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {CheckCircle2,ChevronRight,Search,X,MapPin} from 'lucide-react'
 import {useLocale} from './Language'
@@ -17,16 +18,13 @@ export function LootCommandExplorer(p:Props){
  const [q,query]=useState(''),[filter,setFilter]=useState(''),[map,setMap]=useState(p.map),[local,restrict]=useState(modal)
  const [group,category]=useState(''),[sub,child]=useState(''),[expanded,expand]=useState('Barter items'),[sort,order]=useState('rank')
  const [draft,pick]=useState(modal?p.pins:[]),[cursor,focus]=useState(0)
- const [top,scroll]=useState(0),[size,resize]=useState(600)
  const box=useRef<HTMLDivElement>(null),input=useRef<HTMLInputElement>(null),dialog=useRef<HTMLDialogElement>(null)
  const hidden=!modal&&p.hidden
  useLayoutEffect(()=>{
-  const el=box.current!,d=dialog.current
+  const d=dialog.current
   d?.showModal()
   if(d)input.current?.focus()
-  const ro=new ResizeObserver(()=>resize(el.clientHeight))
-  ro.observe(el)
-  return ()=>{ro.disconnect();d?.close()}
+  return ()=>d?.close()
  },[])
  useEffect(()=>{if(!modal)setMap(p.map)},[p.map])
  useEffect(()=>{
@@ -44,6 +42,16 @@ export function LootCommandExplorer(p:Props){
   const i={...raw,...browseLabels(raw)}
   return {i,text:terms(raw)+' '+normalize([...i.group,...i.category].join(' '))}
  }),[data])
+ const {compare,rank}=useMemo(()=>{
+  const compare=new Intl.Collator(en?'en':'zh',{numeric:true}).compare
+  const rank=new Map<string,number>()
+  let previous:string|undefined,n=0
+  for(const name of index.map(row=>row.i.name[lang]).sort(compare)){
+   if(previous!==undefined&&compare(previous,name))n++
+   rank.set(name,n);previous=name
+  }
+  return {compare,rank}
+ },[index,lang])
  const {rows,tree,total}=useMemo(()=>{
   const key=normalize(q),tree=new Map<string,{title:string;n:number;children:Map<string,{title:string;n:number}>}>()
   const rows:{i:Entry;n:number;m:number;score:number}[]=[]
@@ -64,10 +72,11 @@ export function LootCommandExplorer(p:Props){
     lootRank(modal,source,modal?required.has(i.id):!!required.get(i.id),!!b?.needed,!!spots[i.id]?.length)
    rows.push({i,n:source?.[1]??0,m:source?.[2]??0,score})
   }
-  const cmp=new Intl.Collator(en?'en':'zh',{numeric:true}).compare
-  rows.sort((a,b)=>b.score-a.score||cmp(a.i.name[lang],b.i.name[lang]))
-  return {rows,total,tree:[...tree].sort((a,b)=>cmp(a[1].title,b[1].title))}
- },[q,index,lang,local,map,filter,sort,group,sub,totals,spots,required,modal])
+  rows.sort((a,b)=>b.score-a.score||rank.get(a.i.name[lang])!-rank.get(b.i.name[lang])!)
+  return {rows,total,tree:[...tree].sort((a,b)=>compare(a[1].title,b[1].title))}
+ },[q,index,compare,rank,lang,local,map,filter,sort,group,sub,totals,spots,required,modal])
+ const virtual=useVirtualizer({count:rows.length,getScrollElement:()=>box.current,estimateSize:()=>height,overscan:5,enabled:!hidden})
+ const visible=virtual.getVirtualItems()
  const selected=modal?'':p.selected
  useLayoutEffect(()=>{
   if(hidden)return
@@ -77,9 +86,7 @@ export function LootCommandExplorer(p:Props){
   focus(i)
   const el=box.current!
   if(!i||i*height<el.scrollTop||(i+1)*height>el.scrollTop+el.clientHeight)el.scrollTop=Math.max(0,(i-2)*height)
-  scroll(el.scrollTop)
  },[rows,hidden,selected])
- const start=Math.max(0,Math.floor(top/height)-4),end=Math.ceil((top+size)/height)+5
  const selectedIds=useMemo(()=>new Set(draft),[draft])
  const batch=modal&&canSelectResults(rows.length,filter)?rows.map(r=>r.i.id):[]
  const allSelected=batch.every(id=>selectedIds.has(id))
@@ -93,9 +100,7 @@ export function LootCommandExplorer(p:Props){
    e.preventDefault()
    const i=Math.max(0,Math.min(rows.length-1,cursor+(e.key==='ArrowDown'?1:-1)))
    focus(i)
-   const el=box.current!
-   if(i*height<el.scrollTop)el.scrollTop=i*height
-   if((i+1)*height>el.scrollTop+size)el.scrollTop=(i+1)*height-size
+   virtual.scrollToIndex(i,{align:'auto'})
   }else if(row&&e.key==='Enter'){e.preventDefault();choose(row.i.id)}
   else if(row&&modal&&e.key===' '&&(!q||rows.length===1||e.ctrlKey||document.activeElement!==input.current||e.currentTarget.dataset.moved==='1')){
    e.preventDefault();toggle(row.i.id)
@@ -121,13 +126,14 @@ export function LootCommandExplorer(p:Props){
      {r.children.size>1&&expanded===g&&[...r.children].map(([s,v])=><button className="cmdSub" key={s} aria-pressed={group===g&&sub===s} onClick={()=>{category(g);child(s)}}><span title={v.title}>{v.title}</span><small>{v.n}</small></button>)}
     </div>)}
    </div>
-   <div className="cmdList scroll" tabIndex={0} ref={box} onScroll={e=>scroll(e.currentTarget.scrollTop)}>
+   <div className="cmdList scroll" tabIndex={0} ref={box}>
     {!rows.length&&<p>{en?'No matching items':'没有符合条件的物品'}</p>}
-    <div style={{height:rows.length*height,paddingTop:start*height}}>
-     {rows.slice(start,end).map(({i,n,m},j)=>{
+    <div style={{height:virtual.getTotalSize(),paddingTop:visible[0]?.start??0}}>
+     {visible.map(({index:j})=>{
+      const {i,n,m}=rows[j]
       const b=totals.get(i.id),best=spots[i.id]?.find(r=>r[0]===map)??spots[i.id]?.[0]
-      return <div className="cmdRow" key={i.id} data-focus={cursor===start+j}>
-       {modal&&<input type="checkbox" aria-label={i.name[lang]} checked={selectedIds.has(i.id)} onChange={()=>{toggle(i.id);focus(start+j);input.current?.focus()}}/>}
+      return <div className="cmdRow" key={i.id} data-focus={cursor===j}>
+       {modal&&<input type="checkbox" aria-label={i.name[lang]} checked={selectedIds.has(i.id)} onChange={()=>{toggle(i.id);focus(j);input.current?.focus()}}/>}
        <button data-item={i.id} title={i.name[lang]} onClick={()=>choose(i.id)} aria-pressed={modal?selectedIds.has(i.id):selected===i.id}>
         <LootArt item={i}/><span title={i.name[lang]}>{i.name[lang]}<small>{i.category[lang]}</small></span>
         {required.get(i.id)&&<CheckCircle2 className="cmdFir" size={16}/>}

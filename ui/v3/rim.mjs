@@ -37,7 +37,8 @@ export function waterline(surfaces){
 // are part of the model. Round offsets can merge nearby islands without mitres,
 // self intersections or a convex hull stretching over concave bays.
 const band=34
-export function perimeter(rings,surface){
+export function perimeter(rings,surface,accelerator){
+ const fogOnly=!surface
  const points=rings.flat()
  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
  const x0=Math.min(...xs)-band-4,z0=Math.min(...zs)-band-4
@@ -45,8 +46,9 @@ export function perimeter(rings,surface){
  const step=Math.max(.56,Math.max(width,depth)/1580)
  const w=Math.ceil(width/step)+1,h=Math.ceil(depth/step)+1
  const field=new Float32Array(w*h).fill(360)
- const heights=new Float32Array(w*h)
- const near=new Float32Array(w*h).fill(360)
+ const heights=new Float32Array(fogOnly?0:w*h)
+ const kernel=fogOnly&&accelerator?.(w*h)
+ const near=(kernel?kernel.near:new Float32Array(w*h)).fill(360)
  const atX=i=>x0+i*step,atZ=j=>z0+j*step
  const samplesY=[],paths=[]
  let low=Infinity
@@ -62,7 +64,7 @@ export function perimeter(rings,surface){
     rows[j].push((a+(atZ(j)-b)*dx/dz-x0)/step)
    // Limit the temporary work even for long diagonal survey edges.
    const pieces=Math.ceil(len/band),samples=Math.ceil(len/step)
-   const tops=Array.from({length:samples+1},(_,i)=>{
+   const tops=fogOnly?null:Array.from({length:samples+1},(_,i)=>{
     const y=surface(a+dx*i/samples,b+dz*i/samples)
     if(i||!path.length)path.push([arc+len*i/samples,a+dx*i/samples,b+dz*i/samples,y])
     samplesY.push(y)
@@ -75,7 +77,13 @@ export function perimeter(rings,surface){
     const start=Math.ceil((Math.min(ax,ax+dx/pieces)-band-x0)/step)
     const end=Math.floor((Math.max(ax,ax+dx/pieces)+band-x0)/step)
     const bottom=Math.floor((Math.max(bz,bz+dz/pieces)+band-z0)/step)
-    for(let j=Math.ceil((Math.min(bz,bz+dz/pieces)-band-z0)/step);j<=bottom;j++){
+    const top=Math.ceil((Math.min(bz,bz+dz/pieces)-band-z0)/step)
+    if(kernel){
+     if(start<0||end>=w||top<0||bottom>=h)throw RangeError('Fog scan outside grid')
+     kernel.scan(w,x0,z0,step,a,b,dx,dz,len*len,start,end,top,bottom,band*band)
+     continue
+    }
+    for(let j=top;j<=bottom;j++){
      const v=atZ(j)-b
      for(let i=start;i<=end;i++){
       const u=atX(i)-a,t=Math.min(1,Math.max(0,(u*dx+v*dz)/(len*len)))
@@ -84,6 +92,7 @@ export function perimeter(rings,surface){
       const d=Math.sqrt(ds)*10
       if(d>=near[p])continue
       near[p]=d
+      if(!tops)continue
       const l=Math.min(samples-1,Math.floor(t*samples))
       heights[p]=T.MathUtils.lerp(tops[l],tops[l+1],t*samples-l)
      }
@@ -104,9 +113,12 @@ export function perimeter(rings,surface){
   // Keep the sign through interpolation: clamping the inner half to zero
   // displaces a straight isocontour on each crossing of the sample grid.
   field[p]=field[p]?near[p]:-near[p]
+  if(fogOnly)continue
   if(field[p]<tiles[t])tiles[t]=Math.max(0,field[p])
   if(i&&j&&i<w-1&&j<h-1&&near[p]<band*10&&(field[p]>0||near[p]<=step*16))edge.push(p)
  }
+ const box=new T.Vector4(x0-step/2,z0-step/2,w*step,h*step)
+ if(fogOnly)return {field,w,h,step,box}
  // Reject only boxes whose entire footprint lies outside. Scene X is reflected.
  function outside({min,max},margin){
   const left=Math.max(0,Math.floor((-max.x-x0)/step-1)>>3)
@@ -120,7 +132,6 @@ export function perimeter(rings,surface){
  // Use a low shoreline quantile, robust to a stray missing DEM sample.
  samplesY.sort((a,b)=>a-b)
  const level=samplesY[Math.floor(.035*samplesY.length)]-.45
- const box=new T.Vector4(x0-step/2,z0-step/2,w*step,h*step)
  return {field,w,h,step,box,low,level,heights,paths,edge:Int32Array.from(edge),outside}
 }
 
