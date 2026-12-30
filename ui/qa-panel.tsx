@@ -89,7 +89,7 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
  },[open])
  function jump(a:Pin){
   const {x,z,pitch,yaw,range}=a.camera.view
-  update({x,z,pitch,yaw,range,mode:a.cut.mode,floor:a.cut.override,follow:false,replayCuts:a.cut.sections?.slice()})
+  update({x,z,pitch,yaw,range,follow:false,replayCuts:a.cut.sections?.slice()})
   select(a.id)
  }
  function remove(items:Pin[]){
@@ -150,7 +150,7 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
     const el=pins.current!.children[i] as HTMLElement
     const [x,y]=engine.project(-s.x,s.y,s.z)
     const pos=positions[i],f=qa.frame
-    const ghost=across(pos,f?.cuts,f?.mode==='A'?f.floor:undefined)
+    const ghost=across(pos,f?.cuts)
     const tag=ghost?engine.sites.find(b=>b.id===pos.bid)?.levels.find(l=>l.ordinal===pos.floor)?.label??levelTag(pos.floor):''
     if(el.dataset.level!==tag){
      el.dataset.level=tag
@@ -237,10 +237,9 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
    if(a.color)c.dispatchEvent(new PointerEvent('pointercancel',e.nativeEvent))
   }} key={(a.color?'t':'p')+a.id} style={a.color?{backgroundColor:a.color,color:'#141618',borderColor:'#141618'}:undefined} title={uiText(a.tag)+' '+a.note} onClick={()=>{if(draft)return
   const pos=spawnLevel(engine.sites,a.world),f=qa.frame
-  if(pos.bid&&across(pos,f?.cuts,f?.mode==='A'?f.floor:undefined)){
-   update({x:a.world.x,z:a.world.z,range:54,mode:'D',floor:0,follow:false,replayCuts:[[pos.bid,pos.floor]],door:undefined});return
+  if(pos.bid&&across(pos,f?.cuts)){
+   update({x:a.world.x,z:a.world.z,range:54,follow:false,replayCuts:[[pos.bid,pos.floor]],door:undefined});return
   }
-  if(!pos.bid&&[...f?.cuts?.values()??[]].some(n=>n<0))update({mode:'D',floor:0,exterior:performance.now(),replayCuts:undefined,follow:false})
   if(a.color){toggle(true);switchTab(true);tint(a.color as TempPin['color']);edit(a)}else jump(a)}} aria-current={a.id===(draft?.id??focus)}><span>#{a.id}</span></button>)}</div>
  {open&&<>
  <section data-drawer="map-tools" className="qa-box" onKeyDown={e=>e.stopPropagation()}>

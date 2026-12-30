@@ -110,7 +110,7 @@ export function Feedback({core,en,game,map,name,visible,issue}:Props){
   t('提交未确认，草稿已保留。','Submission not confirmed. Draft retained.')
  const captureHere=visible&&!!scene()&&d?.ctx.map===map
  const place=d?.ctx.map===map?name:d?.ctx.map
- const cutLabels:Record<string,string>={A:d?.ctx.floor?.startsWith('B')?t('全图地下','Underground'):t('全图楼层','Global floor'),B:t('范围剖切','Radius'),C:t('建筑剖切','Building'),D:t('动态剖切','Dynamic')}
+ const cutLabels:Record<string,string>={B:t('范围剖切','Radius'),C:t('建筑剖切','Building'),D:t('动态剖切','Dynamic')}
  const details:Record<string,string>={version:t('版本','Version'),system:t('系统','System'),language:t('语言','Language'),mode:t('模式','Mode'),map:t('地图','Map'),floor:t('楼层','Floor'),cut:t('剖切','Cut'),xyz:d?.linked?t('标点 XYZ','Pin XYZ'):t('焦点 XYZ','Target XYZ'),error:t('错误类别','Error code')}
  return <>
   <button id="feedback-open" title={label} aria-label={label} onClick={()=>openFeedback()}><MessageSquarePlus/></button>

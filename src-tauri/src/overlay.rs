@@ -72,7 +72,7 @@ impl Config {
                 if crate::hotkeys::validate(&keys).is_ok(){cfg.keys=keys}
                 if let Some(v)=value["screenshot"].as_str().filter(|s|valid_key(s,&cfg.keys)){cfg.screenshot=v.into()}
                 if let Some(v)=value["camera"].as_str().filter(|s|matches!(*s,"north"|"heading")){cfg.camera=v.into()}
-                if let Some(v)=value["cut"].as_str().filter(|s|matches!(*s,"A"|"B"|"C")){cfg.cut=v.into()}
+                if let Some(v)=value["cut"].as_str().filter(|s|matches!(*s,"B"|"C")){cfg.cut=v.into()}
                 if let Some(v)=value["dock"].as_str().filter(|s|matches!(*s,"left"|"center"|"right")){cfg.dock=v.into()}
                 if let Some(v)=value["zoom"].as_u64().filter(|v|(40..=800).contains(v)){cfg.zoom=v as u16}
             }
@@ -324,7 +324,7 @@ pub fn overlay_config(window:Window,state:tauri::State<'_,Overlay>,opacity:[u8;2
     let mut h=state.0.lock().map_err(|_|"浮窗不可用")?;
     let old=h.cfg.clone();
     if !valid_key(&screenshot,&keys){return Err("截图键与小地图快捷键重复".into())}
-    if !matches!(camera.as_str(),"north"|"heading") || !matches!(cut.as_str(),"A"|"B"|"C")
+    if !matches!(camera.as_str(),"north"|"heading") || !matches!(cut.as_str(),"B"|"C")
        || !matches!(dock.as_str(),"left"|"center"|"right") || !(40..=800).contains(&zoom){
         return Err("小地图参数无效".into())
     }

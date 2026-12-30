@@ -99,7 +99,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   if(sx>=0&&sy>=0&&sx<=width&&sy<=height)projected.push(row)
   else groups.set(a,{rows:[row],priority:!!a.priority})
  }
- for(const g of clusterTasks(projected,cuts,mode==='A'?floor:undefined))groups.set(g.rows[0].anchor,g)
+ for(const g of clusterTasks(projected,cuts))groups.set(g.rows[0].anchor,g)
  // Reserve task and exit boxes before allocating space for loot.
  function place(a:Anchor){
   const task=a.type==='task'||a.type==='highlight'
@@ -197,7 +197,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
  const floors=new Map(engine.sites.map(s=>[s.id,s.levels]))
  for(const h of [...hits,...rings]){
   const p=source(h)
-  h.ghost=across(p,cuts,mode==='A'?floor:undefined)
+  h.ghost=across(p,cuts)
   if(p?.bid&&p.floor)h.tag=floors.get(p.bid)?.find(l=>l.ordinal===p.floor)?.label||levelTag(p.floor)
  }
  const arrows:number[][]=[]
@@ -421,7 +421,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   // Task and extraction labels stay in front even while chips converge.
   const state=btr&&estimate(btr,now)
   const upcoming=new Set(state?[...state.eta.keys()].slice(0,3):[])
-  const vehicle=state&&!(mode==='A'&&floor<1)&&![...cuts?.values()??[]].some(f=>f<0)?project(state.x,(state.y??engine.surfaceY(1,state.x,state.z))+3.25,state.z):null
+  const vehicle=state&&![...cuts?.values()??[]].some(f=>f<0)?project(state.x,(state.y??engine.surfaceY(1,state.x,state.z))+3.25,state.z):null
   const inView=!!vehicle&&vehicle[0]>=0&&vehicle[1]>=0&&vehicle[0]<=width&&vehicle[1]<=height
   for(const hit of fixed){
    if(hit.ghost||hit.anchor?.type==='task'||hit.anchor?.type==='highlight')continue

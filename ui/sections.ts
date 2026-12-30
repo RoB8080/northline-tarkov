@@ -14,13 +14,6 @@ export type Site={playable_top_y?:number;sealed?:Sealed[];covers?:Vec[][][];cut?
 type XZ={x:number;z:number}
 // Eye-to-target distance in metres, independent of the CSS viewport size.
 export const focusDistance={enter:210,exit:240}
-export function hasUnderground(data:World,relief?:{building_sections?:Sections;subsurface?:{layers:unknown[]};street?:{B1:unknown[]}}){
- const meta=relief?.building_sections??data.sections
- const below=(s:Section)=>s.levels.some(l=>l.ordinal<0)
- return !!(relief?.subsurface?.layers.length||relief?.street?.B1.length||
-  meta?.buildings.some(below)||meta?.underground_facilities?.some(below)||
-  data.raster?.floors.some(f=>f<0)||data.features.some(f=>f.kind==='floor'&&f.level<0))
-}
 const facilityNames:Record<string,string>={zb014:'ZB-014',zb016:'ZB-016',tunnel:'公路隧道',scav_bunker:'拾荒者地堡',mountain_cache:'山地储藏室',peak_shelter:'山顶避难所',chalet:'木屋',oldgas:'旧加油站',zb1011:'ZB-1011',zb1012:'ZB-1012'}
 const names:Record<string,string>={tunnel:'Road Tunnel',mountain_cache:'Mountain Cache',peak_shelter:'Peak Shelter',scav_bunker:'Scav Bunker',oldgas:'Old Gas Station',chalet:'Chalet',dorm3:'Three-story dorms',dorm2:'Two-story dorms',fort:'Fortress',gas:'New gas station',red:'Big Red',labx:'Crackhouse',power:'Power Station',chem:'Chemical Plant',treat:'South treatment',treatN:'North treatment',frame:'Construction',pump:'Pump station',link:'Skybridge',west:'West Wing',east:'East Wing',admin:'Administration',bp:'Black Pawn',wp:'White Pawn',bn:'Black Knight',wn:'White Knight',bb:'Black Bishop',wb:'White Bishop',king:'King',dome:'Radar Dome',mall:'ULTRA',mall_power:'Power station',factory:'Factory',maze:'Labyrinth',terra:'TerraGroup',office:'Kyshperski',pine:'Pinewood',con:'Concordia',tower:'Lighthouse',hotel:'Hotel',hydro:'Power station',weather:'Weather Station',pier:'Pier Office',lex:'LexOs',school:'School',chek:'Chek 15'}
 export function ringsOf(raw:unknown):Vec[][]{
@@ -269,9 +262,9 @@ export class Slicer{
   this.pending=0;this.locked=true;this.active=site
   this.sync(site,this.cuts.get(site.id)??initial(site))
  }
- free(p:XZ&{range:number;y?:number;eye?:XZ&{y:number}},now:number,onlyBelow=false){
+ free(p:XZ&{range:number;y?:number;eye?:XZ&{y:number}},now:number){
   const previous=this.active
-  this.focus(p,now,onlyBelow)
+  this.focus(p,now)
   const b=this.active
   if(previous!==b)this.closeCut=this.surfaceHold=false
   if(!b||!p.eye||this.locked||this.surfaceHold||!undergroundOnly(b))return
@@ -291,23 +284,23 @@ export class Slicer{
  inspect(p:Parameters<Slicer['free']>[0],now:number,cuts:Map<number,number>,picked?:Site){
   if(this.player||this.locked)this.reset()
   if(picked){this.active=picked;this.pending=0}
-  else this.focus(p,now,false,true)
+  else this.focus(p,now,true)
   if(this.active&&!cuts.has(this.active.id))this.active=undefined
   if(this.inspected!==cuts){
    this.inspected=cuts
    this.cuts=new Map(cuts)
   }
  }
- private focus(p:XZ&{range:number;y?:number;eye?:XZ&{y:number}},now:number,onlyBelow:boolean,independent=false){
+ private focus(p:XZ&{range:number;y?:number;eye?:XZ&{y:number}},now:number,independent=false){
   if(this.player)this.reset()
   if(this.locked)return
   const entering=p.range<focusDistance.enter
   const holding=this.active&&p.range<focusDistance.exit
-  const hit=!onlyBelow&&p.eye&&p.y!=null&&(entering||holding)
+  const hit=p.eye&&p.y!=null&&(entering||holding)
    ?this.cast(p.eye,{x:p.x,y:p.y,z:p.z},entering?undefined:this.active):undefined
   // Prefer an annex inside a larger upper-level footprint after the usual dwell.
   const area=({bounds:[x,z,u,v]}:Site)=>(u-x)*(v-z)
-  const nearby=entering&&!hit?this.near(p,4).filter(({b})=>!onlyBelow||undergroundOnly(b)):[]
+  const nearby=entering&&!hit?this.near(p,4):[]
   const rank=(s:Site)=>Number(s.levels.every(l=>l.subsurface))
   const compare=(a:Site,b:Site)=>rank(a)-rank(b)||area(a)-area(b)
   const candidate=hit??nearby.filter(a=>a.d===0).sort((a,b)=>compare(a.b,b.b))[0]?.b??nearby[0]?.b

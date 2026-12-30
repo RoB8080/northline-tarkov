@@ -92,7 +92,6 @@ export function filterLoot(points:LootPoint[],filter:Filter,required:Needs,quest
 
 export function visible(p:LootPoint,mode:string,floor:number,player:Actor|null,radius:number){
  if(mode==='D'||p.floor<=floor)return true
- if(mode==='A')return false
  if(mode==='B')return !player||Math.hypot(p.x-player.x,p.z-player.z)>=radius
  return !player?.bid||p.bid!==player.bid
 }

@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {magnet,drop,fit,safeArea,drawer,restore,collide,cleanKey,exclusive} from '../ui/overlay-kit/layout.ts'
+import {magnet,drop,fit,safeArea,dockSlots,restore,collide,cleanKey,exclusive} from '../ui/overlay-kit/layout.ts'
 import {mapDefaults} from '../ui/map-layout.ts'
 
-const nav=mapDefaults['map-nav']
+const tools=mapDefaults
 const small=safeArea(1280,800-56)
 const large=safeArea(2560,1440-56)
 function inside(b,s){
@@ -19,12 +19,13 @@ test('both screen edges accept the entire group, including pointer capture outsi
   assert.equal(magnet(width/2,width),'float')
  }
 })
-test('drag off a rail and redock without losing fold state',()=>{
+test('drag off the toolbar rail and redock on either edge',()=>{
  const point={x:403,y:77}
- const free=drop({...nav,folded:true},point,410,1280)
- assert.deepEqual(free,{...point,side:'float',folded:true})
+ const free=drop(tools,point,410,1280)
+ assert.deepEqual(free,{...point,side:'float'})
  assert.equal(drop(free,point,1279,1280).side,'right')
- assert.equal(nav.side,'left')
+ assert.equal(drop(free,point,1,1280).side,'left')
+ assert.equal(tools.side,'right')
 })
 test('one active drawer replaces its sibling or closes on repeat',()=>{
  let state
@@ -43,24 +44,27 @@ test('resize 2560 to 1280 moves a detached panel to the closest safe spot withou
  assert.equal(placed.y+placed.h,678)
  assert.deepEqual(fit(b,large,[]),b)
 })
-test('inward drawers avoid both same-side stacked windows in both locales',()=>{
- for(const side of ['left','right'])for(const safe of [small,large])for(const w of [394,445]){
-  const at=width=>side==='right'?safe.x+safe.w-width:safe.x
-  const a={x:at(w),y:safe.y,w,h:48},b={x:at(228),y:safe.y+58,w:228,h:310}
-  for(const anchor of [a,b]){
-   const panel=drawer(anchor,{w:310,h:458},safe,[a,b],side)
-   inside(panel,safe)
-   assert(!collide(a,panel)&&!collide(b,panel))
-   assert(side==='right'?panel.x<anchor.x:panel.x>anchor.x)
-  }
+test('each drawer stays below its toolbar, flush to the dock and clear of centre',()=>{
+ for(const safe of [small,large])for(const side of ['left','right'])for(const width of [164,280,316,336]){
+  const edge=side==='left'?safe.x:safe.x+safe.w
+  const a={x:side==='left'?edge:edge-510,y:safe.y,w:510,h:48}
+  const d=dockSlots(a,safe,side,208)
+  const rect={x:d.x(width),y:d.y,w:width,h:d.menuHeight}
+  inside(rect,safe)
+  assert.equal(rect.y,a.y+a.h+10)
+  assert.equal(side==='left'?rect.x:rect.x+width,edge)
+  assert(Math.abs(rect.x+width/2-(safe.x+safe.w/2))>width/2)
+  assert.equal(rect.y+rect.h+10+208,safe.y+safe.h)
  }
 })
-test('two floating groups cannot trap a tall drawer in a narrow column',()=>{
- const a={x:271,y:21,w:394,h:48},b={x:870,y:50,w:228,h:320}
- const panel=drawer(a,{w:326,h:664},small,[a,b],'float')
- assert(panel.h<664&&panel.h>200)
- inside(panel,small)
- assert(!collide(a,panel)&&!collide(b,panel))
+test('floating menu alignment follows its half and reserves space for narrow controls',()=>{
+ for(const x of [80,710]){
+  const a={x,y:210,w:440,h:46}
+  const d=dockSlots(a,small,'float',320)
+  assert.equal(d.x(280),x===80?x:x+160)
+  assert(d.menuHeight>170&&d.menuHeight<d.available)
+  assert.equal(dockSlots(a,small,'float',0).menuHeight,d.available)
+ }
 })
 test('clamp and separate overlapping floating groups and cards',()=>{
  const a={x:950,y:140,w:200,h:285}
@@ -70,11 +74,10 @@ test('clamp and separate overlapping floating groups and cards',()=>{
  inside(b,small);inside(card,small)
 })
 test('restore valid positions only, ignore unknown windows and reset on empty or broken storage',()=>{
- const prefs={'map-nav':{x:123,y:456,side:'float',folded:true},'map-tools':{side:'up'},other:nav}
- const saved=restore(JSON.stringify(prefs),mapDefaults)
- assert.deepEqual(saved['map-nav'],prefs['map-nav'])
- assert.deepEqual(saved['map-tools'],mapDefaults['map-tools'])
- assert(!saved.other)
+ const p={x:123,y:456,side:'float'}
+ assert.deepEqual(restore(JSON.stringify(p),tools),p)
+ assert.deepEqual(restore(JSON.stringify({'map-tools':{...p,folded:true},other:tools}),tools),p)
+ assert.deepEqual(restore('{"side":"up","x":0,"y":1}',tools),tools)
  assert.deepEqual(restore(null,mapDefaults),mapDefaults)
  assert.deepEqual(restore('{',mapDefaults),mapDefaults)
 })

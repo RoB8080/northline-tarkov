@@ -137,7 +137,7 @@ varying float owner,role,originY,partFloor;
  varying float crown;
  uniform vec3 frost;
 #endif
-uniform float house,viewFloor,detailY,baseY,winter,below,globalBelow;
+uniform float house,viewFloor,detailY,baseY,winter,below;
 uniform vec3 ice,deckColor;
 uniform vec3 eye,aim,sun;
 uniform vec4 region;
@@ -222,7 +222,7 @@ void main(){
      sectionZone(deckLink.w,wp,true)!=2)discard;
  }
  bool selected=house>.5&&abs(owner-house)<.25;
- // Extra active sites (global cuts and nearby tracked buildings).
+ // Extra active sites (remembered floors and nearby tracked buildings).
  vec4 slice=texelFetch(storeys,ivec2(int(owner+.5),0),0);
  bool linked=!selected&&slice.w>0.;
  vec4 building=texelFetch(storeys,ivec2(int(owner+.5),2),0);
@@ -253,7 +253,6 @@ void main(){
    // measured top only for structural floor, road and foundation geometry.
    bool deck=abs(role-1.)<.25&&abs(partFloor-datum)<.035
      &&wp.y<=datum+.035&&(wp.y>=datum-.12||holeDistance(j,wp.xz)<=5.);
-   if(globalBelow>.5&&!deck)discard;
    if(!deck){
      // The aperture follows the sight line to the surveyed storey, not
      // a circular screen-space brush. Compare both ends in world metres.
@@ -478,7 +477,7 @@ export function shadowTier(range,previous=0){
 export function shaders(){
  const target=()=>new T.WebGLRenderTarget(2048,2048,{format:T.RedFormat,depthTexture:new T.DepthTexture(2048,2048),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
  let shadow=target(),spare
- const u=Object.fromEntries(Object.entries({house:0,viewFloor:0,cutY:999,baseY:0,winter:0,globalBelow:0,below:0,peel:1,rear:new T.Vector4(0,1,0,0),lowY:.68,detailY:999,
+ const u=Object.fromEntries(Object.entries({house:0,viewFloor:0,cutY:999,baseY:0,winter:0,below:0,peel:1,rear:new T.Vector4(0,1,0,0),lowY:.68,detailY:999,
   ice:new T.Color('#2C4454'),deckColor:new T.Color('#a09788'),frost:new T.Color('#384A4B'),eye:new T.Vector3(),aim:new T.Vector3(),sun:new T.Vector3(-.49,.84,.32).normalize(),region:new T.Vector4(),
   apertureCount:0,apertures:null,zoneData:null,zoneSize:0,objectData:null,extentMask:null,accessTable:null,storeys:null,zoneGrid:new T.Vector4(),zoneRim:new T.Vector4(),zoneScreen:null,zoneHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,priorDepth:shadow.depthTexture,depthMix:1,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
  // Only draw into untouched background pixels. The projected summer/winter

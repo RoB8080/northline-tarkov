@@ -113,7 +113,7 @@ try{
   assert.equal(await run('document.getElementById("pitch").value'),'57')
   await click('follow')
   assert.equal(await run('document.getElementById("pitch").value'),'45')
-  for(const mode of ['A','B','C']){
+  for(const mode of ['B','C']){
    await run('document.querySelector("[data-mode='+mode+']").click()')
    assert.equal(await run('document.querySelector("#cuts .active").dataset.mode'),mode)
   }

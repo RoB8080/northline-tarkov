@@ -32,7 +32,6 @@ export function pick(engine:Board,u:number,v:number){
   if(engine.qa.faded(id,level,p.y))return true
   if(mode==='D')return level>engine.qa.limits[id]||(level>=0&&engine.qa.clippedAt(p,false))
   if(level<=floor)return false
-  if(mode==='A')return true
   if(mode==='B')return distance(p.x,p.z)<=radius
   if(!bid)return false
   return id===bid||(!id&&floor<0&&!!footprints[bid-1]&&contains([-p.x,p.z],footprints[bid-1].rings[0]))
@@ -76,12 +75,11 @@ export function pick(engine:Board,u:number,v:number){
   q.fromBufferAttribute(pos,j)
   if(trim.getX(j)>0&&mode==='D'&&frame!.cuts?.get(id)===level)q.y-=trim.getX(j)
   else if(trim.getX(j)>0&&(level<0?1:Math.floor(level)+1)>floor&&
-    (mode==='A'||(mode==='C'&&bid>0&&bid===id)||(mode==='B'&&distance(q.x,q.z)<radius)))q.y-=trim.getX(j)
+    ((mode==='C'&&bid>0&&bid===id)||(mode==='B'&&distance(q.x,q.z)<radius)))q.y-=trim.getX(j)
   return q
  }
  function testTriangle(i:number){
   const l=info.getX(i),id=info.getY(i)
-  if(mode==='A'&&l>floor)return
   if(ray.intersectTriangle(vertex(a,i,l,id),vertex(b,i+1,l,id),vertex(c,i+2,l,id),false,p))accept(l,id,i,i/3)
  }
  // Use the same compacted indices as the last visible frame. The vertex

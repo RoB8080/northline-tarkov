@@ -1,7 +1,7 @@
 
 export const levelTag=(n:number)=>n<0?'B'+-n:n+'F'
-export function across(p:{bid?:number;floor?:number}|undefined,cuts:ReadonlyMap<number,number>|undefined,global?:number){
- return !!(p?.bid&&p.floor&&(cuts?.get(p.bid)??global)!==p.floor)
+export function across(p:{bid?:number;floor?:number}|undefined,cuts:ReadonlyMap<number,number>|undefined){
+ return !!(p?.bid&&p.floor&&cuts?.get(p.bid)!==p.floor)
 }
 export const shortPress=(dx:number,dy:number)=>Math.hypot(dx,dy)<4
 export function shorten(text:string,width:(s:string)=>number){

@@ -217,9 +217,9 @@ test('loot disabled by default, search and FIR highlight ignore completed object
  const matches=filterLoot(points,{...off,enabled:['loose'],query:'显'},req,new Set(['n']))
  assert.ok(matches.length===1&&matches[0].needed&&matches[0].fir)
 })
-test('loot clipping follows global, radial and individual building cuts',()=>{
+test('loot clipping follows radial and individual building cuts',()=>{
  const p={x:2,z:4,bid:2,floor:2},a={x:1,z:4,bid:2}
- for(const m of 'ABC'){
+ for(const m of 'BC'){
   assert.equal(visible(p,m,1,a,23),false)
   assert.equal(visible(p,m,2,a,23),true)
  }

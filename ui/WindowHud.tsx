@@ -166,7 +166,7 @@ export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false
     <option value="north">{uiText("指北固定")}</option><option value="heading">{uiText("随视角")}</option>
   </select></div>
   <div>{uiText("贴边停靠")}<span>{(['left','center','right'] as const).map((dock,i)=><Button key={dock} aria-pressed={draft.dock===dock} onClick={()=>commit({...draft,dock},true)}>{uiText(['左上','中上','右上'][i])}</Button>)}</span></div>
-  <div>{uiText("楼层剖切")}<span>{(['A','B','C'] as const).map((cut,i)=><Button key={cut} aria-pressed={draft.cut===cut} onClick={()=>commit({...draft,cut})}>{uiText(['全局','透视圈','当前楼栋'][i])}</Button>)}</span></div>
+  <div>{uiText("楼层剖切")}<span>{(['B','C'] as const).map((cut,i)=><Button key={cut} aria-pressed={draft.cut===cut} onClick={()=>commit({...draft,cut})}>{uiText(['透视圈','当前楼栋'][i])}</Button>)}</span></div>
   <label>{en?'Zoom':'缩放'}<input type="range" min="40" max="800" value={840-draft.zoom} onChange={e=>set({...draft,zoom:840-Number(e.target.value)})} onPointerUp={()=>commit(draft)} onKeyUp={()=>commit(draft)}/><b>{draft.zoom} m</b></label>
   <label>{en?'Opacity':'透明度'}
    <input type="range" min="45" max="100" value={draft.opacity[0]} onChange={e=>{

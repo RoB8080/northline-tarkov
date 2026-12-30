@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {ChevronDown,Map as MapIcon,Check} from 'lucide-react'
+import {ChevronDown,Check} from 'lucide-react'
 import {primaryMap,mapModes,primaryEntries,modeLabel} from './map-modes'
 import type {MapEntry} from './types'
 import {intent} from './preheat'
@@ -50,9 +50,9 @@ export function Region({current,entries,en,open,onShow}:{onShow?:()=>void;curren
    }
   }}>
   <button ref={trigger} type="button" className="mapCapsule" id="region" aria-expanded={show} aria-controls="region-list" onClick={()=>{if(!show)onShow?.();toggle(!show)}}>
-   <MapIcon/><strong>{title(base)}</strong><ChevronDown/>
+   <strong>{title(base)}</strong><ChevronDown/>
   </button>
-  <div data-drawer="map-nav" id="region-list" className="regionList scroll" hidden={!show}>
+  <div data-drawer="" id="region-list" className="regionList scroll" hidden={!show}>
    {maps.map(m=><button key={m.key} {...hints(m.key)} data-map={m.key} aria-current={base===m.key} onClick={()=>{close();if(base!==m.key)open(m.key)}}>
     {title(m.key)}{base===m.key&&<Check/>}
    </button>)}

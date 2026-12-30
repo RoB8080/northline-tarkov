@@ -33,9 +33,8 @@ test('active markers retain all objective IDs, candidates, and no guessed key re
  assert.ok(points.some(m=>m.nearby.length))
  assert.deepEqual(points.map(m=>m.floor),[2,2,2,2,1,1])
 })
-test('A cuts globally, B uses radius, C cuts only the current building',()=>{
+test('B uses radius, C cuts only the current building',()=>{
  const a=geo.byPoint([179,178]).id,b=geo.byPoint([230,139]).id
- assert.equal(visible('A',3,b,100,2,a,25),false)
  assert.equal(visible('B',3,b,9,2,a,25),false)
  assert.equal(visible('B',3,a,40,2,a,25),true)
  assert.equal(visible('C',3,a,20,2,a,25),false)

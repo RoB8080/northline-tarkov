@@ -61,7 +61,7 @@ export function Paths({invoke,reset,hud,updates,...manager}:ManagerProps&{update
    <aside className="settingsRight">
     <div className="mapLayoutReset">
      <h2>{locale()==='en'?'Map layout':'地图布局'}</h2>
-     <p>{locale()==='en'?'Drag either grip to dock left or right. Press H to hide or restore controls.':'拖动手柄可在左右两侧停靠。按 H 隐藏或恢复控件。'}</p>
+     <p>{locale()==='en'?'Drag the toolbar grip to dock left or right. Press H to hide or restore controls.':'拖动手柄可在左右两侧停靠。按 H 隐藏或恢复控件。'}</p>
      <Button id="reset-map-layout" onClick={()=>{resetLayout(mapLayoutKey);saveDock(false);nlToast(locale()==='en'?'Layout restored':'已恢复默认布局','success')}}>{locale()==='en'?'Restore default layout':'恢复默认布局'}</Button>
     </div><OverlaySettings hud={hud}/>
     {supportLinks.length>0&&<div className="supportPanel">

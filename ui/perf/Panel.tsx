@@ -224,7 +224,7 @@ function Hud({monitor:m,en,pill,recording,toggle,last,invoke,retry,page}:Control
     {m.pending.heapMB!=null&&<span>JS Heap<b>{m.pending.heapMB} MB</b></span>}
    </div>
    <div className="perfLocation">
-    <span>{m.pending.map} / {f.mode==='A'?(en?'All ':'全图 '):''}{f.floor?(f.building?'#'+f.building+' ':'')+(f.floor<0?'B'+-f.floor:f.floor+'F'):(en?'Exterior':'全景')}</span>
+    <span>{m.pending.map} / {f.floor?(f.building?'#'+f.building+' ':'')+(f.floor<0?'B'+-f.floor:f.floor+'F'):(en?'Exterior':'外立面')}</span>
     <b>{c.range.toFixed(1)} m</b>
     <span>X {c.x.toFixed(1)}　Z {c.z.toFixed(1)}</span><b>{c.pitch.toFixed(0)}°</b>
    </div>

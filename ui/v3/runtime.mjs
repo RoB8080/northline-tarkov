@@ -240,36 +240,33 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  }
  let pending=false,lastTable,lastOwner
  function select(frame){
-  const {floor,bid,mode,view}=frame
-  const global=mode==='A'&&floor!==0
+  const {bid,mode,view}=frame
   const cuts=mode==='D'?frame.cuts:new Map()
   // Independently selected tables are immutable until an edit or zoom transition.
   if(frame.independent&&!pending&&cuts===lastTable&&bid===lastOwner)return
   lastTable=frame.independent?cuts:undefined;lastOwner=bid
   const levels=[]
   for(const site of sites){
-   const ord=global?floor:cuts?.get(site.id)
+   const ord=cuts?.get(site.id)
    if(ord==null)continue
    const b=byId.get(site.id)
-   let i=site.levels.findIndex(l=>l.ordinal===ord)
-   if(global&&b.below)i=floor<0?b.entry:-1
-   if(i>=0&&!(global&&b.levels[i].openApron))levels.push({b,l:b.levels[i],i,ord:site.levels[i].ordinal})
+   const i=site.levels.findIndex(l=>l.ordinal===ord)
+   if(i>=0)levels.push({b,l:b.levels[i],i,ord:site.levels[i].ordinal})
   }
   const below=levels.filter(a=>a.ord<0)
   const candidates=below.length?below:levels
   const rank=a=>Math.hypot(a.b.x-view.x,a.b.z-view.z)-(has(a.l.shape??a.b,view.x,view.z)?10000:0)
-  active=global?undefined:levels.find(a=>a.b.id===bid)
+  active=levels.find(a=>a.b.id===bid)
   if(!active&&!frame.independent)active=candidates.sort((a,b)=>rank(a)-rank(b))[0]
-  // In global underground view no unrelated upper storey may leak into a cut.
-  const key=[active?.b.id,global,frame.independent,...levels.map(a=>a.b.id+'/'+a.i)].join(',')
+  const key=[active?.b.id,frame.independent,...levels.map(a=>a.b.id+'/'+a.i)].join(',')
   if(key===signature&&!pending)return
   // Keep trusses above a neighbouring cut out of the occupied layer.
-  for(const a of levels)a.rim=!frame.independent&&!global&&a!==active&&a.ord>0?Math.min(a.l.cut,a.l.y+1.45):a.l.cut
+  for(const a of levels)a.rim=!frame.independent&&a!==active&&a.ord>0?Math.min(a.l.cut,a.l.y+1.45):a.l.cut
   const gates=selectShells(pack.decks.shells,levels,active)
   pending=!world.prepare(active?.b.id??0,active?.l.cut,active?.l.low,gates)
   if(pending||key===signature)return
   signature=key;dirty=true
-  navLevels=global&&below.length?below:levels
+  navLevels=levels
   writeStoreys(selected,levels,access.offsets)
   const holes=frame.independent?below:[]
   apertures(holes)
@@ -286,7 +283,6 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   u.detailY.value=l?.detail??999
   u.viewFloor.value=i??-1
   u.below.value=Number(active?.ord<0)
-  u.globalBelow.value=Number(global&&!!below.length)
   fx.context.visible=!!u.below.value&&!holes.length
   u.foot.value?.dispose();u.foot.value=null
   if(l&&(navLevels.length===1||!frame.independent||active.ord>=0)){
@@ -316,7 +312,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   u.eye.value.copy(camera.position);u.aim.value.copy(aim)
 
   u.peel.value=flags.includes('no-peel')?0:1
-  const plantsOn=!(frame.mode==='A'&&frame.floor<0)&&flags.includes('vegetation')&&plants.length>0
+  const plantsOn=flags.includes('vegetation')&&plants.length>0
   if(plantsOn&&!trees){
    trees=vegetation(plants,fx.plants)
    for(const mesh of trees.nodes){
@@ -353,7 +349,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   world.fade(camera.position,aim,frame.mode==='D'?focus:0)
   // The detail budget is in CSS pixels, never the MSAA/DPR backing dimensions.
   const viewportHeight=renderer.domElement.height/renderer.getPixelRatio()
-  const exterior=!pending&&!frame.bid&&!(frame.mode==='A'&&frame.floor)
+  const exterior=!pending&&!frame.bid
   world.spatial.update(camera,camera.position,focus,false,0,viewportHeight,frame.cuts,exterior)
   if(plantsOn)trees.spatial.update(camera,camera.position,0)
   submit?.()
@@ -418,6 +414,6 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   return ()=>performance.now()>=deadline||pending.every(p=>!p.program||p.isReady())
  }
  return {warmup,setZones(pieces){patches=pieces},get doors(){return doors.active},get sectionPending(){return pending},get navStatus(){return nav.status},sites,roomTarget,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
-  groundCut:(x,z)=>!!u.globalBelow.value||navLevels.some(({b,l,ord})=>ord<0&&has(l.shape??b,x,z)),
+  groundCut:(x,z)=>navLevels.some(({b,l,ord})=>ord<0&&has(l.shape??b,x,z)),
   includes:(id,x,z)=>{const b=byId.get(id);return b&&has(b,x,z)}}
 }

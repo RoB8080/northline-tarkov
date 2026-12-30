@@ -16,7 +16,7 @@ export function mergePins(current:Pin[],text:string,mapId:string){
   if(!v||a.mapId!==mapId||!tags.includes(a.tag)||typeof a.note!=='string'||a.note.length>240||
    !coord(a.scene)||!coord(a.world)||!coord(a.camera.position)||!coord(a.camera.target)||
    typeof a.created!=='string'||!Number.isFinite(Date.parse(a.created))||typeof a.kind!=='string'||typeof a.layer!=='string'||
-   !['A','B','C','D'].includes(a.cut?.mode)||
+   !['B','C','D'].includes(a.cut?.mode)||
    (a.cut.sections!=null&&(!Array.isArray(a.cut.sections)||a.cut.sections.length>512||a.cut.sections.some((s:number[])=>!Array.isArray(s)||s.length!==2||!Number.isInteger(s[0])||s[0]<1||!Number.isFinite(s[1])||s[1]===0)))||!Number.isFinite(a.floor)||!Number.isFinite(a.cut.override)||!Number.isInteger(a.cut.bid)||
    ![v.x,v.z,v.range,v.pitch,v.yaw,a.screen?.u,a.screen?.v].every(Number.isFinite)||
    Math.abs(v.x)>100000||Math.abs(v.z)>100000||v.pitch<=0||v.pitch>90||v.range<1||v.range>10000||

@@ -272,8 +272,8 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
   if(!lowerDeck&&cut.y<0.){
     if(cut.x==1. && distance(world,actor)<cut.w)discard;
     float depth=deck?0.:${approachDepth}.0+(st.x<0.?${retainingDepth}.0*(1.-st.y):0.);
-    if(cut.x==0.||(cut.x>=2.&&cut.z>0.))reveal=opening(vec3(world.x,h,world.y),false,depth);
     if(cut.x>=2. && cut.z>0.){
+      reveal=opening(vec3(world.x,h,world.y),false,depth);
       #ifdef CUT_GHOST
        if(reveal<=0.)discard;
       #else
@@ -307,11 +307,9 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
   #ifdef CUT_GHOST
    // Only this depth-free pass draws the transition. Even nearly transparent
    // terrain must not occlude a basement or set the street stencil bit.
-   gl_FragColor=cut.x==0.?vec4(rgb*.72,mix(.15,.03,reveal))
-                         :vec4(rgb*mix(1.,.72,reveal),mix(1.,.15,reveal));
+   gl_FragColor=vec4(rgb*mix(1.,.72,reveal),mix(1.,.15,reveal));
    if(winter){
-    float fade=cut.x==0.?1.:reveal;
-    gl_FragColor=vec4(mix(rgb,${frost.void}+rgb*.11,fade),mix(1.,.11,fade)*(1.-reveal*.8));
+    gl_FragColor=vec4(mix(rgb,${frost.void}+rgb*.11,reveal),mix(1.,.11,reveal)*(1.-reveal*.8));
    }
    if(!deck&&st.x<0.)gl_FragColor.a*=1.-reveal;
   #else
@@ -332,7 +330,7 @@ export function terrainMesh(r:Relief,geo:T.BufferGeometry,ground:number,shared:R
   uniform bool winter;attribute vec2 section;uniform highp sampler2D ceilings;uniform vec4 cut;
   void main(){
    if(section.x>0.){
-    float limit=cut.x==3.?texelFetch(ceilings,ivec2(int(section.x),0),0).r:cut.x==0.?cut.y:99.;
+    float limit=cut.x==3.?texelFetch(ceilings,ivec2(int(section.x),0),0).r:99.;
     if(limit<section.y){gl_Position=vec4(2.,2.,2.,1.);return;}
    }
    world=position;tint=color;

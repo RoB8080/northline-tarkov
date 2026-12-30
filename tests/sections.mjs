@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {Slicer,sitesOf,matchLevel,undergroundCuts,cutRegion,hasUnderground,clipGroundStoreys} from '../ui/sections.ts'
+import {Slicer,sitesOf,matchLevel,undergroundCuts,cutRegion,clipGroundStoreys} from '../ui/sections.ts'
 import {obstacles} from '../ui/support.ts'
 import {cameraAim} from '../ui/camera-plane.ts'
 const read=k=>JSON.parse(fs.readFileSync('maps/'+k+'.json'))
@@ -270,8 +270,6 @@ test('nearest visible volume beats a building at the pivot, respecting dwell, zo
  s.free(aim(100),370);assert.equal(s.active.key,'tower')
  s.free(aim(239),400);assert.equal(s.active.key,'tower')
  s.free(aim(240),401);assert.equal(s.active,undefined)
- for(const t of [500,680])s.free(aim(100),t,true)
- assert.equal(s.active,undefined)
  s.lock(s.sites[0]);s.free(aim(100),700);s.free(aim(100),900)
  assert.equal(s.active.key,'low')
 })
@@ -292,14 +290,13 @@ test('facades and roof meshes are pickable without filling empty corners or look
 test('Reserve focus resolves both King and the independent network under Helicopter',()=>{
  const data=read('reserve').data
  const {m}=decodeRelief(Uint8Array.from(gunzipSync(fs.readFileSync('maps/reserve.relief.bin'))).buffer)
- assert.ok(hasUnderground(data,m))
  const s=new Slicer(sitesOf(data,m.building_sections,m.subsurface))
- const focus=(p,ground=false)=>{for(const t of [0,181])s.free(p,t,ground)}
+ const focus=p=>{for(const t of [0,181])s.free(p,t)}
  focus({x:-44.23,z:29.13,range:121.26/(2*Math.tan(21*Math.PI/180))})
  assert.equal(s.active.key,'king');assert.deepEqual([...s.cuts.values()],[1])
  const [x,z]=data.labels.find(a=>a.text==='Helicopter').position
- for(const ground of [false,true]){
-  s.reset();focus({x,z,range:158},ground)
+ {
+  s.reset();focus({x,z,range:158})
   const b=s.active
   assert.equal(b.key,'subsurface:b1')
   assert.equal(s.pick({x,z}),b)
@@ -328,22 +325,16 @@ test('Reserve focus resolves both King and the independent network under Helicop
  assert.equal(s.active.key,'subsurface:aa')
 })
 
-test('subsurface footprints respect courtyards, real hosts and display capability',()=>{
+test('subsurface footprints respect courtyards and real hosts',()=>{
  const courtyard=[[1,1],[1,9],[9,9],[9,1]]
  const data={features:[]},subsurface={layers:[['network-001',-8,[[footprint,courtyard]]]]}
- assert.equal(hasUnderground(data),false)
- assert.ok(hasUnderground(data,{subsurface}))
- assert.ok(hasUnderground(data,{street:{B1:[[]]}}))
  const s=new Slicer(sitesOf(data,meta,subsurface))
  assert.equal(s.near(point(5),0).length,1)
  assert.equal(s.near(point(.5),0).length,2)
  for(const t of [0,181])s.free(point(.5),t)
  assert.equal(s.active.key,'wing')
  assert.equal(s.pick(point(.5),'wing'),s.active)
- s.reset()
- for(const t of [0,181])s.free(point(.5),t,true)
- assert.equal(s.active.key,'subsurface:network')
- assert.equal(s.cuts.size,0)
+ assert.ok(s.near(point(.5),0).some(({b})=>b.key==='subsurface:network'))
 })
 
 test('manual surface and proximity hysteresis survive map refresh',()=>{
@@ -363,16 +354,14 @@ test('manual surface and proximity hysteresis survive map refresh',()=>{
 
 test('underground-only focus stays on surface until explicit descent',()=>{
  const b={...site,levels:site.levels.filter(l=>l.ordinal<0)}
- for(const ground of [true,false]){
-  const s=new Slicer([b])
-  s.free(point(5),0,ground);s.free(point(5),200,ground)
-  assert.equal(s.active,b);assert.equal(s.cuts.size,0)
-  s.step(-1);assert.equal(s.cuts.get(b.id),-1)
-  s.surface();assert.equal(s.cuts.size,0)
-  s.choose(-1);s.step(1);assert.equal(s.cuts.size,0)
-  s.follow({...point(5),y:1});assert.equal(s.cuts.size,0)
-  s.follow({...point(5),y:-2});assert.equal(s.cuts.get(b.id),-1)
- }
+ const s=new Slicer([b])
+ s.free(point(5),0);s.free(point(5),200)
+ assert.equal(s.active,b);assert.equal(s.cuts.size,0)
+ s.step(-1);assert.equal(s.cuts.get(b.id),-1)
+ s.surface();assert.equal(s.cuts.size,0)
+ s.choose(-1);s.step(1);assert.equal(s.cuts.size,0)
+ s.follow({...point(5),y:1});assert.equal(s.cuts.size,0)
+ s.follow({...point(5),y:-2});assert.equal(s.cuts.get(b.id),-1)
 })
 
 test('indoor collision pack uses two independent stacks, no terrain or duplicate slabs',()=>{
@@ -578,17 +567,25 @@ test('only the focused rail moves, explicit choices override neighbour links in 
  s.inspect(point(5),900,f.cuts('a',pair,true),pair[1])
  assert.equal(s.active,pair[1]);assert.equal(s.locked,false)
 })
-test('facade, zoom, global choices and reset never bleed across scenes',()=>{
+test('reset is available only while a building differs from its default',()=>{
+ const f=new FloorSession()
+ f.choose('a',site,1);assert.equal(f.hasChoices('a'),false)
+ f.choose('a',site,2);assert.equal(f.cuts('a',pair,true).get(1),2)
+ f.choose('a',site,1);assert.equal(f.hasChoices('a'),false)
+ assert.equal(f.cuts('a',pair,true).get(1),1)
+})
+test('facade, zoom and reset never bleed across scenes',()=>{
  const f=new FloorSession()
  f.choose('a',site,2);f.choose('a',pair[1],-2);f.choose('b',site,-1)
- const read=(detail=true,override=0)=>[...f.cuts('a',pair,detail,override).values()]
+ const read=(detail=true)=>[...f.cuts('a',pair,detail).values()]
+ assert.ok(f.hasChoices('a'))
  assert.deepEqual(read(false),[]);assert.deepEqual(read(),[2,-2])
  f.indoors=false
- assert.deepEqual(read(),[]);assert.deepEqual(read(false),[]);assert.deepEqual(read(true,1),[])
+ assert.deepEqual(read(),[]);assert.deepEqual(read(false),[])
  f.indoors=true
- assert.deepEqual(read(),[2,-2]);assert.deepEqual(read(true,1),[1,1]);assert.deepEqual(read(true,-1),[-1,-1])
  assert.deepEqual(read(),[2,-2])
- f.clear('a');assert.deepEqual(read(),[1,1]);assert.equal(f.cuts('b',pair,true).get(1),-1)
+ f.clear('a');assert.equal(f.hasChoices('a'),false);assert.ok(f.hasChoices('b'))
+ assert.deepEqual(read(),[1,1]);assert.equal(f.cuts('b',pair,true).get(1),-1)
 })
 test('session choices follow stable keys and ignore stale floor ordinals after reload',()=>{
  const f=new FloorSession()

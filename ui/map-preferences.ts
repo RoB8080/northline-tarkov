@@ -17,20 +17,16 @@ function choices<T extends string>(list:unknown,allowed:T[],fallback:T[]){
  return Array.isArray(list)?allowed.filter(k=>list.includes(k)):fallback
 }
 export function loadMapPrefs(store?:Store){
- const p=read('layers',store),cut=read('cut',store)
- const floor=cut?.floor===1||cut?.floor===-1?Number(cut.floor):0
+ const p=read('layers',store)
  return {
   pois:[...choices(p?.pois,[...exits,'exit-zones','lock','spawn-pmc','spawn-scav',...forceKeys.map(k=>'spawn-'+k),'hide-mine','hide-sniper','vegetation','no-peel','ai-nav','hide-doors','hide-task-pins'],[...exits]),...new Set<string>(Array.isArray(p?.pois)?p.pois.filter((k:unknown)=>typeof k==='string'&&/^doc:[a-f0-9]{24}$/.test(k)):[])],
   trail:p?.trail!==false,
-  floor,mode:floor?'A':'D',
   cutRadius:Number.isInteger(p?.cutRadius)?Math.min(25,Math.max(18,p.cutRadius)):20
  }
 }
 export function saveLayers({pois,trail,cutRadius}:{pois:string[];trail:boolean;cutRadius?:number},store?:Store){
  write('layers',{pois,trail,cutRadius},store)
 }
-// Only explicit sidebar choices survive a map switch. Task focus and local cuts are transient.
-export function saveCut(floor:number,store?:Store){write('cut',{floor},store)}
 export function loadLootPrefs(store?:Store):Filter{
  const p=read('loot',store)
  return {enabled:choices(p?.enabled,categories,[]),pins:[],query:''}

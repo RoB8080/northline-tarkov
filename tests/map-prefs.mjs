@@ -1,7 +1,7 @@
 import {panelKey,northBearing,dragYaw} from '../ui/controls.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {escapePanel,loadDock,saveDock,toggleDock,dismissHelp,helpInitiallyOpen,loadMapPrefs,saveLayers,saveCut,loadLootPrefs,saveLootPrefs,saveBtr,loadBtr} from '../ui/map-preferences.ts'
+import {escapePanel,loadDock,saveDock,toggleDock,dismissHelp,helpInitiallyOpen,loadMapPrefs,saveLayers,loadLootPrefs,saveLootPrefs,saveBtr,loadBtr} from '../ui/map-preferences.ts'
 import {off,needs,questItems,filterLoot} from '../ui/loot.ts'
 import {selected} from '../ui/atlas.ts'
 
@@ -31,30 +31,25 @@ test('camera help closes before either dock without consuming the saved layer st
  assert.equal(escapePanel(false,false,[],false),undefined)
 })
 
-test('layer preferences retain empty selections, cut choice and radius without pins or transient targets',()=>{
+test('layer preferences retain empty selections and radius without pins or transient targets',()=>{
  const s=store()
  assert.equal(loadBtr(s),true)
  saveBtr(false,s)
  assert.equal(loadBtr(s),false)
  saveBtr(true,s)
  assert.equal(loadBtr(s),true)
- saveCut(-1,s)
  saveLayers({pois:['scav','stairs','lock'],cutRadius:24,trail:false},s)
- assert.deepEqual(loadMapPrefs(s),{mode:'A',floor:-1,cutRadius:24,trail:false,pois:['scav','lock']})
+ assert.deepEqual(loadMapPrefs(s),{cutRadius:24,trail:false,pois:['scav','lock']})
  saveLayers({pois:[],cutRadius:100,trail:true},s)
- assert.deepEqual(loadMapPrefs(s),{mode:'A',floor:-1,cutRadius:25,trail:true,pois:[]})
- saveCut(0,s)
- assert.equal(loadMapPrefs(s).mode,'D')
+ assert.deepEqual(loadMapPrefs(s),{cutRadius:25,trail:true,pois:[]})
  saveLootPrefs({enabled:['safe','loose','obsolete'],pins:['local'],query:'test',highlight:true},s)
  assert.deepEqual(loadLootPrefs(s),{...off,enabled:['safe','loose']})
 })
 
 test('unavailable or corrupt storage falls back safely',()=>{
  const s={getItem:()=>'{',setItem:()=>{throw Error('quota')}}
- saveCut(1,s)
  assert.deepEqual(loadLootPrefs(s),off)
  assert.equal(loadMapPrefs(s).cutRadius,20)
- assert.equal(loadMapPrefs(s).mode,'D')
  assert.doesNotThrow(()=>dismissHelp(s))
 })
 

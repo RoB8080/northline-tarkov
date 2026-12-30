@@ -1,9 +1,9 @@
-export type Radar={camera:'north'|'heading';cut:'A'|'B'|'C';zoom:number;dock:'left'|'center'|'right'}
+export type Radar={camera:'north'|'heading';cut:'B'|'C';zoom:number;dock:'left'|'center'|'right'}
 type Target={x:number;z:number;yaw?:number}
 export function radarCamera(config:Radar,home:Target,player?:Target|null){
  const heading=config.camera==='heading'&&!!player
  return {x:player?.x??home.x,z:player?.z??home.z,range:config.zoom,
-  follow:heading,yaw:heading?player.yaw??Math.PI:Math.PI,pitch:heading?45:83,mode:config.cut,floor:0}
+  follow:heading,yaw:heading?player.yaw??Math.PI:Math.PI,pitch:heading?45:83,mode:config.cut}
 }
 export function freshness(capturedAt:number|undefined,now:number){
  if(!capturedAt)return {label:'待定位',tone:'waiting'}

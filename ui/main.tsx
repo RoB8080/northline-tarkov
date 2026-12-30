@@ -19,7 +19,7 @@ import {ChevronDown,History} from 'lucide-react'
 import {Raids} from './Raids'
 import {ReplayBar,useRecords,type Records} from './RaidHistory'
 import {MapHelp,useMapPanel} from './MapHelp'
-import {loadMapPrefs,saveCut,saveLayers} from './map-preferences'
+import {loadMapPrefs,saveLayers} from './map-preferences'
 import {usePanels} from './usePanels'
 import './stash.css'
 import {Boxes,Package,House} from 'lucide-react'
@@ -33,7 +33,7 @@ import {active as monitor} from './perf/monitor'
 import {Commit} from './perf/Commit'
 import {locale,taskName,uiText} from './i18n'
 import {loadRelief,reliefKey,reliefFor} from './relief.ts'
-import {hasUnderground} from './sections.ts'
+import {spawnLevel} from './sections.ts'
 import {useUpdates} from './Updates'
 import {radarCamera,clampRange} from './radar'
 import {screenshotInterval,locationDefault,sameCoordinates} from './desktop-feed'
@@ -388,7 +388,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {sceneEnabled&&pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage levels={hideout} exit={()=>{book.play(undefined);setPage('raids')}} back={back} book={book} quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={primaryMap(key)} hud={hud} side={side} sample={sample} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
   toggle={()=>{listen(!live);setFix(undefined);note(live?'':'等待坐标')}}
 /> : sceneEnabled&&<OverlayLayoutManager className="viewport" storageKey={mapLayoutKey} defaults={mapDefaults} en={language==='en'} active={mapVisible&&!floating}>
-  {!floating&&<OverlayWindow id="map-nav" label={language==='en'?'Map & floors':'地图与楼层'}>
+  {!floating&&<OverlayWindow label={language==='en'?'Map tools':'地图工具'}>
    <div className="mapRegion"><Region current={key} entries={entries} en={language==='en'} open={open}/></div>
   </OverlayWindow>}
  </OverlayLayoutManager>}
@@ -439,17 +439,11 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  const loot=useLoot(key,tasks,log,get,pack.revision,items?.items)
  const [[a,b],[c,d]]=data.bounds
  const home=key==='the-labyrinth'?{x:0,z:26,range:116,pitch:62,yaw:Math.PI,follow:false}:key==='the-lab'?{x:-180,z:-312,range:276,pitch:58,yaw:Math.PI,follow:false}:{x:(a+c)/2,z:(b+d)/2+Math.abs(b-d)*.135,range:Math.max(Math.abs(c-a)*.9,Math.abs(d-b)*1.1),pitch:45,yaw:Math.PI,follow:false}
- const underground=useMemo(()=>native?native.sites.some(s=>s.levels.some(l=>l.ordinal<0)):hasUnderground(data,reliefFor(data.relief)?.m),[data,native])
  const [view,setView]=useState<View>(()=>{
   if(!replay&&back.current?.map===key)return back.current.view
-  const prefs=loadMapPrefs()
-  return {...home,...prefs,...(!underground&&prefs.floor<0?{mode:'D',floor:0}:{})}
+  return {...home,...loadMapPrefs()}
  })
  const [navStatus,setNavStatus]=useState('off')
- const globalCut=(floor:number)=>{
-  saveCut(floor)
-  update({mode:floor?'A':'D',floor,follow:false,exterior:floor?undefined:performance.now()})
- }
  useEffect(()=>{
   if(!floating&&!replay)saveLayers({pois:view.pois,trail:view.trail,cutRadius:view.cutRadius})
  },[view.pois,view.trail,view.cutRadius])
@@ -478,7 +472,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
   setFilter({map:key,keys,expanded:true})
   if(p)focusPin(undefined)
   setView(v=>({...v,door:undefined,pois:v.pois.includes('lock')?v.pois:[...v.pois,'lock'],
-   ...(p?{door:{...p},x:p.x,z:p.z,range:34,pitch:60,follow:false,mode:'D',floor:0,replayCuts:undefined}:{})}))
+   ...(p?{door:{...p},x:p.x,z:p.z,range:34,pitch:60,follow:false,replayCuts:undefined}:{})}))
  }
  const showPoi=(k:string)=>setView(v=>({...v,pois:v.pois.includes(k)?v.pois.filter(p=>p!==k):[...v.pois,k]}))
  const [localRouting,plan]=useState(()=>!replay&&back.current?.map===key&&back.current.routing)
@@ -533,7 +527,11 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  },[goals,pos,routing,bundle])
  const leg=route?.direct.legs[0],next=leg&&route?.stops[leg.to] as (Fix&Goal)|undefined
  const lastLookup=useRef<MapTarget|null>(null)
- const point=(p:Position)=>{focusPin('uid' in p?p as Goal:undefined);update({x:p.x,z:p.z,range:85,follow:false,mode:'A',floor:p.floor||0})}
+ const point=(p:Position)=>{
+  focusPin('uid' in p?p as Goal:undefined)
+  const target=spawnLevel(native?.sites??[],p)
+  update({x:p.x,z:p.z,range:85,follow:false,door:undefined,replayCuts:target.bid?[[target.bid,target.floor]]:undefined})
+ }
  useEffect(()=>{
   if(replay||target?.map!==key)return
   if(target.door){
@@ -553,7 +551,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
    if(!layers)togglePanel('layers')
    loot.set(prev=>({...prev,disabled:{},pins:[item],query:'',lookup:undefined}))
    focusPin(undefined)
-   update({...home,mode:'D',floor:0,replayCuts:undefined,exterior:performance.now()})
+   update({...home,replayCuts:undefined})
    return
   }
   const p=marks.find(g=>g.uid===target.uid)
@@ -599,20 +597,21 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
    <Switch.Root id={id} className="switch" checked={value} onCheckedChange={change} aria-label={label}><Switch.Thumb/></Switch.Root>
   </div>
  }
- const overview:View={...view,...home,pois:[],mode:'D',floor:0,trail:true,door:undefined,replayCuts:undefined}
+ const overview:View={...view,...home,pois:[],trail:true,door:undefined,replayCuts:undefined}
  const turn=leg?.edges.find(e=>e.kind==='bridge'||e.kind==='stairs')
  return <>
  <OverlayLayoutManager className="viewport" storageKey={mapLayoutKey} defaults={mapDefaults} en={english} active={!hidden&&!mini&&!replay}>
  {!replay&&routing&&next&&leg&&<div className="miniGoal"><strong>{uiText(next.name)}</strong><b>{Math.round(leg.meters)} m</b></div>}
- <MapCanvas navigation={<div className="mapRegion"><Region current={key} entries={entries} en={english} open={open} onShow={closePanels}/></div>} routeSlot={setRouteSlot} cameraControls={!replay&&<div className="cameraControls">
- <Button title={english?'Locate me':'定位到我'} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,mode:'D',floor:0,exterior:performance.now(),range:Math.min(80,view.range)})}><LocateFixed/></Button>
- <Button title={english?'Reset view':'重置视角'} onClick={()=>{focusPin(undefined);update({...home,mode:'D',floor:0,exterior:performance.now()})}}><ScanLine/></Button>
+ <MapCanvas routeSlot={setRouteSlot} cameraControls={!replay&&<div className="cameraControls">
+ <Button title={english?'Locate me':'定位到我'} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,range:Math.min(80,view.range)})}><LocateFixed/></Button>
+ <Button title={english?'Reset view':'重置视角'} onClick={()=>{focusPin(undefined);update({...home,door:undefined,replayCuts:undefined})}}><ScanLine/></Button>
  <Button id="map-help" aria-controls="map-guide" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls  ?':'地图操作  ?'} aria-expanded={helpOpen} onClick={()=>togglePanel('help')}>?</Button>
- </div>} underground={underground} globalCut={globalCut} keyNames={keyNames} load={pack.load} quests={quests} tools={tools} calibrate={btr.mark} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} lootEntries={loot.entries} taskNotes={loot.taskNotes} {...{bundle,binary,hidden}} {...(replay?{
+ </div>} keyNames={keyNames} load={pack.load} quests={quests} tools={tools} calibrate={btr.mark} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} lootEntries={loot.entries} taskNotes={loot.taskNotes} {...{bundle,binary,hidden}} {...(replay?{
   routing:false,view:replayView??overview,update:(q:Partial<View>)=>pan(v=>({...v??overview,...q})),goals:archived,actor:samples.at(-1)??null,history:samples
  }:{routing,view:radar,update:mini?miniZoom:update,goals:visibleGoals,route,pin:taskPins?pin:undefined,actor,history})}/>
  {replay?<ReplayBar raid={replay} tasks={tasks} exit={leave} step={step} seek={seek}/>:<>
- {!mini&&<OverlayWindow id="map-tools" label={english?'Map tools':'地图工具'} onFold={closePanels}>
+ {!mini&&<OverlayWindow label={english?'Map tools':'地图工具'}>
+ <div className="mapRegion"><Region current={key} entries={entries} en={english} open={open} onShow={closePanels}/></div>
  <div className="tool" role="group" aria-label={english?'Map tools':'地图工具'}>
  <Button id="map-tasks" className="toolTasks" title={english?'Map tasks':'本图任务'} aria-expanded={tasksOpen} onClick={()=>togglePanel('tasks')}>
   <Flag/>{english?'Map tasks':'本图任务'}{goalCount>0&&<small>{goalCount} / {goals.length}</small>}

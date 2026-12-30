@@ -110,7 +110,7 @@ export function propMesh(spec:Props,bytes:DataView,shared:Record<string,T.IUnifo
   `+s.fragmentShader.replace('#include <clipping_planes_fragment>',`
     if(owner.x>0.){
      float lim=cut.x==3.?texelFetch(ceilings,ivec2(int(owner.x+.5),0),0).r:cut.y;
-     if(owner.y>lim&&(cut.x==3.||cut.x==0.||(cut.x==2.&&cut.z==owner.x)||
+     if(owner.y>lim&&(cut.x==3.||(cut.x==2.&&cut.z==owner.x)||
         (cut.x==1.&&distance(actor,propPoint.xz)<cut.w)))discard;
     }
     if(cut.x==1.&&cut.y<0.&&distance(actor,propPoint.xz)<cut.w)discard;

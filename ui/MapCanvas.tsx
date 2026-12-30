@@ -1,5 +1,4 @@
 import {placeCard} from './overlay-kit/position'
-import {OverlayWindow} from './overlay-kit'
 import {LootCard,type LootSelection} from './LootCard'
 import {hasMotion} from './controls'
 import {forceRows,factions} from './hostiles'
@@ -29,7 +28,7 @@ import {seasonalTitle,selectedPools} from './seasonal'
 import {transitTitle} from './transit'
 import {restoreSlice,cameraFrame} from './map-refresh'
 import {demandFrames} from './performance.ts'
-import {Building2,ChevronDown} from 'lucide-react'
+import {Building2,ChevronDown,RotateCcw} from 'lucide-react'
 import {useLocale} from './Language'
 import {taskName,uiText} from './i18n'
 import type {Layer} from './btr'
@@ -44,7 +43,7 @@ import './sections.css'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {paint,describe,type Hit,type Exclusion} from './overlay'
 import type {Match,Needs} from './loot'
-import {panelKey,mapKey,advance,shift,northBearing,dragYaw} from './controls'
+import {mapKey,advance,shift,northBearing,dragYaw} from './controls'
 import {board} from './scene'
 import {afterDraw,type MapLoad} from './map-load'
 import {lines} from './ribbon'
@@ -52,8 +51,8 @@ import {clamp,dampAngle} from './model'
 import {visibleTrail} from './trail'
 import type {Actor,Goal,Fix,Bundle,Result} from './types'
 
-export type View={door?:Door;cutRadius?:number;exterior?:number;replayCuts?:[number,number][];x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode:string;floor:number;trail:boolean;pois:string[]}
-type Props={lootEntries:Map<string,import('./item-index').Entry>;taskNotes:Map<string,string[]>;tools:RaidTools;calibrate:(depart:boolean,id:number)=>void;routeSlot:(el:HTMLDivElement|null)=>void;cameraControls:React.ReactNode;navigation:React.ReactNode;underground:boolean;globalCut:(floor:number)=>void;keyNames:ReadonlyMap<string,string>;replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
+export type View={door?:Door;cutRadius?:number;replayCuts?:[number,number][];x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode?:'B'|'C';trail:boolean;pois:string[]}
+type Props={lootEntries:Map<string,import('./item-index').Entry>;taskNotes:Map<string,string[]>;tools:RaidTools;calibrate:(depart:boolean,id:number)=>void;routeSlot:(el:HTMLDivElement|null)=>void;cameraControls:React.ReactNode;keyNames:ReadonlyMap<string,string>;replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
 const translations:Record<string,string>={Silos:'筒仓区','Blue Containers':'蓝色集装箱',Rafters:'高架走道',Maze:'迷宫','Big Red':'大红仓库',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'老烂尾','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'新烂尾',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
 
 function buildingTitle(site:{name:string;en:string},en:boolean){
@@ -144,9 +143,8 @@ export function MapCanvas(props:Props){
   }
   wake.current()
  },[props.replay])
- const swap=useRef<{pose:ReturnType<typeof cameraFrame>;slicer:Slicer;paused:boolean;aim:number;renderer:ReturnType<typeof board>['renderer']}|null>(null)
+ const swap=useRef<{pose:ReturnType<typeof cameraFrame>;slicer:Slicer;aim:number;renderer:ReturnType<typeof board>['renderer']}|null>(null)
  const clickSite=useRef((_u:number,_v:number,_label?:{x:number;z:number}):boolean=>false)
- const [hasGround,setGround]=useState(false)
  const [panel,setPanel]=useState('')
  const ctrl=state.current,site=ctrl?.active
  function restore(){ctrl?.reset();wake.current()}
@@ -221,19 +219,16 @@ export function MapCanvas(props:Props){
   let cancelPresentation:(()=>void)|undefined
   const slicer=prior?restoreSlice(prior.slicer,engine.sites):new Slicer(engine.sites)
   state.current=slicer
-  setGround(engine.sites.some(b=>b.levels.some(l=>l.ordinal===1)))
-  let navStatus='',lastRoom='',focusTimer=0,signature='',oldMode='',lastExterior=frame.current.view.exterior
+  let navStatus='',lastRoom='',focusTimer=0,signature=''
   let lastDoor:Door|undefined,doorCut:string|undefined
   let picked:{site:NonNullable<Slicer['active']>;x:number;z:number}|undefined
-  let pause:typeof frame.current.view|undefined,restored:View['replayCuts']
+  let restored:View['replayCuts']
   clickSite.current=(u,v,label)=>{
    if(frame.current.view.follow)return false
    const hit=label?undefined:pick(engine,u,v)
    const b=label?slicer.pick(label):hit&&hit.kind!=='sealed'?slicer.pick(hit.world,hit.building):undefined
    // A place label can cover the only clickable surface above a bunker.
    if(label&&!b)return false
-   pause=undefined
-   if(b&&frame.current.view.mode!=='D')frame.current.update({mode:'D',floor:0})
    const view=frame.current.view
    const target=label??(b&&view.range>=focusDistance.enter?{x:(b.bounds[0]+b.bounds[2])/2,z:(b.bounds[1]+b.bounds[3])/2}:view)
    picked=b?{site:b,x:target.x,z:target.z}:undefined
@@ -252,10 +247,9 @@ export function MapCanvas(props:Props){
    Object.assign(v,{x,z,range,yaw,pitch})
   }
   if(prior){
-   if(prior.paused)pause=frame.current.view
    restored=frame.current.view.replayCuts
    const bid=slicer.active?.id??0
-   engine.retain({...prior.pose,aim:prior.aim,bid,mode:v.mode,floor:v.mode==='D'?slicer.cuts.get(bid)??1:v.floor||1})
+   engine.retain({...prior.pose,aim:prior.aim,bid,mode:v.mode??'D',floor:slicer.cuts.get(bid)??1})
   }
   let lastBearing=NaN,last=0,blocks:Exclusion[]=[]
   const levels=new LootLevels(),motion=new LootMotion(),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -296,7 +290,6 @@ export function MapCanvas(props:Props){
    }
    if(slicer.active&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]'))){
     if(e.key==='Escape'&&document.querySelector('.goalMenu'))return
-    if(panelKey(e,e.target instanceof HTMLElement?e.target:null)==='close'){pause=frame.current.view;slicer.reset();invalidate();return}
     if(e.key==='PageUp'||e.key==='PageDown'){e.preventDefault();step(e.key==='PageUp'?1:-1);return}
    }
    const key=mapKey(e,e.target instanceof HTMLElement?e.target:document.activeElement as HTMLElement|null)
@@ -372,16 +365,12 @@ export function MapCanvas(props:Props){
    }
    const cameraEnd=perf?.running?performance.now():0
    const browsing=!p.mini&&!p.replay&&!track
-   const outside=browsing&&!floors.indoors
-   const dynamic=!p.mini&&(view.mode==='D'||outside||browsing&&view.mode==='A'&&!view.floor)
+   const dynamic=!p.mini
+   const near=dynamic&&v.range<focusDistance.enter
+   const outside=!p.replay&&dynamic&&(!near||!floors.indoors)
    const radius=dynamic?view.cutRadius??20:23
-   if(oldMode!==view.mode){slicer.reset();oldMode=view.mode}
    clearTimeout(focusTimer)
    if(dynamic){
-    if(lastExterior!==view.exterior){
-     lastExterior=view.exterior;slicer.reset();picked=undefined;pause=track?undefined:view
-    }
-    if(pause&&(track||outside||pause.x!==view.x||pause.z!==view.z||pause.range!==view.range))pause=undefined
     if(picked&&(track||picked.x!==view.x||picked.z!==view.z))picked=undefined
     const direct=(id:number,ord:number)=>{
      const site=engine.sites.find(b=>b.id===id)
@@ -392,32 +381,31 @@ export function MapCanvas(props:Props){
      }else{slicer.lock(site);slicer.sync(site,ord)}
     }
     if(view.replayCuts&&restored!==view.replayCuts){
-     restored=view.replayCuts;pause=undefined;slicer.reset()
+     restored=view.replayCuts;slicer.reset()
      for(const [id,ord] of view.replayCuts)direct(id,ord)
      if(!browsing&&view.replayCuts.length>1)slicer.cuts=new Map(view.replayCuts)
     }
     if(view.door&&lastDoor!==view.door){
-     lastDoor=view.door;pause=undefined;slicer.reset()
+     lastDoor=view.door;slicer.reset()
      const dest=doorLevel(slicer,lastDoor)
      doorCut=dest?dest.b.id+'/'+dest.ordinal:undefined
      if(dest)direct(dest.b.id,dest.ordinal)
-     else pause=view
     }
-    if(track&&player)slicer.follow(player,radius)
+    if(outside)slicer.reset()
+    else if(track&&player)slicer.follow(player,radius)
     else if(browsing){
-     if(outside||pause||v.range>=focusDistance.enter)slicer.reset()
-     else slicer.inspect({...engine.freeAim(v,t/1000),range:v.range},t,floors.cuts(scene,engine.sites,true),picked?.site)
-    }else if(!pause)slicer.free(engine.freeAim(v,t/1000),t)
+     slicer.inspect({...engine.freeAim(v,t/1000),range:v.range},t,floors.cuts(scene,engine.sites,true),picked?.site)
+    }else slicer.free(engine.freeAim(v,t/1000),t)
     if(slicer.pending)focusTimer=window.setTimeout(invalidate,Math.max(1,181-t+slicer.since))
    }
-   const cuts=dynamic?slicer.cuts:browsing&&view.mode==='A'?floors.cuts(scene,engine.sites,false,view.floor):undefined
+   const cuts=dynamic?slicer.cuts:undefined
    const bid=slicer.active?.id??0
-   const floor=dynamic?slicer.cuts.get(bid)??1:view.floor||player?.floor||1
-   const mode=dynamic?'D':(!player&&view.floor)||(bundle.data.author==='Northline'&&view.floor===-1)?'A':view.mode
+   const floor=dynamic?slicer.cuts.get(bid)??1:player?.floor??1
+   const mode=dynamic?'D':view.mode??'C'
    // Reframe once on entry, never chase the pointer when the user pans.
    // A district's midpoint may fall far outside all surveyed chambers.
    const room=dynamic&&bid&&floor<0&&!track&&!slicer.closeCut?bid+'/'+floor:''
-   const aimedDoor=dynamic&&(doorCut?doorCut===bid+'/'+floor:pause===view)&&view.door&&view.x===view.door.x&&view.z===view.door.z?view.door:undefined
+   const aimedDoor=dynamic&&(!doorCut||doorCut===bid+'/'+floor)&&view.door&&view.x===view.door.x&&view.z===view.door.z?view.door:undefined
    if(room&&!browsing&&lastRoom!==room&&!aimedDoor&&!view.replayCuts){
     const point=engine.native?.roomTarget(bid,floor,view.x,view.z,view.range)
     if(point&&(point[0]!==view.x||point[2]!==view.z)){
@@ -426,7 +414,7 @@ export function MapCanvas(props:Props){
     }
    }
    lastRoom=room
-   const sig=bid?[bid,floor,+slicer.locked,+!!track,slicer.manual.size,...slicer.auto.keys()].join('/'):''
+   const sig=near||p.replay&&bid?[bid,floor,+slicer.locked,+!!track,slicer.manual.size,+floors.hasChoices(scene),...slicer.auto.keys()].join('/'):''
    if(sig!==signature){signature=sig;setPanel(sig)}
    if(cachedLoot!==p.loot){
     cachedLoot=p.loot
@@ -446,7 +434,7 @@ export function MapCanvas(props:Props){
    const loot=localLoot,labels=projected
    engine.native?.setZones(zoneRef.current.plan)
    engine.setWinter(ice.current)
-   engine.draw({doorY:aimedDoor?.y,exterior:outside||!!pause,independent:browsing&&dynamic,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail&&!p.replay)},t/1000,p.btr,view.pois,perf?.running?perf.submit:undefined)
+   engine.draw({doorY:aimedDoor?.y,exterior:outside,independent:browsing,following:!!track,view:v,mode,floor,override:dynamic&&(!track||slicer.manual.size)?floor:0,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail&&!p.replay)},t/1000,p.btr,view.pois,perf?.running?perf.submit:undefined)
    const rendered=perf?.running?performance.now():0
    if(perf){
     if(perf.running){
@@ -454,7 +442,7 @@ export function MapCanvas(props:Props){
      perf.mark(1,cameraEnd,perf.submitAt)
      perf.mark(2,perf.submitAt,rendered)
     }
-    perf.draw(engine.renderer,v,mode,dynamic&&bid?floor:mode==='A'?floor:0,dynamic?bid:0,view.pois)
+    perf.draw(engine.renderer,v,mode,dynamic&&bid?floor:0,dynamic?bid:0,view.pois)
    }
    if(!cancelPresentation&&p.load?.snapshot().status==='busy'){
     cancelPresentation=afterDraw(engine.renderer.getContext() as WebGL2RenderingContext,p.load)
@@ -529,7 +517,7 @@ export function MapCanvas(props:Props){
   const viewport=c.parentElement!
   const readBlocks=()=>{
    const bounds=viewport.getBoundingClientRect()
-   blocks=Array.from(viewport.querySelectorAll<HTMLElement>(':scope > :not([data-rail]),[data-window],[data-drawer]')).flatMap(item=>{
+   blocks=Array.from(viewport.querySelectorAll<HTMLElement>(':scope > :not([data-hint]),[data-drawer]')).flatMap(item=>{
     if(!item.offsetWidth||item===tip.current||item.matches('.taskPeek,.goalMenu,.goalUndo,.lootCard,.areaCard,.replayPins,canvas,.qa-host'))return []
     const r=item.getBoundingClientRect()
     const left=r.left-bounds.left,top=r.top-bounds.top
@@ -549,7 +537,7 @@ export function MapCanvas(props:Props){
   return ()=>{
    cancelPresentation?.()
    const keep=frame.current.binary!==binary&&frame.current.bundle.data.key===bundle.data.key&&props.mini===frame.current.mini
-   if(keep)swap.current={pose:cameraFrame(v,engine.pivot()),slicer,paused:!!pause,aim:engine.qa.target.y,renderer:engine.renderer}
+   if(keep)swap.current={pose:cameraFrame(v,engine.pivot()),slicer,aim:engine.qa.target.y,renderer:engine.renderer}
    clearTimeout(focusTimer);state.current=null
    unregisterFeedback()
    currentBoard.current=null
@@ -678,42 +666,32 @@ export function MapCanvas(props:Props){
   if(!p||props.replay)return
   const pos=spawnLevel(currentBoard.current?.sites??[],p)
   flight.current=performance.now()+360;fx.current.pulse={x:p.x,z:p.z,t:flight.current}
-  update({x:p.x,z:p.z,range:54,mode:'D',follow:false,floor:0,door:undefined,replayCuts:pos.bid?[[pos.bid,pos.floor]]:undefined,exterior:pos.bid?undefined:performance.now()})
+  update({x:p.x,z:p.z,range:54,follow:false,door:undefined,replayCuts:pos.bid?[[pos.bid,pos.floor]]:undefined})
   tools.fly(undefined)
  },[tools.focus])
  const toggleLabel=indoors?(en?'Show exteriors only':'仅看外立面'):(en?'Show interiors':'显示室内')
- const buildingToggle=!view.follow&&!props.replay&&<button className="indoorSwitch" title={toggleLabel} aria-label={toggleLabel} aria-pressed={indoors} onClick={()=>changeInterior(!indoors)}><Building2 size={17}/></button>
- const resetFloors=<button className="resetFloors" onClick={()=>{
-  floors.clear(scene);changeInterior(true);if(view.mode!=='D')props.globalCut(0)
- }}>{en?'Reset floors':'重置楼层'}</button>
- const floorRail=<>
- {!props.mini&&!props.replay&&!view.follow&&(hasGround||props.underground)&&(!panel||!site)&&<div className="localFloors" data-global="true">
-  {buildingToggle}
-  <strong>{en?'Map view':'全图视角'}</strong>
-  <div>{hasGround&&<button aria-pressed={indoors&&view.mode==='A'&&view.floor===1} onClick={()=>{changeInterior(true);props.globalCut(1)}}>{en?'All 1F':'全图 1F'}</button>}
-   {props.underground&&<button id="global-underground" aria-pressed={indoors&&view.mode==='A'&&view.floor<0} onClick={()=>{changeInterior(true);props.globalCut(-1)}}>{en?'Underground':'全图地下'}</button>}
-   <button aria-pressed={!indoors||view.mode==='D'&&!ctrl?.cuts.size} onClick={()=>props.globalCut(0)}>{en?'Exterior':'全景'}</button></div>
-  {resetFloors}
- </div>}
- {!props.mini&&panel&&site&&ctrl&&<div className="localFloors" data-deck={!!deckTitle(bundle.data.key,1,en)} data-count={ctrl.cuts.size}>
-  {buildingToggle}
+ const resetLabel=en?'Reset floors':'重置楼层'
+ const floorRail=panel&&!props.mini&&<div className="localFloors" data-strip={props.replay?undefined:''} data-count={ctrl?.cuts.size}>
+  {!props.replay&&<button className="indoorSwitch" title={toggleLabel} aria-label={toggleLabel} aria-pressed={indoors} onClick={()=>changeInterior(!indoors)}><Building2 size={17}/></button>}
+  {site&&ctrl&&<>
   {view.follow&&ctrl.auto.size>1?<label className="buildingPicker">
    <span>{buildingTitle(site,en)}</span><ChevronDown size={13} aria-hidden="true"/>
    <select aria-label={en?'Building':'建筑'} value={site.id} onChange={e=>{ctrl.preferred=Number(e.target.value);wake.current()}}>{ctrl.sites.filter(s=>ctrl.auto.has(s.id)).map(s=><option value={s.id} key={s.id}>{buildingTitle(s,en)}</option>)}</select>
-  </label>:<strong>{buildingTitle(site,en)}</strong>}
+  </label>:<strong title={buildingTitle(site,en)}>{buildingTitle(site,en)}</strong>}
   {view.follow&&<small>{ctrl.manual.size?(en?'Manual':'手动'):ctrl.auto.size>1?(en?`Following (${ctrl.auto.size})`:`跟随 ${ctrl.auto.size} 栋`):(en?'Following':'自动跟随')}</small>}
   <div>{view.follow&&undergroundOnly(site)&&<button aria-pressed={!ctrl.cuts.has(site.id)} onClick={()=>{ctrl.surface();wake.current()}}>{en?'Surface':'地面'}</button>}
-   {site.levels.filter(l=>view.follow||props.replay||!l.openApron&&!l.connector).reverse().map(l=><button key={l.ordinal} aria-pressed={ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>{
+   {site.levels.filter(l=>view.follow||props.replay||!l.openApron&&!l.connector).reverse().map(l=><button key={l.ordinal} title={deckTitle(bundle.data.key,l.ordinal,en)||undefined} aria-pressed={ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>{
     if(view.follow||props.replay)ctrl.choose(l.ordinal)
     else floors.choose(scene,site,l.ordinal)
     wake.current()
-   }}>{l.subsurface?'B'+(-l.ordinal):l.ordinal===1.5?(en?'M':'夹层'):l.label}{deckTitle(bundle.data.key,l.ordinal,en)&&<span>{deckTitle(bundle.data.key,l.ordinal,en)}</span>}</button>)}
+   }}>{l.subsurface?'B'+(-l.ordinal):l.ordinal===1.5?(en?'M':'夹层'):l.label}</button>)}
   </div>
-  {view.follow?ctrl.manual.size>0&&<button onClick={restore}>{en?'Resume auto':'恢复自动'}</button>:!props.replay&&resetFloors}
- </div>}
- </>
+  {view.follow&&ctrl.manual.size>0&&<button title={en?'Resume auto':'恢复自动'} aria-label={en?'Resume auto':'恢复自动'} onClick={restore}><RotateCcw size={15}/></button>}
+  </>}
+  {!view.follow&&!props.replay&&floors.hasChoices(scene)&&<button className="resetFloors" title={resetLabel} aria-label={resetLabel} onClick={()=>{floors.clear(scene);wake.current()}}><RotateCcw size={15}/></button>}
+ </div>
  return <>
- {spot&&!props.replay&&<SpotMenu s={spot} tools={tools} en={en} close={()=>showSpot(undefined)} calibrate={props.calibrate} update={update} cut={!!ctrl?.cuts.size||view.mode==='A'&&view.floor!==0}/>}
+ {spot&&!props.replay&&<SpotMenu s={spot} tools={tools} en={en} close={()=>showSpot(undefined)} calibrate={props.calibrate} update={update} cut={!!ctrl?.cuts.size}/>}
  {picking&&<div className="measureHint">{en?'Left click to finish  /  Right click or Esc to cancel':'左键定终点 / 右键或 Esc 取消'}</div>}
  {!props.replay&&tools.undo&&<div className="goalUndo" role="status">{tools.undo.label}<button onClick={()=>{tools.undo?.run();tools.offer(undefined)}}>{en?'Undo':'撤销'}</button></div>}
  {props.replay&&<svg className="replayPath" width="100%" height="100%" aria-hidden="true"><polyline ref={replayTrack} fill="none" stroke="#99e4ce" strokeWidth="2.5" strokeDasharray="7 4" strokeLinejoin="round"/>{props.history.length>0&&<image href="./tarkov-icons/player-position.png" width="24" height="24"/>}</svg>}
@@ -799,11 +777,8 @@ export function MapCanvas(props:Props){
     if(h.ghost&&dest.bid&&dest.floor){
      flight.current=performance.now()+360
      fx.current.pulse={x:dest.x,z:dest.z,t:performance.now()}
-     update({x:dest.x,z:dest.z,follow:false,range:Math.min(54,view.range),mode:'D',floor:0,replayCuts:[[dest.bid,dest.floor]],door:undefined})
+     update({x:dest.x,z:dest.z,follow:false,range:Math.min(54,view.range),replayCuts:[[dest.bid,dest.floor]],door:undefined})
      if(!h.anchor?.uid)return
-    }else if(!dest.bid&&dest.type!=='site'&&(view.floor<0||(ctrl?.cuts.get(site?.id??0)??0)<0)){
-     update({mode:'D',floor:0,exterior:performance.now(),replayCuts:undefined,follow:false})
-     if(!h.anchor?.uid&&!h.anchor?.station)return
     }
    }
    if(h?.anchor?.uid&&(h.anchor.type==='task'||h.anchor.type==='highlight')){
@@ -827,10 +802,10 @@ export function MapCanvas(props:Props){
    if(h?.anchor?.type.startsWith('spawn-')&&h.anchor.bid&&h.anchor.floor){
     const a=h.anchor
     // replayCuts resets and locks atomically. Clearing here unmounts a same-floor panel.
-    update({x:a.x,z:a.z,follow:false,range:54,mode:'D',floor:0,replayCuts:[[h.anchor.bid,h.anchor.floor]],door:undefined})
+    update({x:a.x,z:a.z,follow:false,range:54,replayCuts:[[h.anchor.bid,h.anchor.floor]],door:undefined})
     return
    }
-   if(target){restore();update({x:target.x,z:target.z,range:h?.group?Math.max(18,view.range*.42):92,follow:false,floor:0,mode:'D'})}
+   if(target){restore();update({x:target.x,z:target.z,range:h?.group?Math.max(18,view.range*.42):92,follow:false})}
    else if(!e.shiftKey){const r=e.currentTarget.getBoundingClientRect();clickSite.current((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)}
   }}
   />
@@ -847,12 +822,12 @@ export function MapCanvas(props:Props){
     <path d="M9 0 17 16 9 12 1 16Z" fill="currentColor"/><path d="M9 26 16 17 9 14 2 17Z" fill="#827967"/>
    </svg></span>
  </button></div>}
- {props.replay?floorRail:!props.mini&&<OverlayWindow id="map-nav" label={en?'Map & floors':'地图与楼层'} extra={floorRail}>{props.navigation}</OverlayWindow>}
+ {floorRail}
  <Presence exit={120}>{!props.replay&&peek&&!props.hidden&&!props.mini&&<TaskPeek key={peek.points.map(p=>p.uid).join('/')} quests={props.quests} placement={peek} anchor={anchor}
   close={()=>inspect(undefined)} locate={p=>{
    const target=spawnLevel(currentBoard.current?.sites??[],p)
    update({x:p.x,z:p.z,range:Math.min(peek.points.length>1?24:54,view.range),follow:false,door:undefined,
-    mode:target.bid?'D':'A',floor:target.bid?0:p.floor,replayCuts:target.bid?[[target.bid,target.floor]]:undefined})
+    replayCuts:target.bid?[[target.bid,target.floor]]:undefined})
   }}/>}</Presence>
  {lootCard&&<LootCard selection={lootCard} entries={props.lootEntries} notes={props.taskNotes} en={en} close={()=>setLootCard(undefined)}/>}
  {zones.details}

@@ -10,11 +10,11 @@ const radius=28
 
 // Use CSS pixels at the tip of the beacon, before moving labels to avoid
 // other markers. A chain of short gaps must not swallow a distant objective.
-export function clusterTasks<T>(points:TaskProjection<T>[],cuts?:ReadonlyMap<number,number>,global?:number){
+export function clusterTasks<T>(points:TaskProjection<T>[],cuts?:ReadonlyMap<number,number>){
  const grid=hitGrid<Group<T>>()
  for(const row of points){
   const {sx,sy,point:p}=row
-  const ghost=across(p,cuts,global)
+  const ghost=across(p,cuts)
   const group=grid.nearby(sx,sy,radius,radius).find(g=>{
    const q=g.rows[0].point
    return p.task===q.task&&p.floor===q.floor&&!!p.preview===!!q.preview&&g.ghost===ghost&&

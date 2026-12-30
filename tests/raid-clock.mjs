@@ -165,7 +165,7 @@ test('mini always tracks with its own north or heading camera, cut and zoom',()=
  const actor={x:123,z:-234,yaw:0.9}
  const cfg={camera:'north',cut:'B',zoom:144}
  const north=radarCamera(cfg,big,actor)
- assert.deepEqual(north,{x:123,z:-234,range:144,follow:false,yaw:Math.PI,pitch:83,mode:'B',floor:0})
+ assert.deepEqual(north,{x:123,z:-234,range:144,follow:false,yaw:Math.PI,pitch:83,mode:'B'})
  const third=radarCamera({...cfg,camera:'heading'},big,{...actor,x:210})
  assert.deepEqual([third.x,third.follow,third.yaw,third.pitch],[210,true,.9,45])
  assert.equal(radarCamera(cfg,big,null).x,big.x)

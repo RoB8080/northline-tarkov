@@ -4,7 +4,7 @@ import {mergePins} from '../ui/qa-data.ts'
 import {parseQA,local} from '../scripts/qa-server.ts'
 const p={x:1,y:2,z:3},mapId='reserve'
 const row={mapId,id:1,tag:'地图纠错',note:'平台',created:'2026-12-26T00:00:00Z',scene:p,world:{...p,x:-1},
- floor:1,cut:{mode:'A',override:1,bid:0},screen:{u:.5,v:.2},kind:'walls',layer:'Survey',
+ floor:1,cut:{mode:'D',override:0,bid:0},screen:{u:.5,v:.2},kind:'walls',layer:'Survey',
  camera:{position:p,target:p,view:{x:1,z:3,pitch:35,range:33,yaw:0}}}
 const pack=(rows,extra={})=>JSON.stringify({version:1,mapId,annotations:rows,...extra})
 test('map pins merge per map without overwriting or duplicating a previous import',()=>{

@@ -1,8 +1,7 @@
 export type Side='left'|'right'|'float'
 export type Point={x:number;y:number}
 export type Box=Point&{w:number;h:number}
-export type Placement=Point&{side:Side;folded:boolean}
-export type Layout=Record<string,Placement>
+export type Placement=Point&{side:Side}
 export const gap=10
 export function safeArea(width:number,height:number):Box{
  return {x:16,y:14,w:Math.max(0,width-32),h:Math.max(0,height-80)}
@@ -41,34 +40,27 @@ export function fit(wanted:Box,safe:Box,used:Box[]){
  }
  return best
 }
-export function drawer(anchor:Box,size:Pick<Box,'w'|'h'>,safe:Box,used:Box[],side:Side){
- const left=side==='right'||side==='float'&&anchor.x+anchor.w/2>safe.x+safe.w/2
- const x=left?anchor.x-size.w-gap:anchor.x+anchor.w+gap
- const place=(h:number)=>fit({x,y:anchor.y,w:size.w,h},safe,used)
- const full=place(size.h)
- if(!used.some(b=>collide(b,full)))return full
- // Two free windows can split the entire canvas into narrow columns. Find
- // the tallest remaining vertical slot and scroll the drawer inside it.
- const tops=[safe.y,...used.map(b=>b.y+b.h+gap)]
- const ends=[safe.y+safe.h,...used.map(b=>b.y-gap)]
- const heights=tops.flatMap(t=>ends.map(end=>end-t)).filter(h=>h>0&&h<size.h)
- for(const h of heights.sort((a,b)=>b-a)){
-  const p=place(h)
-  if(!used.some(b=>collide(b,p)))return p
- }
- return full
+export const rightAligned=(anchor:Box,safe:Box,side:Side)=>
+ side==='right'||side==='float'&&anchor.x+anchor.w/2>safe.x+safe.w/2
+
+// Keep the horizontal edge fixed. Reserve room for the floor strip below
+// the scrollable menu, including on short windows and after resizing.
+export function dockSlots(anchor:Box,safe:Box,side:Side,stripHeight:number){
+ const right=rightAligned(anchor,safe,side)
+ const x=(w:number)=>bound(right?anchor.x+anchor.w-w:anchor.x,safe.x,safe.x+safe.w-w)
+ const y=anchor.y+anchor.h+gap
+ const available=Math.max(0,safe.y+safe.h-y)
+ const reserved=Math.min(stripHeight,Math.floor(available*.45))
+ return {right,x,y,menuHeight:Math.max(0,available-(reserved?reserved+gap:0)),available}
 }
-export function restore(raw:string|null,defaults:Layout):Layout{
+export function restore(raw:string|null,defaults:Placement):Placement{
  try{
-  const stored=JSON.parse(raw??'null')
-  const result={...defaults}
-  for(const id of Object.keys(defaults)){
-   const p=stored?.[id]
-   if(p&&['left','right','float'].includes(p.side)&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&typeof p.folded==='boolean')
-    result[id]={side:p.side,x:p.x,y:p.y,folded:p.folded}
-  }
-  return result
- }catch{return defaults}
+  const saved=JSON.parse(raw??'null')
+  const p=saved?.['map-tools']??saved
+  if(p&&['left','right','float'].includes(p.side)&&Number.isFinite(p.x)&&Number.isFinite(p.y))
+   return {side:p.side,x:p.x,y:p.y}
+ }catch{/* Use defaults */}
+ return defaults
 }
 export function exclusive<T extends string>(active:T|undefined,next:T):T|undefined{
  return active===next?undefined:next

@@ -121,8 +121,9 @@ test('coincident pins respect task, preview, storey and current floor visibility
   assert.equal(clusterTasks([a,pin('c',60,extra)]).length,2)
  }
  assert.equal(clusterTasks([a,b],new Map([[1,1],[2,2]])).length,2)
- assert.equal(clusterTasks([a,b],new Map([[1,1]]),1).length,1)
- assert.equal(clusterTasks([a,b],new Map([[1,2]]),2).length,1)
+ assert.equal(clusterTasks([a,b],new Map([[1,1]])).length,2)
+ assert.equal(clusterTasks([a,b],new Map([[1,1],[2,1]])).length,1)
+ assert.equal(clusterTasks([a,b],new Map([[1,2],[2,2]])).length,1)
 })
 test('cluster badge uses the collision grid and both menus keep every location UID',()=>{
  const [group]=clusterTasks([pin('a',63,{objectives:['one','one','done']}),pin('b',66,{objectives:['one','two']})])

@@ -1,29 +1,25 @@
-/* Map content lives inside two group shells. Leave standalone loading and replay controls intact. */
-.viewport .okWindow :is(.mapCapsule,.tool,.localFloors,.mapRegion){position:static;transform:none;box-shadow:none;backdrop-filter:none;border:0;background:none}
-.viewport .okWindow .mapRegion{flex-direction:column;align-items:stretch;gap:4px}
-.viewport .okWindow .mapRegion .mapCapsule{padding:0 8px;gap:8px;min-width:0;height:38px;width:100%;background:#ffffff08;border-radius:5px}
+/* One drag target. Menus are positioned relative to the entire row. */
+.viewport .okWindow :is(.mapCapsule,.tool,.mapRegion,.regionPicker){position:static;transform:none;box-shadow:none;backdrop-filter:none;border:0;background:none}
+.viewport .okWindow .mapRegion{flex:none;gap:3px;border-right:1px solid #ffffff26;padding-right:5px}
+.viewport .okWindow .mapRegion .mapCapsule{min-width:0;height:36px;padding:0 9px;font-size:13px;gap:8px;background:#ffffff08;border-radius:5px;font-weight:600}
 .viewport .okWindow .mapRegion .mapCapsule:hover,.viewport .okWindow .mapCapsule[aria-expanded=true]{background:#d2b07825}
-.okWindow[data-window=map-nav]:not([data-folded=true]){width:228px}
-.okWindow[data-window=map-nav] .okContent{flex:1}
 .okWindow .regionMode{background:none;border:0;box-shadow:none;padding:0}
-.viewport .okWindow .regionMode button{flex:1;padding:0 6px;white-space:nowrap;font-size:12px}
-.okWindow .regionPicker{position:static}
-.okWindow .regionList{width:206px;z-index:2}
-.viewport .okWindow .localFloors{width:100%;border-radius:0;border-top:1px solid #ffffff17;gap:4px;padding:9px;max-height:calc(var(--ok-height) - 150px);overflow:auto}
-.viewport .okWindow .localFloors>div{max-height:clamp(96px,36vh,340px);scrollbar-width:thin}
-.viewport .okWindow .localFloors:not([data-deck=true])>div{display:flex;flex-wrap:wrap}
-.viewport .okWindow .localFloors:not([data-deck=true])>div button{flex:1 0 58px}
-.viewport .okWindow .localFloors[data-global]:not([data-deck=true])>div button{flex-basis:76px;white-space:nowrap}
-.viewport .okWindow .localFloors button{border-radius:4px;height:33px}
-.viewport .okWindow .localFloors button[aria-pressed=false]{background:#ffffff05;border-color:#ffffff12}
-.viewport .okWindow .localFloors button[aria-pressed=false]:hover{background:#bba27426;border-color:#957e58}
+.okWindow .regionList{width:164px}
+.viewport .okWindow .regionList button{display:flex;width:100%;height:32px;justify-content:space-between}
+.viewport .okWindow .regionMode button{padding:0 5px;height:28px;font-size:12px}
+.viewport .localFloors[data-strip]{position:absolute;transform:none;animation:none;z-index:14;width:64px;padding:5px;gap:4px;max-height:var(--ok-slot,var(--ok-height));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border:1px solid #ffffff24;border-radius:12px;background:#171b1ef5;box-shadow:0 4px 14px #0003}
+.viewport .localFloors[data-strip]>div{max-height:34vh;gap:3px;scrollbar-width:thin}
+.viewport .localFloors[data-strip] button{border-radius:7px;min-height:30px;height:auto;padding:4px 2px}
+.viewport .localFloors[data-strip] button[aria-pressed=false]{background:#ffffff05;border-color:#ffffff12}
+.viewport .localFloors[data-strip] button:hover{border-color:#bba274}
+.viewport .localFloors[data-strip]>button{display:grid;place-items:center;border-color:transparent}
+.viewport .localFloors[data-strip] strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:0;font-size:11px;line-height:15px;color:#d5cfbf}
 .viewport .okWindow .tool[role=group]{display:flex;flex-wrap:nowrap;gap:2px;padding:0;height:38px;max-width:100%;overflow-x:auto;scrollbar-width:thin}
 .viewport .okWindow .tool[role=group] button{height:36px;flex-shrink:0;padding:0 10px;gap:6px;display:inline-flex}
 .okWindow .tool svg{color:#d9c297}
 .okWindow .toolTasks small{color:#d5b67e;font:11px var(--mono)}
 .viewport .okWindow .tool .pinSlot{flex-shrink:0}
 .viewport .okWindow .tool .pinSlot:empty{display:none}
-.viewport [data-window=map-tools] .okPin{border-left:1px solid #ffffff16;border-radius:0 5px 5px 0}
 .atlas .viewport[data-overlay-root] :is(#task-panel,#display-panel,#filter-panel,#map-guide,#btr-panel,.qa-box)[data-drawer]{z-index:14;transform:none;animation:none}
 .atlas .viewport[data-overlay-root] #task-panel{height:min(540px,var(--ok-height))}
 .viewport[data-clean=true] :is(.mapBearing,.inspect,.taskPeek,.lootCard,.lootTip,.navbox,.qa-host,.goalUndo){display:none!important}

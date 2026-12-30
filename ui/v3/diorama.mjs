@@ -16,7 +16,7 @@ const rimVertex=`
  varying vec2 across,fillet;
  varying vec3 alongInside,alongOutside;
  varying vec3 faceNormal;
- uniform float edge,bevel,below,globalBelow;
+ uniform float edge,bevel,below;
  uniform vec2 elevations;
  uniform float period;
  // One revolution per closed perimeter avoids an interpolation seam between
@@ -49,7 +49,7 @@ const rimVertex=`
   faceNormal=vec3(horizontal.x,fillet.y,horizontal.y);
   gl_Position=projectionMatrix*modelViewMatrix*vec4(local,1.);
   // The lip is decorative. Underground structures always win the depth test.
-  if(max(below,globalBelow)>.5)gl_Position.z=gl_Position.w;
+  if(below>.5)gl_Position.z=gl_Position.w;
  }`
 const rimFragment=`
  uniform float highlight,brightness,grain;
