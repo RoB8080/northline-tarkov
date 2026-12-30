@@ -33,7 +33,7 @@ export function SpotMenu({s,tools,en,close,calibrate,update,cut}:{s:Spot;tools:R
  <button onClick={()=>patch({spawn:own?undefined:pin.world})}><Crosshair/>{own?(en?'Clear spawn':'取消出生'):(en?'My spawn':'本局出生')}</button>{measure}{report}</>:<>
  <div className="quickPins"><small>{en?'Pin':'打标点'}</small>{[MapPin,Crosshair,Package,KeyRound].map((Icon,i)=><button key={i} title={(en?['Normal','Combat','Loot','Key']:['常规','交火','舔包','钥匙'])[i]} style={{color:colors[[0,3,1,2][i]]}} onClick={()=>add(i)}><Icon/></button>)}</div>
  {measure}
- {cut?<button onClick={()=>update({mode:'D',floor:0,follow:false,exterior:performance.now(),replayCuts:undefined})}><Layers/>{en?'Exterior':'回全景'}</button>:!!pin.building&&!!pin.hitFloor&&<button onClick={()=>update({mode:'D',x:pin.world.x,z:pin.world.z,range:55,follow:false,floor:0,replayCuts:[[pin.building!,pin.hitFloor!]]})}><Layers/>{en?'Lock':'切到此层'} {levelTag(pin.hitFloor)}</button>}
+ {cut?<button onClick={()=>update({mode:'D',floor:0,follow:false,exterior:performance.now(),replayCuts:undefined})}><Layers/>{en?'Exterior':'回全景'}</button>:!!pin.building&&!!pin.hitFloor&&<button onClick={()=>update({mode:'D',x:pin.world.x,z:pin.world.z,range:55,follow:false,floor:0,replayCuts:[[pin.building!,pin.hitFloor!]]})}><Layers/>{en?'View':'切到此层'} {levelTag(pin.hitFloor)}</button>}
  {report}</>}
  </div>
 }

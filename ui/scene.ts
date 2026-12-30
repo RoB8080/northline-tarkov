@@ -446,7 +446,7 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
   function draw(s:Frame,t:number,btr?:Layer,flags:string[]=[],submit?:()=>void){
     patrol.visible=!!btr?.roads.length&&!(s.mode==='A'&&s.floor<1)
     patrol.material.depthTest=outline.material.depthTest=!!btr?.sight
-    truck.draw(patrol.visible&&!([...s.cuts?.values()??[]].some(f=>f<0))?btr:undefined,t*1000,(x,z)=>surfaceY(1,x,z))
+    truck.draw(patrol.visible&&(s.independent?s.floor>=0:![...s.cuts?.values()??[]].some(f=>f<0))?btr:undefined,t*1000,(x,z)=>surfaceY(1,x,z))
     if(btr?.roads.length&&btr.roads!==roads){
       roads=btr.roads
       const single=!!btr.route

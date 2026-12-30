@@ -201,7 +201,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   if(p?.bid&&p.floor)h.tag=floors.get(p.bid)?.find(l=>l.ordinal===p.floor)?.label||levelTag(p.floor)
  }
  const arrows:number[][]=[]
- if(btr?.route&&!mini&&![...cuts?.values()??[]].some(f=>f<0)){
+ if(btr?.route&&!mini&&floor>=0){
   for(const [[x,y,z],[X,Y,Z]] of engine.patrolArrows()){
    const [a,b]=project(x,y,z),[u,v]=project(X,Y,Z)
    if(u<0||v<0||crowded(a,b,15,15)||Math.hypot(u-a,v-b)<.1)continue

@@ -124,3 +124,20 @@ export function selectDecks(table,groups,focus){
   }
  }
 }
+
+// Row 2 combines sparse owner-indexed limits (xyz) and dense aperture -> owner (w).
+// The last two rows are reserved for the aperture atlas and survive focus changes.
+export function writeOwnerLimits(records,width,levels,holes){
+ const base=8*width
+ records.fill(0,base,base+4*width)
+ for(const a of levels){
+  if(!Number.isInteger(a.b.id)||a.b.id<=0||a.b.id>=width)throw RangeError('Invalid cut owner')
+  const slot=base+4*a.b.id
+  records[slot]=a.l.detail
+  records[slot+2]=a.ord
+ }
+ for(const [j,a] of holes.entries()){
+  records[base+4*a.b.id+1]=j+1
+  records[base+4*j+3]=a.b.id
+ }
+}

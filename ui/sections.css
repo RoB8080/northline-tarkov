@@ -5,7 +5,8 @@
 .buildingPicker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;color:#ede7d8;background:#202324}
 .buildingPicker:focus-within{outline:1px solid #c7b289}
 .localFloors small{display:flex;align-items:center;justify-content:center;gap:4px;font:11px/16px system-ui;color:#bbb9ae}
-.localFloors .cutLocked{color:#dec38e}
+.localFloors>.indoorSwitch{display:grid;place-items:center;height:30px}
+.localFloors>.indoorSwitch[aria-pressed=false]{color:#adb4bd;border-color:#40474f;background:#191d20}
 .localFloors div:has(+button){border-bottom:1px solid #424037;padding-bottom:5px}
 .localFloors div{display:grid;gap:3px;max-height:42vh;overflow:auto}
 .localFloors button{display:block;width:100%;height:31px;background:#232627;border:1px solid #383b3a;color:#cbc9bd;font:600 13px system-ui,sans-serif;font-variant-numeric:tabular-nums;border-radius:2px;cursor:pointer}

@@ -4,7 +4,7 @@ import {focusRay} from './focus-ray.ts'
 
 import {connect,type Portal} from './links.ts'
 type Patch={polygon:Vec[][][];y:number}
-export type Level={sealedAt?:(x:number,z:number,y?:number)=>boolean;paired?:Map<number,number>;connector?:boolean;links?:Map<number,number>;subsurface?:boolean;sheet?:string;floor_patches?:Patch[];ceiling_patches?:Patch[];ordinal:number;label:string;floor_y:number;ceiling_y:number;focus_footprint?:Vec[][][];footprint?:unknown}
+export type Level={openApron?:boolean;sealedAt?:(x:number,z:number,y?:number)=>boolean;paired?:Map<number,number>;connector?:boolean;links?:Map<number,number>;subsurface?:boolean;sheet?:string;floor_patches?:Patch[];ceiling_patches?:Patch[];ordinal:number;label:string;floor_y:number;ceiling_y:number;focus_footprint?:Vec[][][];footprint?:unknown}
 type Section={selectable?:boolean;accessible?:boolean;exterior_only?:boolean;cut_rocks_on_select?:boolean;cut_below_ordinal?:number;cut_terrain_on_select?:boolean;subsurface_ids?:string[];kind?:string;cover_indices?:number[];footprint?:Vec[][][];building_id:string;levels:Level[];name?:string;name_en?:string}
 export type Cap={building_id:string;bottom_y:number;top_y:number;is_cap:boolean;id?:string;surface_id?:string;footprint?:unknown;polygon?:unknown}
 export type Door={polygon:Vec[][][];bottom_y:number;top_y:number;state:string;source:string;building_id:string|null;ordinal:number|null;layer?:string}
@@ -248,9 +248,11 @@ export class Slicer{
   const hits=this.near(p,4).filter(({b})=>!sealedAt(b,p,this.cuts.get(b.id)))
   return hits.find(a=>a.d===0)?.b??hits.find(a=>undergroundOnly(a.b))?.b
  }
+ private inspected?:Map<number,number>
  closeCut=false
  surfaceHold=false
  reset(){
+  if(this.inspected){this.inspected=undefined;this.cuts=new Map()}
   this.closeCut=this.surfaceHold=false
   this.preferred=0;this.active=undefined;this.locked=false;this.pending=0;this.cuts.clear();this.auto.clear();this.manual.clear();this.player=undefined
  }
@@ -284,7 +286,19 @@ export class Slicer{
   if(!room&&this.closeCut)this.cuts.clear()
   this.closeCut=!!room
  }
- private focus(p:XZ&{range:number;y?:number;eye?:XZ&{y:number}},now:number,onlyBelow:boolean){
+ // Free camera focus controls just the rail. Its storeys come from the
+ // session table, not from the previous focus or its neighbour links.
+ inspect(p:Parameters<Slicer['free']>[0],now:number,cuts:Map<number,number>,picked?:Site){
+  if(this.player||this.locked)this.reset()
+  if(picked){this.active=picked;this.pending=0}
+  else this.focus(p,now,false,true)
+  if(this.active&&!cuts.has(this.active.id))this.active=undefined
+  if(this.inspected!==cuts){
+   this.inspected=cuts
+   this.cuts=new Map(cuts)
+  }
+ }
+ private focus(p:XZ&{range:number;y?:number;eye?:XZ&{y:number}},now:number,onlyBelow:boolean,independent=false){
   if(this.player)this.reset()
   if(this.locked)return
   const entering=p.range<focusDistance.enter
@@ -299,12 +313,15 @@ export class Slicer{
   const candidate=hit??nearby.filter(a=>a.d===0).sort((a,b)=>compare(a.b,b.b))[0]?.b??nearby[0]?.b
   const b=candidate&&!sealedAt(candidate,p,this.cuts.get(candidate.id))?candidate:undefined
   if(this.active&&holding&&!sealedAt(this.active,p,this.cuts.get(this.active.id))&&(hit===this.active||distance(this.active,p)<=8)){
-   const holdBelow=(this.cuts.get(this.active.id)??0)<0
+   const holdBelow=!independent&&(this.cuts.get(this.active.id)??0)<0
    if(!b||b===this.active||holdBelow||!hit&&(distance(b,p)>0||distance(this.active,p)===0&&compare(b,this.active)>=0)){this.pending=0;return}
-  }else{this.active=undefined;this.cuts.clear()}
+  }else{this.active=undefined;if(!independent)this.cuts.clear()}
   if(!b){this.pending=0;return}
   if(this.pending!==b.id){this.pending=b.id;this.since=now}
-  if(now-this.since>=180){this.cuts.clear();this.active=b;this.sync(b,initial(b));this.pending=0}
+  if(now-this.since>=180){
+   this.active=b;this.pending=0
+   if(!independent)this.sync(b,initial(b))
+  }
  }
  follow(p:XZ&{y:number},radius=20){
   if(!this.player)this.reset()

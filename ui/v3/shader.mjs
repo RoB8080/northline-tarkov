@@ -141,6 +141,8 @@ uniform float house,viewFloor,detailY,baseY,winter,below,globalBelow;
 uniform vec3 ice,deckColor;
 uniform vec3 eye,aim,sun;
 uniform vec4 region;
+uniform sampler2D apertures;
+uniform int apertureCount;
 uniform sampler2D groundTex,foot,shadowTex,priorDepth;
 uniform float depthMix;
 uniform vec4 terrainBox;
@@ -158,6 +160,21 @@ float floorDistance(vec2 p){
  vec2 t=(vec2(-p.x,p.y)-region.xy)/region.zw;
  if(any(lessThan(t,vec2(0.)))||any(greaterThan(t,vec2(1.))))return 12.;
  return textureLod(foot,t,0.).r*24.-12.;
+}
+float holeDistance(int j,vec2 p){
+ float d=12.;
+ if(j<0){
+  d=floorDistance(p);
+ }else{
+  vec4 bounds=texelFetch(storeys,ivec2(j,3),0);
+  vec2 uv=(vec2(-p.x,p.y)-bounds.xy)/bounds.zw;
+  if(all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.)))){
+   vec4 tile=texelFetch(storeys,ivec2(j,4),0);
+   vec2 st=(tile.xy+uv*tile.zw)/vec2(textureSize(apertures,0));
+   d=textureLod(apertures,st,0.).r*24.-12.;
+  }
+ }
+ return d;
 }
 float visibility(vec3 n){
  if(shadowWeight<=0.)return 1.;
@@ -177,6 +194,9 @@ float visibility(vec3 n){
  return mix(1.,sum/9.,shadowWeight*(1.-smoothstep(.37,.498,edge)));
 }
 void main(){
+ #if defined(GROUND) && !defined(DEPTH) && !defined(PICK)
+  gl_FragDepth=gl_FragCoord.z;
+ #endif
  #ifdef GROUND
   // A near-vertical survey edge beyond the play line is not a wall. Clip
   // only the terrain in the colour, pick and shadow passes alike.
@@ -196,19 +216,21 @@ void main(){
  #endif
  // Keep an instance's original owner and material. The extra cut only
  // opens its local footprint, using the same test in all render passes.
- if(deckSlot>0.&&house>.5){
+ if(deckSlot>0.){
   vec4 deckLink=texelFetch(storeys,ivec2(int(deckSlot),0),0);
-  if(deckLink.w>0.&&wp.y>deckLink.x&&floorDistance(wp.xz)<.1&&
+  if(deckLink.w>0.&&wp.y>deckLink.x&&holeDistance(int(texelFetch(storeys,ivec2(int(deckLink.y),2),0).y)-1,wp.xz)<.1&&
      sectionZone(deckLink.w,wp,true)!=2)discard;
  }
  bool selected=house>.5&&abs(owner-house)<.25;
  // Extra active sites (global cuts and nearby tracked buildings).
  vec4 slice=texelFetch(storeys,ivec2(int(owner+.5),0),0);
  bool linked=!selected&&slice.w>0.;
+ vec4 building=texelFetch(storeys,ivec2(int(owner+.5),2),0);
+ bool basement=building.z<0.;
  int zone=sectionZone(slice.w,wp);
  bool closed=zone==1;
  if(linked&&!closed){
-  if(role>1.5|| (role>.5?wp.y>slice.x:partFloor>slice.y+.5))discard;
+  if(role>1.5|| (role>.5?wp.y>slice.x:(basement?originY>building.x+.001:partFloor>slice.y+.5)))discard;
  }
  vec3 face=normalize(cross(dFdx(wp),dFdy(wp)));
  // Walls use the spare slab-height sentinel plus a stable texture slot.
@@ -219,32 +241,52 @@ void main(){
  // A neighbouring shell can supply the shared deck beneath an open
  // garage. Include the ramp and its below-grade retaining faces. The
  // shell's upper extent must meet this datum, never a higher roadway.
- if(below>.5&&!selected&&!linked&&shellLimit>=1e6){
+ if(!selected&&!linked&&shellLimit>=1e6){
+  for(int j=apertureCount>0?0:-1;j<apertureCount;j++){
+   if(j<0&&below<.5)break;
+   int id=j<0?0:int(texelFetch(storeys,ivec2(j,2),0).w);
+   vec4 hole=texelFetch(storeys,ivec2(id,0),0);
+   float datum=j<0?baseY:hole.z;
+   float roof=j<0?cutY:hole.x;
+   if(j>=0&&wp.y<datum-.12)continue;
    // Large shared slabs can have no building owner. tag.w holds their
    // measured top only for structural floor, road and foundation geometry.
-   bool deck=abs(role-1.)<.25&&abs(partFloor-baseY)<.035
-     &&wp.y<=baseY+.035&&(wp.y>=baseY-.12||floorDistance(wp.xz)<=5.);
+   bool deck=abs(role-1.)<.25&&abs(partFloor-datum)<.035
+     &&wp.y<=datum+.035&&(wp.y>=datum-.12||holeDistance(j,wp.xz)<=5.);
    if(globalBelow>.5&&!deck)discard;
    if(!deck){
      // The aperture follows the sight line to the surveyed storey, not
      // a circular screen-space brush. Compare both ends in world metres.
      vec2 ray=(wp.xz-eye.xz)/max(eye.y-wp.y,.05);
-     atFloor=wp.xz+ray*(wp.y-baseY);
+     atFloor=wp.xz+ray*(wp.y-datum);
      // Evaluate all surfaces of the same camera ray against the same
      // corridor. Sampling the fragment position itself breaks steep cliffs
      // and makes the front and back of a shell fade at different distances.
-     vec2 span=ray*max(0.,min(eye.y,cutY)-baseY);
-     float clearance=min(floorDistance(atFloor),floorDistance(atFloor-span));
-     clearance=min(clearance,floorDistance(atFloor-.5*span));
+     vec2 span=ray*max(0.,min(eye.y,roof)-datum);
+     float clearance=min(holeDistance(j,atFloor),holeDistance(j,atFloor-span));
+     clearance=min(clearance,holeDistance(j,atFloor-.5*span));
      // At grazing incidence the projected height interval may exceed
      // the width of a narrow stairwell. Refine long rays only.
      if(dot(span,span)>64.){
       for(int k=1;k<8;k++)if(k!=4)
-       clearance=min(clearance,floorDistance(atFloor-span*(float(k)/8.)));
+       clearance=min(clearance,holeDistance(j,atFloor-span*(float(k)/8.)));
      }
-     if(clearance<=5.)discard;
-     exposure=1.-smoothstep(5.,10.,clearance);
+     if(clearance<=5.){
+      #if defined(GROUND) && !defined(DEPTH) && !defined(PICK)
+       // Reuse the terrain pass as a far-depth backdrop for every hole.
+       // No full-screen quad per basement, no extra picking or shadow surface.
+       if(j>=0){
+        gl_FragDepth=1.;
+        gl_FragColor=vec4(fadeBoundary(soilTint(atFloor),vec3(atFloor.x,datum,atFloor.y),false),1.);
+        #include <colorspace_fragment>
+        return;
+       }
+      #endif
+      discard;
+     }
+     exposure=max(exposure,1.-smoothstep(5.,10.,clearance));
    }
+  }
  }
  #if !defined(GROUND) && !defined(VEGETATION)
   // An unrelated facade (including an unowned shell) can sit between
@@ -320,7 +362,7 @@ void main(){
    vec4 paintMask=texelFetch(storeys,ivec2(int(owner+.5),1),0);
    int surface=pavement>3.5?0:int(pavement+.5);
    interior=paintMask[surface]>.5;
-   if(interior&&surface==1)interior=below>.5&&floorDistance(wp.xz)<.1;
+   if(interior&&surface==1)interior=basement&&holeDistance(int(building.y)-1,wp.xz)<.1;
   }
   vec3 n=face;
   if(length(wn)>.5)n=normalize(mix(face,faceforward(normalize(wn),-face,normalize(wn)),.12));
@@ -341,7 +383,7 @@ void main(){
     float l=dot(shade,vec3(.24,.64,.12));
     albedo=mix(shade,vec3(.83,.97,1.14)*l,.59);
     bool indoorDeck=interior&&role>.5&&(abs(wp.y-(selected?baseY:slice.z))<.35||(pavement>4.5&&abs(originY-(selected?baseY:slice.z))<.05))&&abs(face.y)>.8;
-    if(indoorDeck)albedo=mix(vec3(.069,.080,.098),vec3(.085,.091,.102),below);
+    if(indoorDeck)albedo=mix(vec3(.069,.080,.098),vec3(.085,.091,.102),float(basement));
     else albedo=mix(albedo,vec3(.60,.69,.75),smoothstep(.74,.97,n.y)*.68);
     #endif
    }
@@ -359,7 +401,7 @@ void main(){
    }
   #endif
   // Preserve the outdoor palette until a floor is actually cut.
-  if(house>.5){
+  if(house>.5||interior){
    if(interior){
     float rise=wp.y-(selected?baseY:slice.z);
     if(rise<-.7&&abs(face.y)>.8)lit*=.847;
@@ -369,7 +411,7 @@ void main(){
      lit=mix(vec3(.338,.332,.308),vec3(gray),.42)*(.8+.2*light);
     }else if(role>.5){
      if(abs(wp.y-(selected?ceiling:slice.x))<.06&&abs(face.y)>.67)lit=${charcoal};
-     else if(abs(face.y)>.8&&(abs(rise)<.28||(below>.5&&abs(pavement-1.)<.25&&rise>=-.28)))
+     else if(abs(face.y)>.8&&(abs(rise)<.28||(basement&&abs(pavement-1.)<.25&&rise>=-.28)))
       lit=mix(lit,vec3(.554,.536,.49)*(.86+.14*light),.87);
      else if(finish==.25||abs(face.y)<.5)lit=mix(lit,vec3(.204,.225,.237)*light,.65);
     }
@@ -438,7 +480,7 @@ export function shaders(){
  let shadow=target(),spare
  const u=Object.fromEntries(Object.entries({house:0,viewFloor:0,cutY:999,baseY:0,winter:0,globalBelow:0,below:0,peel:1,rear:new T.Vector4(0,1,0,0),lowY:.68,detailY:999,
   ice:new T.Color('#2C4454'),deckColor:new T.Color('#a09788'),frost:new T.Color('#384A4B'),eye:new T.Vector3(),aim:new T.Vector3(),sun:new T.Vector3(-.49,.84,.32).normalize(),region:new T.Vector4(),
-  zoneData:null,zoneSize:0,objectData:null,extentMask:null,accessTable:null,storeys:null,zoneGrid:new T.Vector4(),zoneRim:new T.Vector4(),zoneScreen:null,zoneHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,priorDepth:shadow.depthTexture,depthMix:1,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
+  apertureCount:0,apertures:null,zoneData:null,zoneSize:0,objectData:null,extentMask:null,accessTable:null,storeys:null,zoneGrid:new T.Vector4(),zoneRim:new T.Vector4(),zoneScreen:null,zoneHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,priorDepth:shadow.depthTexture,depthMix:1,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
  // Only draw into untouched background pixels. The projected summer/winter
  // ground remains a muted reference, never a new floor, shadow or pick target.
  u.boardBox={value:new T.Vector4()}

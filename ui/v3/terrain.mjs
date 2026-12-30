@@ -80,7 +80,7 @@ export function floorFaces(rows,y){
  }
  return {points,area,x:area?x/area:null,z:area?z/area:null}
 }
-export function maskFor(b,level,rows){
+export function maskFor(b,level,rows,limit){
  // Surveyed per-storey polygons are authoritative. Rasterise their holes
  // as holes and do not spread a deep annex over the entire surface block.
  const shape=level.shape??b
@@ -93,7 +93,7 @@ export function maskFor(b,level,rows){
  // Above ground this mask only tests the sight line through adjacent
  // facades. Bound its cost even when opening a district-sized storey.
  const underground=isUnderground(b,level)
- const step=Math.max(.125,(Math.max(X-x,Z-z)+26)/(underground?3072:768))
+ const step=Math.max(.125,(Math.max(X-x,Z-z)+26)/(limit??(underground?3072:768)))
  x-=13;z-=13
  const w=Math.ceil((X+13-x)/step),h=Math.ceil((Z+13-z)/step)
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h

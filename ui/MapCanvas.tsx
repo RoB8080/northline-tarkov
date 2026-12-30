@@ -29,7 +29,7 @@ import {seasonalTitle,selectedPools} from './seasonal'
 import {transitTitle} from './transit'
 import {restoreSlice,cameraFrame} from './map-refresh'
 import {demandFrames} from './performance.ts'
-import {LockKeyhole,ChevronDown} from 'lucide-react'
+import {Building2,ChevronDown} from 'lucide-react'
 import {useLocale} from './Language'
 import {taskName,uiText} from './i18n'
 import type {Layer} from './btr'
@@ -37,7 +37,8 @@ import {LootLevels} from './loot-levels'
 import {LootMotion} from './loot-motion'
 import {useZoneSelection} from './ZoneDetails'
 import {mapLabels} from './extracts'
-import {Slicer} from './sections'
+import {Slicer,focusDistance} from './sections'
+import {floors} from './floor-session'
 import {pick} from './qa-pick'
 import './sections.css'
 import {useEffect,useMemo,useRef,useState} from 'react'
@@ -149,7 +150,23 @@ export function MapCanvas(props:Props){
  const [panel,setPanel]=useState('')
  const ctrl=state.current,site=ctrl?.active
  function restore(){ctrl?.reset();wake.current()}
- function step(by:number){ctrl?.step(by);wake.current()}
+ const scene=bundle.data.key
+ const [indoors,setIndoors]=useState(floors.indoors)
+ function changeInterior(on:boolean){
+  floors.indoors=on;setIndoors(on);wake.current()
+ }
+ function step(by:number){
+  const ctrl=state.current,site=ctrl?.active
+  if(!ctrl||!site)return
+  if(ctrl.player||frame.current.replay)ctrl.step(by)
+  else{
+   const list=site.levels.filter(l=>!l.openApron&&!l.connector)
+   const i=list.findIndex(l=>l.ordinal===ctrl.cuts.get(site.id))
+   const next=list[i+by]
+   if(next)floors.choose(scene,site,next.ordinal)
+  }
+  wake.current()
+ }
  const pools=useMemo(()=>selectedPools(props.quests.game==='pvp-season'?bundle.seasonal??[]:[],view.pois),[bundle,view.pois,props.quests.game])
  const iconVersion=useDocumentIcons([...new Set(pools.map(p=>p.icon))])
  const bossVersion=useBossIcons(view.pois.includes('spawn-boss')?(bundle.bosses??[]).map(p=>bossSlug(p[3])||''):[])
@@ -207,17 +224,21 @@ export function MapCanvas(props:Props){
   setGround(engine.sites.some(b=>b.levels.some(l=>l.ordinal===1)))
   let navStatus='',lastRoom='',focusTimer=0,signature='',oldMode='',lastExterior=frame.current.view.exterior
   let lastDoor:Door|undefined,doorCut:string|undefined
+  let picked:{site:NonNullable<Slicer['active']>;x:number;z:number}|undefined
   let pause:typeof frame.current.view|undefined,restored:View['replayCuts']
   clickSite.current=(u,v,label)=>{
    if(frame.current.view.follow)return false
    const hit=label?undefined:pick(engine,u,v)
    const b=label?slicer.pick(label):hit&&hit.kind!=='sealed'?slicer.pick(hit.world,hit.building):undefined
    // A place label can cover the only clickable surface above a bunker.
-   if(label&&(!b||!undergroundOnly(b)))return false
+   if(label&&!b)return false
    pause=undefined
    if(b&&frame.current.view.mode!=='D')frame.current.update({mode:'D',floor:0})
-   if(!b)pause=frame.current.view
-   slicer.lock(b)
+   const view=frame.current.view
+   const target=label??(b&&view.range>=focusDistance.enter?{x:(b.bounds[0]+b.bounds[2])/2,z:(b.bounds[1]+b.bounds[3])/2}:view)
+   picked=b?{site:b,x:target.x,z:target.z}:undefined
+   if(b&&!label&&target!==view)frame.current.update({x:target.x,z:target.z,range:98})
+   if(!b)slicer.reset()
    invalidate()
    return !!b
   }
@@ -275,7 +296,7 @@ export function MapCanvas(props:Props){
    if(slicer.active&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]'))){
     if(e.key==='Escape'&&document.querySelector('.goalMenu'))return
     if(panelKey(e,e.target instanceof HTMLElement?e.target:null)==='close'){pause=frame.current.view;slicer.reset();invalidate();return}
-    if(e.key==='PageUp'||e.key==='PageDown'){e.preventDefault();slicer.step(e.key==='PageUp'?1:-1);invalidate();return}
+    if(e.key==='PageUp'||e.key==='PageDown'){e.preventDefault();step(e.key==='PageUp'?1:-1);return}
    }
    const key=mapKey(e,e.target instanceof HTMLElement?e.target:document.activeElement as HTMLElement|null)
    if(!key||((gesture.current.follow??frame.current.view.follow)&&'wasd'.includes(key)))return
@@ -344,48 +365,54 @@ export function MapCanvas(props:Props){
     lastBearing=v.yaw;compass.current.style.transform='rotate('+northBearing(v.yaw)+'rad)'
    }
    const cameraEnd=perf?.running?performance.now():0
-   const groundView=view.mode==='A'&&view.floor===1&&!p.mini&&!track
-   let dynamic=view.mode==='D'&&!p.mini
+   const browsing=!p.mini&&!p.replay&&!track
+   const outside=browsing&&!floors.indoors
+   const dynamic=!p.mini&&(view.mode==='D'||outside||browsing&&view.mode==='A'&&!view.floor)
    const radius=dynamic?view.cutRadius??20:23
-   const baseline=groundView?'ground':view.mode
-   if(oldMode!==baseline){
-    if(oldMode==='D'||oldMode==='ground'&&(!slicer.locked||baseline!=='D'))slicer.reset()
-    oldMode=baseline
-   }
+   if(oldMode!==view.mode){slicer.reset();oldMode=view.mode}
    clearTimeout(focusTimer)
-   if(dynamic||groundView){
+   if(dynamic){
     if(lastExterior!==view.exterior){
-     lastExterior=view.exterior;slicer.reset();pause=track?undefined:view
+     lastExterior=view.exterior;slicer.reset();picked=undefined;pause=track?undefined:view
     }
-    if(pause&&(track||pause.x!==view.x||pause.z!==view.z||pause.range!==view.range))pause=undefined
+    if(pause&&(track||outside||pause.x!==view.x||pause.z!==view.z||pause.range!==view.range))pause=undefined
+    if(picked&&(track||picked.x!==view.x||picked.z!==view.z))picked=undefined
+    const direct=(id:number,ord:number)=>{
+     const site=engine.sites.find(b=>b.id===id)
+     if(!site)return
+     if(browsing){
+      floors.choose(scene,site,ord)
+      picked={site,x:view.x,z:view.z}
+     }else{slicer.lock(site);slicer.sync(site,ord)}
+    }
     if(view.replayCuts&&restored!==view.replayCuts){
      restored=view.replayCuts;pause=undefined;slicer.reset()
-     slicer.lock(engine.sites.find(s=>s.id===view.replayCuts?.[0]?.[0]))
-     if(slicer.active&&view.replayCuts.length===1)slicer.sync(slicer.active,view.replayCuts[0][1])
-     else slicer.cuts=new Map(view.replayCuts)
+     for(const [id,ord] of view.replayCuts)direct(id,ord)
+     if(!browsing&&view.replayCuts.length>1)slicer.cuts=new Map(view.replayCuts)
     }
     if(view.door&&lastDoor!==view.door){
      lastDoor=view.door;pause=undefined;slicer.reset()
      const dest=doorLevel(slicer,lastDoor)
      doorCut=dest?dest.b.id+'/'+dest.ordinal:undefined
-     if(dest){slicer.lock(dest.b);slicer.sync(dest.b,dest.ordinal)}
-     else pause=view // Outdoor vehicle or gate: do not enter an unrelated building.
+     if(dest)direct(dest.b.id,dest.ordinal)
+     else pause=view
     }
     if(track&&player)slicer.follow(player,radius)
-    else if(!pause)slicer.free(engine.freeAim(v,t/1000),t,groundView)
+    else if(browsing){
+     if(outside||pause||v.range>=focusDistance.enter)slicer.reset()
+     else slicer.inspect({...engine.freeAim(v,t/1000),range:v.range},t,floors.cuts(scene,engine.sites,true),picked?.site)
+    }else if(!pause)slicer.free(engine.freeAim(v,t/1000),t)
     if(slicer.pending)focusTimer=window.setTimeout(invalidate,Math.max(1,181-t+slicer.since))
    }
-   if(groundView&&slicer.cuts.size)dynamic=true
-   const cuts=dynamic?new Map(slicer.cuts):undefined
-   if(groundView&&cuts)for(const b of engine.sites)if(!cuts.has(b.id))cuts.set(b.id,1)
+   const cuts=dynamic?slicer.cuts:browsing&&view.mode==='A'?floors.cuts(scene,engine.sites,false,view.floor):undefined
    const bid=slicer.active?.id??0
    const floor=dynamic?slicer.cuts.get(bid)??1:view.floor||player?.floor||1
    const mode=dynamic?'D':(!player&&view.floor)||(bundle.data.author==='Northline'&&view.floor===-1)?'A':view.mode
    // Reframe once on entry, never chase the pointer when the user pans.
    // A district's midpoint may fall far outside all surveyed chambers.
    const room=dynamic&&bid&&floor<0&&!track&&!slicer.closeCut?bid+'/'+floor:''
-   const aimedDoor=dynamic&&(doorCut?slicer.locked&&doorCut===bid+'/'+floor:pause===view)&&view.door&&view.x===view.door.x&&view.z===view.door.z?view.door:undefined
-   if(room&&lastRoom!==room&&!aimedDoor&&!view.replayCuts){
+   const aimedDoor=dynamic&&(doorCut?doorCut===bid+'/'+floor:pause===view)&&view.door&&view.x===view.door.x&&view.z===view.door.z?view.door:undefined
+   if(room&&!browsing&&lastRoom!==room&&!aimedDoor&&!view.replayCuts){
     const point=engine.native?.roomTarget(bid,floor,view.x,view.z,view.range)
     if(point&&(point[0]!==view.x||point[2]!==view.z)){
      v.x=point[0];v.z=point[2]
@@ -393,7 +420,7 @@ export function MapCanvas(props:Props){
     }
    }
    lastRoom=room
-   const sig=bid?[bid,floor,+slicer.locked,+!!track,slicer.manual.size,...slicer.auto.keys(),...slicer.cuts].join('/'):''
+   const sig=bid?[bid,floor,+slicer.locked,+!!track,slicer.manual.size,...slicer.auto.keys()].join('/'):''
    if(sig!==signature){signature=sig;setPanel(sig)}
    if(cachedLoot!==p.loot){
     cachedLoot=p.loot
@@ -413,7 +440,7 @@ export function MapCanvas(props:Props){
    const loot=localLoot,labels=projected
    engine.native?.setZones(zoneRef.current.plan)
    engine.setWinter(ice.current)
-   engine.draw({doorY:aimedDoor?.y,exterior:!!pause,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail&&!p.replay)},t/1000,p.btr,view.pois,perf?.running?perf.submit:undefined)
+   engine.draw({doorY:aimedDoor?.y,exterior:outside||!!pause,independent:browsing&&dynamic,following:!!track,view:v,mode,floor,override:dynamic?(!track||slicer.manual.size?floor:0):view.floor,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail&&!p.replay)},t/1000,p.btr,view.pois,perf?.running?perf.submit:undefined)
    const rendered=perf?.running?performance.now():0
    if(perf){
     if(perf.running){
@@ -430,7 +457,7 @@ export function MapCanvas(props:Props){
    if(nav!==navStatus){navStatus=nav;p.onNavStatus(nav)}
    layout=paint(ctx,engine,labels,loot,player,mode,floor,radius,blocks,motion,t,reduced.matches,levels,v.range,p.btr,p.mini,ice.current,cuts,fx.current,p.replay?undefined:p.tools.marks)
    if(import.meta.env.DEV&&window.northlineProbe){
-    Object.assign(window.northlineProbe,{sectionPending:engine.native?.sectionPending,nav:navStatus,sceneId:engine.qa.camera.uuid,clip:[engine.qa.camera.near,engine.qa.camera.far],matrix:engine.qa.camera.matrixWorld.toArray(),aim:engine.qa.target.toArray(),cuts:[...slicer.cuts],locked:slicer.locked,resources:{...engine.renderer.info.memory},model:binary.byteLength})
+    Object.assign(window.northlineProbe,{sectionPending:engine.native?.sectionPending,nav:navStatus,sceneId:engine.qa.camera.uuid,clip:[engine.qa.camera.near,engine.qa.camera.far],matrix:engine.qa.camera.matrixWorld.toArray(),aim:engine.qa.target.toArray(),cuts:[...cuts??[]],locked:slicer.locked,resources:{...engine.renderer.info.memory},model:binary.byteLength})
    }
    const result=layout.redraw(t)
    if(replayTrack.current&&p.replay){
@@ -642,25 +669,35 @@ export function MapCanvas(props:Props){
   update({x:p.x,z:p.z,range:54,mode:'D',follow:false,floor:0,door:undefined,replayCuts:pos.bid?[[pos.bid,pos.floor]]:undefined,exterior:pos.bid?undefined:performance.now()})
   tools.fly(undefined)
  },[tools.focus])
- const floors=<>
+ const toggleLabel=indoors?(en?'Show exteriors only':'仅看外立面'):(en?'Show interiors':'显示室内')
+ const buildingToggle=!view.follow&&!props.replay&&<button className="indoorSwitch" title={toggleLabel} aria-label={toggleLabel} aria-pressed={indoors} onClick={()=>changeInterior(!indoors)}><Building2 size={17}/></button>
+ const resetFloors=<button className="resetFloors" onClick={()=>{
+  floors.clear(scene);changeInterior(true);if(view.mode!=='D')props.globalCut(0)
+ }}>{en?'Reset floors':'重置楼层'}</button>
+ const floorRail=<>
  {!props.mini&&!props.replay&&!view.follow&&(hasGround||props.underground)&&(!panel||!site)&&<div className="localFloors" data-global="true">
+  {buildingToggle}
   <strong>{en?'Map view':'全图视角'}</strong>
-  <div>{hasGround&&<button aria-pressed={view.mode==='A'&&view.floor===1} onClick={()=>props.globalCut(1)}>{en?'All 1F':'全图 1F'}</button>}
-   {props.underground&&<button id="global-underground" aria-pressed={view.mode==='A'&&view.floor<0} onClick={()=>props.globalCut(-1)}>{en?'Underground':'全图地下'}</button>}
-   <button aria-pressed={view.mode==='D'} onClick={()=>props.globalCut(0)}>{en?'Exterior':'全景'}</button></div>
+  <div>{hasGround&&<button aria-pressed={indoors&&view.mode==='A'&&view.floor===1} onClick={()=>{changeInterior(true);props.globalCut(1)}}>{en?'All 1F':'全图 1F'}</button>}
+   {props.underground&&<button id="global-underground" aria-pressed={indoors&&view.mode==='A'&&view.floor<0} onClick={()=>{changeInterior(true);props.globalCut(-1)}}>{en?'Underground':'全图地下'}</button>}
+   <button aria-pressed={!indoors||view.mode==='D'&&!ctrl?.cuts.size} onClick={()=>props.globalCut(0)}>{en?'Exterior':'全景'}</button></div>
+  {resetFloors}
  </div>}
  {!props.mini&&panel&&site&&ctrl&&<div className="localFloors" data-deck={!!deckTitle(bundle.data.key,1,en)} data-count={ctrl.cuts.size}>
+  {buildingToggle}
   {view.follow&&ctrl.auto.size>1?<label className="buildingPicker">
    <span>{buildingTitle(site,en)}</span><ChevronDown size={13} aria-hidden="true"/>
    <select aria-label={en?'Building':'建筑'} value={site.id} onChange={e=>{ctrl.preferred=Number(e.target.value);wake.current()}}>{ctrl.sites.filter(s=>ctrl.auto.has(s.id)).map(s=><option value={s.id} key={s.id}>{buildingTitle(s,en)}</option>)}</select>
   </label>:<strong>{buildingTitle(site,en)}</strong>}
-  <small className={!view.follow&&ctrl.locked?'cutLocked':undefined}>{view.follow
-   ?ctrl.manual.size?(en?'Manual':'手动'):ctrl.auto.size>1?(en?`Following (${ctrl.auto.size})`:`跟随 ${ctrl.auto.size} 栋`):(en?'Following':'自动跟随')
-   :ctrl.locked?<><LockKeyhole size={11} aria-hidden="true"/>{en?'Locked':'已锁定'}</>:(en?'Focus':'聚焦')}</small>
-  {!view.follow&&ctrl.linkedCount>1&&<small>{en?`Linked (${ctrl.linkedCount})`:`联动 ${ctrl.linkedCount} 栋`}</small>}
-  {!view.follow&&site.levels.some(l=>l.subsurface&&l.ordinal<ctrl.cuts.get(site.id)!)&&<small>{en?'Linked underground':'联动地下通道'}</small>}
-  <div>{undergroundOnly(site)&&<button aria-pressed={!ctrl.cuts.has(site.id)} onClick={()=>{ctrl.surface();wake.current()}}>{en?'Surface':'地面'}</button>}{site.levels.slice().reverse().map(l=><button key={l.ordinal} aria-pressed={ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>{if(!view.follow&&site.levels.length===1)ctrl.lock(site);ctrl.choose(l.ordinal);wake.current()}}>{l.subsurface?'B'+(-l.ordinal):l.ordinal===1.5?(en?'M':'夹层'):l.label}{deckTitle(bundle.data.key,l.ordinal,en)&&<span>{deckTitle(bundle.data.key,l.ordinal,en)}</span>}</button>)}</div>
-  {!view.follow&&site.levels.length===1&&!undergroundOnly(site)?<button onClick={()=>{ctrl.reset();props.globalCut(0);wake.current()}}>{ctrl.locked?(en?'Unlock':'解锁'):(en?'Exterior':'全景')}</button>:view.follow?ctrl.manual.size>0&&<button onClick={restore}>{en?'Resume auto':'恢复自动'}</button>:<button onClick={()=>{if(ctrl.locked)props.update({exterior:performance.now()});ctrl.lock(ctrl.locked?undefined:site);wake.current()}}>{ctrl.locked?(en?'Unlock':'解锁'):(en?'Lock':'锁定')}</button>}
+  {view.follow&&<small>{ctrl.manual.size?(en?'Manual':'手动'):ctrl.auto.size>1?(en?`Following (${ctrl.auto.size})`:`跟随 ${ctrl.auto.size} 栋`):(en?'Following':'自动跟随')}</small>}
+  <div>{view.follow&&undergroundOnly(site)&&<button aria-pressed={!ctrl.cuts.has(site.id)} onClick={()=>{ctrl.surface();wake.current()}}>{en?'Surface':'地面'}</button>}
+   {site.levels.filter(l=>view.follow||props.replay||!l.openApron&&!l.connector).reverse().map(l=><button key={l.ordinal} aria-pressed={ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>{
+    if(view.follow||props.replay)ctrl.choose(l.ordinal)
+    else floors.choose(scene,site,l.ordinal)
+    wake.current()
+   }}>{l.subsurface?'B'+(-l.ordinal):l.ordinal===1.5?(en?'M':'夹层'):l.label}{deckTitle(bundle.data.key,l.ordinal,en)&&<span>{deckTitle(bundle.data.key,l.ordinal,en)}</span>}</button>)}
+  </div>
+  {view.follow?ctrl.manual.size>0&&<button onClick={restore}>{en?'Resume auto':'恢复自动'}</button>:!props.replay&&resetFloors}
  </div>}
  </>
  return <>
@@ -752,7 +789,7 @@ export function MapCanvas(props:Props){
      fx.current.pulse={x:dest.x,z:dest.z,t:performance.now()}
      update({x:dest.x,z:dest.z,follow:false,range:Math.min(54,view.range),mode:'D',floor:0,replayCuts:[[dest.bid,dest.floor]],door:undefined})
      if(!h.anchor?.uid)return
-    }else if(!dest.bid&&dest.type!=='site'&&(view.floor<0||[...state.current?.cuts.values()??[]].some(n=>n<0))){
+    }else if(!dest.bid&&dest.type!=='site'&&(view.floor<0||(ctrl?.cuts.get(site?.id??0)??0)<0)){
      update({mode:'D',floor:0,exterior:performance.now(),replayCuts:undefined,follow:false})
      if(!h.anchor?.uid&&!h.anchor?.station)return
     }
@@ -781,7 +818,7 @@ export function MapCanvas(props:Props){
     update({x:a.x,z:a.z,follow:false,range:54,mode:'D',floor:0,replayCuts:[[h.anchor.bid,h.anchor.floor]],door:undefined})
     return
    }
-   if(target){restore();update({x:target.x,z:target.z,range:h?.group?Math.max(18,view.range*.42):92,follow:false,floor:target.floor||0,mode:'A'})}
+   if(target){restore();update({x:target.x,z:target.z,range:h?.group?Math.max(18,view.range*.42):92,follow:false,floor:0,mode:'D'})}
    else if(!e.shiftKey){const r=e.currentTarget.getBoundingClientRect();clickSite.current((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)}
   }}
   />
@@ -798,7 +835,7 @@ export function MapCanvas(props:Props){
     <path d="M9 0 17 16 9 12 1 16Z" fill="currentColor"/><path d="M9 26 16 17 9 14 2 17Z" fill="#827967"/>
    </svg></span>
  </button></div>}
- {props.replay?floors:!props.mini&&<OverlayWindow id="map-nav" label={en?'Map & floors':'地图与楼层'} extra={floors}>{props.navigation}</OverlayWindow>}
+ {props.replay?floorRail:!props.mini&&<OverlayWindow id="map-nav" label={en?'Map & floors':'地图与楼层'} extra={floorRail}>{props.navigation}</OverlayWindow>}
  <Presence exit={120}>{!props.replay&&peek&&!props.hidden&&!props.mini&&<TaskPeek key={peek.points.map(p=>p.uid).join('/')} quests={props.quests} placement={peek} anchor={anchor}
   close={()=>inspect(undefined)} locate={p=>{
    const target=spawnLevel(currentBoard.current?.sites??[],p)
