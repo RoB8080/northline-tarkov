@@ -8,6 +8,7 @@ import {useEffect,useState} from 'react'
 
 import {Button} from './components/ui/button'
 import './paths.css'
+import {DeveloperSettings} from './perf/Panel'
 
 type Info={logs:string[];screens:string;manualLogs:boolean;manualScreens:boolean;logsReady:boolean;screensReady:boolean}
 type Invoke=<T>(command:string,args?:object)=>Promise<T>
@@ -61,5 +62,6 @@ export function Paths({invoke,reset,hud,updates,...manager}:ManagerProps&{update
      <p>{locale()==='en'?'Northline stays free and open source. All features are free. Optional one-time donations help cover development and domain costs.':'Northline 永久免费开源，所有功能免费使用。赞助完全自愿，无自动续费，仅用于补贴开发与域名开销。'}</p>
     </div>}
    </aside>
+   <DeveloperSettings en={locale()==='en'} invoke={invoke}/>
   </div></main>
 }
