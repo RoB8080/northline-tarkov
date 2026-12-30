@@ -22,13 +22,14 @@ export interface Result{
  direct:{legs:(Leg&{from:number;to:number})[];meters:number}
 }
 export type MapEntry={nativeOnly?:boolean;key:string;name:string;scene:string;points:number;stairs:number}
-export type Bundle={bosses?:[number,number,number,string][];seasonal?:import('./seasonal.ts').Seasonal[];transits?:ReturnType<typeof import("./transit.ts").transitsFor>;btr?:import('./btr.ts').BtrData;lootCounts:import('./loot.ts').Counts;data:World;cfg:NavConfig;marks:Goal[];spawn:Position;pois:import('./extracts.ts').POI[]}
+export type Bundle={extractFees?:Partial<Record<import('./profile').Game,Record<string,{item:string;count:number}|null>>>;marksByMode?:Partial<Record<import('./profile').Game,Goal[]>>;bosses?:[number,number,number,string][];seasonal?:import('./seasonal.ts').Seasonal[];transits?:ReturnType<typeof import("./transit.ts").transitsFor>;btr?:import('./btr.ts').BtrData;lootCounts:import('./loot.ts').Counts;data:World;cfg:NavConfig;marks:Goal[];spawn:Position;pois:import('./extracts.ts').POI[]}
 export type Log={active:string[];done:string[];objectives:string[];at:string|number
  failed?:string[];roots?:string[];events?:number;errors?:number
  status?:'ok'|'error'|'empty'|'missing'|'noMode'|'noEvents'|'unreadable'}
 export type Status='active'|'pending'|'done'
 export type State={tasks:Record<string,Status>;skip:string[];checked?:string[]}
 export type TraderGate={trader:string;type:'level'|'reputation';value:number;op:string}
-export type Task={wikiLink?:string;factionName:'BEAR'|'USEC'|'Any';gates?:TraderGate[];ll?:number;id:string;name:string;level:number;xp:number;trader:string;parents:{id:string;status:string[]}[];keys:{map:string;items:string[]}[];goals:{id:string;type:string;count?:number;items:string[];itemIds:string[];fir?:boolean;optional?:boolean;targets:string[];keys:string[];maps:string[]}[];maps:string[]}
+export type TaskZone={id:string;map:string;position:Position;outline:Position[];top:number;bottom:number;name?:string;size?:unknown;terrainElevation?:number}
+export type Task={wikiLink?:string;factionName:'BEAR'|'USEC'|'Any';gates?:TraderGate[];ll?:number;id:string;name:string;level:number;xp:number;trader:string;parents:{id:string;status:string[]}[];keys:{map:string;items:string[]}[];goals:{id:string;type:string;zones?:TaskZone[];possibleLocations?:{map:string;positions:Position[]}[];count?:number;items:string[];itemIds:string[];fir?:boolean;optional?:boolean;targets:string[];keys:string[];maps:string[]}[];maps:string[]}
 export type Message={bundle?:Bundle;position:Position;goals:Goal[];seq:number}
 export type Reply={seq:number;result?:Result;error?:string}

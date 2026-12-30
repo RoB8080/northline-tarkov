@@ -23,7 +23,7 @@ export type Catalog={
  doors?:import('./door-keys.ts').DoorIndex
  items:Entry[];stations:Record<string,Station>;rows:[string,string,number,string,number,boolean][]
  spots:Record<string,[string,number][]>;prices:Record<string,[number|null,number|null]>
- quests:QuestRow[];taskNames:Record<string,Pair>;extra:Task[]
+ quests:QuestRow[];taskNames:Record<string,Pair>;tasks:Task[]
 }
 export type Levels=Record<string,number>
 export const levelKey=(game:Game)=>'northline.hideout.v1.'+game

@@ -13,8 +13,8 @@ import {model,markers,box} from '../ui/model.ts'
 import type {Anchor} from '../ui/model.ts'
 import type {Goal,World,Task,Position,Feature,Vec,NavConfig,MapEntry,Log} from '../ui/types.ts'
 interface Region extends LootSource{btrStops?:Station[];normalizedName:string;id:string;scenePath:string;spawns:{sides:string[];categories:string[];position:Position}[];extracts:ExitRecord[];locks:{key:string;position:Position}[]}
-type Zone={map:string;positions?:Position[];position?:Position}
-interface Catalog{itemNames:Record<string,string>;tasks:{id:string;wikiLink?:string;factionName:Task['factionName'];name:string;trader:string;minPlayerLevel:number;traderRequirements?:{requirementType:'level'|'reputation';value:number;compareMethod:string;trader:string}[];experience:number;taskRequirements:{task:string;status:string[]}[];map?:string;neededKeys?:{map:string;keys:string[]}[];objectives:{id:string;type:string;count?:number;items?:string[];questItem?:string;foundInRaid?:boolean;optional?:boolean;targetNames?:string[];requiredKeys?:(string|string[])[];zones?:Zone[];possibleLocations?:Zone[];maps?:string[]}[]}[]}
+type Zone=import('../ui/types.ts').TaskZone
+interface Catalog{itemNames:Record<string,string>;tasks:{id:string;wikiLink?:string;factionName:Task['factionName'];name:string;trader:string;minPlayerLevel:number;traderRequirements?:{requirementType:'level'|'reputation';value:number;compareMethod:string;trader:string}[];experience:number;taskRequirements:{task:string;status:string[]}[];map?:string;neededKeys?:{map:string;keys:string[]}[];objectives:{id:string;type:string;count?:number;items?:string[];questItem?:string;foundInRaid?:boolean;optional?:boolean;targetNames?:string[];requiredKeys?:(string|string[])[];zones?:Zone[];possibleLocations?:{map:string;positions:Position[];position?:never}[];maps?:string[]}[]}[]}
 type Input={features:Feature[];viewbox:Vec;meta:{btrWet?:Vec[][][];raster?:World['raster'];layers:{name:string;extents?:{bounds:[Vec,Vec,string][];height:Vec}[]}[];bounds:Vec[];svgBounds?:Vec[];labels:World['labels'];coordinateRotation:number;author:string}}
 type Override=Partial<NavConfig>&{spawn?:number}
 
@@ -45,6 +45,16 @@ export function save(p:string,data:unknown){
   }
  }
 }
+// Static responses are dictionaries keyed by ID. Keep objective zone geometry
+// in source XYZ, with the original map IDs for consumers of the zone graph.
+export function staticCatalog(data:{tasks:Record<string,Catalog['tasks'][number]>},titles:Record<string,string>,itemNames:Catalog['itemNames']):Catalog{
+ const tasks=Object.values(data.tasks).map(t=>{
+  const name=titles[t.name]
+  if(!name||!t.taskRequirements.every(p=>data.tasks[p.task]))throw Error('Invalid task '+t.id)
+  return {...t,name}
+ })
+ return {tasks,itemNames}
+}
 const source='../tarkov-stash-engine/progress_sync/'
 export const titles:Record<string,string>={customs:'海关',woods:'森林',shoreline:'海岸线',factory:'工厂（日间）','night-factory':'工厂（夜间）','the-labyrinth':'迷宫',lighthouse:'灯塔',reserve:'储备站',interchange:'立交桥','ground-zero':'中心区','ground-zero-21':'中心区 21+','streets-of-tarkov':'塔科夫街区',icebreaker:'破冰船',terminal:'码头','end-of-the-line':'终点站','the-lab':'实验室'}
 const traders:Record<string,string>={'54cb5777':'Therapist','54cb50c7':'Prapor','58330581':'Skier','5a7c2eca':'Mechanic','5935c25f':'Peacekeeper','5c0647fd':'Jaeger','6617beea':'Ref','579dc571':'Fence','5ac3b934':'Ragman','638f541a':'Lightkeeper','656f0f98':'BTR Driver'}
@@ -70,13 +80,14 @@ export function tasksFrom(cat:Catalog,worlds:Region[]){
    for(const id of o.maps||[])ids.add(id)
    const items=o.items??(o.questItem?[o.questItem]:[])
    goals.push({id:o.id,type:o.type,count:o.count,items:items.map(item),itemIds:items,fir:o.foundInRaid,optional:o.optional,
+    zones:o.zones,possibleLocations:o.possibleLocations,
     targets:o.targetNames||[],keys:[...new Set((o.requiredKeys||[]).flat().map(item))],
     maps:[...new Set([...(o.maps||[]),...(o.zones||[]).map(z=>z.map),...(o.possibleLocations||[]).map(z=>z.map)])].map(m=>maps.get(m)||m)})
    for(const field of ['zones','possibleLocations'] as const)for(const zone of o[field]||[]){
     ids.add(zone.map)
     const keys=new Set((t.neededKeys||[]).filter(k=>k.map===zone.map).flatMap(k=>k.keys))
     for(const k of (o.requiredKeys||[]).flat())keys.add(k)
-    for(const pos of zone.positions||[zone.position]){
+    for(const pos of ("positions" in zone?zone.positions:[zone.position])){
      if(!pos||![pos.x,pos.y,pos.z].every(Number.isFinite))throw Error('Invalid coordinate '+o.id)
      ;(byMap[zone.map]??=[]).push({...pos,name:t.name,task:t.id,objective:o.id,keys:[...keys].map(item),candidate:field==='possibleLocations'})
     }
@@ -278,7 +289,7 @@ export function main(args:string[]){
  const p=spawnSync(process.env.PYTHON||'python',['-B','-X','utf8','scripts/download.py',...args.map(k=>k==='ground-zero-21'?'ground-zero':k==='night-factory'?'factory':k)],{windowsHide:true,stdio:'inherit'})
  if(p.error||p.status)throw p.error||Error('Map source failed')
  const job=read<{pve:string;keys:string[]}>('.local/downloads.json'),pve=read<{data:{maps:Record<string,Region>;lootContainers:ContainerNames}}>(job.pve).data,worlds=Object.values(pve.maps)
- const cat=read<{data:Catalog}>(source+'catalog.json').data,{tasks,byMap}=tasksFrom(cat,worlds)
+ const cat=read<Catalog>('sources/static-pve-catalog.json'),{tasks,byMap}=tasksFrom(cat,Object.values(read<{data:{maps:Record<string,Region>}}>('sources/static-pve-maps.json').data.maps))
  const manifest:{maps:MapEntry[]}=existsSync('maps/manifest.json')?read<{maps:MapEntry[]}>('maps/manifest.json'):{maps:[]}
  const log=progress()
  const standard=worlds.find(w=>w.normalizedName==='ground-zero')
@@ -302,7 +313,8 @@ export function main(args:string[]){
   const payload=['lighthouse','customs','woods','shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(key)?gzipSync(mesh,{level:9}):mesh
   if(base&&!readFileSync(path).equals(payload))throw Error('Variant geometry diverged: '+key)
   if(!base)save(path,payload)
-  save('maps/'+key+'.json',{...bundle,lootCounts:loot.counts})
+  const prior=existsSync('maps/'+key+'.json')?read<{marksByMode?:unknown;extractFees?:unknown}>('maps/'+key+'.json'):{}
+  save('maps/'+key+'.json',{...bundle,marksByMode:prior.marksByMode,extractFees:prior.extractFees,lootCounts:loot.counts})
   console.log(key,'loot',loot.points.length,loot.counts)
   manifest.maps=manifest.maps.filter(m=>m.key!==key).concat(entry)
   console.log(entry, 'selected',bundle.marks.filter(m=>log.active.includes(m.task)).length)

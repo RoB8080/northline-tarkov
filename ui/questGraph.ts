@@ -6,7 +6,7 @@ export type Filter={term:string;maps:string[];traders:string[];stages:Stage[]}
 export const clean:Filter={term:'',maps:[],traders:[],stages:['active','available']}
 export function stage(t:Task,get:(id:string)=>Status):Stage{
  const state=get(t.id)
- return state==='pending'?t.parents.every(p=>get(p.id)==='done')?'available':'locked':state
+ return state==='pending'?t.parents.every(p=>get(p.id)==='done'||(get(p.id)==='active'&&p.status.includes('active')))?'available':'locked':state
 }
 export function matches(t:Task,f:Filter,get:(id:string)=>Status){
  return (!f.traders.length||f.traders.includes(t.trader))&&(!f.maps.length||t.maps.some(m=>f.maps.includes(m)))&&f.stages.includes(stage(t,get))

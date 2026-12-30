@@ -42,7 +42,7 @@ test('three separate catalogues use current progress for FIR, global needs and h
  for(const mode of modes){
   const data={...common,...read(mode)}
   assert.ok(data.quests.length)
-  const ids=new Set([...JSON.parse(readFileSync('maps/tasks.json')),...data.extra].map(t=>t.id))
+  const ids=new Set(data.tasks.map(t=>t.id))
   for(const q of data.quests)assert.ok(ids.has(q.taskId))
   const stats=balance(data,book[mode].hideout,()=>mode==='pve'?'done':'pending',[],ids)
   const rows=[...stats.values()]

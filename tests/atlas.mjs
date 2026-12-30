@@ -13,8 +13,8 @@ const state={tasks:{},skip:[]},log=read('maps/progress.json')
 const data=pack('customs'),goals=selected(data.marks,log,state)
 test('map:sync compiles both cached public SVGs, preserves local overrides and produces loadable mesh / raster',()=>{
  const raw=read('.local/downloads.json'),worlds=Object.values(read(raw.pve).data.maps)
- const cat=read('../tarkov-stash-engine/progress_sync/catalog.json').data
- const {tasks,byMap}=tasksFrom(cat,worlds)
+ const cat=read('sources/static-pve-catalog.json')
+ const {tasks,byMap}=tasksFrom(cat,Object.values(read('sources/static-pve-maps.json').data.maps))
  assert.deepEqual(JSON.parse(JSON.stringify(tasks)),read('maps/tasks.json'))
  assert.equal(tasks.length,cat.tasks.length)
  const originals=read('overrides/customs.shortcuts.json')
@@ -139,12 +139,13 @@ test('loot packets preserve coordinates, quantities, item IDs and normalized con
  const raw=read('.local/downloads.json'),maps=Object.values(read(raw.pve).data.maps)
  for(const id of ['customs','woods']){
   const w=maps.find(x=>x.normalizedName===id)
+  const latest=Object.values(read('sources/static-pve-maps.json').data.maps).find(x=>x.normalizedName===id)
   const {points,counts}=read('maps/'+id+'.loot.json')
   assert.deepEqual(counts,pack(id).lootCounts)
-  assert.equal(points.reduce((n,p)=>n+p.count,0),w.lootContainers.length+w.lootLoose.length)
+  assert.equal(points.reduce((n,p)=>n+p.count,0),w.lootContainers.length+latest.lootLoose.length)
   const loose=points.filter(p=>p.group==='loose')
-  assert.deepEqual(loose.map(p=>p.items.map(i=>i.itemId)),w.lootLoose.map(p=>p.items))
-  assert.deepEqual(loose.map(({x,y,z})=>[x,y,z]),w.lootLoose.map(({position:p})=>[p.x,p.y,p.z]))
+  assert.deepEqual(loose.map(p=>p.items.map(i=>i.itemId)),latest.lootLoose.map(p=>p.items))
+  assert.deepEqual(loose.map(({x,y,z})=>[x,y,z]),latest.lootLoose.map(({position:p})=>[p.x,p.y,p.z]))
   assert.ok(loose.some(p=>p.items.some(i=>/[一-龥]/.test(i.name))))
   assert.ok(points.some(p=>p.group==='drawer'&&p.count===4))
  }
@@ -423,7 +424,7 @@ test('Ground Zero variants preserve their own loot, goals, locks and mapped elev
   const raw=worlds.find(w=>w.normalizedName===key)
   const bundle=pack(key),loot=read('maps/'+key+'.loot.json')
   assert.equal(bundle.data.id,raw.id)
-  assert.equal(loot.counts.loose,raw.lootLoose.length)
+  assert.equal(loot.counts.loose,read('sources/static-pve-maps.json').data.maps[raw.id].lootLoose.length)
   assert.equal(bundle.pois.filter(p=>p.type==='lock').length,raw.locks.length)
   assert.deepEqual(new Set(loot.points.map(p=>p.floor)),new Set([-1,1,2,3]))
   assert.ok(bundle.marks.length>0)
@@ -612,24 +613,24 @@ test('撤离点不显示空条件或海关共用开关 ID，保留已知要求',
 import {scope,identity} from '../ui/profile.ts'
 test('阵营按单边日志命中探测，空白、冲突及手动覆盖',()=>{
  const rows=read('maps/tasks.json')
- assert.deepEqual(['Any','BEAR','USEC'].map(side=>rows.filter(t=>t.factionName===side).length),[456,23,23])
+ assert.deepEqual(['Any','BEAR','USEC'].map(side=>rows.filter(t=>t.factionName===side).length),[477,23,23])
  const bear=rows.find(t=>t.factionName==='BEAR').id,usec=rows.find(t=>t.factionName==='USEC').id
  for(const [done,active,result] of [[[],[],'全部'],[[bear],[bear],'BEAR'],[[],[usec],'USEC'],[[bear],[usec],'全部']]){
   assert.equal(identity(rows,{done,active},'自动探测').side,result)
   assert.equal(identity(rows,{done,active},'USEC').side,'USEC')
  }
- assert.equal(scope(rows,'全部').length,502)
+ assert.equal(scope(rows,'全部').length,523)
  for(const side of ['BEAR','USEC']){
   const tasks=scope(rows,side),ids=new Set(tasks.map(t=>t.id))
-  assert.equal(tasks.length,479)
+  assert.equal(tasks.length,500)
   assert.ok(tasks.every(t=>t.parents.every(p=>ids.has(p.id))&&[side,'Any'].includes(t.factionName)))
-  assert.equal(layout(tasks).cells.size,479)
+  assert.equal(layout(tasks).cells.size,500)
  }
 })
 
 test('new regions preserve PvE extractions, independent task sets and local floor images',()=>{
  const all=Object.values(read('sources/atlas-pve.json').data.maps)
- const {byMap}=tasksFrom(read('../tarkov-stash-engine/progress_sync/catalog.json').data,all)
+ const {byMap}=tasksFrom(read('sources/static-pve-catalog.json'),all)
  for(const key of ['factory','night-factory','reserve','interchange','shoreline','the-lab','the-labyrinth']){
   const region=all.find(m=>m.normalizedName===key),bundle=pack(key)
   const ids=new Set(bundle.pois.flatMap(p=>p.exits||[]).map(e=>e.id))

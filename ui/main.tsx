@@ -124,10 +124,11 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const state=mirror?.state??localState,verified=mirror?.log??currentLog(scan,game)
  const log=useMemo(()=>effectiveLog(verified,state.checked),[verified,state.checked])
  const toggleGoal=(id:string,task:string)=>setState(prev=>toggleObjective(prev,verified,id,task))
- const info=useMemo(()=>identity(catalog,log,profile.side),[catalog,log,profile.side])
- const side=mirror?.side??info.side
  const [catalogs,setCatalogs]=useState<Partial<Record<Game,Catalog>>>({})
  const items=catalogs[game]
+ const modeTasks=items?.tasks??catalog
+ const info=useMemo(()=>identity(modeTasks,log,profile.side),[modeTasks,log,profile.side])
+ const side=mirror?.side??info.side
  const [unavailable,setUnavailable]=useState(false)
  const [jump,journal]=useState<{id:string;fromMap?:boolean}>()
  useEffect(()=>{if(page!=='tasks')journal(undefined)},[page])
@@ -144,10 +145,8 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   return ()=>{current=false}
  },[game,showIndex])
  const tasks=useMemo(()=>{
-  const base=scope(catalog,side).map(t=>({...t,name:taskName(t.id,t.name)}))
-  if(!items?.extra.length)return base
-  return base.concat(scope(items.extra,side).map(t=>({...t,name:items.taskNames[t.id][language==='en'?1:0]})))
- },[catalog,items,side,language])
+  return scope(modeTasks,side).map(t=>({...t,name:items?.taskNames[t.id]?.[language==='en'?1:0]??taskName(t.id,t.name)}))
+ },[modeTasks,items,side,language])
  const readLogs=async(force:boolean)=>{
   if(!shell||floating||(!force&&scanning.current))return
   scanning.current=true
@@ -267,6 +266,11 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
      readPart<Bundle>(key),geometryBytes(),readPart<TransitPack>('transit'),
      readPart<Record<string,Record<string,[number,number,number,string][]>>>('boss-spawns')
     ])
+    bundle.marks=bundle.marksByMode?.[game]??bundle.marks
+    const fees=bundle.extractFees?.[game]
+    if(fees)for(const p of bundle.pois)if(p.type==='extract')for(const e of p.exits){
+     if(Object.hasOwn(fees,e.id))e.transferItem=fees[e.id]??undefined
+    }
     applyMapCopy(bundle)
     bundle.bosses=bosses[game]?.[key]??[]
     bundle.transits=transitsFor(transit,key)
@@ -357,7 +361,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   showTask={id=>{journal({id});setPage('tasks')}}
   showMap={(map,item,door)=>{choose(map);focus(door?{map,door:item}:{map,item});setPage('map')}}/>}
  {showIndex&&!items&&<div className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading items…':'读取物品库…')}</div>}
- {!floating&&<Tasks verified={verified} toggleGoal={toggleGoal} back={jump?.fromMap?()=>setPage('map'):undefined} key={game+side} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
+ {!floating&&<Tasks game={game} verified={verified} toggleGoal={toggleGoal} back={jump?.fromMap?()=>setPage('map'):undefined} key={game+side} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
  {!floating&&<Raids key={game} book={book} tasks={tasks} visible={page==='raids'} enter={(r,focusPoint)=>{book.play({...r,focusPoint});setPage('map')}}/>}
  <main hidden={!mapVisible} className="atlas">
  {flash&&<div role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'#c7b289',borderRadius:5,fontSize:13}}>{flash}</div>}
