@@ -9,7 +9,7 @@ import {DoorFilter} from './DoorFilter'
 import {type Selection,type Door,groupDoors,chosen,readKeys,saveKeys} from './door-keys'
 import {clearMaps,loadScene,prepared,sceneKey} from './v3/runtime.mjs'
 import {documentURL,useDocumentIcons} from './document-icons'
-import {historicalPoints,ordinaryCount,documentGroups,docKey} from './seasonal'
+import {historicalPoints,ordinaryCount,documentGroups,documentLayers,setDocumentSelection,docKey} from './seasonal'
 import {transitsFor,type TransitPack} from './transit'
 import {refreshKey} from './map-refresh'
 import {applyMapCopy} from './map-copy'
@@ -405,16 +405,26 @@ type MapTarget={map:string;preview?:string;uid?:string;item?:string;door?:string
 type ReturnView={map:string;view:View;routing:boolean;pin?:Goal}
 type Props={levels:Record<string,number>;exit:()=>void;book:Records;back:{current:ReturnView|undefined};quests:Journal;items?:Catalog;side:Side;sync:Sync;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;live:boolean;toggle:()=>void;fix?:Position}
 import {WikiGuide} from './WikiGuide'
-function DocumentFilters({points,pois,toggle}:{points:NonNullable<Bundle['seasonal']>;pois:string[];toggle:(key:string)=>void}){
+function DocumentFilters({points,pois,toggle,reference,selectAll}:{
+ points:NonNullable<Bundle['seasonal']>;pois:string[];toggle:(key:string)=>void
+ reference?:boolean;selectAll?:(ids:string[],on:boolean)=>void
+}){
  const en=useLocale()==='en'
  const groups=useMemo(()=>documentGroups(points),[points])
  const kinds=groups.flatMap(group=>group.kinds)
- useDocumentIcons(kinds.map(i=>i.id))
+ const ids=kinds.map(i=>i.id)
+ const selected=ids.filter(id=>pois.includes(docKey(id))).length
+ useDocumentIcons(ids)
  const short:Record<string,string>={'Blueprints and technical documentation':'Blueprints','PMC personnel files':'PMC files','Project documentation':'Project docs','Financial documents':'Financial docs','User documentation':'User docs','Medical documents':'Medical docs','Technical documentation':'Tech docs','Test documentation':'Test docs'}
- return <div className="layerGroup lootFilter" id="seasonal-docs">
-  <h3>{en?'Seasonal docs':'赛季文件'} <small>{kinds.filter(i=>pois.includes(docKey(i.id))).length} / {kinds.length}</small></h3>
+ return <div className="layerGroup lootFilter documentFilters" id={selectAll?'s2-docs':'seasonal-docs'}>
+  {selectAll?<div className="documentHead">
+   <h3>{en?'S2 files':'S2 文件'} <small>({selected}/{ids.length})</small></h3>
+   {reference&&<span>{en?'Season ref':'赛季参考'}</span>}
+   <button type="button" disabled={selected===ids.length} onClick={()=>selectAll(ids,true)}>{en?'All':'全选'}</button>
+   <button type="button" disabled={!selected} onClick={()=>selectAll(ids,false)}>{en?'Clear':'清空'}</button>
+  </div>:<h3>{en?'Seasonal docs':'赛季文件'} <small>{selected} / {ids.length}</small></h3>}
   {groups.map(group=><div key={group.label} role="group" aria-label={group.label}>
-   <div className="seasonLabel">{group.label}</div>
+   {!selectAll&&<div className="seasonLabel">{group.label}</div>}
    <div className="lootOptions">{group.kinds.map(i=>{
    const title=en?i.en:i.zh,key=docKey(i.id)
    return <Button key={i.id} data-document={i.id} title={title} aria-label={title+' '+i.count} aria-pressed={pois.includes(key)} onClick={()=>toggle(key)}>
@@ -448,6 +458,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
   if(!floating&&!replay)saveLayers({pois:view.pois,trail:view.trail,cutRadius:view.cutRadius})
  },[view.pois,view.trail,view.cutRadius])
  const update=(q:Partial<View>)=>setView(v=>({...v,...q}))
+ const documents=useMemo(()=>documentLayers(bundle.seasonal,quests.game),[bundle.seasonal,quests.game])
  const exits=useMemo(()=>bundle.pois.flatMap(p=>p.type==='extract'?[p]:[]),[bundle])
  const [routeSlot,setRouteSlot]=useState<HTMLDivElement|null>(null)
  const sides=useMemo(()=>(['pmc','scav','shared','unknown'] as const).map(key=>({
@@ -677,6 +688,8 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  </div>}
  <div className="tacticalKeys"> <Button id="task-pins" aria-pressed={taskPins} onClick={()=>showPoi('hide-task-pins')}>{english?'Task pins':'任务标点'}</Button> {network&&<Button id="map-btr" aria-label={english?'BTR routes':'BTR 线路'} title={english?'BTR routes  [':'BTR 线路  ['} data-active={!!btr.layer?.roads.length} aria-expanded={btrOpen} onClick={()=>togglePanel('btr')}><Truck/>BTR</Button>}
  </div>
+ {!!documents.s2.length&&<DocumentFilters points={documents.s2} pois={view.pois} toggle={showPoi} reference={documents.reference}
+  selectAll={(ids,on)=>setView(v=>({...v,pois:setDocumentSelection(v.pois,ids,on)}))}/>}
  <DoorFilter key={key+(target?.door??'')} groups={groups} keys={doorKeys} en={english} on={view.pois.includes('lock')} toggle={()=>showPoi('lock')}
   expanded={filter.expanded} expand={()=>setFilter({...filter,expanded:!filter.expanded})} select={selectKeys}/>
  {native&&<>
@@ -698,7 +711,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
   return count?<Button key={k} id={'risk-'+k} disabled={!count} aria-pressed={!!count&&!view.pois.includes(id)} onClick={()=>showPoi(id)}><i className={k}/>{mine?(english?'Mines':'地雷'):(english?'Snipers':'狙击区')} <small>{count}</small></Button>:null
  })}</div></div>}</>}
  <LootFilters control={loot} counts={bundle.lootCounts}/>
- {quests.game==='pvp-season'&&!!bundle.seasonal?.length&&<DocumentFilters points={bundle.seasonal} pois={view.pois} toggle={showPoi}/>}
+ {!!documents.history.length&&<DocumentFilters points={documents.history} pois={view.pois} toggle={showPoi}/>}
  </section>
  </div>}</Presence>
  <Presence exit={150}>{tasksOpen&&<div className="mapDock rail scroll" data-drawer="map-tools" id="task-panel"><section><h2><Flag/>{english?'Map tasks':'本图任务'} <small>{goals.length}</small></h2>

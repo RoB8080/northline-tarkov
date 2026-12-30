@@ -94,13 +94,20 @@
 #filter-panel .poi button:only-child{grid-column:1/-1}
 #filter-panel .poi button{min-width:0;width:100%;padding-inline:3px;gap:3px;white-space:nowrap}
 #filter-panel .poi .legendIcon{width:16px;height:17px}
-#filter-panel #seasonal-docs .lootOptions{grid-template-columns:repeat(2,minmax(0,1fr))}
-#filter-panel #seasonal-docs button{white-space:nowrap;gap:3px}
-#seasonal-docs button span{overflow:hidden;text-overflow:ellipsis}
-html[lang=en] #filter-panel #seasonal-docs button{font-size:11px;padding-inline:3px}
+#filter-panel .documentFilters .lootOptions{grid-template-columns:repeat(2,minmax(0,1fr))}
+#filter-panel .documentFilters .lootOptions button{white-space:nowrap;gap:3px}
+.documentFilters button span{overflow:hidden;text-overflow:ellipsis}
+html[lang=en] #filter-panel .documentFilters .lootOptions button{font-size:11px;padding-inline:3px}
 html[lang=en] #filter-panel .poi button{font-size:11px}
 #radar-panel .radarOptions>div>select,#radar-panel .radarOptions>div>span{width:180px;max-width:100%;flex:none}
 #radar-panel .radarOptions>div>span button{flex:1;padding-inline:3px}
+#s2-docs .documentHead{display:flex;align-items:center;gap:5px;margin-bottom:5px;white-space:nowrap}
+#filter-panel #s2-docs h3{margin:0;gap:4px}
+.documentHead span{font-size:11px;color:#c7b289}
+#s2-docs .documentHead button{padding:3px 5px;font-size:12px;color:#e6c889;background:transparent;border:none}
+#s2-docs .documentHead button:first-of-type{margin-left:auto}
+#s2-docs .documentHead button:disabled{color:#898a83;cursor:default}
+#s2-docs .documentHead button:enabled:hover{text-decoration:underline}
 #seasonal-docs .seasonLabel{display:flex;align-items:center;gap:8px;margin:6px 0;color:#c7b289;font-size:11px;font-weight:600;letter-spacing:.06em}
 #seasonal-docs .seasonLabel::after{content:"";flex:1;height:1px;background:rgba(199,178,137,.18)}
 

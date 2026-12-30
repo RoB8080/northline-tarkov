@@ -4,7 +4,8 @@ import {primaryMap,primaryEntries,mapModes} from '../ui/map-modes.ts'
 import {existsSync,readFileSync} from 'node:fs'
 import {goalLocation} from '../ui/model.ts'
 import {sitesOf} from '../ui/sections.ts'
-import {docKey,documentGroups,documentKinds,selectedPools,historicalPoints,ordinaryCount,ordinaryLoot,seasonalPoints,seasonalTitle} from '../ui/seasonal.ts'
+import {modes} from '../ui/profile.ts'
+import {docKey,documentLayers,setDocumentSelection,documentGroups,documentKinds,selectedPools,historicalPoints,ordinaryCount,ordinaryLoot,seasonalPoints,seasonalTitle} from '../ui/seasonal.ts'
 import {loadMapPrefs,saveLayers} from '../ui/map-preferences.ts'
 
 const json=file=>JSON.parse(readFileSync(file))
@@ -61,6 +62,66 @@ test('EOL pools are unique, preserve XYZ, local levels and every candidate',()=>
  assert.throws(()=>seasonalPoints({...src,points:[{...src.points[0],floor:0}]},sites))
  assert.throws(()=>seasonalPoints({...src,items:{}},sites))
 })
+test('Tactical S2 filters and map use real pools in every mode, never S1 fallbacks',()=>{
+ for(const {key} of json('maps/manifest.json').maps){
+  const points=json('maps/'+key+'.json').seasonal??historicalPoints(key)
+  for(const game of modes){
+   const {s2,history,visible,reference}=documentLayers(points,game)
+   assert.equal(s2.length,key==='end-of-the-line'?47:0)
+   assert.equal(reference,game!=='pvp-season')
+   assert.deepEqual(history,reference?[]:points.filter(p=>p.season===1))
+   assert.deepEqual(visible,[...s2,...history])
+   for(const p of s2){
+    assert.ok(!history.includes(p))
+    for(const en of [false,true]){
+     const status=reference?(en?'Season ref':'赛季参考'):(en?'Possible spawn':'候选刷点')
+     assert.equal(seasonalTitle(p,en,reference).split('\n')[0],'S2  '+status+'  '+p.floor_label)
+    }
+   }
+  }
+ }
+})
+test('S2 and historical sections stay disjoint on mixed maps and ignore unusable pools',()=>{
+ const first=map.seasonal[0],old=historicalPoints('ground-zero')
+ const points=[first,...old,{...first,items:[]},{...first,referenceOnly:true},{...first,season:undefined}]
+ for(const game of modes){
+  const {s2,history,visible}=documentLayers(points,game)
+  assert.deepEqual(s2,[first])
+  assert.deepEqual(history,game==='pvp-season'?old:[])
+  assert.equal(visible.filter(p=>p.id===first.id).length,1)
+  assert.deepEqual(documentLayers(undefined,game).visible,[])
+ }
+})
+test('Seven S2 files support every selection and emit each matching XYZ pool once',()=>{
+ const {s2,visible}=documentLayers(map.seasonal,'regular')
+ const kinds=documentKinds(s2)
+ assert.deepEqual(new Set(kinds.map(i=>i.zh)),new Set(['财务文件','PMC 档案','测试文档','用户文档','技术文档','蓝图','医疗文件']))
+ assert.equal(Object.keys(src.items).length-kinds.length,1)
+ for(let mask=0;mask<128;mask++){
+  const keys=kinds.filter((_,i)=>mask&(1<<i)).map(i=>docKey(i.id))
+  const pools=selectedPools(visible,keys)
+  const expected=s2.filter(p=>p.item_ids.some(id=>keys.includes(docKey(id))))
+  assert.deepEqual(pools.map(p=>p.id),expected.map(p=>p.id))
+  for(const p of pools){
+   assert.equal(p.matched,p.item_ids.filter(id=>keys.includes(docKey(id))).length)
+   assert.ok(keys.includes(docKey(p.icon)))
+   assert.equal(p.items.length,p.item_ids.length)
+  }
+ }
+})
+test('Bulk S2 changes persist without disturbing unrelated keys or historical choices',()=>{
+ const mem=new Map(),store={getItem:k=>mem.get(k),setItem:(k,v)=>mem.set(k,v)}
+ const ids=documentKinds(map.seasonal).map(i=>i.id)
+ const keep=['pmc','lock',docKey(historicalPoints('ground-zero')[0].item_ids[0])]
+ const all=setDocumentSelection([...keep,docKey(ids[0])],ids,true)
+ assert.deepEqual(all,[...keep,...ids.map(docKey)])
+ saveLayers({pois:all,trail:false},store)
+ assert.deepEqual(loadMapPrefs(store).pois,all)
+ const clear=setDocumentSelection(loadMapPrefs(store).pois,ids,false)
+ assert.deepEqual(clear,keep)
+ assert.deepEqual(selectedPools(map.seasonal,clear),[])
+})
+
 test('Seasonal docs is independently persisted and opt-in',()=>{
  const mem=new Map(),store={getItem:k=>mem.get(k),setItem:(k,v)=>mem.set(k,v)}
  const [a,b]=documentKinds(map.seasonal).map(i=>docKey(i.id))

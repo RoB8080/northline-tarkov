@@ -24,7 +24,7 @@ import {prepared} from './v3/runtime.mjs'
 import {spawnLevel,undergroundOnly} from './sections'
 import {useWinter} from './Coating'
 import {useDocumentIcons} from './document-icons'
-import {seasonalTitle,selectedPools} from './seasonal'
+import {documentLayers,seasonalTitle,selectedPools} from './seasonal'
 import {transitTitle} from './transit'
 import {restoreSlice,cameraFrame} from './map-refresh'
 import {demandFrames} from './performance.ts'
@@ -165,7 +165,8 @@ export function MapCanvas(props:Props){
   }
   wake.current()
  }
- const pools=useMemo(()=>selectedPools(props.quests.game==='pvp-season'?bundle.seasonal??[]:[],view.pois),[bundle,view.pois,props.quests.game])
+ const documents=useMemo(()=>documentLayers(bundle.seasonal,props.quests.game),[bundle.seasonal,props.quests.game])
+ const pools=useMemo(()=>selectedPools(documents.visible,view.pois),[documents,view.pois])
  const iconVersion=useDocumentIcons([...new Set(pools.map(p=>p.icon))])
  const bossVersion=useBossIcons(view.pois.includes('spawn-boss')?(bundle.bosses??[]).map(p=>bossSlug(p[3])||''):[])
  useEffect(()=>{wake.current()},[iconVersion,bossVersion])
@@ -175,7 +176,7 @@ export function MapCanvas(props:Props){
    return {...g,goal:g,total:taskChoices([g],props.quests.log,taskName).length,type:'task',label:(g.priority?'★ ':'')+(props.routing?(idx<0?'!':String(idx+1).padStart(2,'0'))+'  ':'')+taskName(g.task,g.name)+(g.candidate?' ?':''),title:uiText(taskPlace(g,placeLocale()==='en'))+' / '+taskName(g.task,g.name)+(g.candidate?(en?' (candidate)':' (候选位置)'):'')}
   }).sort((a,b)=>a.label.localeCompare(b.label))
   const docs=pools.map(p=>({
-   x:p.x,y:p.y,z:p.z,bid:p.bid,floor:p.floor,icon:p.icon,matched:p.matched,mixed:'mixed' in p&&p.mixed,type:'seasonal',label:'',title:seasonalTitle(p,language==='en')
+   x:p.x,y:p.y,z:p.z,bid:p.bid,floor:p.floor,icon:p.icon,matched:p.matched,mixed:'mixed' in p&&p.mixed,type:'seasonal',label:'',title:seasonalTitle(p,language==='en',documents.reference)
   }))
   const transits=view.pois.includes('transit')?(bundle.transits??[]).map(p=>({
    transit:p,x:p.x,y:p.y,z:p.z,floor:p.floor??undefined,type:'transit',label:'',title:transitTitle(p,language==='en')
@@ -201,7 +202,7 @@ export function MapCanvas(props:Props){
    }
    return {...a,...pos}
   })
- },[props.quests.log,props.quests.game,props.locks,binary,bundle,route,goals,props.pin,props.routing,view.pois,language,pools])
+ },[props.quests.log,props.quests.game,props.locks,binary,bundle,route,goals,props.pin,props.routing,view.pois,language,pools,documents.reference])
  const anchors=useRef(labels);anchors.current=labels
  useEffect(()=>{
   const raster=!prepared(binary)&&!!bundle.data.raster

@@ -55,7 +55,7 @@
 .sourceSwitch button[aria-pressed=true]{color:#c7b289;border-color:currentColor}
 .sourceSwitch button:last-child[aria-pressed=true]{color:#6fa3b8}
 .sourceSwitch button:disabled{opacity:.45;cursor:default}
-#filter-panel #loot-loose,#filter-panel .exitOptions button:last-child:nth-child(odd),#filter-panel .lootOptions:has(#loot-loose) button:last-child:nth-child(even),#seasonal-docs .lootOptions button:last-child:nth-child(odd){grid-column:1/-1}
+#filter-panel #loot-loose,#filter-panel .exitOptions button:last-child:nth-child(odd),#filter-panel .lootOptions:has(#loot-loose) button:last-child:nth-child(even),.documentFilters .lootOptions button:last-child:nth-child(odd){grid-column:1/-1}
 .tacticalKeys{margin:10px 0}
 .tacticalKeys button{flex:1}
 .atlas .viewport #display-panel{width:284px;bottom:64px;top:auto;right:max(clamp(16px,20vw,300px),var(--guide-clearance,0px));transform-origin:bottom right;overflow:auto;padding:0;--nl-from:translateY(6px) scale(.98)}

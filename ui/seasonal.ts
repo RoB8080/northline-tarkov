@@ -1,4 +1,5 @@
 import history from '../overrides/seasonal-s1.json' with {type:'json'}
+import type {Game} from './profile.ts'
 import type {LootPoint} from './loot.ts'
 import type {Site} from './sections.ts'
 
@@ -51,6 +52,17 @@ export function ordinaryLoot(points:LootPoint[]){
  return result
 }
 export const docKey=(id:string)=>'doc:'+id
+// The filter panel and map must agree on which pools are available.
+export function documentLayers(points:Seasonal[]|undefined,game:Game){
+ const reference=game!=='pvp-season'
+ const s2=(points??[]).filter(p=>p.season===2&&p.items.length&&!('referenceOnly' in p&&p.referenceOnly))
+ const history=reference?[]:(points??[]).filter(p=>p.season===1&&p.items.length)
+ return {s2,history,visible:[...s2,...history],reference}
+}
+export function setDocumentSelection(pois:string[],ids:string[],on:boolean){
+ const keys=new Set(ids.map(docKey))
+ return on?[...new Set([...pois,...keys])]:pois.filter(key=>!keys.has(key))
+}
 function documentName(zh:string){
  const name=zh.replace(/（第[一二]赛季）$/,'')
  return name==='蓝图与技术文档'?'蓝图':name==='PMC 个人档案'?'PMC 档案':name
@@ -83,10 +95,10 @@ export function selectedPools(points:Seasonal[],keys:string[]){
   return [{...point,items:[...matches,...others],icon:matches[0].itemId,matched:matches.length}]
  })
 }
-export function seasonalTitle(p:Seasonal,en:boolean){
+export function seasonalTitle(p:Seasonal,en:boolean,reference=false){
  const season=p.season??2
  const historical='referenceOnly' in p&&p.referenceOnly
  const heading=seasonLabel(season)
- const status=historical?(en?'Historical location':'历史记录'):(en?'Possible spawn':'候选刷点')
+ const status=reference&&season===2?(en?'Season ref':'赛季参考'):historical?(en?'Historical location':'历史记录'):(en?'Possible spawn':'候选刷点')
  return [heading+'  '+status+'  '+p.floor_label,...p.items.map(i=>en?i.en.replace(/ \(Season \d+\)$/,''):documentName(i.name))].join('\n')
 }
