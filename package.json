@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:store": "vite build --mode store && node scripts/test-store.mjs",
+    "export:store": "node scripts/resource-store.mjs",
     "sync:r2": "node scripts/r2-sync.mjs",
     "export:cdn": "node scripts/map-distribution.mjs",
     "icons": "node scripts/icons.mjs",

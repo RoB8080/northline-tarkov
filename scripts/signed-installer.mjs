@@ -18,15 +18,16 @@ export function verifyInstaller(bytes,signature,pubkey,version){
   throw Error('Installer signature, version or configured public key mismatch')
 }
 
-export function signedInstaller(target,features='custom-protocol,slim-maps'){
+export function signedInstaller(target,features='custom-protocol,slim-maps',resources){
  const {version,plugins,productName}=JSON.parse(readFileSync('src-tauri/tauri.conf.json'))
  const env={...process.env,CARGO_TARGET_DIR:target}
  const key=env.TAURI_SIGNING_PRIVATE_KEY_PATH
  if(!key&&!env.TAURI_SIGNING_PRIVATE_KEY)throw Error('Configure TAURI_SIGNING_PRIVATE_KEY_PATH or TAURI_SIGNING_PRIVATE_KEY')
  const clean={...env}
+ delete clean.NORTHLINE_STORE_KEY
  for(const k of Object.keys(clean))if(k.startsWith('TAURI_SIGNING_'))delete clean[k]
  // Sign separately so the version is bound to the trusted comment. Never log signing input.
- const args=['bundle','--ci','--bundles','nsis','--features',features,'--config',JSON.stringify({bundle:{createUpdaterArtifacts:false}})]
+ const args=['bundle','--ci','--bundles','nsis','--features',features,'--config',JSON.stringify({bundle:{createUpdaterArtifacts:false,resources}})]
  if(spawnSync(process.execPath,[cli,...args],{env:clean,stdio:'inherit'}).status!==0)throw Error('NSIS build failed')
  const dir=resolve(target,'release/bundle/nsis')
  const files=readdirSync(dir).filter(n=>n===productName+'_'+version+'_x64-setup.exe')

@@ -18,7 +18,7 @@ function rawNavigation(root:string):Connect.NextHandleFunction{
  }
 }
 import tailwind from '@tailwindcss/vite'
-import {cpSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
+import {mkdirSync,readdirSync,cpSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {progress} from './scripts/sync.ts'
 import {raidReader} from './scripts/raid-log.ts'
 const app=JSON.parse(readFileSync('src-tauri/tauri.conf.json','utf8'))
@@ -35,6 +35,27 @@ function feedbackURL(){
 }
 export default defineConfig({define:{__ISSUES__:JSON.stringify(app.plugins.updater.endpoints.find((s:string)=>s.startsWith("https://github.com/"))!.split("/releases/")[0]+"/issues/"),__FEEDBACK__:JSON.stringify(feedbackURL()),__PRODUCT_NAME__:JSON.stringify(app.productName),__APP_VERSION__:JSON.stringify(app.version),__RAID_MINUTES__:JSON.stringify(minutes)},base:'./',server:{host:'127.0.0.1',watch:{ignored:['**/maps/**','**/.qa-annotations/**','**/.local/**','**/preview/**','**/sources/**','**/src-tauri/**']},fs:{deny:['**/.qa-annotations/**','**/.env*','**/.git/**','**/.local/**','**/sources/**','**/preview/**','**/src-tauri/**','**/tests/**','**/scripts/**','**/*.{pem,crt,key,log}']}},
  plugins:[tailwind(),{
+  name:'external-game-data',enforce:'pre',apply:(_,env)=>env.mode==='store',
+  config(){return {publicDir:false,build:{outDir:'.local/iso-shell',emptyOutDir:true}}},
+  transformIndexHtml:{order:'pre',handler:html=>html.replace('/ui/main.tsx','/ui/store-boot.ts')},
+  transform(code,id){
+   if(!id.endsWith('.ts'))return
+   return code.replace(/import (\w+) from '[^']*\/((?:loot-tables|content-en|objective-text|seasonal-s1)\.json)' with \{type:'json'\}/g,
+    (_,variable,name)=>'const '+variable+'=globalThis.__storeTables["'+name+'"]')
+  },
+  closeBundle(){
+   // Tauri calls the resource interceptor after asset lookup. Reserve empty routes only.
+   for(const [dir,files] of Object.entries({
+    maps:readdirSync('maps').filter(n=>/^[a-z0-9_-]+\.(?:json|loot\.json|(?:relief\.)?bin(?:\.gz)?)$/.test(n)&&n!=='progress.json'),
+    catalog:['shared.pack','regular.pack','pve.pack','pvp-season.pack'],
+    data:['content-en.json','objective-text.json','loot-tables.json','seasonal-s1.json']
+   })){
+    mkdirSync('.local/iso-shell/'+dir,{recursive:true})
+    for(const name of files)writeFileSync('.local/iso-shell/'+dir+'/'+name,'')
+   }
+   cpSync('public','.local/iso-shell',{recursive:true,filter:f=>!/[\\/]catalog$/.test(f)})
+  }
+ },{
   name:'local-atlas',
   transformIndexHtml(html){return html.replace(/<title>.*?<\/title>/,()=>'<title>'+app.productName+'</title>')},
   configurePreviewServer(server){
@@ -85,6 +106,6 @@ export default defineConfig({define:{__ISSUES__:JSON.stringify(app.plugins.updat
    server.middlewares.use('/maps/progress.json',(_,res,next)=>{
    try{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(progress()))}catch{next()}
   })},
-  writeBundle(){cpSync('maps','dist/maps',{recursive:true,filter:file=>!/[\\/](?:progress\.json|the-lab(?:yrinth)?\.-?\d+\.webp)$/i.test(file)})
+  writeBundle(options){if(options.dir?.replaceAll('\\','/').endsWith('/iso-shell'))return;cpSync('maps','dist/maps',{recursive:true,filter:file=>!/[\\/](?:progress\.json|the-lab(?:yrinth)?\.-?\d+\.webp)$/i.test(file)})
    writeFileSync('dist/maps/progress.json', JSON.stringify({at:'',active:[],done:[],objectives:[]}))}
  }],build:{target:'es2022',reportCompressedSize:false,rollupOptions:{onwarn(warn,notify){if(warn.code!=='MODULE_LEVEL_DIRECTIVE')notify(warn)},output:{manualChunks:{three:['three']}}}}})

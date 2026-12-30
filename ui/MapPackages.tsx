@@ -8,7 +8,7 @@ import {ensurePack,packMessage,telemetry,phase,fraction,mb,type MapCore,type Tra
 import './packages.css'
 
 type Row={key:string;ready:boolean;size:number;bytes:number;local:boolean;partial?:number;update?:boolean}
-type List={configured:boolean;embedded:boolean;rows:Row[];version:string;checkedAt:number;cleanupBytes:number;recovery:boolean}
+type List={pool?:boolean;configured:boolean;embedded:boolean;rows:Row[];version:string;checkedAt:number;cleanupBytes:number;recovery:boolean}
 export type ManagerProps={core?:MapCore;entries:MapEntry[];updated:(key:string)=>void}
 type Action={key:string;cmd:string;size:number;name:string}
 const active=(t?:Transfer)=>!!t&&!['paused','ready','error'].includes(t.state??'')
@@ -27,7 +27,7 @@ export function MapPackages({core,entries,updated}:ManagerProps){
  const [batch,group]=useState<string[]>([])
  const [input,report]=useState<Transfer>()
  const seq=useRef(0)
- const title=tr('地图数据包','Map packages')
+ const title=info?.pool?tr('3D 地图包','3D maps'):tr('地图数据包','Map packages')
  async function refresh(){
   const n=++seq.current
   try{const data=await core?.invoke<List>('pack_list');if(n===seq.current)set(data)}catch{fail('disk')}
@@ -100,6 +100,7 @@ export function MapPackages({core,entries,updated}:ManagerProps){
  const blocked=!!busy||running
  const recovery=info?.recovery&&<button title={tr('下载与恢复','Recovery')} onClick={()=>void command('open_credit',{id:'recovery'})}><ExternalLink/>{tr('恢复页','Recovery')}</button>
  return <>
+  {info?.pool&&<GameData core={core} en={en}/>}
   <div className="versionPanel"><div><h2>{title}</h2><div className="versionLine">{info?summary:failure?packMessage(failure,en):'…'}</div></div>
    <button id="manage-maps" onClick={()=>{ask(undefined);fail('');pick(false);void refresh();dialog.current?.showModal();dialog.current?.querySelector<HTMLElement>("strong")?.focus()}}><HardDrive/>{tr('管理','Manage')}</button></div>
   {createPortal(<dialog ref={dialog} className="packDialog" aria-label={title}>
@@ -119,7 +120,7 @@ export function MapPackages({core,entries,updated}:ManagerProps){
     {running&&<button onClick={()=>controls.current.forEach((_,k)=>stop(k,'pause'))}>{tr('全部暂停','Pause all')}</button>}
     <button onClick={()=>{for(const k of Object.keys(model.current)){stop(k,'cancel');change(k)}group([]);void refresh()}}>{tr('全部取消','Cancel all')}</button></>:
     <><button className="packAll" disabled={blocked||!info?.configured||!missing.length} onClick={()=>{group(missing.map(r=>r.key));missing.forEach(start)}}><Download/>{missing.some(r=>r.update)?tr('全部更新','Update all'):tr('下载全部','Download all')}</button>
-     <button disabled={blocked} onClick={()=>pick(true)}><Archive/>{tr('导入本地包','Import')}</button>
+     {!info?.pool&&<button disabled={blocked} onClick={()=>pick(true)}><Archive/>{tr('导入本地包','Import')}</button>}
      <button onClick={()=>void command('pack_folder')}><FolderOpen/>{tr('打开缓存','Open cache')}</button>
      <button disabled={blocked||!info?.cleanupBytes} onClick={()=>ask({cmd:'pack_clean',name:tr('清理历史与残留','Clear old files and partials'),size:info!.cleanupBytes,key:''})}>{tr('清理历史','Clean up')} {mb(info?.cleanupBytes||0)}</button></>}
    </div>
@@ -146,4 +147,31 @@ export function MapPackages({core,entries,updated}:ManagerProps){
    })}</div>
   </dialog>,document.body)}
  </>
+}
+
+function GameData({core,en}:{core:MapCore;en:boolean}){
+ type Status={generation:string;update:boolean;ready:boolean}
+ const [data,set]=useState<Status>()
+ const [busy,mark]=useState(false)
+ const [message,show]=useState('')
+ useEffect(()=>{void core.invoke<Status>('data_status').then(set).catch(e=>show(packMessage(String(e),en)))},[core,en])
+ const install=data?.update||data?.ready===false
+ async function run(){
+  mark(true)
+  try{
+   await core.invoke(install?'data_get':'data_check')
+   const next=await core.invoke<Status>('data_status')
+   set(next)
+   if(install){
+    const channel=new BroadcastChannel('northline-store')
+    channel.postMessage(next.generation)
+    channel.close()
+    location.reload()
+   }else show(next.update?(en?'Update available':'有新版本'):(en?'Up to date':'已是最新'))
+  }catch(e){show(packMessage(String(e),en))}
+  finally{mark(false)}
+ }
+ return <div className="versionPanel"><div><h2>{en?'Game data':'游戏数据'}</h2>
+  <div className="versionLine">{message||(en?'Tasks, items and spawns':'任务、物品与刷新点')} {data?.generation?.slice(0,8)}</div></div>
+  <button disabled={busy} onClick={()=>void run()}><RefreshCw className={busy?'packSpin':''}/>{install?(en?'Update and reload':'更新并刷新'):(en?'Check':'检查更新')}</button></div>
 }
