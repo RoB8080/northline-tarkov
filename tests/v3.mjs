@@ -1,6 +1,10 @@
 import {perimeter,rimGeometry,surveyOutline,waterline} from '../ui/v3/rim.mjs'
 import {surveyDepth} from '../ui/depth.ts'
 import {patchSet} from '../ui/v3/scene-revisions.mjs'
+import {projectOpening} from '../ui/v3/aperture.mjs'
+import {rampSupports,supportField,supportTexture} from '../ui/v3/local-support.mjs'
+import {openingAt} from '../ui/v3/focus.mjs'
+import {localLevel,matchLevel} from '../ui/sections.ts'
 import {writeStoreys,coCut,indexDecks,selectDecks,selectShells,writeShells} from '../ui/v3/co-cut.mjs'
 import * as T from 'three'
 import {doorFrames,finishes} from '../ui/v3/door-frames.mjs'
@@ -146,19 +150,32 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
    const aim=(range,y)=>({x:-20.2,z:105.88,y:-27.266,range,eye:{x:-20.2,z:105.88+range*.53,y}})
    cut.free(aim(130,83),0);cut.free(aim(130,83),200)
    assert.equal(cut.active?.id,1)
-   assert.equal(cut.cuts.size,0)
+   assert.deepEqual(cut.active.levels.map(l=>[l.ordinal,l.label]),[
+    [-2,'B2'],[-1,'B1'],[1,'1F'],[2,'M1'],[3,'M2'],[4,'M3'],[5,'M4']])
+   assert.equal(cut.cuts.get(1),1)
+   cut.choose(-1)
    cut.free(aim(30,-1.86),300)
-   assert.equal(cut.cuts.get(1),-6)
+   assert.equal(cut.cuts.get(1),-1)
+   cut.step(1)
+   assert.equal(cut.cuts.get(1),1)
+   cut.choose(5)
    cut.free(aim(51,16),400)
-   assert.equal(cut.cuts.get(1),-6)
-   cut.free(aim(130,83),500)
-   assert.equal(cut.cuts.size,0)
-   cut.free(aim(17,-12.9),600)
-   assert.equal(cut.cuts.get(1),-6)
-   cut.surface();cut.free(aim(17,-12.9),700)
+   assert.equal(cut.cuts.get(1),5)
+   cut.free(aim(700,580),500)
    assert.equal(cut.cuts.size,0)
   }
   if(id==='reserve'){
+   for(const [id,count] of [[41,1],[42,2],[43,3],[44,2]]){
+    const site=floorSites.find(s=>s.id===id)
+    assert.deepEqual(site.levels.map(l=>l.ordinal),Array.from({length:count},(_,k)=>k-count))
+   }
+   const d2=floorSites.find(s=>s.id===43)
+   const pos={x:-75,z:64,y:-11.73}
+   assert.ok(Math.abs(localLevel(d2.levels[1],pos).floor_y+11.7336)<.001)
+   assert.equal(matchLevel(d2,pos.y,undefined,pos),-2)
+   const tex=supportTexture(index.primary)
+   assert.ok(tex.image.height>1)
+   tex.dispose()
    const b=index.byId.get(41),l=b.levels[0]
    const [x,y,z]=levelTarget(b,l,[-17.9,l.y,-6.4],63)
    assert.ok(has(l.shape,x,z))
@@ -1511,4 +1528,84 @@ test('single basement aperture keeps outside ground doors and removes even a cro
  assert.equal(frames.mesh.count,6)
  frames.sync(true,'upper',[ground(2),ground(3)],[])
  assert.equal(frames.mesh.count,9)
+})
+
+test('one ordinal samples overlapping measured flights by XYZ and keeps the original void',()=>{
+ const ring=(a,b)=>[[a,a],[b,a],[b,b],[a,b],[a,a]]
+ const patch=y=>({ordinal:-1,floor_y:y,ceiling_y:y+3,floor_cut_y:y+1.8,low_cut_y:y+.68,
+  footprint:[[ring(0,10),ring(1,2)]],triangles_xyz:[[[0,y,0],[10,y+5,0],[0,y,10]]]})
+ const f=supportField([patch(4),patch(-2)])
+ assert.equal(f.at(1.5,1.5,3),undefined)
+ assert.equal(f.at(9,9,7),undefined)
+ const point=f.at(4,2,.2)
+ assert.equal(point.floor_y,0)
+ assert.equal(point.ceiling_y,3)
+ assert.ok(Math.abs(point.floor_cut_y-1.8)<1e-8)
+ assert.ok(Math.abs(point.low_cut_y-.68)<1e-8)
+ assert.equal(f.at(4,2,6.2).floor_y,6)
+ assert.equal(f.at(4,2,4.5).floor_y,0)
+ const level={ordinal:-1,floor_y:-2,ceiling_y:1,supportAt:f.at,footprint:[[ring(0,10)]]}
+ const site={id:1,bounds:[0,0,10,10],levels:[level]}
+ for(const y of [.1,6.1]){
+  const p={x:4,z:2,y}
+  assert.deepEqual(spawnLevel([site],p),{bid:1,floor:-1})
+  assert.equal(matchLevel(site,y,undefined,p),-1)
+ }
+})
+
+test('an opening follows one connected component without filling its courtyard or its neighbour',()=>{
+ const ring=(a,b)=>[[a,a],[b,a],[b,b],[a,b]]
+ const footprint=[[ring(0,12),ring(4,7)],[ring(20,24)]]
+ const b=buildingIndex([{building_id:1,ordinals:[-1,1],kind:'underground_facility',
+  labels:['B1','1F'],floor_y:[-3,0],floor_cut_y:[-1,2],footprint,level_footprints:[footprint,null]}]).primary[0]
+ assert.equal(b.below,false)
+ const l=b.levels[0],left=openingAt(l,1,1)
+ assert.equal(left.footprint.length,1)
+ assert.equal(has(left,5,5),false)
+ assert.equal(has(left,22,22),false)
+ assert.equal(openingAt(l,5,5,left),left)
+ assert.equal(has(openingAt(l,22,22,left),22,22),true)
+ assert.equal(openingAt(l,19,19,left).index,1)
+})
+
+function indexedSurface(vertices,category='floor',storey=0){
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(vertices.flat(),3))
+ g.setIndex(vertices.map((_,i)=>i))
+ const heights=vertices.map(v=>v[1])
+ return {g,mt:new T.Matrix4(),i:{category,cut_floor:storey,minY:Math.min(...heights),maxY:Math.max(...heights)}}
+}
+
+test('an actual turning flight extends the window without eating an island, road, next floor or distant wing',()=>{
+ const grid={x:0,z:0,w:80,h:80,step:.125}
+ const mask=new Uint8Array(6400),inner=mask.slice()
+ mask[8*80+8]=1
+ inner[8*80+20]=255
+ const tri=(x,z,y=0)=>[[x,y,z],[x+2,y,z],[x,y,z+2]]
+ const opening=projectOpening(mask,inner,grid,{y:0,cut:2,index:0},[
+  indexedSurface([[1,0,1],[4,1,1],[1,0,4]],'stairs'),
+  indexedSurface(tri(3,1,1)),indexedSurface(tri(7,1)),
+  indexedSurface(tri(3,2,1),'floor',1),indexedSurface(tri(4,1,3)),
+  indexedSurface(tri(4,1),'road'),indexedSurface([[2,-20,1],[2,10,1],[2,20,9]],'wall'),
+  indexedSurface([[1,0,3],[2,0,3],[1,12,9]],'wall')
+ ])
+ for(const [x,z] of [[1.1,1.1],[3.2,1.25],[4.5,1.1]])assert.ok(opening.contains(x,z))
+ for(const [x,z] of [[2.55,1.05],[3.4,2.9],[5.3,1.2],[7.2,1.1],[2,7],[1.2,5],[90,1]])assert.ok(!opening.contains(x,z),[x,z].join())
+})
+
+test('a sloped corridor and first landing inherit relative heights only from real connected survey support',()=>{
+ const patch={floor_y:-4,low_cut_y:-3.32,ceiling_y:-1,floor_cut_y:-2.2,footprint:[[[[-1,-1],[2,-1],[2,1],[-1,1]]]]}
+ const support=supportField([patch])
+ const run=[[0,-4,0],[0,-2,6],[2,-2,6]]
+ const landing=[[0,-2,6],[0,-2,8],[2,-2,6]]
+ const other=[[0,-2,8],[0,-2,10],[2,-2,10]]
+ const mesh=indexedSurface([...run,...landing,...other,...run.map(([x,y,z])=>[x,y+4,z])],'wall')
+ const extra=rampSupports({support},0,[mesh])
+ assert.equal(extra.length,2)
+ const f=supportField([patch,...extra])
+ assert.equal(f.at(.5,3,-3).floor_y,-3)
+ assert.ok(Math.abs(f.at(.5,3,-3).floor_cut_y+1.2)<1e-6)
+ assert.equal(f.at(.2,7,-2).floor_y,-2)
+ assert.equal(f.at(.2,9,-2),undefined)
+ assert.equal(rampSupports({support},1,[mesh]).length,0)
 })

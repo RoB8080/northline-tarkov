@@ -133,7 +133,7 @@ export function model(data:World) {
     for(const s of sections??[]){
       if(floor!=null&&s.l.ordinal!==floor)continue
       if(!s.areas.some(({bounds,poly})=>inBox(pt,bounds)&&contains(pt,poly[0])&&!poly.slice(1).some(r=>contains(pt,r))))continue
-      const l=localLevel(s.l,{x,z})
+      const l=localLevel(s.l,{x,z,y:near??undefined})
       const delta=near==null?0:Math.abs(l.floor_y-near)+(near<l.floor_y-.25||near>l.ceiling_y+.25?100:0)
       if(delta<best){result={id:s.id,floor:l.ordinal,y:l.floor_y};best=delta}
     }

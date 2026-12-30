@@ -50,7 +50,10 @@ export function zoneLayer(u,ring=[]){
    // A large exterior danger volume may cover several unrelated buildings.
    // Its floors are clipped per visible fragment, never by one remote centroid.
    const local=(mask&63)===0?[]:levels.filter(({b,l})=>has(l.shape??b,cx,cz)||has(b,cx,cz))
-   const bands=local.length?local.map(({l})=>zoneBand(bottom,top,l)):[[bottom,top]]
+   const bands=local.length?local.map(({l})=>{
+    const at=l.support?.at(cx,cz,bottom)
+    return zoneBand(bottom,top,at?{y:at.floor_y,detail:at.floor_cut_y}:l)
+   }):[[bottom,top]]
    for(const band of bands){
     if(!band)continue
     const offset=data.length

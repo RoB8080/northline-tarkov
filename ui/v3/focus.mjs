@@ -1,3 +1,4 @@
+import {supportField} from './local-support.mjs'
 import catalog from '../place-names.json' with {type:'json'}
 export function home(bounds,aspect,fov){
  const {minX,maxX,minZ,maxZ}=bounds
@@ -48,14 +49,20 @@ export function prepare(b){
  const box=limits(b.footprint)
  if(!box.every(Number.isFinite)||!b.building_id||!b.floor_y.length||[b.ordinals,b.labels,b.floor_cut_y].some(a=>a.length!==b.floor_y.length))throw Error('楼层表无效 '+b.key)
  const [x,z,X,Z]=box
- const below=b.kind?.startsWith("underground")||b.ordinals.every(n=>n<0)
+ // Historical standalone tunnels used ascending positive survey numbers.
+ // A mixed ordinal list is already canonical, even for a facility asset.
+ const below=b.ordinals.every(n=>n<0)||!!b.kind?.startsWith('underground')&&b.ordinals.every(n=>n>0)
  const levels=b.floor_y.map((y,i)=>({y,...cutHeights(y,b.floor_y[i+1],b.floor_cut_y[i],b.ceiling_y?.[i],below,b.low_cut_y?.[i]),label:below?'B'+(b.floor_y.length-i):b.labels[i],source:b.labels[i],ord:b.ordinals[i]}))
  for(const [i,l] of levels.entries()){
+  if(b.local_cuts?.length)l.support=supportField(b.local_cuts.filter(p=>p.ordinal===l.ord))
   const footprint=b.level_footprints?.[i]
   if(!footprint?.length)continue
   const shape={footprint,box:limits(footprint),key:b.key}
   shape.focus=interiorPoint(shape)
   l.shape=shape
+  if(l.ord<0&&footprint.length>1)l.components=footprint.map((poly,index)=>({
+   index,footprint:[poly],box:limits([poly])
+  }))
  }
  return {...b,below,id:b.building_id,box,levels,x:(x+X)/2,z:(z+Z)/2,size:Math.max(X-x,Z-z),
   name:names[b.key]??b.name??(below?'地下设施':'室内区域')}
@@ -71,6 +78,28 @@ function ring(x,z,points){
 export function has(b,x,z){
  const [a,c,d,e]=b.box
  return x>=a&&x<=d&&z>=c&&z<=e&&b.footprint.some(([rim,...holes])=>ring(x,z,rim)&&!holes.some(r=>ring(x,z,r)))
+}
+// An opening never spans separate rooms. Keep the last connected outline
+// when crossing an inner ring or panning over the surrounding ground.
+export function openingAt(level,x,z,previous){
+ if(!level.components)return level.shape
+ if(previous&&has(previous,x,z))return previous
+ let closest,distance=Infinity
+ for(const part of level.components){
+  if(has(part,x,z))return part
+  const edge=part.footprint[0][0]
+  const [a,b,c,d]=part.box
+  // Across a narrow gap prefer the room over a tiny detached landing.
+  // A point inside either shape always wins, including on a later pan.
+  const bias=Math.min(1,Math.min(c-a,d-b)/10)
+  for(let i=0,j=edge.length-1;i<edge.length;j=i++){
+   const [a,b]=edge[j],u=edge[i][0]-a,v=edge[i][1]-b
+   const t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1)))
+   const score=Math.hypot(x-a-t*u,z-b-t*v)-bias
+   if(score<distance){distance=score;closest=part}
+  }
+ }
+ return previous&&ring(x,z,previous.footprint[0][0])?previous:closest
 }
 export function focus(buildings,eye,aim){
  let nearest=Infinity,found

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {has} from './focus.mjs'
+import {inOpening} from './aperture.mjs'
 
 // Survey states describe the original scene, never a live door or an unlock guarantee.
 export const finishes={
@@ -38,8 +38,8 @@ export function doorFrames(rows=[],overlay){
     for(const d of index.get(b.id+'/'+(l.ord??ord))??[]){
      const [x,y,z]=d.center,[w,t,h]=d.size
      const angle=d.axis_deg*Math.PI/180
-     const base=y-h/2,top=Math.min(base+h,l.cut-.025)
-     if(top<=base+.1||openings.some(a=>base>a.l.cut&&has(a.l.shape??a.b,x,z)))continue
+     const base=y-h/2,top=Math.min(base+h,(l.support?.at(x,z,base)?.floor_cut_y??l.cut)-.025)
+     if(top<=base+.1||openings.some(a=>base>(a.l.support?.at(x,z,base)?.floor_cut_y??a.l.cut)&&inOpening(a,x,z)))continue
      const edge=Math.min(w*.12,d.kind==='normal'?.062:.094)
      const depth=t+(d.kind==='normal'?.13:.23)
      color.set(finishes[d.kind][2])

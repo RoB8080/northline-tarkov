@@ -11,6 +11,7 @@ import {LineSegmentsGeometry} from 'three/addons/lines/LineSegmentsGeometry.js'
 import {LineMaterial} from 'three/addons/lines/LineMaterial.js'
 import {meshJobs} from './jobs.mjs'
 import {assemble,tileGround} from './model.mjs'
+import {inOpening} from './aperture.mjs'
 import {maskFor} from './terrain.mjs'
 import {shaders} from './shader.mjs'
 import {vegetation} from './vegetation.mjs'
@@ -18,7 +19,8 @@ import {screenRim} from './zone-rim.mjs'
 import {drape,zoneSupport} from './support.mjs'
 import {prepared} from './pack.mjs'
 import {paintNavBounds} from './play.mjs'
-import {has,levelTarget} from './focus.mjs'
+import {supportTexture} from './local-support.mjs'
+import {has,levelTarget,openingAt} from './focus.mjs'
 export {prepared,loadScene,retire} from './pack.mjs'
 export {clearMaps,warmMap} from './preload.mjs'
 export {warmFieldWorker} from './fog-field.mjs'
@@ -134,9 +136,10 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  // and paint records for the outer section, 2 holds owner limits,
  // 3/4 aperture bounds, 5 the actual underground cut and access offset.
  const width=pack.decks.size
- const records=new Float32Array(width*24)
+ const records=new Float32Array(width*28)
+ u.localSupport.value=supportTexture(buildings)
  const selected=records.subarray(0,width*8)
- const table=new T.DataTexture(records,width,6,T.RGBAFormat,T.FloatType)
+ const table=new T.DataTexture(records,width,7,T.RGBAFormat,T.FloatType)
  u.storeys.value=table
  const access=accessIndex(buildings)
  u.accessTable.value=access.texture
@@ -169,13 +172,18 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   const i=allowed.get(id)?.levels.findIndex(l=>l.ordinal===ordinal)
   if(!b||i==null||i<0)return
   const l=b.levels[i]
-  return levelTarget(b,l,[x,l.y,z],range)
+  const target=levelTarget(b,l,[x,l.y,z],range)
+  target[1]=l.support?.at(target[0],target[2],l.y)?.floor_y??l.y
+  return target
  }
  function surfaceY(floor,x,z,y){
   if(Number.isFinite(y))return y
   for(const b of at(x,z,floor)){
    const level=allowed.get(b.id).levels.find(l=>l.ordinal===floor)
-   if(level)return level.floor_y
+   if(!level)continue
+   const band=level.supportAt?.(x,z,level.floor_y)
+   if(band)return band.floor_y
+   if(!level.supportAt||has(b.levels.find(l=>l.ord===floor)?.shape??b,x,z))return level.floor_y
   }
   return height(x,z)
  }
@@ -187,12 +195,16 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   for(const [id,ord] of local?[[owner.id,cuts.get(owner.id)]]:cuts){
    const b=byId.get(id)
    if(!b||!has(b,point.x,point.z))continue
-   const chosen=b.levels.find(l=>l.ord===ord)
-   const outer=ord<0&&chosen&&!has(chosen.shape??b,point.x,point.z)
+   const chosen=openings.find(a=>a.b===b&&a.ord===ord)
+   const outer=chosen&&!inOpening(chosen,point.x,point.z)
+   if(outer&&b.below){if(local)return false;continue}
    const floor=outer?outerSection({b,ord}).ord:ord
    const level=allowed.get(b.id).levels.find(l=>l.ordinal===floor)
    if(!level)continue
-   if(Number.isFinite(point.y))return point.y>=level.floor_y-.65&&point.y<=level.ceiling_y+.2
+   if(Number.isFinite(point.y)){
+    const band=level.supportAt?.(point.x,point.z,point.y)??level
+    return point.y>=band.floor_y-.65&&point.y<=band.ceiling_y+.2
+   }
    return !point.floor||point.floor===floor
   }
   return true
@@ -219,35 +231,60 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  let shellCuts=new Map()
  // Cache the union of independent underground apertures across focus changes.
  // Each tile keeps its own datum, including for the shadow and picking passes.
- let apertureKey=''
+ let apertureKey='',tiles=new Map()
  function apertures(rows){
-  const key=rows.map(a=>a.b.id+'/'+a.i).join(',')
-  if(key===apertureKey)return
+  const key=rows.map(a=>a.b.id+'/'+a.i+'/'+(a.shape?.index??0)).join(',')
+  if(key===apertureKey){
+   for(const row of rows)row.opening=tiles.get(row.l).opening
+   return
+  }
+  const previous=tiles
+  tiles=new Map()
   apertureKey=key
   u.apertures.value?.dispose();u.apertures.value=null
   u.apertureCount.value=rows.length
   if(!rows.length)return
   const n=Math.ceil(Math.sqrt(rows.length)),side=Math.min(768,Math.floor(4096/n))
-  const size=side*n,pixels=new Uint8Array(size*size).fill(255)
-  rows.forEach(({b,l},j)=>{
-   const t=maskFor(b,l,world.structures(b.id),side-2)
-   const {width:w,height:h,data}=t.image
+  const channels=rows.some(a=>(a.shape??a.b).footprint.some(p=>p.length>1))?2:1
+  const size=side*n,pixels=new Uint8Array(size*size*channels).fill(255)
+  rows.forEach((row,j)=>{
+   const {b,l,shape,i}=row
+   let tile=previous.get(l)
+   if(!tile||tile.shape!==shape||tile.side!==side){
+    const t=maskFor(b,shape?{...l,shape,index:i,extent:l.shape.box}:l,world.structures(b.id),side-2)
+    tile={shape,side,image:t.image,...t.userData}
+    t.dispose()
+   }
+   tiles.set(l,tile)
+   row.opening=tile.opening
+   const {width:w,height:h,data}=tile.image
    const x=(j%n)*side+1,y=Math.floor(j/n)*side+1
-   for(let r=0;r<h;r++)pixels.set(data.subarray(r*w,r*w+w),(y+r)*size+x)
-   records.set(t.userData.region,4*(3*width+j))
+   for(let r=0;r<h;r++){
+    const start=(y+r)*size+x
+    if(channels===1)pixels.set(data.subarray(r*w,r*w+w),start)
+    else for(let k=0;k<w;k++){
+     pixels[(start+k)*2]=data[r*w+k]
+     pixels[(start+k)*2+1]=tile.inner?.[r*w+k]??0
+    }
+   }
+   records.set(tile.region,4*(3*width+j))
    records.set([x,y,w,h],4*(4*width+j))
-   t.dispose()
   })
-  const tex=new T.DataTexture(pixels,size,size,T.RedFormat)
+  const tex=new T.DataTexture(pixels,size,size,channels===2?T.RGFormat:T.RedFormat)
   tex.magFilter=tex.minFilter=T.LinearFilter;tex.needsUpdate=true
   u.apertures.value=tex
  }
- let pending=false,lastTable,lastOwner
+ let pending=false,lastTable,lastOwner,lastX,lastZ
+ const targets=new Map()
  function select(frame){
   const {bid,mode,view}=frame
   const cuts=mode==='D'?frame.cuts:new Map()
   // Independently selected tables are immutable until an edit or zoom transition.
-  if(frame.independent&&!pending&&cuts===lastTable&&bid===lastOwner)return
+  if(frame.independent&&!pending&&cuts===lastTable&&bid===lastOwner&&
+     (view.x===lastX&&view.z===lastZ||!openings.some(({l,shape})=>l.components&&openingAt(l,view.x,view.z,shape)!==shape))){
+   lastX=view.x;lastZ=view.z;return
+  }
+  lastX=view.x;lastZ=view.z
   lastTable=frame.independent?cuts:undefined;lastOwner=bid
   const levels=[]
   for(const site of sites){
@@ -258,11 +295,16 @@ export function nativeScene(bin,renderer,overlay,invalidate){
    if(i>=0)levels.push({b,l:b.levels[i],i,ord:site.levels[i].ordinal})
   }
   const below=levels.filter(a=>a.ord<0)
+  for(const a of below){
+   const prev=targets.get(a.l)
+   a.shape=openingAt(a.l,view.x,view.z,prev)
+   if(a.shape)targets.set(a.l,a.shape)
+  }
   const candidates=below.length?below:levels
   const rank=a=>Math.hypot(a.b.x-view.x,a.b.z-view.z)-(has(a.l.shape??a.b,view.x,view.z)?10000:0)
   active=levels.find(a=>a.b.id===bid)
   if(!active&&!frame.independent)active=candidates.sort((a,b)=>rank(a)-rank(b))[0]
-  const key=[active?.b.id,frame.independent,...levels.map(a=>a.b.id+'/'+a.i)].join(',')
+  const key=[active?.b.id,frame.independent,...levels.map(a=>a.b.id+'/'+a.i+'/'+(a.shape?.index??0))].join(',')
   if(key===signature&&!pending)return
   // Keep trusses above an adjacent cut out of the occupied layer.
   for(const a of levels)a.rim=!frame.independent&&a!==active&&a.ord>0?Math.min(a.l.cut,a.l.y+1.45):a.l.cut
@@ -271,7 +313,9 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   const outer=levels.map(outerSection)
   const surface=active&&outer[levels.indexOf(active)]
   const gates=selectShells(pack.decks.shells,outer,surface)
-  pending=!world.prepare(surface?.b.id??0,surface?.l.cut,surface?.l.low,gates)
+  const limits=surface?.l.support
+  const high=limits?.top??surface?.l.cut,low=limits?.low??surface?.l.low
+  pending=!world.prepare(surface?.b.id??0,high,low,gates)
   if(pending||key===signature)return
   signature=key;dirty=true
   navLevels=levels
@@ -281,6 +325,16 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   apertures(below)
   writeOwnerLimits(records,width,levels,below)
   writeWindows(records,width,below,access.offsets)
+  // Row 6 has sparse owner references and dense window references.
+  // Both address geometry within the selected ordinal, never a sub-floor.
+  const fields=records.subarray(24*width)
+  fields.fill(0)
+  for(const a of levels)fields[4*a.b.id]=a.l.supportRef??0
+  for(const [j,a] of below.entries()){
+   fields[4*j+1]=a.l.supportRef??0
+   fields[4*j+2]=a.l.support?.bottom??a.l.y
+   fields[4*j+3]=a.shape?.footprint.some(poly=>poly.length>1)?1:0
+  }
   shellCuts=gates
   writeShells(selected,gates)
   selectDecks(selected,pack.decks.groups,active?.b.id)
@@ -288,9 +342,11 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   const {b,l,i}=surface??{}
   u.house.value=b?.id??0
   u.baseY.value=l?.y??0
-  u.lowY.value=l?.low??999
-  u.cutY.value=l?.cut??999
-  u.detailY.value=l?.detail??999
+  u.lowY.value=low??999
+  u.cutY.value=high??999
+  u.detailY.value=limits?.top??l?.detail??999
+  u.focusSupport.value=surface?.l.supportRef??0
+  u.focusField.value=limits
   u.viewFloor.value=i??-1
   u.below.value=Number(surface?.ord<0)
   u.foot.value?.dispose();u.foot.value=null
@@ -366,7 +422,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   pos.multiplyScalar(depth/pos.dot(cam.getWorldDirection(new T.Vector3()))).add(cam.position)
   const site=allowed.get(id)
   const chosen=navLevels.find(row=>row.b.id===id&&row.ord<0)
-  const local=chosen&&has(chosen.l.shape??chosen.b,-pos.x,pos.z)
+  const local=chosen&&inOpening(chosen,-pos.x,pos.z)
   const level=site?.levels[local?chosen.i:selected[4*id+3]?selected[4*id+1]:-1]
   const sealed=(level?[level]:site?.levels)?.some(l=>l.sealedAt?.(-pos.x,pos.z,pos.y))
   return {id,pos,sealed}
@@ -395,6 +451,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   scene.clear()
   world.release(geometries)
   for(const g of geometries)g.dispose()
+  u.localSupport.value?.dispose()
   u.apertures.value?.dispose();u.foot.value?.dispose();receivers.dispose();rim.dispose();table.dispose();extent.tex.dispose()
   fx.dispose(materials);land.dispose()
   world.spatial.casters.clear()
@@ -420,6 +477,6 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   return ()=>performance.now()>=deadline||pending.every(p=>!p.program||p.isReady())
  }
  return {warmup,setZones(pieces){patches=pieces},get doors(){return doors.active},get sectionPending(){return pending},get navStatus(){return nav.status},sites,roomTarget,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
-  groundCut:(x,z)=>navLevels.some(({b,l,ord})=>ord<0&&has(l.shape??b,x,z)),
+  groundCut:(x,z)=>openings.some(row=>inOpening(row,x,z)),
   includes:(id,x,z)=>{const b=byId.get(id);return b&&has(b,x,z)}}
 }

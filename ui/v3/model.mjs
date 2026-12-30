@@ -1,5 +1,6 @@
 import {facadePlanes,rearFace,turnRear} from './focus.mjs'
 import {sectionPass} from './shader.mjs'
+import {rampSupports,supportField} from './local-support.mjs'
 import {coverMargin} from './indoor.mjs'
 import * as T from 'three'
 
@@ -649,7 +650,13 @@ export function planModel(meta,bin,sites=[]){
   if(i.building_id&&sites.length)group(owned,i.building_id,row)
   if(i.building_id&&cutRole(i)===1)group(walls,i.building_id,row)
  }
- for(const b of sites)slabLimits(b,owned.get(b.id)??[])
+ for(const b of sites){
+  slabLimits(b,owned.get(b.id)??[])
+  for(const [index,l] of b.levels.entries())if(l.support){
+   const extra=rampSupports(l,index,walls.get(b.id)??[])
+   if(extra.length)l.support=supportField([...b.local_cuts.filter(p=>p.ordinal===l.ord),...extra])
+  }
+ }
  const upper=upperGroups(meta.instances,sites)
  for(const row of all){
   const i=row.i
@@ -982,6 +989,7 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
  function release(geometries){
   released=true
   table.dispose()
+  for(const pass of passes.values())pass.dispose()
   jobs?.close()
   for(const item of sections.values())for(const g of item.proxy.values())geometries?geometries.add(g):g.dispose()
   sections.clear();proxy=null;proxyKey=''
@@ -1189,6 +1197,8 @@ function smallLoops(lines,emit){
 // Keep the whole curved transition band, including both ends during animation.
 function cutRange(box,u,upper){
  const h=u.cutY.value,l=u.lowY.value,peel=u.peel.value,r=u.rear.value
+ // Curved global bounds cannot reject geometry on a locally raised ramp.
+ if(u.focusSupport?.value)return upper?h:l
  const dot=(r.x*((r.x>=0)===upper?box.max.x:box.min.x)
           +r.y*((r.y>=0)===upper?box.max.z:box.min.z))
  const back=upper?dot>=r.z-.86:dot>=r.z+.01

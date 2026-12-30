@@ -4,7 +4,7 @@ import {focusRay} from './focus-ray.ts'
 
 import {connect,type Portal} from './links.ts'
 type Patch={polygon:Vec[][][];y:number}
-export type Level={openApron?:boolean;sealedAt?:(x:number,z:number,y?:number)=>boolean;paired?:Map<number,number>;connector?:boolean;links?:Map<number,number>;subsurface?:boolean;sheet?:string;floor_patches?:Patch[];ceiling_patches?:Patch[];ordinal:number;label:string;floor_y:number;ceiling_y:number;focus_footprint?:Vec[][][];footprint?:unknown}
+export type Level={supportAt?:(x:number,z:number,y:number)=>{floor_y:number;ceiling_y:number;floor_cut_y:number;low_cut_y:number}|undefined;openApron?:boolean;sealedAt?:(x:number,z:number,y?:number)=>boolean;paired?:Map<number,number>;connector?:boolean;links?:Map<number,number>;subsurface?:boolean;sheet?:string;floor_patches?:Patch[];ceiling_patches?:Patch[];ordinal:number;label:string;floor_y:number;ceiling_y:number;focus_footprint?:Vec[][][];footprint?:unknown}
 type Section={selectable?:boolean;accessible?:boolean;exterior_only?:boolean;cut_rocks_on_select?:boolean;cut_below_ordinal?:number;cut_terrain_on_select?:boolean;subsurface_ids?:string[];kind?:string;cover_indices?:number[];footprint?:Vec[][][];building_id:string;levels:Level[];name?:string;name_en?:string}
 export type Cap={building_id:string;bottom_y:number;top_y:number;is_cap:boolean;id?:string;surface_id?:string;footprint?:unknown;polygon?:unknown}
 export type Door={polygon:Vec[][][];bottom_y:number;top_y:number;state:string;source:string;building_id:string|null;ordinal:number|null;layer?:string}
@@ -148,7 +148,9 @@ export function sealedAt(site:Site,p:XZ,ordinal?:number){
  if(!site.sealed?.length)return false
  return !!level&&site.sealed.some(r=>Math.abs(r.floor_y-localLevel(level,p).floor_y)<.45&&inside(r.polygon,p))
 }
-export function localLevel(l:Level,p:XZ){
+export function localLevel(l:Level,p:XZ&{y?:number}){
+ const support=l.supportAt?.(p.x,p.z,p.y??l.floor_y)
+ if(support)return {...l,...support}
  const at=(patches?:Patch[])=>patches?.find(a=>inside(a.polygon,p))?.y
  const floor_y=at(l.floor_patches)??l.floor_y,ceiling=at(l.ceiling_patches)??l.ceiling_y
  return {...l,floor_y,ceiling_y:ceiling>floor_y?ceiling:l.ceiling_y}
@@ -161,18 +163,20 @@ export function spawnLevel(sites:Site[],p:XZ&{y:number}){
   const [x,z,X,Z]=site.bounds
   if(p.x<x||p.x>X||p.z<z||p.z>Z)continue
   for(const level of site.levels){
-   const l=localLevel(level,p)
+   const band=level.supportAt?.(p.x,p.z,p.y)
+   const l=band??localLevel(level,p)
    if(p.y<l.floor_y-.65||p.y>l.ceiling_y+.2)continue
    const delta=Math.abs(p.y-l.floor_y)
-   if(delta>=best||!Array.isArray(l.footprint)||!inside(l.footprint,p)||l.sealedAt?.(p.x,p.z,p.y))continue
-   best=delta;bid=site.id;floor=l.ordinal
+   if(delta>=best||level.sealedAt?.(p.x,p.z,p.y))continue
+   if(!band&&(!Array.isArray(level.footprint)||!inside(level.footprint,p)))continue
+   best=delta;bid=site.id;floor=level.ordinal
   }
  }
  return {bid,floor}
 }
 export function matchLevel(site:Site,y:number,previous?:number,p?:XZ){
- const inPlace=p?site.levels.filter(l=>l.sheet&&inside(l.footprint as Vec[][][],p)):[]
- const levels=p?(inPlace.length?inPlace:site.levels).map(l=>localLevel(l,p)):site.levels
+ const inPlace=p?site.levels.filter(l=>l.sheet&&(l.supportAt?.(p.x,p.z,y)||inside(l.footprint as Vec[][][],p))):[]
+ const levels=p?(inPlace.length?inPlace:site.levels).map(l=>localLevel(l,{...p,y})):site.levels
  const prev=levels.find(l=>l.ordinal===previous)
  if(prev&&y>=prev.floor_y-.4&&y<=prev.ceiling_y+.4)return prev.ordinal
  const gap=(l:Level)=>Math.max(l.floor_y-y,y-l.ceiling_y,0)

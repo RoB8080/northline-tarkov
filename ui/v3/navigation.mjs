@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {supportGLSL} from './local-support.mjs'
 
 // Never use the lowered wall rim as the walking limit. Include the small
 // vertical tolerance between the surveyed slab and the agent's surface.
@@ -14,18 +15,19 @@ function owners(levels,region){
  const size=2048
  canvas.width=canvas.height=size
  const ctx=canvas.getContext('2d')
- const values=new Float32Array(2*(levels.length+1))
- const shapes=levels.map(({b,l},i)=>{
-  values.set(navBand(l),2*(i+1))
-  return {id:i+1,size:b.size,shape:l.shape??b}
+ const values=new Float32Array(4*(levels.length+1))
+ const shapes=levels.map(({b,l,shape,opening},i)=>{
+  values.set([...navBand(l),l.supportRef??0,0],4*(i+1))
+  return {id:i+1,size:b.size,shape:opening??shape??l.shape??b}
  })
- const bands=new T.DataTexture(values,levels.length+1,1,T.RGFormat,T.FloatType)
+ const bands=new T.DataTexture(values,levels.length+1,1,T.RGBAFormat,T.FloatType)
  bands.needsUpdate=true
  const [x,z,X,Z]=[0,1,2,3].map(i=>(i<2?Math.min:Math.max)(...shapes.map(s=>s.shape.box[i])))
  region.set(x,z,X-x,Z-z)
  ctx.setTransform(size/(X-x),0,0,size/(Z-z),-x*size/(X-x),-z*size/(Z-z))
  for(const {id,shape} of shapes.sort((a,b)=>b.size-a.size)){
   ctx.fillStyle='rgb('+(id&255)+','+(id>>8)+',0)'
+  if(shape.paint){shape.paint(ctx);continue}
   for(const poly of shape.footprint){
    ctx.beginPath()
    for(const ring of poly){
@@ -75,7 +77,7 @@ export function navLayer(data,u){
  }
  let dirty=true
  const uniforms={boardField:u.boardField,boardMist:u.boardMist,boardCut:u.boardCut,boardBox:u.boardBox,terrainBox:u.terrainBox,extentMask:u.extentMask,
-  winter:u.winter,foot:u.foot,storeys:{value:null},region:{value:new T.Vector4()},
+  localSupport:u.localSupport??{value:null},winter:u.winter,foot:u.foot,storeys:{value:null},region:{value:new T.Vector4()},
   owners:{value:null},band:{value:new T.Vector2()},scope:{value:0}}
  const material=new T.ShaderMaterial({
   uniforms,transparent:true,forceSinglePass:true,side:T.DoubleSide,
@@ -87,6 +89,7 @@ export function navLayer(data,u){
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position+vec3(0.,.065,0.),1.);
    }`,
   fragmentShader:`
+   ${supportGLSL}
    varying vec3 survey;
    uniform vec4 boardBox,region,terrainBox;
    uniform sampler2D boardField;
@@ -118,7 +121,9 @@ export function navLayer(data,u){
       vec4 cell=texture2D(owners,uv);
       int id=int(dot(round(cell.rg*255.),vec2(1.,256.)));
       if(cell.a<.5||id<1||id>=textureSize(storeys,0).x)discard;
-      limits=texelFetch(storeys,ivec2(id,0),0).rg;
+      vec4 entry=texelFetch(storeys,ivec2(id,0),0),local;
+      limits=entry.xy;
+      if(supportAt(int(entry.z),survey,local))limits=vec2(local.x-.35,min(local.y,local.z));
      }
      if(survey.y<limits.x||survey.y>limits.y)discard;
     }
@@ -147,12 +152,13 @@ export function navLayer(data,u){
   if(key===signature)return
   signature=key
   dirty=true
-  const limits=levels.map(({b,l})=>({box:(l.shape??b)?.box,band:navBand(l)}))
+  const limits=levels.map(({b,l,shape,opening})=>({box:(opening??shape??l.shape??b)?.box,
+   band:l.support?[l.support.bottom-.35,l.support.top]:navBand(l)}))
   candidates=!limits.length?chunks:chunks.filter(({min:a,max:c})=>limits.some(({box,band})=>
    a[1]<=band[1]&&c[1]>=band[0]&&(!box||a[0]<=box[2]&&c[0]>=box[0]&&a[2]<=box[3]&&c[2]>=box[1])))
   releaseMasks()
   // Underground apertures use the atlas, not the focus facade texture.
-  const single=levels.length===1&&(levels[0].ord??1)>0
+  const single=levels.length===1&&!levels[0].l.support&&(levels[0].ord??1)>0
   uniforms.scope.value=single?1:levels.length?2:0
   if(single){
    uniforms.region.value.copy(u.region.value)

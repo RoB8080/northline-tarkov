@@ -1,3 +1,4 @@
+import {projectOpening} from './aperture.mjs'
 import * as T from 'three'
 import {isUnderground} from './focus.mjs'
 function painter(x,z,w,h,size){
@@ -81,11 +82,11 @@ export function floorFaces(rows,y){
  return {points,area,x:area?x/area:null,z:area?z/area:null}
 }
 export function maskFor(b,level,rows,limit){
- // Surveyed per-storey polygons are authoritative. Rasterise their holes
- // as holes and do not spread a deep annex over the entire surface block.
+ // Use only the selected component as a seed. Include the bounding extent
+ // of linked landings when computing the raster resolution, never as fill.
  const shape=level.shape??b
  const floor=!level.shape&&b.below?floorFaces(rows,level.y):{points:[]}
- let [x,z,X,Z]=shape.box
+ let [x,z,X,Z]=level.extent??shape.box
  for(const tri of floor.points)for(let j=0;j<6;j+=2){
   x=Math.min(x,tri[j]);z=Math.min(z,tri[j+1])
   X=Math.max(X,tri[j]);Z=Math.max(Z,tri[j+1])
@@ -93,11 +94,11 @@ export function maskFor(b,level,rows,limit){
  // Above ground this mask only tests the sight line through adjacent
  // facades. Bound its cost even when opening a district-sized storey.
  const underground=isUnderground(b,level)
- const step=Math.max(.125,(Math.max(X-x,Z-z)+26)/(limit??(underground?3072:768)))
+ const step=Math.max(underground?.0625:.125,(Math.max(X-x,Z-z)+26)/(limit??(underground?3072:768)))
  x-=13;z-=13
  const w=Math.ceil((X+13-x)/step),h=Math.ceil((Z+13-z)/step)
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h
- const ctx=canvas.getContext('2d')
+ const ctx=canvas.getContext('2d',{willReadFrequently:true})
  ctx.setTransform(1/step,0,0,1/step,-x/step,-z/step)
  for(const poly of shape.footprint){
   ctx.beginPath()
@@ -112,9 +113,22 @@ export function maskFor(b,level,rows,limit){
  }
  const pixels=ctx.getImageData(0,0,w,h).data,mask=new Uint8Array(w*h)
  for(let i=0;i<mask.length;i++)mask[i]=Number(pixels[4*i+3]>=96)
+ let inner
+ if(underground&&shape.footprint.some(p=>p.length>1)){
+  // Retain internal islands even inside the soft sight corridor.
+  ctx.clearRect(x,z,w*step,h*step)
+  for(const [, ...rings] of shape.footprint)for(const ring of rings){
+   ctx.beginPath()
+   ring.forEach(([a,b],i)=>i?ctx.lineTo(a,b):ctx.moveTo(a,b))
+   ctx.closePath();ctx.fill()
+  }
+  const rgba=ctx.getImageData(0,0,w,h).data
+  inner=mask.map((v,i)=>v?0:rgba[i*4+3])
+ }
+ const opening=underground&&level.shape?projectOpening(mask,inner,{x,z,w,h,step},level,rows):undefined
  const texture=new T.DataTexture(signedField(mask,w,h,step),w,h,T.RedFormat)
  texture.magFilter=texture.minFilter=T.LinearFilter;texture.needsUpdate=true
- texture.userData.region=[x,z,w*step,h*step]
+ texture.userData={region:[x,z,w*step,h*step],inner,opening}
  return texture
 }
 // The native topology already contains the entrance holes and their locked rings.

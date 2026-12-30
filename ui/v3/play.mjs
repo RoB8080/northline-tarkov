@@ -33,7 +33,7 @@ export function sectionSites(buildings){
  return coCut(buildings.map(b=>{
   const levels=b.levels.map((l,i)=>{
    const rooms=closedRooms(b,l)
-   return {openApron:l.openApron,sealedAt:rooms.length?(x,z,y)=>closedAt(rooms,x,z,y):undefined,
+   return {supportAt:l.support?.at,openApron:l.openApron,sealedAt:rooms.length?(x,z,y)=>closedAt(rooms,x,z,y):undefined,
    ordinal:b.below?i-b.levels.length:l.ord,label:l.label,floor_y:l.y,ceiling_y:l.cut,
    footprint:l.shape?.footprint??b.footprint,sheet:b.key+'/'+i
    }

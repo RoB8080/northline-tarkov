@@ -1,3 +1,4 @@
+import {supportGLSL} from './local-support.mjs'
 import {zoneShader} from './zones.mjs'
 import {accessShader} from './access.mjs'
 import * as T from 'three'
@@ -65,10 +66,13 @@ const profile=`
 uniform vec4 rear;
 uniform float cutY,lowY,peel;
 const float roll=.85;
-float cutHeight(vec2 p){
+float profileHeight(vec2 p,float bottom,float top){
  float t=clamp(1.+(dot(rear.xy,p)-rear.z)/roll,0.,1.);
  float s=t*t*t*(10.+t*(6.*t-15.));
- return mix(cutY,mix(lowY,cutY,rear.w*s),peel);
+ return mix(top,mix(bottom,top,rear.w*s),peel);
+}
+float cutHeight(vec2 p){
+ return profileHeight(p,lowY,cutY);
 }
 `
 // Same per-fragment wall limits for render, shadow, picking and stencil.
@@ -121,13 +125,16 @@ const boardClip=`
 // Each aperture refers to exactly one selected storey. The signed field
 // includes 13 m of padding; skip distant tiles before any filtered fetch.
 const windowGLSL=`
+${supportGLSL}
+uniform int focusSupport;
 uniform sampler2D apertures;
 uniform int apertureCount;
 float apertureDistance(int j,vec2 p,vec4 bounds){
  vec2 uv=(vec2(-p.x,p.y)-bounds.xy)/bounds.zw;
  if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return 12.;
  vec4 tile=texelFetch(storeys,ivec2(j,4),0);
- return textureLod(apertures,(tile.xy+uv*tile.zw)/vec2(textureSize(apertures,0)),0.).r*24.-12.;
+ vec2 sampleRG=textureLod(apertures,(tile.xy+uv*tile.zw)/vec2(textureSize(apertures,0)),0.).rg;
+ return sampleRG.g>.5?24.:sampleRG.r*24.-12.;
 }
 float holeDistance(int j,vec2 p){
  return apertureDistance(j,p,texelFetch(storeys,ivec2(j,3),0));
@@ -138,12 +145,21 @@ int windowAt(vec3 p,vec3 observer,bool terrain,out float exposure){
  exposure=0.;
  for(int j=0;j<apertureCount;j++){
   vec4 hole=texelFetch(storeys,ivec2(j,5),0);
-  if(p.y<=hole.x)continue;
+  vec4 field=texelFetch(storeys,ivec2(j,6),0);
   vec4 box=texelFetch(storeys,ivec2(j,3),0);
+  if(field.y>0.){
+   if(p.y<=field.z)continue;
+   vec4 band;
+   if(supportAt(int(field.y),vec3(-p.x,p.yz),band)){
+    hole.x=min(band.y,band.z);
+    hole.z=band.x;
+   }
+  }
+  if(p.y<=hole.x)continue;
   float d=apertureDistance(j,p.xz,box);
   if(d<=0.)return j;
-  // Only the surveyed footprint can open an attached basement. Keep
-  // the wider sight corridor and soil transition for standalone tunnels.
+  if(d>12.)continue;
+  // Attached basements retain 1F outside the projected geometry.
   if(!terrain&&hole.y<.5)continue;
   vec2 ray=(p.xz-observer.xz)/max(observer.y-p.y,.05);
   vec2 a=p.xz+ray*(p.y-hole.z);
@@ -167,14 +183,18 @@ int windowAt(vec3 p,vec3 observer,bool terrain,out float exposure){
   vec2 span=ray*max(0.,min(observer.y,hole.x)-hole.z);
   vec2 b=a-span;
   if(any(lessThan(max(a,b),lo))||any(greaterThan(min(a,b),lo+box.zw)))continue;
-  d=min(apertureDistance(j,a,box),apertureDistance(j,b,box));
+  d=apertureDistance(j,a,box);
+  if(field.w>.5&&d>12.)continue;
+  d=min(d,apertureDistance(j,b,box));
   d=min(d,apertureDistance(j,a-.5*span,box));
   if(dot(span,span)>64.){
    for(int k=1;k<8;k++)if(k!=4)
     d=min(d,apertureDistance(j,a-span*(float(k)/8.),box));
   }
-  if(d<=5.)return j;
-  exposure=max(exposure,1.-smoothstep(5.,10.,d));
+  // The raster includes the actual wall and stair edges. A broad halo
+  // around each isolated landing would punch circles through the plaza.
+  if(d<=.25)return j;
+  exposure=max(exposure,1.-smoothstep(.25,1.25,d));
  }
  return -1;
 }
@@ -301,6 +321,14 @@ void main(){
    }
   }
  }
+ vec4 band;
+ int ref=int(texelFetch(storeys,ivec2(int(owner+.5),6),0).x);
+ bool local=ref!=0&&supportAt(ref,vec3(-wp.x,role<.5?originY:wp.y,wp.z),band);
+ if(local){
+  slice.x=min(band.y,band.z);
+  slice.z=band.x;
+  building.x=slice.x;
+ }
  bool linked=!selected&&slice.w>0.;
  int zone=sectionZone(slice.w,wp);
  bool closed=zone==1;
@@ -344,7 +372,7 @@ void main(){
    // Filter by the object base, never slice props at a survey step.
    if(role<.5){
     if(below>.5){
-     if(originY>detailY+.001)discard;
+     if(originY>(local?slice.x:detailY)+.001)discard;
     }else if(partFloor>viewFloor+.5)discard;
    }else{
     // Raised walkable slabs use the surveyed support band, not the
@@ -355,6 +383,11 @@ void main(){
     // Keep continuous ramp decks and their medians below the real cut plane.
     // The stepped survey rim is for walls, not load-bearing surfaces.
     if(below>.5&&partFloor<1e4&&abs(face.y)>.75)ceiling=cutY;
+    if(!local&&focusSupport!=0)ceiling=slice.x;
+    if(local){
+     ceiling=profileHeight(wp.xz,band.w,slice.x);
+     if(abs(face.y)>.75||zone==2)ceiling=slice.x;
+    }
     if(wp.y>ceiling)discard;
    }
   }
@@ -399,7 +432,7 @@ void main(){
   #else
    vec3 albedo=shade;
    // A roof can double as the walkable slab of the next floor.
-   if(interior&&selected&&abs(pavement-4.)<.25&&abs(wp.y-baseY)<.15&&abs(face.y)>.97)albedo=deckColor;
+   if(interior&&selected&&abs(pavement-4.)<.25&&abs(wp.y-slice.z)<.15&&abs(face.y)>.97)albedo=deckColor;
    if(winter>.5){
     #ifdef VEGETATION
     float snow=smoothstep(.72,.996,crown)*mix(.48,1.,smoothstep(.04,.65,n.y));
@@ -407,7 +440,7 @@ void main(){
     #else
     float l=dot(shade,vec3(.24,.64,.12));
     albedo=mix(shade,vec3(.83,.97,1.14)*l,.59);
-    bool indoorDeck=interior&&role>.5&&(abs(wp.y-(selected?baseY:slice.z))<.35||(pavement>4.5&&abs(originY-(selected?baseY:slice.z))<.05))&&abs(face.y)>.8;
+    bool indoorDeck=interior&&role>.5&&(abs(wp.y-(selected&&!local?baseY:slice.z))<.35||(pavement>4.5&&abs(originY-(selected&&!local?baseY:slice.z))<.05))&&abs(face.y)>.8;
     if(indoorDeck)albedo=mix(vec3(.069,.080,.098),vec3(.085,.091,.102),float(basement));
     else albedo=mix(albedo,vec3(.60,.69,.75),smoothstep(.74,.97,n.y)*.68);
     #endif
@@ -427,14 +460,18 @@ void main(){
   #endif
   // Only surveyed interior surfaces receive section paint.
   if(interior){
-   float rise=wp.y-(selected?baseY:slice.z);
+   float rise=wp.y-(selected&&!local?baseY:slice.z);
    if(rise<-.7&&abs(face.y)>.8)lit*=.847;
    if(finish==.125)lit=vec3(.82,.504,.098)*(.68+.40*light);
    else if(finish==.375){
     float gray=dot(lit,vec3(.26,.62,.12));
     lit=mix(vec3(.338,.332,.308),vec3(gray),.42)*(.8+.2*light);
    }else if(role>.5){
-    if(abs(wp.y-(selected?ceiling:slice.x))<.06&&abs(face.y)>.67)lit=${charcoal};
+    // A complete tread just below the cut is still a real floor. Keep
+    // its finish even inside the six-centimetre section ink tolerance.
+    float planeY=selected?ceiling:slice.x;
+    bool tread=basement&&pavement>4.5&&partFloor<planeY&&abs(face.y)>.8;
+    if(!tread&&abs(wp.y-planeY)<.06&&abs(face.y)>.67)lit=${charcoal};
     else if(abs(face.y)>.8&&(abs(rise)<.28||(basement&&abs(pavement-1.)<.25&&rise>=-.28)))
      lit=mix(lit,vec3(.554,.536,.49)*(.86+.14*light),.87);
     else if(finish==.25||abs(face.y)<.5)lit=mix(lit,vec3(.204,.225,.237)*light,.65);
@@ -465,7 +502,7 @@ void main(){
     vec4 receiver=vec4(-4096.,-4096.,-4096.,-1.);
     bool eligible=true,floorContact=false;
     #ifndef GROUND
-     float floorY=selected?baseY:slice.z;
+     float floorY=selected&&!local?baseY:slice.z;
      bool cut=selected||linked;
      bool level=cut&&wp.y>=floorY-.35;
      bool deck=face.y>.45&&(pavement>4.5||finish==.125||
@@ -503,7 +540,7 @@ export function shaders(){
  let shadow=target(),spare
  const u=Object.fromEntries(Object.entries({house:0,viewFloor:0,cutY:999,baseY:0,winter:0,below:0,peel:1,rear:new T.Vector4(0,1,0,0),lowY:.68,detailY:999,
   ice:new T.Color('#2C4454'),deckColor:new T.Color('#a09788'),frost:new T.Color('#384A4B'),eye:new T.Vector3(),aim:new T.Vector3(),sun:new T.Vector3(-.49,.84,.32).normalize(),region:new T.Vector4(),
-  apertureCount:0,apertures:null,zoneData:null,zoneSize:0,objectData:null,extentMask:null,accessTable:null,storeys:null,zoneGrid:new T.Vector4(),zoneRim:new T.Vector4(),zoneScreen:null,zoneHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,priorDepth:shadow.depthTexture,depthMix:1,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
+  localSupport:null,focusSupport:0,focusField:null,apertureCount:0,apertures:null,zoneData:null,zoneSize:0,objectData:null,extentMask:null,accessTable:null,storeys:null,zoneGrid:new T.Vector4(),zoneRim:new T.Vector4(),zoneScreen:null,zoneHeight:null,foot:null,groundTex:null,shadowTex:shadow.depthTexture,priorDepth:shadow.depthTexture,depthMix:1,sunVP:new T.Matrix4(),sunSpan:0,shadowWeight:0}).map(([k,value])=>[k,{value}]))
  u.boardBox={value:new T.Vector4()}
  u.boardCut={value:-1}
  u.boardMist={value:new T.Vector2()}
@@ -608,6 +645,7 @@ function capGrid(){
  return g.setIndex(triangles)
 }
 const sectionVS=`
+ uniform int focusSupport;
  #ifdef SHARED_WALL
   uniform float house;
   uniform int wallSlot;
@@ -632,6 +670,12 @@ const sectionVS=`
    if(position.z>1.)line=max(line,dot(c,rear.xy)+span);
    wp.xz=across*(dot(c,across)+span*position.x)+rear.xy*line;
    wp.y=cutHeight(wp.xz);
+   #ifndef SHARED_WALL
+    if(focusSupport!=0){
+     wp.xz=vec2(-position.x,position.z);
+     wp.y=profileHeight(wp.xz,uv.x,uv.y);
+    }
+   #endif
    #ifdef SHARED_WALL
     wp.y=min(1e5,shellHeight(wallSlot,wp,false));
    #endif
@@ -658,7 +702,10 @@ const sectionFS=`
     vec3 face=normalize(cross(dFdx(wp),dFdy(wp)));
     if(wp.y>shellHeight(wallSlot,wp,abs(face.y)>.65))discard;
    #else
-    if(wp.y>cutHeight(wp.xz))discard;
+    vec4 band;
+    float h=cutHeight(wp.xz);
+    if(supportAt(focusSupport,vec3(-wp.x,wp.yz),band))h=profileHeight(wp.xz,band.w,min(band.y,band.z));
+    if(wp.y>h)discard;
    #endif
    gl_FragColor=vec4(0.);
   #else
@@ -679,6 +726,19 @@ const sectionFS=`
   #endif
  }`
 
+// Reuse the existing stencil fill draw. Its vertices now follow the
+// measured support triangles, so a raised landing never gets a flat lid.
+function supportCap(field){
+ const vertices=[],heights=[]
+ for(const {a,b,c,data:t} of field.planes)for(const q of [a,b,c]){
+  const y=t[8]+(q.x-a.x)*t[2]+(q.y-a.y)*t[3]
+  vertices.push(q.x,y,q.y)
+  heights.push(y+t[11],y+Math.min(t[9],t[10]))
+ }
+ return new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  .setAttribute('uv',new T.Float32BufferAttribute(heights,2))
+}
+
 export function sectionPass(uniforms,order=0,slot=0){
  if(slot)uniforms={...uniforms,wallSlot:{value:slot}}
  function material(defines,params){
@@ -695,7 +755,9 @@ export function sectionPass(uniforms,order=0,slot=0){
  const empty=new T.BufferGeometry()
  const back=new T.Mesh(empty,count(T.BackSide,T.IncrementWrapStencilOp))
  const front=new T.Mesh(empty,count(T.FrontSide,T.DecrementWrapStencilOp))
- const cap=new T.Mesh(capGrid(),fill(false))
+ const grid=capGrid()
+ const cap=new T.Mesh(grid,fill(false))
+ let localField
  cap.userData.pick=fill(true)
  cap.onAfterRender=r=>r.clearStencil()
  const nodes=[back,front,cap]
@@ -703,8 +765,14 @@ export function sectionPass(uniforms,order=0,slot=0){
   o.userData.sectionPass=true;o.visible=false;o.frustumCulled=false
   o.renderOrder=10+order*3+i
  })
- return {nodes,update(g,y){
+ return {nodes,dispose(){if(localField)grid.dispose()},update(g,y){
   const show=!!g
+  const field=slot?undefined:uniforms.focusField?.value
+  if(localField!==field){
+   if(localField)cap.geometry.dispose()
+   cap.geometry=field?supportCap(field):grid
+   localField=field
+  }
   for(const o of nodes)o.visible=show
   front.geometry=back.geometry=g??empty
   if(!show)return
