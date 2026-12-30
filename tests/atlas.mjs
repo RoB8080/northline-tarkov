@@ -23,6 +23,12 @@ test('map:sync compiles both cached public SVGs, preserves local overrides and p
   const w=worlds.find(w=>w.normalizedName===key)
   const override=key==='customs'?structuredClone(originals):{}
   const {mesh,bundle,entry}=compile(key,read('.local/'+key+'.geo.json'),w,cat,byMap[w.id],override)
+  if(key==='customs'){
+   for(const [text,zh] of [['Fortress','新烂尾'],['Construction','老烂尾']]){
+    assert.equal(bundle.data.labels.find(l=>l.text===text).zh,zh)
+    assert.ok(bundle.data.features.some(f=>f.group==='Buildings/'+zh))
+   }
+  }
   assert.deepEqual(manifest.maps.find(m=>m.key===key),entry)
   assert.ok(mesh.length>0&&mesh.length===entry.vertexCount*32)
   assert.ok(mesh.equals(gunzipSync(readFileSync('maps/'+key+'.bin'))))

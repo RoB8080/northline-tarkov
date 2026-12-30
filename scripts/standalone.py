@@ -10,6 +10,18 @@ from survey import survey,attach_stairs,level as floor_number
 
 MAPS=('reserve','ground-zero','interchange','shoreline','woods','customs','lighthouse','streets-of-tarkov')
 
+def site_labels(rows):
+    # Earlier archives included annex signs scoped to their parent's floors.
+    primary = {r['id'] for r in rows if r.get('scope', {}).get('role') == 'primary'}
+    labels = []
+    for row in sorted(rows, key=lambda a: a['rank']):
+        scope = row.get('scope', {})
+        if (scope.get('role') == 'floor' and scope.get('source_id') == row['id']
+                and scope.get('canonical_id') in primary):
+            continue
+        labels.append(dict(text=row['en'], zh=row['zh'], position=[row['x'], row['z']]))
+    return labels
+
 def cut_paths(rings,mask):
     if mask.is_empty:
         yield rings
@@ -340,7 +352,7 @@ def build(name,layer,d2=None):
             fs.append(dict(tower=site,group='Underground/Entry',kind='access',level=-1,navOnly=True,
                 rings=[[[p[0],p[2]] for p in (ends[0],ends[-1])]]))
     pack['surfaces']=[a for a in pack['surfaces'] if a.get('name') not in runs]
-    labels=[dict(text=a['en'],zh=a['zh'],position=[a['x'],a['z']]) for a in sorted(get('labels'),key=lambda a:a['rank'])]
+    labels=site_labels(get('labels'))
     meta=dict(bounds=[[dem['maxX'],dem['minZ']],[dem['minX'],dem['maxZ']]],coordinateRotation=180,
               layers=[dict(name=a['name'],extents=a.get('extents',[])) for a in layer['layers']],labels=labels,author='Northline')
     paint=bridge_paint(pack['surfaces'],zones)

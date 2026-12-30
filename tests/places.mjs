@@ -36,3 +36,30 @@ test('all scene labels, legacy places and existing extraction records are biling
  assert.equal(exitName('streets-of-tarkov','scav_e5'),'堪察加街拱门')
  assert.deepEqual([1,2,3,4].map(i=>exitName('reserve','Exit'+i)),['山边围墙缺口','加热管道','库房密闭门','检查站围墙'])
 })
+
+test('Customs site signs, cut titles and task places agree across modes',()=>{
+ const data=JSON.parse(readFileSync('maps/customs.json','utf8'))
+ const names=catalog.maps.customs.by_id
+ assert.equal(names[46].zh,'老加油站岗亭')
+ for(const [id,key,title,text] of [[3,'fort','新烂尾','Fortress'],[7,'power','锅炉房','Power'],[11,'frame','老烂尾','Construction']]){
+  assert.equal(names[id].zh,title)
+  assert.equal(data.data.labels.find(l=>l.text===text).zh,title)
+  assert.ok(data.data.features.some(f=>f.tower===key&&f.group==='Buildings/'+title))
+ }
+ for(const marks of [data.marks,...Object.values(data.marksByMode)])
+  for(const m of marks)assert.doesNotMatch(taskPlace(m,false),/^(动力厂|废弃动力厂|要塞|骷髅楼|框架楼|在建仓库)$/)
+})
+
+test('one sign per merged site, retaining independent landmarks and the B2 exit',()=>{
+ const signs=Object.keys(catalog.maps).flatMap(key=>{
+  const {data}=JSON.parse(readFileSync('maps/'+key+'.json','utf8'))
+  return data.labels.filter(l=>!l.size)
+ })
+ assert.equal(signs.length,156)
+ assert.ok(signs.every(l=>!l.scope))
+ for(const name of ['Silos','Rafters'])assert.ok(signs.some(l=>l.text===name))
+ const {data,pois}=JSON.parse(readFileSync('maps/customs.json','utf8'))
+ assert.deepEqual(data.labels.filter(l=>l.text==='Power'||l.text==='Boiler Shelter').map(l=>l.zh),['锅炉房'])
+ const ex=pois.find(p=>p.exits?.some(e=>e.name==='ex_customs_coop_boiler'))
+ assert.equal(activeExits(ex,['shared'],'customs').floor,-2)
+})

@@ -6,7 +6,7 @@ export function home(bounds,aspect,fov){
  const d=depth*.5*Math.cos(pitch)+.52*Math.max(width/aspect,depth*Math.sin(pitch))/Math.tan(fov*Math.PI/360)
  return {x:(minX+maxX)/2,z:(minZ+maxZ)/2,d,yaw:Math.PI,pitch}
 }
-const names={dorm3:'三层宿舍',dorm2:'二层宿舍',fort:'要塞',gas:'新加油站',red:'大红仓库',labx:'实验楼',power:'发电站',chem:'化工厂',treat:'处理厂',treatN:'处理厂北楼',frame:'框架楼',pump:'泵站',oldgas:'老加油站',zb1011:'ZB-1011',zb1012:'ZB-1012',bp:'黑兵楼',wp:'白兵楼',bn:'黑马楼',wn:'白马楼',king:'国王楼',dome:'雷达穹顶',bb:'黑主教',wb:'白主教','underground/b1':'地下指挥部','underground/aa':'防空掩体','underground/d2':'D2 通道','underground/south':'南侧地堡'}
+const names={dorm3:'三层宿舍',dorm2:'二层宿舍',fort:'新烂尾',gas:'新加油站',red:'大红仓库',labx:'实验楼',power:'锅炉房',chem:'化工厂',treat:'处理厂',treatN:'处理厂北楼',frame:'老烂尾',pump:'泵站',oldgas:'老加油站',zb1011:'ZB-1011',zb1012:'ZB-1012',bp:'黑兵楼',wp:'白兵楼',bn:'黑马楼',wn:'白马楼',king:'国王楼',dome:'雷达穹顶',bb:'黑主教',wb:'白主教','underground/b1':'地下指挥部','underground/aa':'防空掩体','underground/d2':'D2 通道','underground/south':'南侧地堡'}
 // The pack keeps old bookmark slots even when all geometry has moved to
 // one owner. Resolve the site before looking up an ordinal on its levels.
 export function buildingIndex(rows,scene){

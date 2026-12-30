@@ -60,6 +60,9 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
   const id=patchSet.id
   const digest=m=>createHash('sha256').update(JSON.stringify(m,null,2)+'\n').digest('hex')
   assert.equal(digest({...original,maps:{customs:original.maps.customs}}),patchSet.customs)
+  original.maps.customs['v3_meta.json']={"sha256":"c0600140d4712b8214871fea063d630df6c69924d5705a073285a25e3a18f26c","bytes":14558883,"uri":"objects/c0600140d4712b8214871fea063d630df6c69924d5705a073285a25e3a18f26c.gz","compressed":2692160}
+  assert.equal(digest(original),patchSet.roadMerged)
+  assert.equal(digest({...original,maps:{customs:original.maps.customs}}),patchSet.roadCustoms)
   original.maps.customs['v3_meta.json']={"sha256":"a908d92e6d44072ce165cb8f3cc91f5d5af0c681a0bf09662afe91168ef4ba37","bytes":14896868,"uri":"objects/a908d92e6d44072ce165cb8f3cc91f5d5af0c681a0bf09662afe91168ef4ba37.gz","compressed":2635195}
   assert.equal(digest(original),patchSet.shellMerged)
   assert.equal(digest({...original,maps:{[id]:original.maps[id]}}),patchSet.source)
@@ -162,6 +165,14 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
    assert.deepEqual(levelTarget(b,l,[x,y,z],63),[x,l.y,z])
   }
   if(id==='customs'&&patched){
+   // Closed shell keeps its mesh and bookmark slot, without a cuttable floor.
+   assert.equal(index.byId.has(46),false)
+   assert.deepEqual(meta.buildings.find(b=>b.building_id===46).floor_y,[])
+   for(const n of [30672,29010,29413,28062]){
+    const i=meta.instances[n]
+    assert.deepEqual([i.building_id,i.cut_floor,i.cut_floor_y],[0,null,null])
+   }
+   for(const n of [74,75])assert.equal(index.byId.get(n).levels[0].ord,1)
    const road=meta.instances[146]
    assert.deepEqual([road.category,road.building_id,road.cut_floor,road.cut_floor_y],['road',0,null,null])
   }
