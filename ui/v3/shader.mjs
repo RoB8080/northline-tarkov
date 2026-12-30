@@ -91,9 +91,31 @@ const boardClip=`
  uniform sampler2D boardField;
  uniform vec4 boardBox;
  uniform float boardCut;
+ uniform vec3 boardMist;
+ uniform vec3 boardSky;
  float boardDistance(vec2 p){
   vec2 uv=(vec2(-p.x,p.y)-boardBox.xy)/boardBox.zw;
   return textureLod(boardField,uv,0.).r*25.5;
+ }
+ vec3 fadeBoundary(vec3 lit,vec2 p,float y){
+  if(boardMist.x<=0.)return lit;
+  vec2 uv=(vec2(-p.x,p.y)-boardBox.xy)/boardBox.zw;
+  vec2 survey=textureLod(boardField,uv,0.).rg;
+  float d=survey.r*25.5;
+  float pixel=min(1.,fwidth(d));
+  // Leave a fully fogged strip BEFORE the final geometry rejection.
+  float t=smoothstep(boardCut-boardMist.x,boardCut-min(1.5,.2*boardMist.x),d);
+  if(boardMist.z>0.){
+   float room=max(0.,survey.g-boardMist.z*1.35-pixel*.5);
+   // Compress the start/width ratio together on a short terrain apron.
+   float end=max(.45,d+room);
+   float start=end*min(.65,(boardCut-boardMist.x)/boardCut);
+   float edge=smoothstep(start,end,d);
+   t=max(t,edge*(1.-smoothstep(8.,11.,survey.g)));
+  }
+  // A slightly earlier falloff above the ground, with both endpoints fixed.
+  t+=.16*smoothstep(0.,35.,y-boardMist.y)*t*(1.-t);
+  return mix(lit,boardSky,t);
  }
  bool offBoard(vec2 p){
   return boardCut>=0.&&boardDistance(p)>boardCut;
@@ -163,7 +185,7 @@ void main(){
   vec3 groundFace=cross(dFdx(wp),dFdy(wp));
   if(boardCut>=0.){
    float d=boardDistance(wp.xz);
-   if(d>boardCut||(d>.08&&abs(groundFace.y)<.5*length(groundFace)))discard;
+   if(d>boardCut||(boardMist.x<=0.&&d>.08&&abs(groundFace.y)<.5*length(groundFace)))discard;
   }
  #else
   if(offBoard(wp.xz))discard;
@@ -392,7 +414,7 @@ void main(){
    lit=mix(lit,ink,risk.a*mix(.30+.40*stripe,.59+.16*stripe,risk.b));
   }
   if(exposure>0.)lit=mix(lit,soilTint(atFloor),exposure);
-  gl_FragColor=vec4(lit,alpha);
+  gl_FragColor=vec4(fadeBoundary(lit,wp.xz,wp.y),alpha);
   #include <colorspace_fragment>
  #endif
 }`
@@ -411,6 +433,8 @@ export function shaders(){
  // ground remains a muted reference, never a new floor, shadow or pick target.
  u.boardBox={value:new T.Vector4()}
  u.boardCut={value:-1}
+ u.boardMist={value:new T.Vector3()}
+ u.boardSky={value:new T.Color('#11171b')}
  u.boardField={value:null}
  u.terrainBox={value:new T.Vector4()}
  const context=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
@@ -437,7 +461,7 @@ vec3 soilTint(vec2 p){
    void main(){
     vec2 at=cameraPosition.xz+ray.xz*(cameraPosition.y-baseY)/max(.001,-ray.y);
     if(offBoard(at))discard;
-    gl_FragColor=vec4(soilTint(at),1.);
+    gl_FragColor=vec4(fadeBoundary(soilTint(at),at,baseY),1.);
     #include <colorspace_fragment>
    }`
  }))
@@ -602,7 +626,7 @@ const sectionFS=`
     float z=clamp(floor(4096.*log2(1.+1./gl_FragCoord.w)+.5),1.,65535.);
     gl_FragColor=vec4(mod(house,256.),floor(house/256.),mod(z,256.),floor(z/256.))/255.;
    #else
-    gl_FragColor=vec4(${charcoal},1.);
+    gl_FragColor=vec4(fadeBoundary(${charcoal},wp.xz,wp.y),1.);
     #include <colorspace_fragment>
    #endif
   #endif

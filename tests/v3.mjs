@@ -1101,9 +1101,9 @@ test('sloping ground reaches one horizontal rim with a four-segment roundover an
   for(const i of g.index.array){
    const y=p.getY(i),v=r.getY(i)
    assert.ok(Number.isFinite(y))
-   if(v===1||v===-2)heights.add(y)
+   if(v===1||v===-4)heights.add(y)
    if(v===-1)strata.add(y)
-   if(v===0){bottom++;assert.equal(y,base)}
+   if(v===0||v===-5||v===-2){bottom++;assert.equal(y,base)}
 
   }
   assert.deepEqual([...heights],[Math.fround(top)])
@@ -1211,14 +1211,14 @@ test('continuous walnut covers simplified bays up to the survey with no exposed 
   tags.add(tag)
   if(tag===0||tag===-5)assert.equal(position.getY(i),base)
   if(tag===-1)assert.equal(rim.getX(i),2)
-  if(tag===-4)assert.ok(Math.abs(distanceAt(raw,position.getX(i),position.getZ(i))+.08)<.13)
+  if(tag===-4)assert.ok(Math.abs(distanceAt(raw,position.getX(i),position.getZ(i))-1.94)<.13)
  }
  for(const t of [-5,-4,-2,-1,0,1])assert.ok(tags.has(t))
  assert.ok(!tags.has(-6)&&!tags.has(-3))
  // Probe right through the former join at x=-2. Only the common top is hit.
  const mesh=new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide}))
  const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0))
- for(let x=-3.5;x<4;x+=.125){
+ for(let x=-3.5;x<2.05;x+=.125){
   ray.ray.origin.set(x,20,15)
   const hits=ray.intersectObject(mesh)
   assert.ok(hits.length&&Math.abs(hits[0].point.y-4.55)<1e-4,'at '+x)
@@ -1242,6 +1242,101 @@ test('oblique survey edges stay straight through zero on CPU and half-float text
    assert.ok(Math.abs(distanceAt(grid,x,z)-d)<1e-5)
    assert.ok(Math.abs(distanceAt(gpu,x,z)-d)<.003)
   }
+ }
+ texture.dispose()
+})
+
+test('inner and outer walnut lips have tangent quarter rounds, including sites without terrain',async()=>{
+ const {finishFrame}=await import('../ui/v3/rim.mjs')
+ const raw=perimeter([[[0,0],[80,0],[80,40],[0,40]]],()=>0)
+ const source=finishFrame(raw,null,true),frame=finishFrame(source)
+ for(const surface of [()=>-2,null]){
+  const {g}=rimGeometry(frame,{margin:2,rimWidth:5.5,skirtDepth:9,bevel:.28,rimElevation:0},-21,surface,source)
+  const {innerArc,rim,position,facing}=g.attributes
+  const edge=surface===null?-.08:1.94
+  const strip=Array.from(new Set(g.index.array)).filter(i=>rim.getY(i)===1&&position.getX(i)>10&&position.getX(i)<60)
+  for(let k=0;k<=4;k++){
+   const t=Math.sin(Math.PI*k/8),offset=.28*(1-t)
+   const inner=strip.find(i=>Math.abs(position.getZ(i)+edge+offset)<.001)
+   assert.ok(inner!==undefined&&Math.abs(innerArc.getX(inner)-t)<.0001)
+   if(k)assert.ok(facing.getY(inner)>.999)
+   const outer=strip.find(i=>Math.abs(position.getZ(i)+7.5-offset)<.001)
+   assert.ok(outer!==undefined&&innerArc.getX(outer)===0)
+   if(k)assert.ok(facing.getY(outer)<-.999)
+  }
+  g.dispose()
+ }
+})
+
+test('contact rounding smooths concave corners outwards without cutting the playable footprint',async()=>{
+ const {finishFrame,distanceAt}=await import('../ui/v3/rim.mjs')
+ const grid=perimeter([[[0,0],[80,0],[80,30],[40,30],[40,80],[0,80]]],()=>0)
+ const rounded=finishFrame(grid,null,true)
+ assert.ok(rounded.field.every((d,i)=>d<=grid.field[i]))
+ assert.ok(distanceAt(rounded,42,32)<distanceAt(grid,42,32)-.1)
+})
+
+test('default arc-length smoothing rejects a track dip across the loop seam but follows a long grade',async()=>{
+ const {elevationGuide}=await import('../ui/v3/elevation.mjs')
+ const {defaultGrainSpan,defaultSmoothing}=await import('../ui/v3/diorama.mjs')
+ assert.equal(defaultGrainSpan,.64)
+ assert.equal(defaultSmoothing,32)
+ const ring=[[200,0],[400,0],[400,240],[0,240],[0,0]]
+ const guide=elevationGuide(perimeter([ring],x=>x*.05-(Math.abs(x-200)<5?3:0)))
+ const at=guide(defaultSmoothing)
+ assert.ok(at(200,0)>9.5&&at(200,0)<10)
+ assert.ok(at(340,0)-at(60,0)>12)
+ for(let x=175;x<225;x++)assert.ok(Math.abs(at(x+1,0)+at(x-1,0)-2*at(x,0))<.01)
+ const flatter=guide(96)
+ assert.ok(flatter(200,0)>9.7)
+})
+
+test('raised rectangular frame drops matching XZ pairs to one base independently of ground',async()=>{
+ const {finishFrame}=await import('../ui/v3/rim.mjs')
+ const source=finishFrame(perimeter([[[0,0],[60,0],[60,30],[42,30],[42,20],[0,20]]],()=>0),null,true)
+ const rect=finishFrame(perimeter([[[-1,-3],[64,-3],[64,33],[-1,33]]],()=>0))
+ const frame=ground=>rimGeometry(rect,{margin:2,rimWidth:5.5,skirtDepth:10,bevel:.28,rimElevation:26},-20,ground,source)
+ const {g,base}=frame(()=>1)
+ const varied=frame(x=>12*Math.sin(x*4)).g
+ const {position,rim,arc,facing,axes}=g.attributes
+ const idx=g.index.array
+ let quads=0
+ for(let i=0;i<idx.length;i+=3){
+  if(rim.getY(idx[i])!==-4||rim.getY(idx[i+1])!==-4)continue
+  const [a,b,A,c,B,d]=idx.subarray(i,i+6)
+  assert.equal(c,b)
+  assert.equal(d,A)
+  for(const [p,q] of [[a,A],[b,B]]){
+   assert.equal(rim.getY(q),-5)
+   assert.equal(position.getY(q),base)
+   for(const f of ['getX','getZ'])assert.equal(position[f](p),position[f](q))
+   for(const field of [arc,facing,axes]){
+    assert.equal(field.getX(p),field.getX(q))
+    assert.equal(field.getY(p),field.getY(q))
+   }
+   assert.equal(position.getY(p),varied.attributes.position.getY(p))
+  }
+  assert.ok(Math.abs(Math.abs(arc.getX(a)-arc.getX(b))-Math.hypot(position.getX(a)-position.getX(b),position.getZ(a)-position.getZ(b)))<.0001)
+  quads++
+ }
+ assert.ok(quads>100)
+ g.dispose();varied.dispose()
+})
+
+test('fog shares the metric cut and measures clearance before native terrain runs out',async()=>{
+ const {mistTexture}=await import('../ui/v3/diorama.mjs')
+ const grid=perimeter([[[0,0],[80,0],[80,80],[0,80]]],()=>0)
+ const texture=mistTexture(grid,(x,z)=>z< -4?null:0)
+ assert.equal(texture.format,T.RGFormat)
+ assert.equal(texture.magFilter,T.LinearFilter)
+ const texel=(i,c)=>T.DataUtils.fromHalfFloat(texture.image.data[i*2+c])
+ for(const i of grid.edge){
+  const d=grid.field[i]/10
+  if(d>31)continue
+  assert.ok(Math.abs(texel(i,0)*25.5-d)<.04)
+  const x=grid.box.x+(i%grid.w+.5)*grid.step,z=grid.box.y+((i/grid.w|0)+.5)*grid.step
+  if(x>10&&x<70&&z<-4)assert.ok(texel(i,1)<0)
+  if(x>10&&x<70&&z>80&&z<95)assert.ok(texel(i,1)>11)
  }
  texture.dispose()
 })

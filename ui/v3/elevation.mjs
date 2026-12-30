@@ -1,33 +1,65 @@
 // Extend only the measured perimeter heights to a small scalar grid. This is
 // a woodworking guide, never a terrain mesh or a camera/picking surface.
 export function elevationGuide(grid,sample){
- const {box,step,field,edge,w,heights}=grid
+ const {box,step,paths}=grid
  const pitch=Math.max(.7,Math.max(box.z,box.w)/600)
  const cols=Math.ceil(box.z/pitch)+1,rows=Math.ceil(box.w/pitch)+1
  const values=new Float32Array(cols*rows),counts=new Uint16Array(values.length)
  const queue=new Int32Array(values.length)
- let next=0,last=0
- for(const p of edge){
-  if(field[p]<=0||field[p]>step*15)continue
-  const x=(p%w+.5)*step,z=((p/w|0)+.5)*step
-  const i=Math.round(x/pitch)+Math.round(z/pitch)*cols
-  const y=sample?.(box.x+x,box.y+z)??heights[p]
-  if(!counts[i]++)queue[last++]=i
-  values[i]+=y
+ // Resample each closed survey by arc length. A dense run of short survey
+ // edges must not give a local pothole more weight than a long straight.
+ const loops=paths.map(path=>{
+  const length=path.at(-1)[0],n=Math.ceil(length/step),spacing=length/n
+  const cells=new Int32Array(n),ys=new Float32Array(n)
+  for(let i=0,j=1;i<n;i++){
+   const s=i*spacing
+   while(s>path[j][0])j++
+   const a=path[j-1],b=path[j],t=(s-a[0])/(b[0]-a[0])
+   const x=a[1]+(b[1]-a[1])*t,z=a[2]+(b[2]-a[2])*t
+   cells[i]=Math.round((x-box.x)/pitch)+Math.round((z-box.y)/pitch)*cols
+   ys[i]=sample?.(x,z)??a[3]+(b[3]-a[3])*t
+  }
+  return {cells,ys,spacing}
+ })
+ let last
+ function seed(sigma){
+  last=0
+  counts.fill(0)
+  values.fill(0)
+  for(const {cells,ys,spacing} of loops){
+   // Periodic Gaussian, including the seam where the survey started.
+   const n=ys.length,r=Math.ceil(3.5*sigma/spacing)
+   const weights=Float64Array.from({length:r+1},(_,k)=>Math.exp(-.5*(k*spacing/sigma)**2))
+   const total=2*weights.reduce((a,b)=>a+b)-1
+   for(let i=0;i<n;i++){
+    let y=ys[i]
+    for(let k=1,left=i,right=i;k<=r;k++){
+     if(--left<0)left=n-1
+     if(++right===n)right=0
+     y+=weights[k]*(ys[left]+ys[right])
+    }
+    const p=cells[i]
+    if(!counts[p]++)queue[last++]=p
+    values[p]+=y/total
+   }
+  }
+  for(let i=0;i<last;i++)values[queue[i]]/=counts[queue[i]]
  }
- for(let i=0;i<last;i++)values[queue[i]]/=counts[queue[i]]
  function extend(p,y){
   if(counts[p])return
   values[p]=y
   counts[p]=1
   queue[last++]=p
  }
- while(next<last){
-  const i=queue[next++],y=values[i]
-  if(i%cols)extend(i-1,y)
-  if(i%cols<cols-1)extend(i+1,y)
-  if(i>=cols)extend(i-cols,y)
-  if(i+cols<values.length)extend(i+cols,y)
+ function spread(){
+  let next=0
+  while(next<last){
+   const i=queue[next++],y=values[i]
+   if(i%cols)extend(i-1,y)
+   if(i%cols<cols-1)extend(i+1,y)
+   if(i>=cols)extend(i-cols,y)
+   if(i+cols<values.length)extend(i+cols,y)
+  }
  }
  const out=new Float32Array(values.length),tmp=new Float32Array(values.length)
  let previous
@@ -44,8 +76,11 @@ export function elevationGuide(grid,sample){
  }
  return metres=>{
   if(previous!==metres){
-   // Three separable box passes approximate a Gaussian in world metres.
-   const radius=Math.max(1,Math.round(metres/pitch))
+   seed(metres)
+   spread()
+   // Blend across the width as well, so the closest edge can change at
+   // a concave corner without creating a diagonal ridge in the wood.
+   const radius=Math.max(1,Math.round(Math.min(10,metres*.5)/pitch))
    for(let i=0;i<3;i++){
     blur(i?out:values,tmp,rows,cols,1,cols,radius)
     blur(tmp,out,cols,rows,cols,1,radius)

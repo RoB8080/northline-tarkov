@@ -36,7 +36,7 @@ export function waterline(surfaces){
 // Metric distance to the union of the surveyed outer rings. Interior courtyards
 // are part of the model. Round offsets can merge nearby islands without mitres,
 // self intersections or a convex hull stretching over concave bays.
-const band=22
+const band=34
 export function perimeter(rings,surface){
  const points=rings.flat()
  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
@@ -44,13 +44,15 @@ export function perimeter(rings,surface){
  const width=Math.max(...xs)+band+4-x0,depth=Math.max(...zs)+band+4-z0
  const step=Math.max(.56,Math.max(width,depth)/1580)
  const w=Math.ceil(width/step)+1,h=Math.ceil(depth/step)+1
- const field=new Float32Array(w*h).fill(255)
+ const field=new Float32Array(w*h).fill(360)
  const heights=new Float32Array(w*h)
- const near=new Float32Array(w*h).fill(255)
+ const near=new Float32Array(w*h).fill(360)
  const atX=i=>x0+i*step,atZ=j=>z0+j*step
- const samplesY=[]
+ const samplesY=[],paths=[]
  let low=Infinity
  for(const ring of rings){
+  const path=[]
+  let arc=0
   const rows=Array.from({length:h},()=>[])
   let [a,b]=ring.at(-1)
   for(const [x,z] of ring){
@@ -62,10 +64,12 @@ export function perimeter(rings,surface){
    const pieces=Math.ceil(len/band),samples=Math.ceil(len/step)
    const tops=Array.from({length:samples+1},(_,i)=>{
     const y=surface(a+dx*i/samples,b+dz*i/samples)
+    if(i||!path.length)path.push([arc+len*i/samples,a+dx*i/samples,b+dz*i/samples,y])
     samplesY.push(y)
     low=Math.min(low,y)
     return y
    })
+   arc+=len
    for(let k=0;k<pieces;k++){
     const ax=a+dx*k/pieces,bz=b+dz*k/pieces
     const start=Math.ceil((Math.min(ax,ax+dx/pieces)-band-x0)/step)
@@ -87,12 +91,13 @@ export function perimeter(rings,surface){
    }
    a=x;b=z
   }
+  if(arc>0)paths.push(path)
   rows.forEach((row,j)=>{
    row.sort((a,b)=>a-b)
    for(let i=1;i<row.length;i+=2)field.fill(0,j*w+Math.ceil(row[i-1]),j*w+Math.ceil(row[i]))
   })
  }
- const stride=Math.ceil(w/8),tiles=new Uint8Array(stride*Math.ceil(h/8)).fill(255)
+ const stride=Math.ceil(w/8),tiles=new Uint16Array(stride*Math.ceil(h/8)).fill(360)
  const edge=[]
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
   const p=j*w+i,t=(j>>3)*stride+(i>>3)
@@ -116,7 +121,7 @@ export function perimeter(rings,surface){
  samplesY.sort((a,b)=>a-b)
  const level=samplesY[Math.floor(.035*samplesY.length)]-.45
  const box=new T.Vector4(x0-step/2,z0-step/2,w*step,h*step)
- return {field,w,h,step,box,low,level,heights,edge:Int32Array.from(edge),outside}
+ return {field,w,h,step,box,low,level,heights,paths,edge:Int32Array.from(edge),outside}
 }
 
 // Sample in metres, including the half-cell origin shared with the shader.
@@ -129,11 +134,12 @@ export function distanceAt({box,step,field,w,h},x,z){
 
 // Round the decorative perimeter in plan, independently from the playable
 // cut. Smooth only the outside turns; limit inward motion at convex tips.
-export function finishFrame(grid,source){
+export function finishFrame(grid,source,inner=false){
  const {field,w,step,edge}=grid
  const smooth=field.slice(),scratch=field.slice()
- const radius=Math.ceil(4/step),weights=[]
- for(let k=-radius;k<=radius;k++)weights.push(Math.exp(-.5*(k*step/1.65)**2))
+ const sigma=inner ? .86 : 1.65
+ const radius=Math.ceil(2.4*sigma/step),weights=[]
+ for(let k=-radius;k<=radius;k++)weights.push(Math.exp(-.5*(k*step/sigma)**2))
  const sum=weights.reduce((a,b)=>a+b)
  for(let k=0;k<weights.length;k++)weights[k]/=sum
  function blur(src,dst,stride,limit){
@@ -149,6 +155,12 @@ export function finishFrame(grid,source){
  // Reclaim the simplifier's exterior allowance on long straight runs.
  // Smooth union with the original survey keeps every protrusion protected.
  for(const p of edge){
+  if(inner){
+   // Soften the contact in plan without pulling the measured cut inward.
+   // At a convex tip keep the larger of the two footprints.
+   smooth[p]=Math.min(field[p],smooth[p])
+   continue
+  }
   smooth[p]=Math.min(field[p]+2,smooth[p])
   if(!source||field[p]<0)continue
   const x=grid.box.x+(p%w+.5)*step,z=grid.box.y+((p/w|0)+.5)*step
@@ -240,6 +252,87 @@ function unwrap(positions,walls){
  return new T.BufferAttribute(uv,2)
 }
 
+// Extend the measured perimeter coordinates across the board. Separate
+// charts let a rectangular outside frame surround a recessed inner contour.
+// A short segment tree keeps this linear in the number of drawn samples
+// up to the logarithmic nearest-edge search. Never pair loops by index.
+function chart(positions,walls,arc){
+ function build(list){
+  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity
+  for(const [a,b] of list){
+   x0=Math.min(x0,positions[a*3],positions[b*3])
+   x1=Math.max(x1,positions[a*3],positions[b*3])
+   z0=Math.min(z0,positions[a*3+2],positions[b*3+2])
+   z1=Math.max(z1,positions[a*3+2],positions[b*3+2])
+  }
+  const node={x0,x1,z0,z1}
+  if(list.length<=10)node.list=list
+  else{
+   const axis=x1-x0>z1-z0?0:2
+   list.sort((a,b)=>positions[a[0]*3+axis]-positions[b[0]*3+axis])
+   const m=list.length>>1
+   node.a=build(list.slice(0,m))
+   node.b=build(list.slice(m))
+  }
+  return node
+ }
+ const tree=build(walls)
+ let x,z,best,s,length
+ function gap({x0,x1,z0,z1}){
+  return Math.max(x0-x,0,x-x1)**2+Math.max(z0-z,0,z-z1)**2
+ }
+ function nearest(node){
+  if(node.list){
+   for(const [a,b] of node.list){
+    const u=positions[3*a],v=positions[3*a+2]
+    const dx=positions[3*b]-u,dz=positions[3*b+2]-v
+    const f=T.MathUtils.clamp(((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1),0,1)
+    const d=(x-u-f*dx)**2+(z-v-f*dz)**2
+    if(d>=best)continue
+    best=d
+    s=T.MathUtils.lerp(arc.getX(a),arc.getX(b),f)
+    length=arc.getY(a)
+   }
+  }else{
+   let {a,b}=node
+   if(gap(a)>gap(b))[a,b]=[b,a]
+   nearest(a)
+   if(gap(b)<best)nearest(b)
+  }
+ }
+ return (i,data,k)=>{
+  x=positions[3*i];z=positions[3*i+2]
+  best=Infinity;s=length=0
+  nearest(tree)
+  data[k]=s
+  data[k+1]=length
+  return Math.sqrt(best)
+ }
+}
+
+function boardCoordinates(g,positions,profile,walls,lip,outer){
+ const arc=unwrap(positions,walls)
+ const inner=chart(positions,walls.filter(([i])=>profile[2*i+1]===-4),arc)
+ const outermost=chart(positions,walls.filter(([i])=>profile[2*i+1]===.5),arc)
+ const axes=new Float32Array(lip.length*4),widths=new Float32Array(lip.length*2)
+ for(let i=0;i<lip.length;i++){
+  const v=profile[2*i+1],k=4*i
+  if(v===1){
+   const a=inner(i,axes,k)
+   const d=outermost(i,axes,k+2)
+   widths[2*i]=lip[i]>16?a:Math.max(0,lip[i])
+   // The field is truncated away from the border of a wide rectangular base.
+   widths[2*i+1]=outer-profile[2*i]>16?d:Math.max(0,outer-profile[2*i])
+  }else{
+   axes[k]=axes[k+2]=arc.getX(i)
+   axes[k+1]=axes[k+3]=arc.getY(i)
+  }
+ }
+ g.setAttribute('arc',arc)
+ g.setAttribute('axes',new T.BufferAttribute(axes,4))
+ g.setAttribute('widths',new T.BufferAttribute(widths,2))
+}
+
 // Topology is independent of elevation: surveyed earth above/below a level
 // shoulder, a four-segment fillet, then a fascia down to a common base.
 export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation},floor,surface,source=grid){
@@ -249,14 +342,16 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
  // Equal angle samples round the upper edge through a full quarter circle.
  const breaks=Array.from({length:4},(_,i)=>outer-bevel*(1-Math.sin(i*Math.PI/8)))
  const positions=[],profile=[],indices=[],walls=[],vertices=new Map()
- // Use one uninterrupted top, from just inside the survey to the roundover.
- // The actual terrain still ends at margin and hides the join from above.
- const inset=-.08
- const survey=i=>distanceAt(source,positions[i*3],positions[i*3+2])
- function vertex(x,y,z,d,v){
+ const lip=[],insideBreaks=breaks.map(d=>outer-d).reverse()
+ // The whole frame uses the same contact line, in every elevation mode.
+ // Insert the wall 6 cm into the cut, independently of local depressions.
+ const contactLine=surface===null?-.08:margin-.06
+ const survey=i=>lip[i]+contactLine
+ function vertex(x,y,z,d,v,s=distanceAt(source,x,z)-contactLine){
   const id=positions.length/3
   positions.push(x,y,z)
   profile.push(d,v)
+  lip.push(s)
   return id
  }
  function point(p){
@@ -273,8 +368,7 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
   const x=positions[id*3],z=positions[id*3+2]
   return vertex(x,(surface?.(x,z)??y)+.015,z,distance(id),-1)
  }
- function clip(poly,d,keepOuter,wall=false){
-  const read=keepOuter?survey:distance
+ function clip(poly,d,keepOuter,wall=false,read=keepOuter?survey:distance){
   const out=[],ends=[]
   let a=poly.at(-1)
   for(const b of poly){
@@ -282,8 +376,8 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
    if((da<d)!==(db<d)){
     const f=(d-da)/(db-da)
     const coord=k=>T.MathUtils.lerp(positions[3*a+k],positions[3*b+k],f)
-    const depth=keepOuter?T.MathUtils.lerp(distance(a),distance(b),f):d
-    const id=vertex(coord(0),top,coord(2),depth,1)
+    const depth=read===distance?d:T.MathUtils.lerp(distance(a),distance(b),f)
+    const id=vertex(coord(0),top,coord(2),depth,1,T.MathUtils.lerp(lip[a],lip[b],f))
     out.push(id);ends.push(id)
    }
    if((db>=d)===keepOuter)out.push(b)
@@ -291,7 +385,9 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
   }
   if(wall&&ends.length===2){
    const inside=keepOuter
-   const [l,r]=inside?ends.map(i=>vertex(positions[3*i],top,positions[3*i+2],d,-4)):ends
+   // Separate side vertices at the UV seam. Every quad is an exact
+   // vertical extrusion of its own two endpoints to the common base.
+   const [l,r]=ends.map(i=>vertex(positions[3*i],top,positions[3*i+2],d,inside?-4:.5))
    const bottom=i=>vertex(positions[i*3],base,positions[i*3+2],d,inside?-5:0)
    const L=bottom(l),R=bottom(r)
    walls.push([l,r,L,R])
@@ -314,7 +410,7 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
     const f=(margin-da)/(db-da)
     const x=box.x+(T.MathUtils.lerp(i%w,j%w,f)+.5)*step
     const z=box.y+(T.MathUtils.lerp(i/w|0,j/w|0,f)+.5)*step
-    const end=vertex(x,top,z,margin,-2)
+    const end=vertex(x,base,z,margin,-2)
     const start=contact(end,T.MathUtils.lerp(heights[i],heights[j],f))
     ends.push(start,end)
    }
@@ -326,15 +422,23 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
    indices.push(l,L,r,r,L,R)
   }
  }
- walkBand(source,margin,margin,cutEarth)
+ if(surface!==null)walkBand(source,margin,margin,cutEarth)
+ const fromLip=i=>lip[i]
  function plank(a,b,c){
   const lo=Math.min(field[a],field[b],field[c])*.1,hi=Math.max(field[a],field[b],field[c])*.1
   if(lo>=outer)return
   let poly=[point(a),point(b),point(c)]
   const da=survey(poly[0]),db=survey(poly[1]),dc=survey(poly[2])
-  if(Math.max(da,db,dc)<inset)return
-  if(Math.min(da,db,dc)<inset)poly=clip(poly,inset,true,true)
+  if(Math.max(da,db,dc)<contactLine)return
+  if(Math.min(da,db,dc)<contactLine)poly=clip(poly,contactLine,true,true)
   if(hi>=outer)poly=clip(poly,outer,false,true)
+  // Split the contact into equal-angle strips before the outer fillet.
+  const near=Math.min(da,db,dc)-contactLine,far=Math.max(da,db,dc)-contactLine
+  if(near<bevel&&far>=insideBreaks[0])for(const limit of insideBreaks){
+   if(near>=limit||far<limit)continue
+   face(clip(poly,limit,false,false,fromLip))
+   poly=clip(poly,limit,true,false,fromLip)
+  }
   if(hi>=breaks[0])for(const limit of breaks){
    if(lo>=limit||hi<limit)continue
    face(clip(poly,limit,false))
@@ -349,8 +453,8 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
   const endX=Math.min(i+size,w-1),endZ=Math.min(j+size,grid.h-1)
   const x=(i+endX)>>1,z=(j+endZ)>>1,p=z*w+x
   const d=distanceAt(source,box.x+(x+.5)*step,box.y+(z+.5)*step)
-  if(d<inset-reach||field[p]*.1>outer+reach+step)continue
-  if(d>inset+reach&&field[p]*.1<breaks[0]-reach-step&&endX-i===size&&endZ-j===size){
+  if(d<contactLine-reach||field[p]*.1>outer+reach+step)continue
+  if(d>contactLine+bevel+reach&&field[p]*.1<breaks[0]-reach-step&&endX-i===size&&endZ-j===size){
    const center=point(p)
    function fan(a,b){indices.push(center,point(a),point(b))}
    for(let k=0;k<size;k++){
@@ -365,7 +469,26 @@ export function rimGeometry(grid,{margin,rimWidth,skirtDepth,bevel,rimElevation}
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
  g.setAttribute('rim',new T.Float32BufferAttribute(profile,2))
- g.setAttribute('arc',unwrap(positions,walls))
+ boardCoordinates(g,positions,profile,walls,lip,outer)
+ // Horizontal displacement in radius units is sin(theta). Interpolating
+ // its paired cosine in the shader keeps the two quarter rounds tangent.
+ const facing=new Float32Array(lip.length*2)
+ for(let i=0;i<lip.length;i++){
+  const tag=profile[i*2+1]
+  const x=positions[3*i],z=positions[3*i+2]
+  const inner=tag<0||(tag===1&&lip[i]<bevel)
+  if(inner||profile[2*i]>=breaks[0]-.001){
+   const field=inner?source:grid,h=field.step
+   const dx=distanceAt(field,x+h,z)-distanceAt(field,x-h,z)
+   const dz=distanceAt(field,x,z+h)-distanceAt(field,x,z-h)
+   const scale=(inner?-1:1)/(Math.hypot(dx,dz)||1)
+   facing[i*2]=dx*scale
+   facing[i*2+1]=dz*scale
+  }
+  lip[i]=tag===1?T.MathUtils.clamp(1-lip[i]/bevel,0,1):Number(tag<0)
+ }
+ g.setAttribute('facing',new T.BufferAttribute(facing,2))
+ g.setAttribute('innerArc',new T.Float32BufferAttribute(lip,1))
  g.setIndex(indices)
  return {g,base,outer,top}
 }

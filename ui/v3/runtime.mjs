@@ -131,6 +131,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  let mounting=true
  const plinth=sandTable({scene,u,land,water,buildings,datum,extent:play.extent,id:base.map,canvas:renderer.domElement,outline:extent.outline,
   change(filter,refresh){
+   scene.background=u.boardSky.value
    if(refresh){
     for(const index of [world.spatial,land.spatial,trees?.spatial])index?.setBoundary(filter)
     dirty=true
@@ -142,7 +143,9 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  function setWinter(value){
   u.winter.value=Number(value)
   u.groundTex.value=land.texture(value)
-  scene.background=new T.Color(value?'#121519':'#11171b')
+  if(plinth)plinth.season()
+  else u.boardSky.value.set(value?'#121519':'#11171b')
+  scene.background=u.boardSky.value
  }
  setWinter(false)
  function at(x,z,floor){
