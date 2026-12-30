@@ -66,6 +66,15 @@
 .displayOption small{color:#91979e;font-size:11px}
 .displayOption #map-radar,.displayOption #clear-trail{height:24px;font-size:11px;padding:0 5px}
 .displayAdvanced{border-top:1px solid #ffffff10}
+#display-panel .boundaryOptions{border-top:1px solid #ffffff14;display:grid;gap:10px;padding:10px 0 2px}
+.boundaryOptions [role=group]{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;grid-template-rows:auto 28px;gap:5px 4px}
+.boundaryOptions [role=group]>span{grid-column:1/4;color:#bfc3c5;font-size:12px}
+.boundaryOptions [role=group]:last-child>span{grid-column:1/5}
+#display-panel .boundaryOptions button{display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;min-width:0;padding:0;font-size:12px;color:#b4babd;background:#191d20;border:1px solid #393f43;border-radius:2px}
+#display-panel .boundaryOptions button:hover{border-color:#84765b;color:#ede4d2}
+#display-panel .boundaryOptions button[aria-pressed=true]{background:#302a20;color:#ecd095;border-color:#a78c56}
+.boundaryOptions button:focus-visible{outline:2px solid #f3d999;outline-offset:1px}
+.boundaryOptions i{width:10px;height:10px;border:1px solid #ffffff38;border-radius:2px}
 #display-panel .cutRadius{margin-top:10px}
 #display-panel #radar-panel .radarOptions>div>span{width:160px}
 #display-panel #radar-panel .radarOptions>div>select{width:140px}

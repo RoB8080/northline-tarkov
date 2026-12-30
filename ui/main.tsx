@@ -49,6 +49,7 @@ import {mapLoad,type MapLoad} from './map-load'
 import {ensurePack} from './packs'
 import {MapLoading} from './MapLoading'
 import {primaryMap,mapModes} from './map-modes'
+import {BoundaryOptions} from './BoundaryOptions'
 import {useWinter,setWinter} from './Coating'
 import {Feedback} from './FeedbackDialog'
 import {MapCanvas,type View} from './MapCanvas'
@@ -634,8 +635,9 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  {option('wall-reveal',english?'Lower front walls':'前景墙让位',!view.pois.includes('no-peel'),()=>showPoi('no-peel'))}
  <div className="displayAdvanced" title={english?'Static AI navigation coverage. Unmarked areas are not guaranteed safe.':'静态 AI 导航覆盖，未标注区域不代表安全。'}>
  {option('ai-nav',english?'AI NavMesh':'AI 导航',view.pois.includes('ai-nav'),()=>showPoi('ai-nav'),<small>{navStatus==='loading'?(english?'Loading':'加载中'):navStatus==='error'?(english?'Unavailable':'暂不可用'):(english?'Adv':'进阶')}</small>)}
- </div></>}
-
+ </div>
+ <BoundaryOptions english={english} winter={winter}/>
+ </>}
  </div>}
  </div>}</Presence>
  <Presence exit={130}>{btrOpen&&network&&<div className="mapDock scroll" id="btr-panel" data-paired={layers}><BtrPanel data={network} control={btr} close={()=>togglePanel('btr')}/></div>}</Presence>

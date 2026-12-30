@@ -1407,3 +1407,52 @@ test('filtered fog never enters a surveyed corner or a narrow outward spur',asyn
  assert.ok(distanceAt(grid,10,-2)>1.8)
  texture.dispose()
 })
+
+test('production boundary preferences start in fog, validate tones and isolate winter',async()=>{
+ const {parseBoundary}=await import('../ui/boundary.ts')
+ const defaults={style:'fog',summer:'night',winter:'mist'}
+ for(const value of [null,'{','{}','{"style":"wood","summer":"__proto__","winter":null}'])
+  assert.deepEqual(parseBoundary(value),defaults)
+ const custom={style:'walnut',summer:'charcoal',winter:'grey'}
+ assert.deepEqual(parseBoundary(JSON.stringify(custom)),custom)
+})
+
+test('fog skips frame construction, respects both seasons and releases subscriptions and frame meshes',async()=>{
+ const {sandTable}=await import('../ui/v3/diorama.mjs')
+ const {boundary,setBoundary,tones}=await import('../ui/boundary.ts')
+ const fx=shaders(),{u}=fx,scene=new T.Scene(),saved=boundary()
+ const extent={clip:[[[[0,0],[80,0],[80,80],[0,80]]]],borders:[]}
+ let sampled=0,invalidations=0,disposed=0
+ const land={bounds:{minY:-1},height(){sampled++;return 0},surface(){return 0}}
+ const table=sandTable({scene,u,land,water:(x,z,y)=>y,buildings:[],datum:0,extent,outline(){},change(){invalidations++}})
+ try{
+  assert.equal(scene.children.length,0)
+  assert.equal(sampled,0)
+  assert.deepEqual(u.boardMist.value.toArray(),[0,1.8])
+  assert.equal(u.boardCut.value,2.3)
+  assert.equal('#'+u.boardSky.value.getHexString(),tones.night)
+  const tex=u.boardField.value
+  tex.addEventListener('dispose',()=>disposed++)
+  setBoundary({summer:'grey'})
+  assert.equal(u.boardField.value,tex)
+  assert.equal('#'+u.boardSky.value.getHexString(),tones.grey)
+  u.winter.value=1;table.season()
+  assert.equal('#'+u.boardSky.value.getHexString(),tones.mist)
+  setBoundary({style:'slate'})
+  assert.equal(disposed,1)
+  assert.equal(scene.children.length,2)
+  assert.ok(sampled>0)
+  assert.equal(u.boardMist.value.y,0)
+  for(const mesh of scene.children)mesh.geometry.addEventListener('dispose',()=>disposed++)
+  setBoundary({style:'fog'})
+  assert.equal(scene.children.length,0)
+  assert.equal(disposed,3)
+  assert.deepEqual(u.boardMist.value.toArray(),[0,1.8])
+ }finally{
+  table.dispose()
+  const before=invalidations
+  setBoundary(saved)
+  assert.equal(invalidations,before)
+  fx.dispose()
+ }
+})

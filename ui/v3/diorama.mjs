@@ -4,7 +4,7 @@ import {exteriorRing} from './play.mjs'
 import {frameRings,fogOutline,protectSurvey} from './outline.mjs'
 import {elevationGuide} from './elevation.mjs'
 import {walnutMaps} from './walnut.mjs'
-import {controls} from './sand-controls.mjs'
+import {boundary,subscribeBoundary,tones} from '../boundary.ts'
 
 export const defaultGrainSpan=.64,defaultSmoothing=32
 
@@ -154,7 +154,7 @@ export function distanceTexture(grid){
 }
 
 // Keep the full signed distance in a single filtered R16F channel.
-// The soft band can straddle zero or fall completely inside the survey.
+// Only positive distances outside the protected survey participate in the fade.
 export const fogDefaults={fogStart:0,fogWidth:1.8}
 export function fogEnvelope(extent){
  const survey=exteriorRing(extent)
@@ -177,9 +177,57 @@ export function fogEnvelope(extent){
  return {texture,box,outside}
 }
 
-export function sandTable({scene,u,land,water,buildings,datum,extent,id,canvas,change,outline}){
+// The default fog path needs only the playable envelope. No decorative
+// meshes, elevation sampling or wood textures until a frame is selected.
+export function sandTable(options){
+ const {u,extent,datum,change,outline}=options
  const rings=extent.clip.map(p=>p[0]).filter(r=>r?.length>=3)
  if(!rings.length)return
+ let active,style,filter
+ function season(){
+  const prefs=boundary()
+  u.boardSky.value.set(tones[u.winter.value?prefs.winter:prefs.summer])
+ }
+ function apply(){
+  season()
+  const next=boundary().style
+  if(style===next){change(filter,false);return}
+  const mist=next==='fog'
+  const previous=style
+  style=next
+  if(!active||mist||previous==='fog'){
+   active?.dispose()
+   if(mist){
+    const {texture,box,outside}=fogEnvelope(extent)
+    const {fogStart,fogWidth}=fogDefaults
+    const end=fogStart+fogWidth
+    u.boardMist.value.set(fogStart,end)
+    u.boardAir.value.y=datum
+    // Reject terrain only after it has completely matched the sky.
+    u.boardCut.value=end+.5
+    outline(-Infinity)
+    active={texture,box,reject:bounds=>outside(bounds,end),dispose:()=>texture.dispose()}
+   }else{
+    active=buildFrame(options,rings)
+    u.boardMist.value.set(0,0)
+    u.boardCut.value=active.margin
+   }
+   u.boardField.value=active.texture
+   u.boardBox.value.copy(active.box)
+   filter=active.reject
+  }
+  active.material?.(style)
+  change(filter,mist||!previous||previous==='fog')
+ }
+ apply()
+ const unsubscribe=subscribeBoundary(apply)
+ return {attach:spatial=>spatial.setBoundary(filter),season,dispose(){
+  unsubscribe()
+  active.dispose()
+ }}
+}
+
+function buildFrame({scene,u,land,water,buildings,datum,change,outline},rings){
  const meshOnly=land.queryOnly||land.bounds.draw_terrain===false
  const sample=(x,z)=>{
   if(meshOnly){
@@ -192,17 +240,33 @@ export function sandTable({scene,u,land,water,buildings,datum,extent,id,canvas,c
  let floor=Math.min(grid.low,land.bounds.minY??grid.low)
  for(const b of buildings)for(const l of b.levels)floor=Math.min(floor,l.y)
  const tex=distanceTexture(grid)
- u.boardField.value=tex
- u.boardBox.value.copy(grid.box)
- let mistField
- const wood=walnutMaps(()=>change(undefined,false))
- const uniforms={...u,...wood.uniforms,stone:{value:false},linerField:{value:tex},period:{value:1},satin:{value:1},elevations:{value:new T.Vector2()},edge:{value:0},walnut:{value:new T.Color()},grain:{value:1},bevel:{value:0},
-  highlight:{value:0},brightness:{value:1}}
- const lip=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({
+ const margin=2,rimWidth=5.5,bevel=.28
+ const skirtDepth=Math.max(9,Math.round(Math.max(grid.box.z,grid.box.w)*.016))
+ const top=-.24,base=Math.min(floor,grid.low+top)-skirtDepth
+ const contours=frameRings(rings,'simple',meshOnly)
+ const frame=finishFrame(contours===rings?grid:perimeter(contours,()=>grid.level),grid)
+ const surface=meshOnly?null:(x,z)=>water(x,z,land.surface(x,z))
+ const {g,outer}=rimGeometry(frame,{margin,rimWidth,skirtDepth,bevel,rimElevation:0},floor,surface,grid)
+ const at=elevationGuide(grid)(defaultSmoothing)
+ const position=g.attributes.position
+ const relief=new T.BufferAttribute(new Float32Array(position.count*3),3)
+ for(let i=0;i<position.count;i++){
+  const x=position.getX(i),z=position.getZ(i)
+  relief.setXYZ(i,at(x,z),(at(x+1,z)-at(x-1,z))*.5,(at(x,z+1)-at(x,z-1))*.5)
+ }
+ g.setAttribute('relief',relief)
+ g.computeBoundingSphere()
+ g.boundingSphere.radius+=90
+ const liner=distanceTexture(frame)
+ const uniforms={...u,woodReady:{value:false},map:{value:null},normalMap:{value:null},roughnessMap:{value:null},
+  stone:{value:true},linerField:{value:liner},period:{value:rimWidth/defaultGrainSpan},satin:{value:.65},
+  elevations:{value:new T.Vector2(top,base)},edge:{value:outer},walnut:{value:new T.Color()},grain:{value:.72},
+  bevel:{value:bevel},highlight:{value:.92},brightness:{value:1}}
+ const lip=new T.Mesh(g,new T.ShaderMaterial({
   uniforms,vertexShader:rimVertex,fragmentShader:rimFragment,side:T.DoubleSide
  }))
  // Bottom closure on the common base plane. No extra slab across playable decks.
- const plate=new T.Mesh(new T.PlaneGeometry(grid.box.z,grid.box.w).rotateX(-Math.PI/2),
+ const plate=new T.Mesh(new T.PlaneGeometry(frame.box.z,frame.box.w).rotateX(-Math.PI/2),
   new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:`
    varying vec2 st;
    void main(){
@@ -219,104 +283,31 @@ export function sandTable({scene,u,land,water,buildings,datum,extent,id,canvas,c
     gl_FragColor=vec4(carbon,1.);
     #include <colorspace_fragment>
    }`}))
- plate.position.set(grid.box.x+grid.box.z/2,0,grid.box.y+grid.box.w/2)
+ plate.position.set(frame.box.x+frame.box.z/2,base,frame.box.y+frame.box.w/2)
  lip.userData.plinth=plate.userData.plinth=true
  lip.renderOrder=990
  plate.renderOrder=989
  plate.material.depthWrite=false
  scene.add(lip,plate)
- const defaults={enabled:true,boundaryStyle:'wood',...fogDefaults,finish:'walnut',sky:'#11171b',snowSky:'#a5b1ba',shape:'simple',heightMode:'terrain',smoothing:defaultSmoothing,margin:2,rimElevation:0,rimWidth:5.5,skirtDepth:Math.max(9,Math.round(Math.max(grid.box.z,grid.box.w)*.016)),
-  bevel:.28,highlight:.92,grain:.72,grainSpan:defaultGrainSpan,satin:.65,walnut:'#3a2b22',brightness:1}
- const guide=elevationGuide(grid)
- const surface=meshOnly?null:(x,z)=>water(x,z,land.surface(x,z))
- let shape='',filter,style,frame=grid,reliefKey,config
- function useFrame(mode){
-  if(style===mode)return
-  style=mode
-  if(uniforms.linerField.value!==tex)uniforms.linerField.value.dispose()
-  const contours=frameRings(rings,mode,meshOnly)
-  frame=finishFrame(contours===rings?grid:perimeter(contours,()=>grid.level),mode==='simple'?grid:null)
-  uniforms.linerField.value=distanceTexture(frame)
-  plate.scale.set(frame.box.z/grid.box.z,1,frame.box.w/grid.box.w)
-  plate.position.set(frame.box.x+frame.box.z/2,0,frame.box.y+frame.box.w/2)
- }
- function apply(settings){
-  config=settings
-  const {enabled,margin,rimWidth,skirtDepth,walnut,highlight,brightness,bevel}=settings
-  const mist=enabled&&settings.boundaryStyle==='fog'
-  const woodOn=enabled&&!mist
-  const key=[settings.shape,margin,rimWidth,bevel].join('/')
-  const follow=settings.heightMode==='terrain'
-  const top=(follow?-.24:grid.level)+settings.rimElevation
-  const base=Math.min(floor,follow?grid.low+top:top)-skirtDepth
-  uniforms.elevations.value.set(top,base)
-  plate.position.y=base
-  if(woodOn&&shape!==key){
-   useFrame(settings.shape)
-   plate.position.y=base
-   const {g,outer}=rimGeometry(frame,settings,floor,surface,grid)
-   g.setAttribute('relief',new T.BufferAttribute(new Float32Array(g.attributes.position.count*3),3))
-   reliefKey=null
-   lip.geometry.dispose()
-   lip.geometry=g
-   // Vertical adjustments are uniforms and may exceed the original bounds.
-   g.computeBoundingSphere()
-   g.boundingSphere.radius+=90
-   uniforms.edge.value=outer
-   uniforms.bevel.value=bevel
-   shape=key
+ outline(grid.low+top,rings.length>1?surveyOutline(grid,sample,margin):undefined)
+ let wood
+ const {outside,box}=grid
+ return {texture:tex,box,margin,reject:bounds=>outside(bounds,margin),material(style){
+  const stone=style==='slate'
+  uniforms.stone.value=stone
+  uniforms.walnut.value.set(stone?'#64696c':'#3a2b22')
+  if(!stone&&!wood){
+   wood=walnutMaps(()=>change(undefined,false))
+   for(const [name,uniform] of Object.entries(wood.uniforms))uniforms[name]=uniform
   }
-  const smooth=follow?settings.smoothing:0
-  if(woodOn&&reliefKey!==smooth){
-   const {position,relief}=lip.geometry.attributes
-   if(follow){
-    const at=guide(smooth)
-    for(let i=0;i<position.count;i++){
-     const x=position.getX(i),z=position.getZ(i)
-     relief.setXYZ(i,at(x,z),(at(x+1,z)-at(x-1,z))*.5,(at(x,z+1)-at(x,z-1))*.5)
-    }
-   }else relief.array.fill(0)
-   relief.needsUpdate=true
-   reliefKey=smooth
-  }
-  uniforms.stone.value=settings.finish!=='walnut'
-  uniforms.walnut.value.set(settings.finish==='slate'?'#64696c':settings.finish==='graphite'?'#34393d':walnut)
-  uniforms.grain.value=settings.grain
-  uniforms.period.value=rimWidth/settings.grainSpan
-  uniforms.satin.value=settings.satin
-  uniforms.highlight.value=highlight
-  uniforms.brightness.value=brightness
-  plate.visible=lip.visible=woodOn
-  if(mist&&!mistField)mistField=fogEnvelope(extent)
-  const active=mist?mistField:grid
-  const switched=u.boardField.value!==(mist?mistField.texture:tex)
-  u.boardField.value=mist?mistField.texture:tex
-  u.boardBox.value.copy(active.box)
-  // X is zoom-dependent; Y is the altitude reference for the whole map.
-  u.boardAir.value.y=datum
-  const start=Math.max(0,settings.fogStart),end=start+settings.fogWidth
-  u.boardMist.value.set(mist?start:0,mist?end:0)
-  u.boardSky.value.set(u.winter.value?settings.snowSky:settings.sky)
-  // Leave a fully fogged guard before rejecting terrain geometry.
-  const cut=mist?end+.5:enabled?margin:-1
-  const refresh=switched||u.boardCut.value!==cut
-  const redraw=rings.length>1&&woodOn&&refresh
-  outline(woodOn?(follow?grid.low-.24:top+.15):-Infinity,redraw?surveyOutline(grid,sample,margin):undefined)
-  if(refresh){
-   u.boardCut.value=cut
-   filter=enabled?box=>active.outside(box,mist?end:cut):undefined
-   change(filter,true)
-  }else change(filter,false)
- }
- const remove=import.meta.env?.DEV&&controls(canvas,id,defaults,apply)
- if(!remove)apply(defaults)
- return {attach:spatial=>spatial.setBoundary(filter),season(){
-  u.boardSky.value.set(u.winter.value?config.snowSky:config.sky)
  },dispose(){
-  if(remove)remove()
-  if(uniforms.linerField.value!==tex)uniforms.linerField.value.dispose()
-  mistField?.texture.dispose()
+  scene.remove(lip,plate)
+  for(const mesh of [lip,plate]){
+   mesh.geometry.dispose()
+   mesh.material.dispose()
+  }
+  liner.dispose()
   tex.dispose()
-  wood.dispose()
+  wood?.dispose()
  }}
 }
