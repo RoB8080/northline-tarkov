@@ -1,3 +1,4 @@
+import places from '../ui/place-names.json' with {type:'json'}
 import {primaryMap} from '../ui/map-modes.ts'
 import eol from '../overrides/end-of-the-line.public.json' with {type:'json'}
 import {gzipSync,gunzipSync} from 'node:zlib'
@@ -108,6 +109,16 @@ export function raster(cost:Uint8Array){
  }
  return runs
 }
+// Survey caches can predate the player-facing names. Normalize before model()
+// derives task locations from extent labels in either build path.
+function surveyNames(data:World){
+ if(data.key!=='customs')return
+ const names=places.maps.customs.by_id
+ for(const [tower,text,zh] of [['fort','Fortress',names[3].zh],['frame','Construction',names[11].zh]]){
+  for(const label of data.labels??[])if(label.text===text)label.zh=zh
+  for(const f of data.features)if(f.tower===tower&&f.kind==='extent'&&f.group.startsWith('Buildings/'))f.group='Buildings/'+zh
+ }
+}
 function updateNavigation(key:string,cfg:NavConfig,data:World){
  if(data.author!=='Northline'||key!=='customs')return
  const bid=data.features.find(f=>f.tower==='dorm3'&&f.kind==='floor')!.bid
@@ -125,6 +136,7 @@ export function compile(key:string,input:Input,world:Region,cat:Catalog,points:A
   if(floor)for(const [a,b,name] of ext.bounds??((key.startsWith('ground-zero')||['factory','night-factory','the-lab','shoreline'].includes(key))?[[bounds[0],bounds[1],layer.name] as [Vec,Vec,string]]:[]))heights.push({floor,lo:ext.height[0],hi:ext.height[1],a,b,name})
  }
  const data={raster:meta.raster,labels:meta.labels||[],key,id:world.id,features,viewbox,bounds,heights,rotation:meta.coordinateRotation,author:meta.author}
+ surveyNames(data)
  const geo=model(data)
  const frame=box(bounds).map((n,i)=>i<2?Math.floor(n)-4:Math.ceil(n)+4)
  const cfg:NavConfig={frame,scale:(frame[2]-frame[0])*(frame[3]-frame[1])>850000?.5:1,generic:true,links:[],fords:[],stairs:[],landings:[],portals:[],...overrides}
@@ -227,6 +239,7 @@ function packOnly(name='reserve'){
  const data=packet.data
  Object.assign(data,{features:input.features,viewbox:input.viewbox,author:input.meta.author,
   bounds:input.meta.bounds,rotation:input.meta.coordinateRotation,labels:input.meta.labels})
+ surveyNames(data)
  if(['shoreline','customs','woods','lighthouse','streets-of-tarkov'].includes(name))data.heights=[]
  const refresh=name==='woods'||name==='customs'||name==='reserve'||name==='interchange'||name==='shoreline'||name==='lighthouse'||name==='streets-of-tarkov'
  const geo=model({...data,relief:Uint8Array.from(gunzipSync(relief)).buffer})

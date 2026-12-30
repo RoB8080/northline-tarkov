@@ -36,3 +36,16 @@ test('all scene labels, legacy places and existing extraction records are biling
  assert.equal(exitName('streets-of-tarkov','scav_e5'),'堪察加街拱门')
  assert.deepEqual([1,2,3,4].map(i=>exitName('reserve','Exit'+i)),['山边围墙缺口','加热管道','库房密闭门','检查站围墙'])
 })
+
+test('Customs site signs, cut titles and task places agree across modes',()=>{
+ const data=JSON.parse(readFileSync('maps/customs.json','utf8'))
+ const names=catalog.maps.customs.by_id
+ assert.equal(names[46].zh,'老加油站岗亭')
+ for(const [id,key,title,text] of [[3,'fort','新烂尾','Fortress'],[11,'frame','老烂尾','Construction']]){
+  assert.equal(names[id].zh,title)
+  assert.equal(data.data.labels.find(l=>l.text===text).zh,title)
+  assert.ok(data.data.features.some(f=>f.tower===key&&f.group==='Buildings/'+title))
+ }
+ for(const marks of [data.marks,...Object.values(data.marksByMode)])
+  for(const m of marks)assert.doesNotMatch(taskPlace(m,false),/^(要塞|骷髅楼|框架楼|在建仓库)$/)
+})

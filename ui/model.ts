@@ -25,7 +25,7 @@ export function box(ring:Vec[]) {
 const inBox=([x,z]:Vec,[l,t,r,b]:Vec,margin=0)=>x>=l-margin&&x<=r+margin&&z>=t-margin&&z<=b+margin
 const names:[number,number,string][]=[
  [183,168,'三层宿舍'],[230,150,'二层宿舍'],[569,-69,'USEC 仓库'],
- [200,-126,'要塞'],[203,-15,'骷髅楼'],[581,5,'军事检查站'],
+ [200,-126,'新烂尾'],[203,-15,'老烂尾'],[581,5,'军事检查站'],
  [-210,-119,'大红仓库'],[338,-65,'开关仓库'],[410,30,'新加油站']
 ]
 export function model(data:World) {
