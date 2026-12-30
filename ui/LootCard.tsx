@@ -1,3 +1,4 @@
+import {placeCard} from './overlay-kit/position'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Box,CheckCircle2,X} from 'lucide-react'
 import {photo,type Entry} from './item-index'
@@ -34,11 +35,12 @@ export function LootCard({selection,entries,notes,en,close}:{selection:LootSelec
  },[g,entries,notes,en,loose])
  useLayoutEffect(()=>{
   const el=card.current!,parent=el.parentElement!
-  const left=parent.querySelector('#task-panel')?.getBoundingClientRect().right??0
-  const right=parent.querySelector('#filter-panel,.qa-box')?.getBoundingClientRect().left??parent.clientWidth
-  const w=el.offsetWidth
-  el.style.left=Math.max(left+8,Math.min(right-w-8,x+w+22<right?x+14:x-w-14))+'px'
-  el.style.top=Math.max(8,Math.min(parent.clientHeight-el.offsetHeight-8,y-30))+'px'
+  const position=()=>placeCard(el,x+el.offsetWidth+22<parent.clientWidth?x+14:x-el.offsetWidth-14,y-30)
+  position()
+  parent.addEventListener('overlaylayout',position)
+  const observer=new ResizeObserver(position)
+  observer.observe(el)
+  return ()=>{parent.removeEventListener('overlaylayout',position);observer.disconnect()}
  },[x,y,rows])
  useEffect(()=>{
   const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')close()}

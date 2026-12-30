@@ -1,3 +1,4 @@
+import {placeCard} from './overlay-kit/position'
 import {goalDone} from './objectives'
 import {taskPlace} from './places'
 import {locale as placeLocale} from './i18n'
@@ -29,32 +30,24 @@ export function TaskPeek({quests:q,placement,close,locate,anchor}:{
  useLayoutEffect(()=>{
   const el=ref.current!
   const viewport=el.parentElement!
-  let last=''
   function position(){
-   const pos=anchor.current((point??points[0]).uid)
-   const [x,y,half]=pos??[placement.x,placement.y,placement.half]
-   let left=16,right=viewport.clientWidth-16
-   for(const item of viewport.querySelectorAll<HTMLElement>('.mapDock,#map-guide,.localFloors,.qa-box')){
-    if(!item.offsetWidth)continue
-    if(item.classList.contains('localFloors'))left=item.offsetLeft+item.offsetWidth+12
-    else right=Math.min(right,item.offsetLeft-12)
-   }
-   const width=Math.min(320,right-left)
+   const [x,y,half]=anchor.current((point??points[0]).uid)??[placement.x,placement.y,placement.half]
+   const width=Math.min(320,viewport.clientWidth-32)
    if(width<=0)return
    if(el.style.width!==width+'px')el.style.width=width+'px'
-   const p=cardPosition(x,y,half,width,el.offsetHeight,left,right,viewport.clientHeight-72)
-   const key=p.left+'/'+p.top
-   if(key!==last){last=key;el.style.left=p.left+'px';el.style.top=p.top+'px'}
+   const p=cardPosition(x,y,half,width,el.offsetHeight,16,viewport.clientWidth-16,viewport.clientHeight-72)
+   placeCard(el,p.left,p.top)
   }
   position()
   const obs=new ResizeObserver(position)
   obs.observe(el);obs.observe(viewport)
   viewport.addEventListener('questmove',position)
+  viewport.addEventListener('overlaylayout',position)
   function escape(e:KeyboardEvent){
    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
   }
   window.addEventListener('keydown',escape,true)
-  return ()=>{obs.disconnect();viewport.removeEventListener('questmove',position);window.removeEventListener('keydown',escape,true)}
+  return ()=>{obs.disconnect();viewport.removeEventListener('overlaylayout',position);viewport.removeEventListener('questmove',position);window.removeEventListener('keydown',escape,true)}
  },[point,placement,anchor,close,points])
  const here=task?.goals.filter(g=>point.objectives.includes(g.id))??[]
  const rest=task?.goals.filter(g=>!point.objectives.includes(g.id))??[]

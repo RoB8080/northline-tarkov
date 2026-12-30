@@ -1,4 +1,5 @@
-import {useEffect,useMemo,useRef,useState} from 'react'
+import {placeCard} from './overlay-kit/position'
+import {useLayoutEffect,useEffect,useMemo,useRef,useState} from 'react'
 import type {Bundle,Goal,Task} from './types'
 import type {Hit} from './overlay'
 import {activeExits,type Exit} from './extracts'
@@ -58,12 +59,16 @@ export function useZoneSelection(bundle:Bundle,on:string[],enabled:boolean,en:bo
   panel.hidden=!at
   if(!at)return
   const left=at.sx+panel.offsetWidth+28>width?at.sx-panel.offsetWidth-22:at.sx+22
-  panel.style.left=Math.max(4,left)+'px'
-  panel.style.top=Math.max(4,Math.min(height-panel.offsetHeight-6,at.sy-24))+'px'
+  placeCard(panel,left,at.sy-24)
  }
+ useLayoutEffect(()=>{
+  const el=card.current
+  if(!el||!active)return
+  placeCard(el,active.x+el.offsetWidth+28>el.parentElement!.clientWidth?active.x-el.offsetWidth-22:active.x+22,active.y-24)
+ },[active,entries])
  const details=enabled&&active&&exit&&entries?.length?
   <div className="lootTip exitTip areaCard" ref={card} role="group" aria-label={en?'Extraction zones':'撤离区详情'}
-   style={{left:active.x+22,top:Math.max(4,active.y-24)}} onPointerEnter={cancel}
+   onPointerEnter={cancel}
    onPointerLeave={()=>{emphasize(undefined);point(null)}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))point(null)}}>
    {entries.map(e=>{
     const [title,...extra]=activeExits({...exit,exits:[e]},on,bundle.data.key,en)!.title.split('\n')
