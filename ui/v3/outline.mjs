@@ -1,5 +1,5 @@
 import {signedField} from './terrain.mjs'
-import {exteriorRing} from './play.mjs'
+import {convexHull} from './play.mjs'
 
 // The decorative outline never becomes the playable mask. Close narrow bays
 // in metres, not screen pixels, and simplify the closed exterior only.
@@ -86,7 +86,7 @@ export function frameRings(rings,mode,indoor){
  const simple=loops.map(loop=>simplify(loop,tolerance)).filter(p=>p.length>=3)
  if(!simple.length)return rectangle
  // A museum base is one piece even for detached annexes.
- if(simple.length>1)return [exteriorRing({clip:simple.map(p=>[p]),borders:[]})]
+ if(simple.length>1)return [convexHull(simple.flat())]
  return simple
 }
 
@@ -95,7 +95,7 @@ export function frameRings(rings,mode,indoor){
 // carry no extra weight. A periodic Gaussian suppresses small recesses and
 // rounds both kinds of turn without an open seam at the first vertex.
 export function fogOutline(extent){
- const ring=exteriorRing(extent),segments=[]
+ const ring=extent.playable,segments=[]
  let length=0,a=ring.at(-1)
  for(const b of ring){
   const span=Math.hypot(b[0]-a[0],b[1]-a[1])

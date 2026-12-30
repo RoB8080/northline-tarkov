@@ -1,6 +1,5 @@
 import * as T from 'three'
 import {perimeter,rimGeometry,surveyOutline,finishFrame} from './rim.mjs'
-import {exteriorRing} from './play.mjs'
 import {frameRings,fogOutline,protectSurvey} from './outline.mjs'
 import {elevationGuide} from './elevation.mjs'
 import {walnutMaps} from './walnut.mjs'
@@ -157,7 +156,7 @@ export function distanceTexture(grid){
 // Only positive distances outside the protected survey participate in the fade.
 export const fogDefaults={fogStart:0,fogWidth:1.8}
 export function fogEnvelope(extent){
- const survey=exteriorRing(extent)
+ const survey=extent.playable
  const grid=perimeter([survey,fogOutline(extent)],()=>0)
  protectSurvey(grid,survey)
  const texture=distanceTexture(grid)
@@ -181,8 +180,7 @@ export function fogEnvelope(extent){
 // meshes, elevation sampling or wood textures until a frame is selected.
 export function sandTable(options){
  const {u,extent,datum,change,outline}=options
- const rings=extent.clip.map(p=>p[0]).filter(r=>r?.length>=3)
- if(!rings.length)return
+ const rings=[extent.playable]
  let active,style,filter
  function season(){
   const prefs=boundary()

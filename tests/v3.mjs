@@ -16,7 +16,7 @@ import {createHash} from 'node:crypto'
 import {mapLoad,afterDraw} from '../ui/map-load.ts'
 import {unpack} from '../ui/v3/pack.mjs'
 import {cutHeights,buildingIndex,levelTarget,has} from '../ui/v3/focus.mjs'
-import {playLayers,sceneKey,sectionSites,exteriorRing} from '../ui/v3/play.mjs'
+import {playLayers,sceneKey,sectionSites,convexHull} from '../ui/v3/play.mjs'
 import {anchoredRoads,visibleRoads} from '../ui/btr.ts'
 import {primaryMap} from '../ui/map-modes.ts'
 import {loadMapPrefs,saveLayers} from '../ui/map-preferences.ts'
@@ -217,7 +217,13 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
    assert.ok(platforms(b,l).some(a=>has(a,-42.11,57.45)&&a.max>1.24))
   }
   const layer=playLayers(play)
-  assert.ok(exteriorRing(layer.extent).length>=3)
+  const ring=layer.extent.playable
+  assert.ok(ring.length>=3&&ring.every(p=>p.length===2&&p.every(Number.isFinite)),id)
+  assert.notDeepEqual(ring[0],ring.at(-1),id)
+  assert.ok(ring.reduce((area,[x,z],i)=>{
+   const [u,v]=ring.at(i-1)
+   return area+u*z-x*v
+  },0)>0,id)
   pmc+=layer.spawns.filter(s=>s.type==='spawn-pmc').length
   scav+=layer.spawns.filter(s=>s.type==='spawn-scav').length
   boxes+=layer.hazards.length
@@ -244,10 +250,9 @@ test('independent spawn, hazard and vegetation preferences survive reload',()=>{
  }
 })
 
-test('one exterior perimeter ignores inner floors and disconnected slices do not cross',()=>{
+test('convex hull joins disjoint frame pieces without altering the playable ring',()=>{
  const rim=[[0,0],[1,0],[1,1],[0,1]],other=rim.map(([x,z])=>[x+2,z])
- assert.deepEqual(exteriorRing({clip:[[rim,other]],borders:[other]}),rim)
- assert.deepEqual(exteriorRing({clip:[[rim],[other]],borders:[]}),[[0,0],[3,0],[3,1],[0,1]])
+ assert.deepEqual(convexHull([...rim,...other]),[[0,0],[3,0],[3,1],[0,1]])
 })
 test('BTR stops are actual rendered endpoints on every active network',()=>{
  for(const id of ['woods','streets-of-tarkov','lighthouse']){
@@ -1337,7 +1342,7 @@ test('raised rectangular frame drops matching XZ pairs to one base independently
 test('fog uses one signed survey distance independent of terrain and frame settings',async()=>{
  const {fogEnvelope,fogDefaults}=await import('../ui/v3/diorama.mjs')
  const {distanceAt}=await import('../ui/v3/rim.mjs')
- const extent={clip:[[[[0,0],[80,0],[80,80],[0,80]]]],borders:[]}
+ const extent={playable:[[0,0],[80,0],[80,80],[0,80]],clip:[[[[-100,-100],[100,-100],[100,100],[-100,100]]]]}
  const {box,texture}=fogEnvelope(extent)
  assert.equal(texture.format,T.RedFormat)
  assert.equal(texture.type,T.HalfFloatType)
@@ -1356,7 +1361,7 @@ test('fog uses one signed survey distance independent of terrain and frame setti
 test('fog closes small survey notches and smooths the closing corner without rounding off long straights',async()=>{
  const {fogOutline}=await import('../ui/v3/outline.mjs')
  const ring=[[0,0],[39.5,0],[40,1],[40.5,0],[80,0],[80,80],[0,80]]
- const loop=fogOutline({clip:[[ring]],borders:[]})
+ const loop=fogOutline({playable:ring})
  const notch=loop.filter(([x,z])=>x>30&&x<50&&z<5)
  assert.ok(notch.length&&Math.max(...notch.map(q=>q[1]))<.4)
  assert.ok(loop.every(([x,z])=>Math.hypot(x,z)>.5))
@@ -1389,7 +1394,7 @@ test('fog keeps an exterior facade with its shell, without rescuing a chain of s
 
 test('fog rejects a detached block even when it shares a coarse tile with the survey',async()=>{
  const {fogEnvelope}=await import('../ui/v3/diorama.mjs')
- const {texture,outside}=fogEnvelope({clip:[[[[0,0],[80,0],[80,80],[0,80]]]],borders:[]})
+ const {texture,outside}=fogEnvelope({playable:[[0,0],[80,0],[80,80],[0,80]],clip:[[[[-100,-100],[100,-100],[100,100],[-100,100]]]]})
  const block=(a,b)=>new T.Box3(new T.Vector3(-b,0,20),new T.Vector3(-a,42,60))
  assert.equal(outside(block(76,96),1),false)
  assert.equal(outside(block(83,96),1),true)
@@ -1401,7 +1406,7 @@ test('filtered fog never enters a surveyed corner or a narrow outward spur',asyn
  const {fogEnvelope}=await import('../ui/v3/diorama.mjs')
  const {distanceAt}=await import('../ui/v3/rim.mjs')
  const ring=[[0,0],[23.01,0],[23.12,-4],[23.23,0],[47.3,0],[58.2,32.7],[12,39.3]]
- const {texture,box}=fogEnvelope({clip:[[ring]],borders:[]})
+ const {texture,box}=fogEnvelope({playable:ring})
  const {width:w,height:h,data}=texture.image
  const grid={box,w,h,step:box.z/w,field:Float32Array.from(data,v=>T.DataUtils.fromHalfFloat(v)*255)}
  let a=ring.at(-1)
@@ -1432,7 +1437,7 @@ test('fog skips frame construction, respects both seasons and releases subscript
  const {sandTable}=await import('../ui/v3/diorama.mjs')
  const {boundary,setBoundary,tones}=await import('../ui/boundary.ts')
  const fx=shaders(),{u}=fx,scene=new T.Scene(),saved=boundary()
- const extent={clip:[[[[0,0],[80,0],[80,80],[0,80]]]],borders:[]}
+ const extent={playable:[[0,0],[80,0],[80,80],[0,80]],clip:[[[[-100,-100],[100,-100],[100,100],[-100,100]]]]}
  let sampled=0,invalidations=0,disposed=0
  const land={bounds:{minY:-1},height(){sampled++;return 0},surface(){return 0}}
  const table=sandTable({scene,u,land,water:(x,z,y)=>y,buildings:[],datum:0,extent,outline(){},change(){invalidations++}})
