@@ -2,6 +2,7 @@
 use crate::map_assets::lookup;
 use serde::{Deserialize, Serialize};
 mod offline;
+pub mod pool;
 mod storage;
 mod transfer;
 use serde_json::{json, Value};
@@ -54,7 +55,7 @@ fn local() -> Vec<PathBuf> {
             std::env::current_exe()
                 .ok()
                 .map(|p| p.with_file_name("maps"))
-                .filter(|p| p.is_dir()),
+                .filter(|p| !cfg!(feature = "iso-store") && p.is_dir()),
         )
         .collect()
 }
@@ -136,7 +137,11 @@ fn external(dirs: &[PathBuf], f: &FileSpec) -> bool {
 }
 #[tauri::command]
 pub fn pack_folder() -> Result<()> {
-    let root = cache()?;
+    let root = if cfg!(feature = "iso-store") {
+        pool::open()?.root_path()
+    } else {
+        cache()?
+    };
     directory(&root)?;
     std::process::Command::new(
         PathBuf::from(std::env::var_os("SystemRoot").ok_or("disk")?).join("explorer.exe"),
@@ -158,6 +163,9 @@ pub fn recovery() -> Option<String> {
 pub fn resolve(name: &str, query: Option<&str>) -> Option<Vec<u8>> {
     if let Some(b) = local().into_iter().find_map(|dir| lookup(dir, name)) {
         return Some(b);
+    }
+    if cfg!(feature = "iso-store") {
+        return pool::resolve(name, query);
     }
     if let Ok(root) = cache() {
         if name == "navmesh_manifest.json" {
@@ -232,6 +240,9 @@ async fn manifest() -> Result<Index> {
 }
 #[tauri::command]
 pub async fn pack_check() -> Result<()> {
+    if cfg!(feature = "iso-store") {
+        return pool::data_check().await;
+    }
     let root = cache()?;
     directory(&root)?;
     for wait in [0, 500, 1500, 3000] {
@@ -251,12 +262,21 @@ pub async fn pack_check() -> Result<()> {
 }
 #[tauri::command]
 pub async fn pack_list() -> Result<Value> {
+    if cfg!(feature = "iso-store") {
+        return tauri::async_runtime::spawn_blocking(|| pool::open()?.list())
+            .await
+            .map_err(|_| "disk")?;
+    }
     tauri::async_runtime::spawn_blocking(inventory)
         .await
         .map_err(|_| "disk")?
 }
 #[tauri::command]
 pub async fn pack_clean(key: Option<String>) -> Result<()> {
+    if cfg!(feature = "iso-store") {
+        let _lock = GATE.write().await;
+        return pool::open()?.remove(None);
+    }
     let _guard = GATE.try_write().map_err(|_| "busy")?;
     let root = cache()?;
     directory(&root)?;
@@ -271,6 +291,10 @@ pub async fn pack_clean(key: Option<String>) -> Result<()> {
 }
 #[tauri::command]
 pub async fn pack_delete(key: String) -> Result<()> {
+    if cfg!(feature = "iso-store") {
+        let _lock = GATE.write().await;
+        return pool::open()?.remove(Some(&key));
+    }
     let _guard = GATE.try_write().map_err(|_| "busy")?;
     let root = cache()?;
     directory(&root)?;
@@ -278,6 +302,9 @@ pub async fn pack_delete(key: String) -> Result<()> {
 }
 #[tauri::command]
 pub async fn pack_import(folder: bool, progress: Channel<Value>) -> Result<()> {
+    if cfg!(feature = "iso-store") {
+        return Err("version");
+    }
     tauri::async_runtime::spawn_blocking(move || {
         let dialog = rfd::FileDialog::new();
         let path = if folder {
@@ -380,16 +407,28 @@ pub async fn pack_get(
     force: bool,
     progress: Channel<Value>,
 ) -> Result<()> {
-    if BOOK.maps.is_empty() {
+    if !cfg!(feature = "iso-store") && BOOK.maps.is_empty() {
         return Ok(());
     }
-    let map = id_for(&key)?;
+    let map = if cfg!(feature = "iso-store") {
+        ""
+    } else {
+        id_for(&key)?
+    };
     let task = {
         let mut jobs = JOBS.lock().unwrap();
         if jobs.contains_key(&id) || id.len() > 128 {
             return Err("busy");
         }
         let task = tokio::spawn(async move {
+            if cfg!(feature = "iso-store") {
+                let _lock = GATE.write().await;
+                return pool::open()?
+                    .get(&key, force, |p| {
+                        let _ = progress.send(p);
+                    })
+                    .await;
+            }
             install(map, force, |p| {
                 let _ = progress.send(p);
             })

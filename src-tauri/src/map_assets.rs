@@ -32,20 +32,28 @@ fn apply(path:&str,response:&mut Response<Cow<'static,[u8]>>,mut roots:impl Iter
  respond(path,response,|name|roots.find_map(|root|lookup(root,name)))
 }
 fn respond(path:&str,response:&mut Response<Cow<'static,[u8]>>,resolve:impl FnOnce(&str)->Option<Vec<u8>>){
- let Some(name)=asset(path) else{return};
+ let Some(name)=asset(path).or_else(||{
+  if !cfg!(feature="iso-store"){return None}
+  let n=path.strip_prefix("/catalog/").or_else(||path.strip_prefix("/data/"))?;
+  matches!(n,"shared.pack"|"regular.pack"|"pve.pack"|"pvp-season.pack"|"seasonal-s1.json"|"content-en.json"|"objective-text.json"|"loot-tables.json").then_some(n)
+ }) else{return};
  response.headers_mut().insert(header::CACHE_CONTROL,"no-store".parse().unwrap());
  if let Some(bytes)=resolve(name){
+  *response.status_mut()=tauri::http::StatusCode::OK;
   let headers=response.headers_mut();
   for h in [header::CONTENT_LENGTH,header::CONTENT_ENCODING,header::ETAG,header::LAST_MODIFIED]{headers.remove(h);}
   headers.insert(header::CONTENT_TYPE,if name.ends_with(".json"){"application/json"}else{"application/octet-stream"}.parse().unwrap());
   headers.insert(header::X_CONTENT_TYPE_OPTIONS,"nosniff".parse().unwrap());
   *response.body_mut()=Cow::Owned(bytes);
+ } else if cfg!(feature="iso-store") {
+  *response.status_mut()=tauri::http::StatusCode::NOT_FOUND;
+  *response.body_mut()=Cow::Borrowed(b"");
  }
 }
 #[cfg(feature="custom-protocol")]
 pub fn serve(req:tauri::http::Request<Vec<u8>>,res:&mut Response<Cow<'static,[u8]>>){
- if req.method()==tauri::http::Method::GET && req.uri().path().starts_with("/maps/"){
- respond(req.uri().path(),res,|name|crate::packs::resolve(name,req.uri().query()))
+ if req.method()==tauri::http::Method::GET{
+ respond(req.uri().path(),res,|name|if req.uri().path().starts_with("/maps/"){crate::packs::resolve(name,req.uri().query())}else{crate::packs::pool::resolve(name,None)})
  }
 }
 
@@ -77,7 +85,7 @@ mod tests{
   fs::remove_dir(dir).unwrap();
  }
  #[test]
- fn reads_fresh_in_order_then_falls_back(){
+ fn reads_fresh_in_order_and_respects_store_boundary(){
   let base=std::env::temp_dir().join(format!("northline-asset-test-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
   fs::create_dir(&base).unwrap();
   let alt=base.join("alt");
@@ -88,7 +96,12 @@ mod tests{
    assert_eq!(res.headers()[header::CACHE_CONTROL],"no-store");
    res.into_body()
   };
-  assert_eq!(read().as_ref(),b"embedded");
+  if cfg!(feature="iso-store"){
+   assert!(read().is_empty());
+   let mut res=Response::new(Cow::Borrowed(&b"embedded"[..]));
+   apply("/maps/test.json",&mut res,std::iter::empty());
+   assert_eq!(res.status(),tauri::http::StatusCode::NOT_FOUND);
+  }else{assert_eq!(read().as_ref(),b"embedded");}
   fs::write(alt.join("test.bin"),b"local").unwrap();
   assert_eq!(read().as_ref(),b"local");
   for text in ["env","changed"]{fs::write(base.join("test.bin"),text).unwrap();assert_eq!(read().as_ref(),text.as_bytes());}

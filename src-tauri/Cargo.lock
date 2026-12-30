@@ -1855,6 +1855,7 @@ dependencies = [
  "png",
  "reqwest",
  "rfd",
+ "ring",
  "rustls",
  "serde",
  "serde_json",

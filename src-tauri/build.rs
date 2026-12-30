@@ -2,6 +2,16 @@ fn main() {
     println!("cargo:rerun-if-env-changed=NORTHLINE_SLIM_DIST");
     println!("cargo:rerun-if-env-changed=NORTHLINE_FEEDBACK_ENDPOINT");
     println!("cargo:rerun-if-env-changed=NORTHLINE_CDN_BASE");
+    if cfg!(feature = "iso-store") {
+        assert!(!cfg!(feature = "slim-maps"));
+        let mut cfg: serde_json::Value =
+            serde_json::from_str(&std::env::var("TAURI_CONFIG").unwrap_or_else(|_| "{}".into()))
+                .unwrap();
+        cfg["build"]["frontendDist"] = serde_json::json!("../.local/iso-shell");
+        std::env::set_var("TAURI_CONFIG", cfg.to_string());
+        println!("cargo:rustc-env=TAURI_CONFIG={cfg}");
+        println!("cargo:rerun-if-changed=../.local/iso-shell");
+    }
     if cfg!(feature = "slim-maps") {
         let root = std::path::PathBuf::from(
             std::env::var_os("NORTHLINE_SLIM_DIST").expect("Run npm run export:cdn"),
