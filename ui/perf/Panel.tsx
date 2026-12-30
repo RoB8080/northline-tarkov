@@ -1,8 +1,8 @@
 import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react'
-import {Activity,ChartNoAxesColumn,ChevronDown,ChevronUp,FolderOpen,GripVertical,Radio,Square,X} from 'lucide-react'
+import {Activity,Check,Copy,Download,ChevronDown,ChevronUp,FolderOpen,GripVertical,Radio,Square,X} from 'lucide-react'
 import {attach,Monitor,defaults,preferences,type Preferences} from './monitor'
-import {encode,fileName,type Capture} from './trace'
-import {Analysis,Wave} from './Timeline'
+import {encode,fileName} from './trace'
+import {Wave} from './Wave'
 import './perf.css'
 
 export type Invoke=<T>(cmd:string,args?:object)=>Promise<T>
@@ -21,9 +21,10 @@ function patch(p:Partial<Preferences>){
 function Switch({name,on,change}:{name:string;on:boolean;change:()=>void}){
  return <button type="button" className="perfSwitch" role="switch" aria-label={name} aria-checked={on} onClick={change}><i/></button>
 }
-function Folder({invoke,en}:Platform){
+function Folder({invoke,en,compact}:Platform&{compact?:boolean}){
  const [bad,fail]=useState(false)
- return invoke?<button className="perfFolder" onClick={()=>void invoke('open_traces_dir').then(()=>fail(false),()=>fail(true))}><FolderOpen/>{bad?(en?'Open failed':'打开失败'):(en?'Open folder':'打开目录')}</button>:null
+ const label=bad?(en?'Open failed':'打开失败'):(en?'Open folder':'打开目录')
+ return invoke?<button className="perfFolder" title={label} aria-label={label} onClick={()=>void invoke('open_traces_dir').then(()=>fail(false),()=>fail(true))}><FolderOpen/>{(!compact||bad)&&label}</button>:null
 }
 export function DeveloperSettings({en,invoke}:Platform){
  const {enabled,hud,pill,limit}=useSyncExternalStore(subscribe,get)
@@ -45,30 +46,63 @@ export function PerformanceHost(props:HostProps){
  return options.enabled?<Enabled {...props} {...options}/>:null
 }
 
-async function save(trace:Capture,invoke?:Invoke){
- const name=fileName(trace),data=encode(trace)
- if(invoke)return invoke<string>('save_perf_trace',{name,data})
+type Summary={name:string;seconds:string;frames:number;p95:string}
+type Result=Summary&(
+ |{state:'saving'}
+ |{state:'failed';data:string}
+ |{state:'saved';path:string}
+ |{state:'download';blob:Blob})
+function download(name:string,blob:Blob){
  const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}))
+ a.href=URL.createObjectURL(blob)
  a.download=name
  try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
- return name
+}
+function Recent({last,en,invoke,retry}:Platform&{last:Result;retry:()=>void}){
+ const [copy,status]=useState<'idle'|'ok'|'manual'>('idle')
+ const label=copy==='ok'?(en?'Copied':'已复制'):(en?'Copy path':'复制路径')
+ const again=en?'Download again':'重新下载'
+ const text=last.state==='failed'?(en?'Export failed':'导出失败'):last.state==='saving'?(en?'Saving':'保存中'):
+  last.state==='saved'?(en?'Saved':'已保存'):(en?'Exported':'已导出')
+ async function copyPath(path:string){
+  try{await navigator.clipboard.writeText(path);status('ok')}
+  catch{status('manual')}
+ }
+ return <div className="perfRecent" data-error={last.state==='failed'}>
+  {copy==='manual'&&last.state==='saved'?
+   <input readOnly aria-label={label} value={last.path} autoFocus onFocus={e=>e.target.select()}/>:
+   <b role="status" title={last.state==='saved'?last.path:last.name}>{text} {last.seconds}s　{last.frames}{en?' frames':' 帧'}　P95 {last.p95}ms</b>}
+  {last.state==='download'&&<button title={again} aria-label={again} onClick={()=>download(last.name,last.blob)}><Download/></button>}
+  {last.state==='failed'&&<button onClick={retry}>{en?'Retry':'重试'}</button>}
+  {last.state==='saved'&&<>
+   <button title={label} aria-label={label} onClick={()=>void copyPath(last.path)}>{copy==='ok'?<Check/>:<Copy/>}</button>
+   <Folder compact {...{invoke,en}}/>
+  </>}
+ </div>
 }
 function Enabled({map,page,en,invoke,hud,pill,limit}:HostProps&Preferences){
  const [monitor]=useState(()=>new Monitor())
- const [recording,record]=useState(false),[open,show]=useState(false)
- const [trace,setTrace]=useState<Capture>()
- const [path,setPath]=useState(''),[saving,setSaving]=useState(false),[failed,fail]=useState(false)
- async function output(data:Capture){
-  setSaving(true);fail(false)
-  try{setPath(await save(data,invoke))}
-  catch{fail(true)}
-  finally{setSaving(false)}
+ const [recording,record]=useState(false)
+ const [last,setLast]=useState<Result>()
+ async function output({name,seconds,frames,p95}:Summary,data:string){
+  const info={name,seconds,frames,p95}
+  try{
+   if(invoke){
+    setLast({...info,state:'saving'})
+    const path=await invoke<string>('save_perf_trace',{name,data})
+    setLast({...info,state:'saved',path})
+   }else{
+    const blob=new Blob([data],{type:'application/json'})
+    download(name,blob)
+    setLast({...info,state:'download',blob})
+   }
+  }catch{setLast({...info,state:'failed',data})}
  }
  useLayoutEffect(()=>{
-  monitor.onStop=data=>{
-   record(false);setTrace(data);setPath('')
-   void output(data)
+  monitor.onStop=trace=>{
+   record(false)
+   const {frames,p95}=trace.summary
+   void output({name:fileName(trace),seconds:(trace.durationMs/1000).toFixed(1),frames,p95:p95.toFixed(1)},encode(trace))
   }
   const release=attach(monitor)
   const toggle=(e:KeyboardEvent)=>{
@@ -87,18 +121,15 @@ function Enabled({map,page,en,invoke,hud,pill,limit}:HostProps&Preferences){
  useLayoutEffect(()=>monitor.context(map,page),[map,page,monitor])
  function toggle(){
   if(recording)monitor.stop()
-  else{monitor.begin(limit);record(true);show(false)}
+  else{monitor.begin(limit);record(true)}
  }
- return <>
-  {hud&&page!=='settings'&&<Hud {...{monitor,pill,en,recording,toggle,saving,failed}} hasTrace={!!trace} analyze={()=>show(true)}/>}
-  {open&&trace&&<Analysis {...{trace,en,path,saving,failed}} close={()=>show(false)} desktop={!!invoke}
-   folder={<Folder invoke={invoke} en={en}/>} save={()=>void output({...trace,stamp:Date.now()})}/>}
- </>
+ if(!hud||page==='settings')return null
+ const retry=()=>{if(last?.state==='failed')void output(last,last.data)}
+ return <Hud {...{monitor,pill,en,recording,toggle,last,invoke,retry}}/>
 }
 
-type Controls={monitor:Monitor;en:boolean;pill:boolean;recording:boolean;toggle:()=>void;
- saving:boolean;failed:boolean;hasTrace:boolean;analyze:()=>void}
-function Hud({monitor:m,en,pill,recording,toggle,saving,failed,hasTrace,analyze}:Controls){
+type Controls=Platform&{monitor:Monitor;pill:boolean;recording:boolean;toggle:()=>void;last?:Result;retry:()=>void}
+function Hud({monitor:m,en,pill,recording,toggle,last,invoke,retry}:Controls){
  const [s,refresh]=useState(()=>m.sample())
  useEffect(()=>{const id=setInterval(()=>refresh(m.sample()),300);return ()=>clearInterval(id)},[m])
  const box=useRef<HTMLDivElement>(null)
@@ -116,16 +147,14 @@ function Hud({monitor:m,en,pill,recording,toggle,saving,failed,hasTrace,analyze}
   const axis=(v:number,min:number,max:number)=>snap?(v<(min+max)/2?min:max):Math.max(min,Math.min(max,v))
   return {x:axis(x,14,right),y:axis(y,116,bottom)}
  }
- useLayoutEffect(()=>{if(dock)move(clamp(dock.x,dock.y))},[bounds,pill])
+ useLayoutEffect(()=>{if(dock)move(clamp(dock.x,dock.y))},[bounds,pill,last,recording])
  const f=m.latest,c=f.camera
  const rec=recording?(en?'Stop':'停止'):(en?'Record trace':'录制 Trace')
  const fold=pill?(en?'Expand':'展开'):(en?'Collapse':'折叠')
- const label=en?'Trace analysis':'Trace 分析'
  const fmt=(v:number)=>v.toLocaleString('en-US')
  const heading=en?'Performance':'性能监视'
- const action=<button className="perfRec" data-recording={recording} disabled={saving} aria-label={rec} title={rec} onClick={toggle}>
+ const action=<button className="perfRec" data-recording={recording} disabled={last?.state==='saving'} aria-label={rec} title={rec} onClick={toggle}>
   {recording?<Square fill="currentColor"/>:<Radio/>}{!pill&&rec}{recording&&<span>{s.seconds.toFixed(1)}s</span>}</button>
- const review=<button aria-label={label} title={label} disabled={!hasTrace||recording} onClick={analyze}><ChartNoAxesColumn/>{!pill&&(en?'Analyze':'分析')}{failed?' !':''}</button>
  const count=<strong className="perfNumber">{s.fps.toFixed(0)} <small>FPS</small></strong>
  return <div ref={box} className={'perfHud'+(pill?' pill':'')} style={dock?{left:dock.x,top:dock.y,right:'auto'}:undefined}
   role="region" aria-label={heading}
@@ -153,7 +182,7 @@ function Hud({monitor:m,en,pill,recording,toggle,saving,failed,hasTrace,analyze}
     <GripVertical/>{!pill&&heading}
    </div>
    {pill?count:<span>{s.idle?(en?'IDLE':'静止'):(en?'DRAW':'绘制')}</span>}
-   {pill&&action}{pill&&review}
+   {pill&&action}
    <button title={fold} aria-label={fold} onClick={()=>patch({pill:!pill})}>{pill?<ChevronDown/>:<ChevronUp/>}</button>
    {!pill&&<button title="Ctrl+Shift+P" aria-label={en?'Hide HUD':'隐藏浮层'} onClick={()=>patch({hud:false})}><X/></button>}
   </div>
@@ -174,7 +203,8 @@ function Hud({monitor:m,en,pill,recording,toggle,saving,failed,hasTrace,analyze}
     <b>{c.range.toFixed(1)} m</b>
     <span>X {c.x.toFixed(1)}　Z {c.z.toFixed(1)}</span><b>{c.pitch.toFixed(0)}°</b>
    </div>
-   <div className="perfActions">{action}{review}</div>
+   <div className="perfActions">{action}</div>
+   {last&&<Recent key={last.name} {...{last,en,invoke,retry}}/>}
   </>}
  </div>
 }

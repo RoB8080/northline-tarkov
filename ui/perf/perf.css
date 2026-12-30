@@ -1,5 +1,5 @@
 #paths #developer-settings{grid-column:1/-1;background:#171819;border:1px solid #403d34;border-top:2px solid #907d5b;padding:17px 24px;margin-bottom:8px;min-width:0}
-.perfTitle,.perfOptions>div,.perfHead,.perfGrip,.perfBar,.perfRead,.perfActions{display:flex;align-items:center;gap:10px}
+.perfTitle,.perfOptions>div,.perfHead,.perfGrip,.perfRead,.perfActions{display:flex;align-items:center;gap:10px}
 #paths #developer-settings h2{margin:0 auto 0 0;font-size:17px}
 .perfTitle svg{color:#d3b986;width:20px}
 .perfOptions{display:grid;grid-template-columns:1fr 1fr;gap:0 40px;margin-top:12px}
@@ -8,20 +8,20 @@
 .perfOptions code,.perfOptions kbd{font:12px var(--mono);color:#c8bda5}
 .perfOptions kbd{padding:4px 7px;border:1px solid #48463e;border-radius:4px;margin-right:8px}
 .perfOptions small{color:#a29e93;font-size:12px;grid-column:1/-1}
-#developer-settings button,.perfDialog button,.perfHud button{border:1px solid #46453c;background:#242624;color:#e2dccd;font:inherit;display:inline-flex;gap:6px;align-items:center;justify-content:center;border-radius:5px;margin:0;padding:6px 10px;cursor:pointer;white-space:nowrap}
+#developer-settings button,.perfHud button{border:1px solid #46453c;background:#242624;color:#e2dccd;font:inherit;display:inline-flex;gap:6px;align-items:center;justify-content:center;border-radius:5px;margin:0;padding:6px 10px;cursor:pointer;white-space:nowrap}
 #paths #developer-settings button{margin:0;font-size:13px}
 #paths #developer-settings button[aria-pressed=true]{background:#c7ad7e;color:#161815;border-color:#c7ad7e}
 #paths #developer-settings .perfSwitch{width:42px;height:23px;padding:3px;border-radius:14px;justify-content:flex-start;min-height:0;border-color:#626258}
 .perfSwitch i{transform:none;width:15px;height:15px;border-radius:50%;background:#afab9d}
 #paths #developer-settings .perfSwitch[aria-checked=true]{background:#ccb487;border-color:#ccb487;justify-content:flex-end}
 .perfSwitch[aria-checked=true] i{background:#1e211f}
-.perfHud,.perfDialog{color:#efe8da;background:#151919f7;border:1px solid #645844;box-shadow:0 8px 28px #0006;border-radius:9px;font:13px/1.4 "Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.perfHud{color:#efe8da;background:#151919f7;border:1px solid #645844;box-shadow:0 8px 28px #0006;border-radius:9px;font:13px/1.4 "Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .perfHud{position:fixed;top:116px;right:16px;width:302px;padding:9px 12px 11px;z-index:58;pointer-events:none;user-select:none}
 body:has(.mapDock) .perfHud{right:min(410px,35vw)}
 .perfHud.pill{width:max-content;max-width:97vw;padding:5px 9px;border-radius:22px}
 .perfHud button,.perfGrip,.perfHud b,.perfNumber,.perfLocation span,.perfGrid span{pointer-events:auto}
-.perfHud b,.perfNumber,.perfLocation span,.perfGrid span,.perfDialog{user-select:text}
-.perfHud button svg,.perfDialog button svg,.perfGrip svg,.perfFolder svg{width:15px;height:15px}
+.perfHud b,.perfNumber,.perfLocation span,.perfGrid span{user-select:text}
+.perfHud button svg,.perfGrip svg,.perfFolder svg{width:15px;height:15px}
 .perfHead{gap:5px}
 .perfHead button,.pill .perfHead button{padding:4px;background:none;border-color:transparent;color:#cac6ba}
 .perfGrip{gap:5px;cursor:grab;touch-action:none;flex:1;font-weight:600;color:#e0c69b;align-self:stretch}
@@ -36,43 +36,18 @@ body:has(.mapDock) .perfHud{right:min(410px,35vw)}
 .perfWave{display:block;width:100%;height:50px;margin:5px 0 8px;background:#101414}
 .perfGrid,.perfLocation{display:grid;grid-template-columns:auto auto;gap:5px 16px;padding:7px 0;border-top:1px solid #393b34;color:#bbb8ae;font-size:12px}
 .perfGrid span{display:flex;justify-content:space-between;align-items:center;gap:4px}
-.perfHud .perfNumber,.perfHud b,.perfLocation span,.perfGrid span,.perfDialog,.perfDialog output{-webkit-user-select:text;user-select:text}
+.perfHud .perfNumber,.perfHud b,.perfLocation span,.perfGrid span{-webkit-user-select:text;user-select:text}
 .perfGrid b,.perfLocation b{font:13px var(--mono);color:#f0ede1;text-align:right}
 .perfLocation{font:12px var(--mono);color:#d2c4a8}
-.perfActions{gap:7px}
+.perfRecent{display:flex;align-items:center;gap:4px;margin-top:8px;padding-top:7px;border-top:1px solid #393b34;font-size:11px;color:#b6d6c1}
+.perfRecent b{margin-right:auto;font-weight:500}
+.perfRecent button{padding:4px}
+.perfRecent input{min-width:0;flex:1;color:inherit;background:#101414;pointer-events:auto;user-select:text}
+.perfRecent[data-error=true]{color:#efab96}
 .perfActions button{flex:1;padding:6px}
 .perfHud .perfRec{color:#efc2a7}
 .perfHud .perfRec svg{color:#ef876c}
 .perfHud .perfRec[data-recording=true]{background:#532d26;color:#ffdbcd;border-color:#9e5840}
-.perfHud button:disabled,.perfDialog button:disabled{opacity:.48;cursor:default}
-.perfHud button:not(:disabled):hover,.perfDialog button:not(:disabled):hover,#developer-settings button:hover{background:#494337;color:#fff6df}
-.perfDialog{width:min(954px,94vw);padding:18px 22px;max-height:92dvh;overflow:auto;margin:auto;background:#171b1c}
-.perfDialog::backdrop{background:#080a0cb8}
-.perfDialog h2{font-size:18px;color:#f5e6c9;margin:0}
-.perfBar{gap:14px}
-.perfBar>span{margin-left:auto;color:#b5b4aa}
-.perfBar>b,.perfBar>code{color:#dabe8e;font:13px var(--mono)}
-.perfStats{display:grid;grid-template-columns:repeat(7,1fr);background:#101415;border:1px solid #363b36;margin:15px 0;padding:12px 0}
-.perfStats>div{color:#b9bbb1;border-left:1px solid #343931;padding-left:14px;font-size:12px}
-.perfStats>div:first-child{border:none}
-.perfStats b{display:block;font:600 16px var(--mono);color:#f0e9d7;margin-top:5px}
-.perfTimeline{height:clamp(82px,14vh,180px);cursor:crosshair;background:#0c1012;margin:10px 0 14px}
-.perfReview{display:grid;grid-template-columns:1fr 32%;gap:20px}
-.perfDetail{min-width:0}
-.perfDetail .perfBar code{margin-right:auto}
-.perfDetail button{padding:4px 6px}
-.perfSnapshot{margin:7px 0 10px;font:13px/1.65 var(--mono);color:#c8c6bb}
-.perfPhase{display:grid;grid-template-columns:105px 1fr 78px;gap:10px;align-items:center;height:24px}
-.perfPhase i{transform:none;width:100%;background:#2f3536;height:6px}
-.perfPhase i span{display:block;height:100%;background:#98c8bc}
-.perfPhase b{text-align:right;font:13px var(--mono)}
-.perfDetail small{display:block;color:#adb0a6;margin:7px 0}
-.perfEvents{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;color:#bdb9aa;max-height:54px;overflow:auto}
-.perfEvents span{padding:4px 8px;border-radius:4px;background:#373429;color:#efd5a5;overflow-wrap:anywhere}
-.perfSlow>strong{display:block;padding:3px 5px 6px}
-.perfSlow button{width:100%;display:grid;grid-template-columns:1fr 1fr 1fr;justify-items:start;font:13px var(--mono);background:none;border-color:transparent;padding:4px 8px}
-.perfSlow button b{justify-self:end}
-.perfSlow button[aria-pressed=true]{border-color:#887149;background:#372f23}
-.perfExport{border-top:1px solid #46443a;margin-top:14px;padding-top:12px;gap:8px}
-.perfExport output{margin-right:auto;font:12px var(--mono);overflow-wrap:anywhere;color:#cfcbbb;user-select:text}
-@media(max-width:1050px){.perfOptions{grid-template-columns:1fr}.perfStats{grid-template-columns:repeat(4,1fr);row-gap:12px}.perfReview{grid-template-columns:1fr}.perfBar{flex-wrap:wrap}}
+.perfHud button:disabled{opacity:.48;cursor:default}
+.perfHud button:not(:disabled):hover,#developer-settings button:hover{background:#494337;color:#fff6df}
+@media(max-width:1050px){.perfOptions{grid-template-columns:1fr}}
