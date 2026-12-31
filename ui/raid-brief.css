@@ -1,0 +1,75 @@
+.journal>.catalog{width:clamp(268px,22vw,300px);flex:none}
+.journal .planHead{padding:14px 15px 12px}
+.planHead .nlSearch{margin:0 0 12px}
+.planHead .nlSegments{display:flex;width:100%}
+.planHead .nlSegments button{flex:1}
+.planPills,.planNav,.planMap,.planEntry,.briefTask>button,.planGoal,.raidHeading,.kitList h3,.kitList>div,.departure,.openBriefMap{display:flex;align-items:center;gap:10px}
+.planPills{margin-top:12px;gap:7px}
+.planPills button{padding:4px 10px;border-radius:16px;border:1px solid #373938;font-size:12px;color:#aaaead}
+.planPills .review,.planPills button[aria-pressed=true]{border-color:#735e3d;background:#2a241b;color:var(--color-sand)}
+.planRail{padding:6px 0}
+.planRail button,.briefTask>button,.departure,.kitRule{width:100%;text-align:left}
+.planRail svg,.raidBrief svg,.nearby svg{width:16px;height:16px;flex:none}
+.planMap{padding:0 15px;height:42px;font-size:14px;color:#cccfca}
+.planMap b{margin-left:auto;font:13px var(--mono)}
+.planMap svg{color:#8d938f}
+.planMap[aria-expanded=true]{color:var(--color-sand);background:#2a261e;box-shadow:inset 2px 0 #d2af6e}
+.planMap[aria-expanded=true] svg{color:inherit}
+.planMap[aria-expanded=true] svg:last-child{transform:rotate(90deg)}
+.planMap.transitGroup{border-bottom:1px solid var(--line);color:#c7ac78}
+.planEntry{padding:10px 13px 10px 25px;border-bottom:1px solid #ffffff08;font-size:13px;line-height:1.42;color:#ced1cc}
+.planEntry>span:not(.traderAvatar){white-space:normal;flex:1;min-width:0;overflow-wrap:anywhere}
+.planEntry>.traderAvatar{flex:0 0 25px}
+.journal .planEntry small,.nearby small{white-space:normal;overflow-wrap:anywhere;display:block;font:11px/1.45 var(--mono);color:#9ca099;margin-top:4px}
+.planEntry svg{color:#82837c}
+.planRail button:hover,.briefTask>button:hover,.departure:hover,.planEntry[aria-pressed=true],.nearby button:hover,.kitRule:hover,.planPills button:hover{background-color:#d6b47410;color:var(--color-sand)}
+.planRail .traderAvatar,.briefTask .traderAvatar{width:25px;height:25px}
+.journal .viewbar:has(.planNav){min-height:46px;padding:0 14px;gap:8px}
+.journal .viewbar:has(.planNav) button{height:32px;border:1px solid var(--line);font-size:13px;padding:0 12px;gap:7px}
+.planNav{flex:1;color:#b8b9b2;font-size:14px;padding-left:6px}
+.planNav strong{font-weight:500}
+.planNav #near-chain{margin-left:auto}
+.planNav #back-brief{border-color:transparent;color:var(--color-sand);padding:0}
+.raidBrief{width:100%;max-width:1840px;min-height:0;margin:0 auto;flex:1;display:flex;flex-direction:column;padding:0 clamp(18px,2vw,42px) 20px}
+.raidHeading{padding:clamp(17px,2vh,30px) 0;justify-content:space-between;border-bottom:1px solid var(--line)}
+.raidHeading h1{font-size:clamp(21px,1.52vw,29px);font-weight:600;line-height:1.35}
+.raidHeading h1 span{font-size:.78em;color:#c5b28b;font-weight:500;margin-left:7px}
+.raidHeading small,.planGoal b,.kitList b{font:13px var(--mono);color:#c6b792}
+.raidColumns{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(310px,1fr);flex:1;min-height:0}
+.raidColumns h2{font-size:15px;padding:18px 0 14px;letter-spacing:.025em}
+.raidChecks{padding-right:clamp(14px,1.6vw,34px)}
+.briefTask{border-top:1px solid #353737;padding-bottom:13px}
+.briefTask>button{padding:12px 3px;font-size:clamp(15px,1vw,18px);gap:8px}
+.briefTask>button strong{font-weight:550;flex:1}
+.briefTask>button small{border:1px solid #5e543f;border-radius:3px;color:#c5af82;padding:2px 6px;font-size:11px}
+.briefTask>button svg,.departure svg{color:#a89c82}
+.planGoal{align-items:baseline;line-height:1.5;font-size:clamp(13px,.93vw,16px);color:#c5c8c3;padding:4px 5px 4px 36px;gap:10px}
+.planGoal .nlCheckbox{align-self:flex-start;margin-top:2px}
+.planGoal b,.kitList b{margin-left:auto;white-space:nowrap}
+.departure{border:1px solid #544a34;color:#c2af85;background:#241f175c;padding:12px 14px;font-size:13px;line-height:1.5;margin:8px 0}
+.departure strong{display:block;font-size:14px;color:#e6dfd2}
+.departure svg:last-child{margin-left:auto}
+.kitPanel{display:flex;flex-direction:column;min-height:0;padding-left:clamp(14px,1.6vw,34px);border-left:1px solid var(--border)}
+.kitList{flex:1;padding-right:6px}
+.kitList h3{font-weight:500;color:#aaaead;font-size:13px;padding:16px 0 9px;border-top:1px solid var(--line)}
+.kitList>div,.kitRule,.kitList p{padding:6px 0 7px;font-size:clamp(13px,.96vw,16px);color:#d9dad4;line-height:1.5;overflow-wrap:anywhere}
+.kitList h3:not(:first-of-type){margin-top:12px}
+.kitList .kitKey,.kitList b{color:var(--color-sand)}
+.kitRule{text-align:left;display:block}
+.openBriefMap{justify-content:center;height:44px;flex:none;margin-top:14px;border-radius:3px;color:#181711;background:#d1b173;font-size:15px;font-weight:600}
+.openBriefMap:hover{background:#e1c48e}
+.routeNote{border:1px solid var(--line);padding:12px;margin-bottom:14px}
+.routeNote h2{margin:0}
+.routeNote>div{padding-top:9px}
+.routeNote small,.locations .transferOnly{display:block;color:#d2996b;margin-top:3px}
+.emptyPlan{display:grid;justify-items:center;align-content:center;gap:17px;margin:auto;color:#b9b7aa}
+.nlDialog.nearby{width:min(960px,89vw)}
+.nearGrid{display:grid;grid-template-columns:1fr auto .8fr auto 1fr;align-items:center;gap:20px;max-height:66vh;padding:24px}
+.nearGrid>svg,.nearGrid h3,.nearby summary{color:var(--color-sand)}
+.nearGrid h3{font-size:14px;font-weight:500}
+.nearGrid button,.nearFocus{width:100%;text-align:left;line-height:1.5;padding:13px;background:#1f2321;border:1px solid #3b413e}
+.nearFocus{border-color:#947a4d;color:var(--color-sand);text-align:center}
+.nearFocus .traderAvatar{display:block;margin:0 auto 8px}
+.branch{margin:10px 0}
+.branch details{border-left:1px solid #65573f;padding-left:12px;margin-left:10px}
+.branch summary{cursor:pointer;font-size:12px;padding:7px 0}

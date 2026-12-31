@@ -1,3 +1,4 @@
+import {compileTransits} from './transits.ts'
 import places from '../ui/place-names.json' with {type:'json'}
 import {primaryMap} from '../ui/map-modes.ts'
 import eol from '../overrides/end-of-the-line.public.json' with {type:'json'}
@@ -13,7 +14,7 @@ import {spawnSync} from 'node:child_process'
 import {model,markers,box} from '../ui/model.ts'
 import type {Anchor} from '../ui/model.ts'
 import type {QuestLogic,QuestRule,QuestOutcome,TaskCondition,Goal,World,Task,Position,Feature,Vec,NavConfig,MapEntry,Log} from '../ui/types.ts'
-interface Region extends LootSource{btrStops?:Station[];normalizedName:string;id:string;scenePath:string;spawns:{sides:string[];categories:string[];position:Position}[];extracts:ExitRecord[];locks:{key:string;position:Position}[]}
+interface Region extends LootSource{transits?:{id:string;map:string}[];btrStops?:Station[];normalizedName:string;id:string;scenePath:string;spawns:{sides:string[];categories:string[];position:Position}[];extracts:ExitRecord[];locks:{key:string;position:Position}[]}
 type Zone=import('../ui/types.ts').TaskZone
 type SourceObjective=QuestRule & {
  count?:number;items?:string[];questItem?:string;foundInRaid?:boolean;optional?:boolean
@@ -157,6 +158,7 @@ export function tasksFrom(cat:Catalog,worlds:Region[]){
    keys:(t.neededKeys||[]).map(k=>({map:maps.get(k.map)||k.map,items:k.keys.flat().map(item)})),parents:t.taskRequirements.map(({task,...rule})=>({id:task,...rule})),goals,maps:[...ids].map(i=>maps.get(i)).filter(k=>k!==undefined),wikiLink:t.wikiLink})
  }
  applyIndoorLinks(tasks)
+ compileTransits(tasks,worlds)
  return {tasks,byMap}
 }
 export function raster(cost:Uint8Array){

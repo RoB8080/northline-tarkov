@@ -1,4 +1,6 @@
 import {FirBadge} from './FirBadge'
+import {Nearby,PlanRail,place,RaidBrief,RouteNote} from './RaidBrief'
+import {raidPlan,type Briefing} from './raid-plan'
 import {Popover} from './components/ui/popover'
 import {Checkbox} from './components/ui/checkbox'
 import {SearchField} from './components/ui/search-field'
@@ -25,7 +27,7 @@ import {floorName} from './model'
 import type {Bundle,Task,Status,Log,Goal} from './types'
 const statusName={active:'进行中',done:'已完成',pending:'未接取'}
 const action:Record<string,string>={shoot:'消灭目标',visit:'到达指定地点',giveItem:'提交物品',findItem:'找到物品',findQuestItem:'搜寻任务物品',giveQuestItem:'上交任务物品',extract:'成功撤离',plantItem:'放置物品',mark:'放置信标',skill:'提升技能',taskStatus:'完成指定任务',useItem:'使用物品',traderLevel:'提升商人等级',playerLevel:'提升等级',experience:'获得经验',buildWeapon:'组装武器',plantQuestItem:'放置任务物品',globalVariable:'满足任务条件',sellItem:'出售物品',traderStanding:'提升商人声望',dialogue:'对话'}
-type Props=ObjectiveControls&{game:import('./profile').Game;back?:()=>void;jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;progress:Progress;change:(id:string,s:ManualStatus)=>void;log:Log;open:(key:string,uid?:string,preview?:string)=>void;maps:string[];sync:Sync;hidden:boolean}
+export type Props=ObjectiveControls&{game:import('./profile').Game;back?:()=>void;jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;progress:Progress;change:(id:string,s:ManualStatus)=>void;log:Log;open:(key:string,uid?:string,preview?:string)=>void;maps:string[];sync:Sync;hidden:boolean}
 type JournalMode=Mode|'frontier'
 const modes={frontier:'聚焦前沿',all:'全图',ll:'好感 × 深度',trader:'商人 × 深度',matrix:'商人 × 好感',clusters:'依赖链簇'}
 function flip<T,>(values:T[],v:T){return values.includes(v)?values.filter(x=>x!==v):[...values,v]}
@@ -42,7 +44,18 @@ function Multi({label,options,chosen,change}:{label:string;options:[string,strin
 }
 export function Tasks(props:Props){
  const {tasks,names,get,change,log,hidden,sync}=props
- const [filter,update]=useState<Filter>(clean),[tree,toggle]=useState(true)
+ const [filter,update]=useState<Filter>(clean),[tree,toggle]=useState(false)
+ const en=locale()==='en'
+ const [scope,view]=useState<'plan'|'all'|'ready'|'review'>('plan')
+ const [map,pick]=useState(''),[detail,show]=useState(false),[chain,dialog]=useState(false)
+ const plan=useMemo(()=>raidPlan(tasks,get,log,new Set(Object.keys(names))),[tasks,get,log,names])
+ const active=plan.groups.find(g=>g.key===map)??plan.groups[0]
+ const planning=scope==='plan'&&!filter.term.trim()
+ const brief=planning&&!detail&&!tree
+ const review=scope==='review'&&!filter.term.trim()
+ useEffect(()=>{
+  if(review&&!plan.review.length){view('plan');show(false);select('')}
+ },[review,plan.review.length])
  const [mode,switchMode]=useState<JournalMode>('frontier'),[expanded,expand]=useState(false)
  const [history,showHistory]=useState(false),[isolates,showIsolates]=useState(false)
  const [target,aim]=useState('')
@@ -53,27 +66,29 @@ export function Tasks(props:Props){
  const [more,openMore]=useState(false)
  useEffect(()=>{
   if(!props.jump||!base.table.has(props.jump.id))return
-  update(clean)
+  view('all');show(true);update({...clean,stages:[...stageFilters]})
   aim('');select(props.jump.id);toggle(false);recenter(n=>n+1)
  },[props.jump])
- const {list,counts,stagesById}=useMemo(()=>journalRows(tasks,filter,get),[tasks,filter,get])
+ const {list,counts,stagesById}=useMemo(()=>journalRows(review?plan.review:tasks,filter,get),[tasks,filter,get,review,plan])
+ const available=useMemo(()=>journalRows(tasks,clean,get).counts.available,[tasks,get])
  const match=useMemo(()=>new Set(list.map(t=>t.id)),[list])
  const filtered=isFiltered(filter)
- const projection=useMemo(()=>target||mode==='frontier'?project(base,get,history,isolates,target,{
+ const projection=useMemo(()=>tree&&!hidden&&(target||mode==='frontier')?project(base,get,history,isolates,target,{
   levels:props.levels,all:broad,match:filtered?match:undefined,pin
- }):undefined,[base,get,history,isolates,target,props.levels,broad,filtered,match,pin,mode])
- const graph=useMemo(()=>projection?.graph??layout(tasks,mode==='frontier'?'all':mode,expanded),[projection,mode,tasks,expanded])
+ }):undefined,[tree,hidden,base,get,history,isolates,target,props.levels,broad,filtered,match,pin,mode])
+ const graph=useMemo(()=>tree&&!hidden?projection?.graph??layout(tasks,mode==='frontier'?'all':mode,expanded):undefined,[tree,hidden,projection,mode,tasks,expanded])
  const facets=useMemo(()=>({
   maps:[...new Set(tasks.flatMap(t=>t.maps))].map(k=>[k,names[k]||k,tasks.filter(t=>t.maps.includes(k)).length] as [string,string,number]),
   traders:[...new Set(tasks.map(t=>t.trader))].sort().map(k=>[k,k,tasks.filter(t=>t.trader===k).length] as [string,string,number])
  }),[tasks,names])
  const current=useMemo(()=>{
-  if(!tree||graph.cells.has(id)||!graph.cells.size)return base.table.get(id)??list[0]??tasks[0]
+  if(!planning&&!graph&&!match.has(id)&&list.length)return list[0]
+  if(!graph||graph.cells.has(id)||!graph.cells.size)return base.table.get(id)??list[0]??tasks[0]
   const visible=Array.from(graph.cells.values(),c=>c.task)
   return visible.find(t=>get(t.id)==='active'&&match.has(t.id))??visible.find(t=>match.has(t.id))??visible[0]
- },[tree,graph,id,base,list,tasks,get,match])
+ },[planning,graph,id,base,list,tasks,get,match])
  useEffect(()=>{
-  if(hidden){openMore(false);return}
+  if(hidden){openMore(false);dialog(false);return}
  },[hidden])
  useEffect(()=>{
   const back=props.back
@@ -90,9 +105,20 @@ export function Tasks(props:Props){
   }
  },[hidden,props.back])
  if(hidden)return null
+ function choose(g:Briefing){
+  pick(g.key);show(false);toggle(false);select('');aim('');pinTask('')
+ }
+ function switchScope(s:typeof scope){
+  view(s);toggle(false);show(false);select('');aim('');pinTask('')
+  update({...clean,stages:s==='ready'?['available']:s==='all'?[...stageFilters]:clean.stages})
+ }
  function go(next:string){
+  if(!planning&&!tree&&!match.has(next)){
+   view('all');update({...clean,stages:[...stageFilters]})
+  }
+  show(true)
   if(target)aim(next)
-  else if(!graph.cells.has(next)){
+  else if(graph&&!graph.cells.has(next)){
    if(mode==='clusters')expand(true)
    else if(mode==='frontier')pinTask(next)
    else aim(next)
@@ -101,6 +127,7 @@ export function Tasks(props:Props){
  }
  function apply(delta:Partial<Filter>){
   const f={...filter,...delta}
+  if(delta.term!==undefined){show(false);select('')}
   if(isFiltered(f))switchMode('frontier')
   pinTask('');aim('');update(f)
   if(!matches(current,f,get)){
@@ -118,11 +145,17 @@ export function Tasks(props:Props){
  return <main className="journal">
  <aside className="catalog">
  {props.back&&<Button variant="secondary" id="back-map" title="Alt + ←" onClick={props.back}>← {locale()==='en'?'Back to map':'返回地图'}<kbd>Alt + ←</kbd></Button>}
- <div className="pad"><h2><FolderOpen/> {uiText("任务目录")} <small>{list.length} / {tasks.length}</small></h2>
- <SearchField id="task-search" placeholder={uiText("搜索任务、商人或 ID")} value={filter.term} onChange={term=>apply({term})}>
-  <Button variant="ghost" aria-label={uiText("清除筛选")} onClick={()=>apply(clean)}>{uiText("重置")}</Button>
+ <div className="pad planHead">
+  <SearchField id="task-search" placeholder={uiText("搜索任务、商人或 ID")} value={filter.term} onChange={term=>apply({term})}>
+  <Button variant="ghost" aria-label={uiText("清除筛选")} onClick={()=>switchScope(scope)}>{uiText("重置")}</Button>
  </SearchField>
- <div className="multirow">
+ <SegmentedControl label={en?'Task list':'任务分组'} value={planning?'plan':'all'} onChange={switchScope}
+  options={[['plan',en?'Raid plan':'本局计划',{id:'plan-tab'}],['all',en?'All':'全部',{id:'all-tasks'}]]}/>
+ <div className="planPills">
+  {plan.review.length>0&&<button className="review" aria-pressed={review} onClick={()=>switchScope(review?'plan':'review')}>{en?'Review':'待核对交付'} {plan.review.length}</button>}
+  <button aria-pressed={scope==='ready'} onClick={()=>switchScope(scope==='ready'?'plan':'ready')}>{en?'Available':'可接'} {available}</button>
+ </div>
+ {!planning&&!review&&<><div className="multirow">
  <Multi label="地图" chosen={filter.maps} change={maps=>apply({maps})} options={facets.maps}/>
  <Multi label="商人" chosen={filter.traders} change={traders=>apply({traders})} options={facets.traders}/></div>
  <div className="stageGrid">{stageFilters.map(k=>{
@@ -131,24 +164,35 @@ export function Tasks(props:Props){
    <Checkbox label={label} checked={filter.stages.includes(k)} onChange={()=>apply({stages:flip(filter.stages,k)})}/>
    {label}<small>{counts[k]}</small>
   </label>
- })}</div>
+ })}</div></>}
  </div>
- <WindowRows className="scroll" rows={list} height={56} inset={12} current={list.findIndex(t=>t.id===current.id)} revision={focus} empty={<p className="pad">{uiText("无匹配任务")}</p>} render={t=><Button key={t.id} data-id={t.id} className={'record '+stagesById.get(t.id)} aria-pressed={current.id===t.id} onClick={()=>go(t.id)}><TraderAvatar name={t.trader}/><span className="questTitle" title={t.name}>{t.name}<small>{t.trader}　{uiText(stageLabel(t,stagesById.get(t.id)!))}</small></span>{completed(get(t.id))?<Check/>:<ChevronRight/>}</Button>}/>
+ {planning?<PlanRail {...plan} active={active} detail={detail?current.id:undefined} choose={choose} go={t=>go(t.id)}/>:
+ <WindowRows className="scroll" rows={list} height={56} inset={12} current={list.findIndex(t=>t.id===current.id)} revision={focus} empty={<p className="pad">{uiText("无匹配任务")}</p>} render={t=><Button key={t.id} data-id={t.id} className={'record '+stagesById.get(t.id)} aria-pressed={current.id===t.id} onClick={()=>go(t.id)}><TraderAvatar name={t.trader}/><span className="questTitle" title={t.name}>{t.name}<small>{t.trader}　{uiText(stageLabel(t,stagesById.get(t.id)!))}</small></span>{completed(get(t.id))?<Check/>:<ChevronRight/>}</Button>}/>}
  <LogSync log={log} sync={sync} place="tasks"/>
  </aside>
  <article className="workspace">
  <div className="viewbar">
- <SegmentedControl label={locale()==='en'?'Task view':'任务视图'} value={tree?'tree':'detail'} onChange={mode=>{toggle(mode==='tree');if(mode==='tree')go(current.id)}}
-  options={[['tree',<><GitFork/>{uiText("全景任务树")}</>,{id:'tree-tab'}],['detail',<><ClipboardList/>{uiText("任务详情")}</>,{id:'detail-tab'}]]}/>
+ {!tree&&<div className="planNav">
+  {planning&&detail?<Button variant="ghost" id="back-brief" onClick={()=>{show(false);select('')}}>← {en?'Back to ':'返回'}{active?place(active.key)+(en?' brief':'本局简报'):en?'raid plan':'本局计划'}</Button>:
+   <strong>{brief?(en?'Raid plan':'本局计划'):uiText('任务详情')}</strong>}
+  {!brief&&(planning||!!list.length)&&<Button id="near-chain" variant="ghost" onClick={()=>dialog(true)}><GitFork/>{en?'Task chain':'查看任务链'}</Button>}
+ </div>}
+ {tree?<Button id="detail-tab" onClick={()=>{toggle(false);show(true);select(current.id)}}><ClipboardList/>{uiText('任务详情')}</Button>:
+  <Button id="tree-tab" onClick={()=>{toggle(true);pinTask(current.id)}}><GitFork/>{uiText('全景任务树')}</Button>}
  {tree&&<div className="compare">{(['frontier','all'] as const).map(k=>viewButton(k))}
  <div className="moreViews" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))openMore(false)}} onKeyDown={e=>{if(e.key==='Escape'){openMore(false);e.currentTarget.querySelector('button')?.focus()}}}>
  <Button id="more-views" aria-expanded={more} aria-pressed={!target&&!['frontier','all'].includes(mode)} onClick={()=>openMore(!more)}>{uiText(target||['frontier','all'].includes(mode)?'更多视图':modes[mode])} ▾</Button>
  {more&&<div>{(['ll','trader','matrix','clusters'] as const).map(k=>viewButton(k))}</div>}</div></div>}</div>
- {tree&&!graph.cells.size?<div className="pad">{filtered?<Button onClick={()=>apply(clean)}>{uiText("清除筛选")}</Button>:<Button onClick={()=>showAll(true)}>{uiText("全部前沿")}</Button>}<Button onClick={()=>showHistory(true)}>{uiText("显示历史")}</Button><Button onClick={()=>showIsolates(true)}>{uiText("显示独立任务")}</Button></div>:tree?<QuestTree
+ {chain&&!tree&&<Nearby {...{base,current,get,go}} close={()=>dialog(false)}/>}
+ {brief?active?<RaidBrief key={active.key} props={props} group={active} go={t=>go(t.id)}/>:
+ <div className="emptyPlan"><FolderOpen/><h2>{en?'No active objectives':'暂无进行中的必做目标'}</h2>
+ <Button variant="outline" onClick={()=>switchScope('all')}>{en?'Browse all tasks':'浏览全部任务'}</Button></div>:
+ graph&&!graph.cells.size?<div className="pad">{filtered?<Button onClick={()=>apply(clean)}>{uiText("清除筛选")}</Button>:<Button onClick={()=>showAll(true)}>{uiText("全部前沿")}</Button>}<Button onClick={()=>showHistory(true)}>{uiText("显示历史")}</Button><Button onClick={()=>showIsolates(true)}>{uiText("显示独立任务")}</Button></div>:graph?<QuestTree
   levels={props.levels} projection={projection} progress={props.progress} broad={broad} onBroad={()=>{showAll(!broad);pinTask('')}}
   history={history} isolates={isolates} onHistory={()=>showHistory(!history)} onIsolates={()=>showIsolates(!isolates)}
   onFocus={()=>{aim(target?'':current.id);select(target||current.id);recenter(n=>n+1)}}
-  expanded={expanded} fold={()=>{if(expanded&&graph.singles.includes(current))go(graph.lanes[0].first);expand(!expanded)}} {...{graph,match,current,focus,get,select,locked,set,detail:()=>toggle(false)}}/>:
+  expanded={expanded} fold={()=>{if(expanded&&graph.singles.includes(current))go(graph.lanes[0].first);expand(!expanded)}} {...{graph,match,current,focus,get,select,locked,set,detail:()=>{toggle(false);show(true);select(current.id)}}}/>:
+ !planning&&!list.length?<div className="emptyPlan">{uiText('无匹配任务')}</div>:
  <Detail key={current.id} {...{props,current,locked,set,go,parents:base.parents(current),children:base.children.get(current.id)!}}/>}
  </article>
  </main>
@@ -158,7 +202,8 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  const {maps,open,names,get,log}=props
  const [spots,load]=useState<Record<string,Goal[]>>({})
  const [failed,error]=useState(false)
- const linked=maps.filter(key=>t.maps.includes(key))
+ const blocked=new Set(t.goals.flatMap(g=>g.transit?.pointTarget?[g.transit.to]:[]))
+ const linked=maps.filter(key=>t.maps.includes(key)&&!blocked.has(key))
  useEffect(()=>{
   const abort=new AbortController()
   Promise.all(linked.map(async k=>{
@@ -206,6 +251,7 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  <div className="taskColumns">
  <div className="guidePane scroll"><WikiGuide expanded taskId={t.id} taskName={t.name} link={t.wikiLink}/></div>
  <div className="taskChecklist scroll">
+ <RouteNote task={t}/>
  <div><h2><Crosshair/>{uiText("任务目标")} <small>{t.goals.length}</small></h2>
  {t.goals.map(g=><div className="objective" key={g.id}>
  <Checkbox className="objectiveCheck" label={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} checked={goalDone(log,t.id,g.id)||log.done.includes(t.id)&&!g.optional} disabled={locked||props.verified.objectives.includes(g.id)} onChange={()=>props.toggleGoal(g.id,t.id)}/><div>
@@ -223,6 +269,9 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  <div>{linked.length>0&&<h2><MapPin/>{uiText("地图位置")}</h2>}
  {failed&&<p className="warning">{uiText("暂时无法加载地图")}</p>}
  {linked.map(k=><div key={k} className="locations">
+ {t.goals.filter(g=>g.transit?.to===k).map(g=><small key={g.id} className="transferOnly">
+  {locale()==='en'?'No direct queue. Enter from ':'不可直排，需从'}{place(g.transit!.from)}{locale()==='en'?'':'转入'}
+ </small>)}
  <Button onClick={()=>open(k)}>{uiText(label(k))} <small>{k.toUpperCase()}</small><ChevronRight/></Button>
  {!!spots[k]?.length&&<Button variant="ghost" className="viewOnMap" onClick={()=>open(k,spots[k][0].uid,state==='active'?undefined:t.id)}><MapPin size={13}/>{uiText('地图查看')}</Button>}
  {spots[k]?.map(p=><Button key={p.uid} className="spot" onClick={()=>open(k,p.uid,props.get(t.id)==='active'?undefined:t.id)}>
