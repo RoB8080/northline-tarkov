@@ -8,7 +8,7 @@
 .craftQty{display:grid;place-items:center;width:100%;height:100%;font:600 12px/1 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 .craftQty[data-single=true]{color:var(--muted-foreground);font-weight:400}
 .craftQty svg{width:13px;height:13px;color:var(--primary)}
-.itemSlot.inlineSlot{display:inline-flex;justify-content:start;align-items:center;gap:8px;min-width:0;max-width:100%;padding:2px 0;color:var(--primary);font-size:13px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.itemSlot.inlineSlot{display:inline-flex;justify-content:start;align-items:center;gap:8px;min-width:0;max-width:100%;padding:5px 8px;border-radius:var(--radius);color:var(--primary);font-size:13px;text-align:left;white-space:normal;overflow-wrap:anywhere}
 .inlineSlot .itemArt{width:32px;height:32px;background:var(--surface-slot);border:1px solid var(--border-card-highlight);box-shadow:var(--shadow-slot)}
 .inlineSlot:is(:hover,:focus-visible,[data-popup-open]) .itemArt{border-color:var(--primary)}
 .inlineSlot small{display:block;color:var(--muted-foreground);margin-top:2px}

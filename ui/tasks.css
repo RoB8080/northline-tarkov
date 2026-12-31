@@ -50,6 +50,8 @@
 .kitList{flex:1;min-width:0;padding-bottom:10px}
 .kitList h3{font-weight:500;color:var(--muted-foreground);font-size:13px;padding:10px 14px 5px}
 .kitList>div,.kitRule,.kitList p{padding:4px 14px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.kitList>div{padding-block:1px}
+.kitList .inlineSlot,.goalItems .inlineSlot{margin-inline:-8px;max-width:calc(100% + 16px)}
 .kitList h3:not(:first-of-type){margin-top:8px;border-top:1px solid var(--border)}
 .kitList b{color:var(--primary)}
 .kitRule{text-align:left;display:block}
@@ -60,11 +62,12 @@
 .locations .transferOnly{grid-column:1/-1;padding-inline:10px}
 .emptyPlan{display:grid;justify-items:center;gap:14px;margin:auto;color:var(--muted-foreground)}
 .goalLine strong{margin:0;font-weight:500}
-.goalItems,.goalOptions{margin-top:5px}
+.goalItems{margin-top:2px}
+.goalOptions{margin-top:5px}
 .goalItems .inlineSlot{display:flex}
 .goalOptions summary{color:var(--primary);cursor:pointer;font-size:13px}
 .goalScroll{height:144px;margin-top:4px}
-.goalScroll .inlineSlot{display:flex;width:100%;height:36px}
+.goalScroll .inlineSlot{display:flex;width:100%;height:36px;padding-block:2px}
 .goalScroll .inlineSlot>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .objective>span{font-variant-numeric:tabular-nums}
 .nlDialog.nearby{width:min(960px,89vw)}

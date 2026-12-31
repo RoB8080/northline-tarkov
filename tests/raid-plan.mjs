@@ -234,3 +234,14 @@ test('task hover separates no-trade details from quotes and uses goal-specific m
  assert.match(readFileSync('ui/main.tsx','utf8'),/g.task===pin.taskId&&g.objectives.includes\(pin.goalId\)/)
  for(const f of ['item-slot','item-hover','tasks'])assert.doesNotMatch(readFileSync('ui/'+f+'.css','utf8'),/#[a-f0-9]{3,8}\b|·/i)
 })
+
+test('only positive raid requirements use a badge and inline hover targets have horizontal space',()=>{
+ const readUi=file=>readFileSync('ui/'+file,'utf8')
+ const ui=readUi('Tasks.tsx')
+ assert.doesNotMatch(ui,/g\.fir\s*===?\s*false|无需战局内找到/)
+ assert.doesNotMatch(readUi('en.json'),/无需战局内找到|Found in Raid not required/)
+ assert.match(ui,/g\.fir&&<FirBadge\/>/)
+ assert.match(readUi('FirBadge.tsx'),/Found in Raid':'战局内找到/)
+ assert.match(readUi('item-slot.css'),/\.itemSlot\.inlineSlot\{[^}]*padding:5px 8px/)
+ assert.match(readUi('tasks.css'),/\.goalScroll \.inlineSlot\{[^}]*height:36px;padding-block:2px/)
+})

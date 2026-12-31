@@ -127,7 +127,6 @@ section{padding-block:15px}
 .objective>b{font:16px var(--mono);color:var(--color-sand)}.objective p{display:inline;margin:0 10px 0 0;font-size:12px;color:var(--muted-foreground)}
 .objective strong{display:block;margin-bottom:2px}
 .objective>span{color:var(--foreground);font:14px var(--mono);white-space:nowrap;align-items:center}
-.objective small{margin-top:6px;display:inline-block}
 .locations{padding:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
 .locations .spot{grid-column:1/-1}.locations .spot>span{min-width:0}.locations button svg{flex:none}.locations button:not(.viewOnMap){justify-content:start;width:100%;padding:8px 11px;gap:8px;white-space:normal;height:auto}
 .locations button.spot{border-top:1px solid var(--line)}.locations button svg:last-child{margin-left:auto}

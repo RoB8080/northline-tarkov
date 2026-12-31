@@ -305,7 +305,6 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  <Checkbox className="objectiveCheck" label={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} checked={goalDone(log,t.id,g.id)||log.done.includes(t.id)&&!g.optional} disabled={locked||props.verified.objectives.includes(g.id)} onChange={()=>props.toggleGoal(g.id,t.id)}/><div>
  <GoalText goal={g} task={t} pending={pending} title={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} show={props.showItem}/>
  {g.maps.length>0&&<p>{uiText(g.maps.map(label).join('、'))}</p>}
- {g.fir===false&&<small>{uiText("无需战局内找到")}</small>}
  </div><span>{g.fir&&<FirBadge/>}{g.count||g.items.length?'× '+(g.count||1):''}</span>
  </div>)}
  </div>
