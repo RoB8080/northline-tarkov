@@ -11,7 +11,7 @@
 
 
 .viewport{--edge:16px;--panelTop:64px;--lit:rgba(212,175,106,.55)}
-.viewport :is(.mapCapsule,.radarBadge,.tool,.mapDock,.questSummary,.mapBearing,.localFloors,.qa-box,.navbox,.inspect,#map-guide){
+.viewport :is(.mapCapsule,.radarBadge,.tool,.mapDock,.questSummary,.mapBearing,.qa-box,.navbox,.inspect,#map-guide){
  background:rgba(20,22,24,.86);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.09);
  border-radius:var(--radius);color:#e5dfd2;box-shadow:0 5px 16px #0003
 }

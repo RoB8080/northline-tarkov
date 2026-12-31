@@ -550,11 +550,11 @@ test('indoor zoom opens unvisited interiors and skips exterior shells and open y
  const f=new FloorSession()
  const rooms=[...pair,{...site,id:46,levels:[]},{...site,id:47,levels:site.levels.map(l=>({...l,openApron:true}))},
   {...site,id:48,levels:site.levels.filter(l=>l.ordinal<0)}]
- assert.deepEqual([...f.cuts('a',rooms,true)],[[1,1],[12,1],[48,-1]])
+ assert.deepEqual([...f.selections('a',rooms)],[[1,1],[12,1],[48,-1]])
 })
 test('only the focused rail moves, explicit choices override neighbour links in either order',()=>{
  const f=new FloorSession(),s=new Slicer(pair)
- const aim=(x,t)=>s.inspect(point(x),t,f.cuts('a',pair,true))
+ const aim=(x,t)=>s.inspect(point(x),t,f.selections('a',pair))
  aim(5,0);aim(5,200);assert.equal(s.active,site)
  f.choose('a',site,2)
  aim(25,300);aim(25,500);assert.equal(s.active,pair[1])
@@ -564,34 +564,54 @@ test('only the focused rail moves, explicit choices override neighbour links in 
  assert.equal(across({bid:1,floor:2},s.cuts),false)
  assert.equal(across({bid:12,floor:2},s.cuts),true)
  assert.equal(across({bid:12,floor:-2},s.cuts),false)
- s.inspect(point(5),900,f.cuts('a',pair,true),pair[1])
+ s.inspect(point(5),900,f.selections('a',pair),pair[1])
  assert.equal(s.active,pair[1]);assert.equal(s.locked,false)
 })
-test('reset is available only while a building differs from its default',()=>{
- const f=new FloorSession()
- f.choose('a',site,1);assert.equal(f.hasChoices('a'),false)
- f.choose('a',site,2);assert.equal(f.cuts('a',pair,true).get(1),2)
- f.choose('a',site,1);assert.equal(f.hasChoices('a'),false)
- assert.equal(f.cuts('a',pair,true).get(1),1)
-})
-test('facade, zoom and reset never bleed across scenes',()=>{
- const f=new FloorSession()
- f.choose('a',site,2);f.choose('a',pair[1],-2);f.choose('b',site,-1)
- const read=(detail=true)=>[...f.cuts('a',pair,detail).values()]
- assert.ok(f.hasChoices('a'))
- assert.deepEqual(read(false),[]);assert.deepEqual(read(),[2,-2])
+test('facade keeps the focused building and its choices across views without mixing scenes',()=>{
+ const f=new FloorSession(),s=new Slicer(pair)
+ f.choose('a',site,-1);f.choose('a',pair[1],-2);f.choose('b',site,2)
+ const inspect=()=>s.inspect(point(5),100,f.selections('a',pair),site)
+ inspect()
  f.indoors=false
- assert.deepEqual(read(),[]);assert.deepEqual(read(false),[])
+ inspect()
+ assert.equal(s.active,site)
+ assert.deepEqual([...s.cuts],[[1,-1],[12,-2]])
  f.indoors=true
- assert.deepEqual(read(),[2,-2])
- f.clear('a');assert.equal(f.hasChoices('a'),false);assert.ok(f.hasChoices('b'))
- assert.deepEqual(read(),[1,1]);assert.equal(f.cuts('b',pair,true).get(1),-1)
+ inspect()
+ assert.equal(s.cuts.get(1),-1)
+ f.choose('a',site,2);inspect()
+ assert.deepEqual([...s.cuts],[[1,2],[12,-2]])
+ f.choose('a',site,1);inspect()
+ assert.deepEqual([...s.cuts],[[1,1],[12,-2]])
+ assert.equal(f.selections('b',pair).get(1),2)
+})
+
+test('near exterior keeps four actionable storeys with no highlighted floor or extra action',async t=>{
+ const {createServer}=await import('vite')
+ const {createElement:h}=await import('react')
+ const {renderToStaticMarkup:render}=await import('react-dom/server')
+ const server=await createServer({configFile:false,server:{middlewareMode:true,hmr:false,watch:null},
+  esbuild:{jsx:'automatic'},optimizeDeps:{noDiscovery:true},appType:'custom'})
+ t.after(()=>server.close())
+ const {FloorPill}=await server.ssrLoadModule('/ui/FloorPill.tsx')
+ const ctrl=new Slicer(pair)
+ ctrl.inspect(point(5),0,new Map([[1,-1]]),site)
+ const draw=indoors=>render(h(FloorPill,{ctrl,indoors,en:true,scene:'test',follow:false,replay:false}))
+ const on=draw(true),off=draw(false)
+ assert.equal(on.match(/aria-pressed="true"/g)?.length,2)
+ assert.doesNotMatch(off,/aria-pressed="true"|disabled/)
+ assert.match(off,/data-exterior=""/)
+ for(const html of [on,off]){
+  assert.equal(html.match(/<button/g)?.length,5)
+  assert.equal(html.match(/aria-pressed=/g)?.length,5)
+ }
+ assert.deepEqual(Object.getOwnPropertyNames(FloorSession.prototype).sort(),['choose','constructor','selections'])
 })
 test('session choices follow stable keys and ignore stale floor ordinals after reload',()=>{
  const f=new FloorSession()
  f.choose('a',site,2);f.choose('a',site,99)
- assert.equal(f.cuts('a',[{...site,id:15}],true).get(15),2)
- assert.equal(f.cuts('a',[{...site,levels:site.levels.slice(0,-1)}],true).get(1),1)
+ assert.equal(f.selections('a',[{...site,id:15}]).get(15),2)
+ assert.equal(f.selections('a',[{...site,levels:site.levels.slice(0,-1)}]).get(1),1)
 })
 test('GPU table keeps distinct cuts at first and last owner, clears stale slots and skips owner zero',()=>{
  const table=new Float32Array(13*8).fill(999)

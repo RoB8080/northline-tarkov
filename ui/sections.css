@@ -1,17 +1,15 @@
-.localFloors{position:absolute;left:20px;top:47%;transform:translateY(-50%);display:grid;gap:6px;padding:11px;width:120px;box-sizing:border-box;grid-template-columns:minmax(0,1fr);background:#121517f5;border:1px solid #514d40;border-radius:var(--radius-panel);box-shadow:0 6px 20px #0004;text-align:center}
+.localFloors{position:absolute;left:20px;top:47%;transform:translateY(-50%);display:grid;gap:6px;padding:11px;width:120px;box-sizing:border-box;grid-template-columns:minmax(0,1fr);background:var(--card);border:1px solid var(--border);border-radius:var(--radius-popover);box-shadow:0 6px 20px color-mix(in srgb,var(--background) 30%,transparent);text-align:center}
 .localFloors strong,.localFloors .buildingPicker{font:600 12px/1.35 system-ui;color:var(--foreground);overflow-wrap:anywhere;min-height:20px;display:flex;align-items:center;justify-content:center}
 .viewport .localFloors[data-strip]>.buildingPicker,.localFloors .nlSelect.buildingPicker{display:flex;justify-content:space-between;gap:3px;text-align:left;width:100%;white-space:normal}
 .buildingPicker .nlValue{overflow-wrap:anywhere;white-space:normal}
 .buildingPicker svg{color:var(--primary);width:12px;height:12px}
-.localFloors small{display:flex;align-items:center;justify-content:center;gap:4px;font:11px/16px system-ui;color:#bbb9ae}
-.localFloors>.indoorSwitch{display:grid;place-items:center;height:30px}
-.localFloors>.indoorSwitch[aria-pressed=false]{color:#adb4bd;border-color:#40474f;background:#191d20}
-.localFloors div:has(+button){border-bottom:1px solid #424037;padding-bottom:5px}
-.localFloors div{display:grid;gap:3px;max-height:42vh;overflow:auto}
-.localFloors button{display:block;width:100%;height:31px;background:#232627;border:1px solid #383b3a;color:#cbc9bd;font:600 13px system-ui,sans-serif;font-variant-numeric:tabular-nums;border-radius:var(--radius);cursor:pointer}
-.localFloors button:hover{border-color:#ab996f;color:var(--foreground)}
-.localFloors button[aria-pressed=true]{background:var(--primary);color:#191917;border-color:#ddc798}
-.localFloors>button{font:12px system-ui;background:none;border-color:#534b3b;color:#dbc69b}
+.localFloors small{display:flex;align-items:center;justify-content:center;gap:4px;font:11px/16px system-ui;color:var(--muted-foreground)}
+.localFloors .floorLevels{display:grid;gap:3px;max-height:42vh;overflow:auto}
+.localFloors button{display:grid;place-items:center;width:100%;min-height:30px;padding:4px 2px;background:var(--secondary);border:0;color:var(--secondary-foreground);font:600 13px system-ui,sans-serif;font-variant-numeric:tabular-nums;border-radius:var(--radius);cursor:pointer}
+.localFloors[data-exterior] button{color:var(--muted-foreground);background:var(--muted)}
+.localFloors button:hover{background:var(--secondary-hover);color:var(--foreground)}
+.localFloors button:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
+.localFloors button[aria-pressed=true]{background:var(--primary);color:var(--primary-foreground)}
 .cutChoices button{white-space:nowrap;padding:0 4px;font-size:12px}
 .cutRadius{display:flex;align-items:center;gap:10px;margin-top:10px;color:#bbb9ae;font-size:12px}
 .cutRadius input{min-width:0;width:0;flex:1;accent-color:var(--primary)}

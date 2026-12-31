@@ -27,13 +27,8 @@ export class FloorSession {
   choices.set(b.key,floor)
   this.revision++
  }
- hasChoices(scene:string){return !!this.scenes.get(scene)?.size}
- clear(scene:string){
-  this.scenes.delete(scene)
-  this.revision++
- }
- cuts(scene:string,sites:Site[],detail:boolean){
-  if(!this.indoors||!detail)return new Map<number,number>()
+ // Focus still needs the selected level when no interior is being drawn.
+ selections(scene:string,sites:Site[]){
   const cached=this.cache
   if(cached?.scene===scene&&cached.sites===sites&&cached.revision===this.revision)return cached.cuts
   const cuts=new Map<number,number>(),choices=this.scenes.get(scene)
