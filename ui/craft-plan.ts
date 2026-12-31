@@ -107,16 +107,19 @@ export function orderedInputs(recipe:Recipe){
  const quest=(recipe.questItems??[]).map(id=>[id,1] as Recipe['output'])
  return [...recipe.inputs.filter(i=>!i[2]?.tool),...quest,...recipe.inputs.filter(i=>i[2]?.tool)]
 }
-export function craftDuration(seconds=0){
- if(!seconds)return '--'
+export function craftDuration(seconds:number|undefined,lang:0|1){
+ if(!seconds||seconds<0||!Number.isFinite(seconds))return '—'
  const h=Math.floor(seconds/3600),m=Math.floor(seconds/60)%60,s=seconds%60
- return [h&&h+'h',m&&m+'m',!h&&s&&s+'s'].filter(Boolean).join(' ')
+ return [h&&h+(lang?'h':'小时'),m&&m+(lang?'m':'分'),!h&&s&&s+(lang?'s':'秒')].filter(Boolean).join(' ')
 }
-export function margin(value?:number){
- if(value==null||!Number.isFinite(value))return '--'
+function margin(value:number){
  const n=Math.abs(value)
  const short=n>=1e6?(n/1e6).toFixed(1)+'m':n>=1e3?(n/1e3).toFixed(1)+'k':String(Math.round(n))
  return (value>0?'+':value<0?'−':'')+'₽'+short
+}
+export function craftProfit(profit:Pick<NonNullable<Craft['profit']>,'batch'|'hour'>|null,lang:0|1){
+ if(!profit||!Number.isFinite(profit.batch)||!Number.isFinite(profit.hour))return null
+ return {batch:margin(profit.batch),hour:'('+margin(profit.hour)+(lang?'/h)':'/小时)'),sign:Math.sign(profit.batch)}
 }
 export function lanes(groups:Map<string,Craft[]>,levels:Levels,includeUnbuilt:boolean|undefined,needed:boolean,matches?:(id:string)=>boolean){
  const built=[...groups.keys()].filter(id=>levels[id]>0).sort((a,b)=>groups.get(b)!.length-groups.get(a)!.length)

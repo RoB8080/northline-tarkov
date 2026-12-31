@@ -14,7 +14,7 @@ import {Tabs,SegmentedControl} from './components/ui/tabs'
 import {Tooltip} from './components/ui/tooltip'
 import {Art} from './ItemArt'
 import {normalize,terms,type Balance,type Catalog,type Entry,type Ingredient,type Levels} from './item-index'
-import {craftDuration,currentNeeds,groupCrafts,lanes,margin,orderedInputs,quotes,upgrades,type Need,type Craft,type Quotes,type Sort,type Upgrade} from './craft-plan'
+import {craftDuration,currentNeeds,groupCrafts,lanes,craftProfit,orderedInputs,quotes,upgrades,type Need,type Craft,type Quotes,type Sort,type Upgrade} from './craft-plan'
 import {modeName,type Game} from './profile'
 import {uiText} from './i18n'
 import type {Status} from './types'
@@ -222,10 +222,7 @@ function CraftCard({p,c,sort,preview}:{p:Props;c:Craft;sort:Sort;preview:boolean
   </ItemHoverTrigger>
  }
  const title=p.byId.get(r.output[0])!.name[lang]
- function gain(key:'batch'|'hour'){
-  const value=profit?.[key]
-  return <span data-sign={Math.sign(value??0)} data-emphasis={key===sort}>{key==='batch'&&t('单次 ','Net ')}{margin(value)}{key==='hour'&&'/h'}</span>
- }
+ const gain=craftProfit(profit,lang)
  return <div className="craftCard" data-priority={task?'quest':upgrade?'station':undefined}>
   <div className="craftTitle"><strong title={title}>{title}</strong>
    {preview&&<small>Lv.{r.level}</small>}
@@ -236,7 +233,12 @@ function CraftCard({p,c,sort,preview}:{p:Props;c:Craft;sort:Sort;preview:boolean
    <div>{inputs.map((i,n)=>slot(i,n))}</div>
    <ArrowRight/>{slot(r.output,0,true)}
   </div>
-  <div className="craftStats"><Clock3/>{craftDuration(r.duration)}{gain('batch')}{gain('hour')}</div>
+  <div className="craftStats">
+   <Clock3/>{craftDuration(r.duration,lang)}
+   <span className="craftProfit" data-sign={gain?.sign} data-hour={sort==='hour'}>
+    {gain?<><span>{gain.batch}</span>{' '}<span>{gain.hour}</span></>:'—'}
+   </span>
+  </div>
  </div>
 }
 

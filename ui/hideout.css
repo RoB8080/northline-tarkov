@@ -73,12 +73,10 @@
 .craftQty svg{width:13px;height:13px;color:var(--primary)}
 .craftStats{padding:0 12px;background:var(--surface-card-foot);border-top:1px solid var(--border-card);font:12px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;gap:5px;color:var(--muted-foreground)}
 .craftStats svg{width:13px;height:13px}
-.craftStats span:first-of-type{margin-left:auto}
-.craftStats span+span{margin-left:7px}
-.craftStats span[data-sign="1"]{color:var(--success)}
-.craftStats span[data-sign="-1"]{color:var(--destructive)}
-.craftStats span[data-emphasis=true]{font-weight:700}
-.craftStats:has([data-emphasis=true]) span[data-emphasis=false]{opacity:.76}
+.craftProfit{margin-left:auto;font-weight:600}
+.craftProfit[data-sign="1"]{color:var(--success)}
+.craftProfit[data-sign="-1"]{color:var(--destructive)}
+.craftProfit[data-hour=false]>span:last-child,.craftProfit[data-hour=true]>span:first-child{opacity:.76}
 .craftLegend{grid-area:3/1/4/-1;background:var(--craft-legend);padding:0 16px;gap:24px;color:var(--muted-foreground);font-size:12px}
 .craftLegend span{gap:6px}
 .craftLegend span:nth-child(3) svg{border:1px dashed var(--muted-foreground);padding:1px;border-radius:var(--radius)}

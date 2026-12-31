@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {upgrades,currentNeeds,quotes,earnings,groupCrafts,lanes,margin,orderedInputs,craftDuration} from '../ui/craft-plan.ts'
+import {upgrades,currentNeeds,quotes,earnings,groupCrafts,lanes,craftProfit,orderedInputs,craftDuration} from '../ui/craft-plan.ts'
 import {refreshMs,traderRefreshMs} from '../ui/live-prices.ts'
 
 const now=2*traderRefreshMs
@@ -90,11 +90,20 @@ test('craft slots place tools last without mutation, keep counts and quote expir
  assert.deepEqual(q.reference('result'),{avg:300,low:240,sell:350})
  assert.equal(quotes({...feed,offline:true},now).reference('result').avg,null)
  assert.equal(q.reference('eur'),undefined)
- assert.equal(margin(42500),'+₽42.5k')
- assert.equal(margin(-1500000),'−₽1.5m')
- assert.equal(margin(undefined),'--')
- assert.equal(craftDuration(6600),'1h 50m')
- assert.equal(craftDuration(2700),'45m')
+})
+test('craft duration keeps the two most useful units in the selected language',()=>{
+ for(const [s,zh,en] of [[6960,'1小时 56分','1h 56m'],[2100,'35分','35m'],[3400,'56分 40秒','56m 40s'],[3600,'1小时','1h'],[27,'27秒','27s'],[0,'—','—']]){
+  assert.equal(craftDuration(s,0),zh)
+  assert.equal(craftDuration(s,1),en)
+ }
+})
+test('craft profit keeps batch first, with localized hourly profit in parentheses',()=>{
+ const p={batch:73600,hour:126200}
+ assert.deepEqual(craftProfit(p,0),{batch:'+₽73.6k',hour:'(+₽126.2k/小时)',sign:1})
+ assert.deepEqual(craftProfit(p,1),{batch:'+₽73.6k',hour:'(+₽126.2k/h)',sign:1})
+ assert.deepEqual(craftProfit({batch:-45300,hour:-1400000},0),{batch:'−₽45.3k',hour:'(−₽1.4m/小时)',sign:-1})
+ assert.deepEqual(craftProfit({batch:0,hour:0},1),{batch:'₽0',hour:'(₽0/h)',sign:0})
+ for(const invalid of [null,{batch:NaN,hour:2},{batch:2,hour:Infinity}])assert.equal(craftProfit(invalid,0),null)
 })
 test('hover demand reports separate counts for each quest and each next upgrade',()=>{
  const plan=upgrades({stations:{a:{levels:[1]},b:{levels:[1]}},rows:[['a1','a',1,'x',2,true],['b1','b',1,'x',3,false]]},{},new Set())
@@ -108,7 +117,8 @@ test('one shared item preview serves all slots and station materials, no collaps
  assert.match(ui,/ItemHoverCard/)
  assert.equal(ui.match(/<ItemHoverTrigger/g).length,2)
  assert.doesNotMatch(ui,/hoExpand|hoGrid|刚需|rows\.slice\(/)
- assert.match(ui,/gain\('batch'\).*gain\('hour'\)/)
+ assert.match(ui,/gain\.batch.*gain\.hour.*:'—'/)
+ assert.match(ui,/data-hour=\{sort==='hour'\}/)
  assert.match(readFileSync('ui/ItemHoverCard.tsx','utf8'),/PreviewCard\.Positioner/)
 })
 
