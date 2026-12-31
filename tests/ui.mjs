@@ -513,6 +513,8 @@ checks:try{
  assert.equal(await run('document.querySelectorAll(".goalItems [data-kind=regular] .questTag").length'),0)
  assert.doesNotMatch(await textOf('.taskChecklist'),/无需战局内找到|Found in Raid not required/)
  assert.equal(await run('document.querySelectorAll(".objective .firBadge").length'),0)
+ assert.deepEqual(await run('[...document.querySelectorAll(".objective .goalMap")].map(el=>[el.parentElement.className,el.textContent])'),[['goalAttachment','海关'],['goalTitle','海关']])
+ assert.equal(await run('document.querySelectorAll(".objective p").length'),0)
  assert.equal(await run('getComputedStyle(document.querySelector(".objective .inlineSlot")).paddingInlineStart'),'8px')
  await record('短缺')
  await waitFor('document.querySelectorAll(".objective .firBadge").length===2')

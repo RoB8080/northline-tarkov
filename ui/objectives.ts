@@ -1,5 +1,41 @@
 import type {Goal,Log,State,Task} from './types.ts'
 import descriptions from './objective-text.json' with {type:'json'}
+import {names} from './map-names.ts'
+import {english} from './i18n.ts'
+import {mapModes,modeLabel} from './map-modes.ts'
+
+export function taskMapName(id:string,en:boolean){
+ if(id==='the-lab-dark')return en?'The Lab (Dark)':'实验室（暗场）'
+ if(id==='ground-zero-tutorial')return en?'Ground Zero (Tutorial)':'中心区（教学）'
+ const name=names[id]??id
+ return en?english(name):name
+}
+
+// Compare raw mode IDs. A generic place name cannot identify the standard
+// mode when the task also covers its alternate but the objective does not.
+export function goalMapHint(taskMaps:readonly string[],goalMaps:readonly string[],text:string,en:boolean){
+ const task=new Set(taskMaps),goal=new Set(goalMaps)
+ if(!goal.size||task.size===goal.size&&[...goal].every(id=>task.has(id)))return ''
+ const labels=[...goal].map(id=>{
+  const name=taskMapName(id,en)
+  const alternate=id==='the-lab'?'the-lab-dark':mapModes(id)[1]
+  if(!alternate||!task.has(alternate)||goal.has(alternate))return name
+  const qualifier=id==='the-lab'?(en?'Standard':'常规'):modeLabel(id,en)
+  return en?name+' ('+qualifier+')':name+'（'+qualifier+'）'
+ })
+ const title=text.toLowerCase()
+ const mentioned=labels.every(name=>{
+  const key=name.toLowerCase()
+  if(!key)return false
+  if(!en)return title.includes(key)
+  // "The Labyrinth" must not count as "The Lab".
+  for(let i=title.indexOf(key);i>=0;i=title.indexOf(key,i+key.length)){
+   if(!/[a-z0-9]/.test(title.charAt(i-1)+title.charAt(i+key.length)))return true
+  }
+  return false
+ })
+ return mentioned?'':labels.join(en?', ':'、')
+}
 
 export type Objective=Task['goals'][number]
 export type ObjectiveControls={verified:Log;toggleGoal:(id:string,task:string)=>void}

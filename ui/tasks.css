@@ -61,15 +61,21 @@
 .routeNote small,.locations .transferOnly{display:block;color:var(--warning);margin-top:3px}
 .locations .transferOnly{grid-column:1/-1;padding-inline:10px}
 .emptyPlan{display:grid;justify-items:center;gap:14px;margin:auto;color:var(--muted-foreground)}
-.goalLine strong{margin:0;font-weight:500}
-.goalItems{margin-top:2px}
-.goalOptions{margin-top:5px}
+.goalTitle,.goalAttachment{display:flex;align-items:baseline;gap:6px}
+.goalTitle strong{font-weight:500;flex:1;min-width:0;overflow-wrap:anywhere}
+.goalTitle .firBadge{align-self:flex-start;margin-top:2px;flex:none}
+.goalCount{font:14px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.goalAttachment{margin-top:2px;align-items:flex-start;gap:12px}
+.goalItems,.goalOptions{min-width:0}
+.goalOptions{flex:1;margin-top:3px}
+.goalMap{margin-left:auto;max-width:42%;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 5px;border-radius:var(--radius);background:var(--secondary);color:var(--muted-foreground);font-size:12px;line-height:16px}
+.goalAttachment .goalMap{margin-top:11px}
+.goalAttachment:has(.goalOptions) .goalMap{margin-top:3px}
 .goalItems .inlineSlot{display:flex}
 .goalOptions summary{color:var(--primary);cursor:pointer;font-size:13px}
 .goalScroll{height:144px;margin-top:4px}
 .goalScroll .inlineSlot{display:flex;width:100%;height:36px;padding-block:2px}
 .goalScroll .inlineSlot>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.objective>span{font-variant-numeric:tabular-nums}
 .nlDialog.nearby{width:min(960px,89vw)}
 .nearGrid{display:grid;grid-template-columns:1fr auto .8fr auto 1fr;align-items:center;gap:20px;max-height:66vh;padding:24px;overflow-wrap:anywhere}
 .nearGrid>svg,.nearGrid h3,.nearby summary{color:var(--primary)}

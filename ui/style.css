@@ -20,7 +20,7 @@ input:is([type="range"],[type="checkbox"],[type="radio"],[type="file"],[type="bu
  .packCard[data-state="error"] .packSize,.logSync code,.logSync .logCount,
  p[role="alert"],span[role="alert"],div[role="alert"],.mapLoading [role="alert"]>p,
  .feedback code,.fbGrid>div,.fbFallback>span,.qa-pos,.qa-box output,
- .dossier h1,.sheet .objective strong,.sheet .objective p,.sheet .keyitem,
+ .dossier h1,.sheet .objective strong,.sheet .keyitem,
  .wikiPoint,.peekHeading strong,.peekKeys span,.peekRow p,
  .briefItem h1,.briefItem p,.lootHead strong,.lootRow>span,.stItem strong,.stText){
  -webkit-user-select:text;
@@ -123,10 +123,7 @@ section{padding-block:15px}
 .taskChecklist h2:not(:first-child),.taskChecklist>div+div h2:first-child{margin-top:16px}
 .taskChecklist .links button{white-space:normal;text-align:left;max-width:100%;height:auto}
 .objective,.locations,.keyitem{background:var(--surface-card);border-radius:var(--radius-popover);margin-bottom:5px;padding:9px 11px}
-.objective{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:start}
-.objective>b{font:16px var(--mono);color:var(--color-sand)}.objective p{display:inline;margin:0 10px 0 0;font-size:12px;color:var(--muted-foreground)}
-.objective strong{display:block;margin-bottom:2px}
-.objective>span{color:var(--foreground);font:14px var(--mono);white-space:nowrap;align-items:center}
+.objective{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;align-items:start}
 .locations{padding:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
 .locations .spot{grid-column:1/-1}.locations .spot>span{min-width:0}.locations button svg{flex:none}.locations button:not(.viewOnMap){justify-content:start;width:100%;padding:8px 11px;gap:8px;white-space:normal;height:auto}
 .locations button.spot{border-top:1px solid var(--line)}.locations button svg:last-child{margin-left:auto}
@@ -136,7 +133,6 @@ section{padding-block:15px}
 .links{flex-wrap:wrap;padding-block:7px}.links>small{width:80px}.links>span{color:#999b93}
 .chip{background:#21221f;color:#d6d0bc;font-size:13px;padding:7px 12px;border:1px solid #494b44}
 
-.objective>span{display:flex;gap:6px}.objective>span svg{display:inline-block}
 
 .drawLayer{position:absolute;inset:0;pointer-events:none}
 .lootTip{pointer-events:none;position:absolute;z-index:9;width:max-content;max-width:300px;max-height:222px;overflow:hidden;background:#11130fee;border:1px solid #887857;border-left:3px solid #edcc80;box-shadow:0 6px 14px #0006;padding:10px 12px;line-height:1.7;font-size:12px;color:#dbd6c8;white-space:pre-line;overflow-wrap:anywhere}

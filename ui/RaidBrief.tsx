@@ -9,9 +9,8 @@ import {mapModes,modeLabel} from './map-modes'
 import {Button} from './components/ui/button'
 import {TraderAvatar} from './TraderAvatar'
 import {Checkbox} from './components/ui/checkbox'
-import {goalDone,description,type Objective} from './objectives'
+import {goalDone,description,taskMapName,type Objective} from './objectives'
 import {locale,uiText} from './i18n'
-import {names} from './map-names'
 import {anywhere,supplies,transit,type Group,type Selection,type Briefing,type Supply} from './raid-plan'
 import {indexTasks,stage,stageLabel} from './questGraph'
 import type {Props} from './Tasks'
@@ -21,8 +20,7 @@ import type {Task} from './types'
 const tr=(zh:string,en:string)=>locale()==='en'?en:zh
 export function place(key:string){
  if(key===anywhere)return tr('全图通用','Any map')
- if(key==='the-lab-dark')return tr('实验室（暗场）','The Lab (Dark)')
- return uiText(names[key]??key)
+ return taskMapName(key,locale()==='en')
 }
 export function RouteNote({task}:{task:Task}){
  const steps=task.goals.flatMap(g=>!g.optional&&g.transit?[g.transit]:[])

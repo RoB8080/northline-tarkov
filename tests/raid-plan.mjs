@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {goalMapHint,description} from '../ui/objectives.ts'
 import {clean} from '../ui/questGraph.ts'
 import {taskJournal,resolveSelection,supplies,anywhere,transit,itemKind,pendingPickup} from '../ui/raid-plan.ts'
 import {compileTransits,transitEdge,uniqueChain} from '../scripts/transits.ts'
@@ -67,7 +68,7 @@ test('objective items navigate in place of the duplicate materials section',()=>
  assert.doesNotMatch(ui,/物品需求|className="material"/)
  assert.match(ui,/<GoalText goal=\{g\} .*show=\{props.showItem\}/)
  assert.match(ui,/onClick=\{\(\)=>show\(\{id,name,kind\}\)\}/)
- assert.match(ui,/g\.fir&&<FirBadge/)
+ assert.match(ui,/goal\.fir&&<FirBadge/)
  for(const mode of ['pve','regular','pvp-season']){
   const {tasks}=JSON.parse(gunzipSync(readFileSync('public/catalog/'+mode+'.pack')))
   for(const {goals} of tasks)for(const g of goals){
@@ -238,10 +239,46 @@ test('task hover separates no-trade details from quotes and uses goal-specific m
 test('only positive raid requirements use a badge and inline hover targets have horizontal space',()=>{
  const readUi=file=>readFileSync('ui/'+file,'utf8')
  const ui=readUi('Tasks.tsx')
- assert.doesNotMatch(ui,/g\.fir\s*===?\s*false|无需战局内找到/)
+ assert.doesNotMatch(ui,/(?:goal|g)\.fir\s*===?\s*false|无需战局内找到/)
  assert.doesNotMatch(readUi('en.json'),/无需战局内找到|Found in Raid not required/)
- assert.match(ui,/g\.fir&&<FirBadge\/>/)
+ assert.match(ui,/goal\.fir&&<FirBadge\/>/)
  assert.match(readUi('FirBadge.tsx'),/Found in Raid':'战局内找到/)
  assert.match(readUi('item-slot.css'),/\.itemSlot\.inlineSlot\{[^}]*padding:5px 8px/)
  assert.match(readUi('tasks.css'),/\.goalScroll \.inlineSlot\{[^}]*height:36px;padding-block:2px/)
+})
+
+test('objective map chips compare mode sets, ignoring order and repeated IDs',()=>{
+ const hint=(task,goal,text='')=>goalMapHint(task,goal,text,false)
+ assert.equal(hint(['customs'],['customs']),'')
+ assert.equal(hint(['woods','factory'],['factory','woods','factory']),'')
+ assert.equal(hint(['customs'],[]),'')
+ assert.equal(hint(['factory','night-factory'],['night-factory'],'在工厂安装'),'夜间工厂')
+ assert.equal(hint(['factory','night-factory'],['factory'],'在工厂安装'),'工厂（日）')
+ assert.equal(hint(['ground-zero','ground-zero-21'],['ground-zero'],'在中心区撤离'),'中心区（常规）')
+ assert.equal(hint(['the-lab','the-lab-dark'],['the-lab-dark'],'进入实验室'),'实验室（暗场）')
+ assert.equal(hint(['the-lab','the-lab-dark'],['the-lab'],'进入实验室'),'实验室（常规）')
+})
+test('the whole narrowed set is retained unless every localized map name is present',()=>{
+ const task=['factory','woods','customs'],goal=['woods','customs']
+ assert.equal(goalMapHint(task,goal,'在海关和森林',false),'')
+ assert.equal(goalMapHint(task,goal,'在森林',false),'森林、海关')
+ assert.equal(goalMapHint(task,goal,'Customs and WOODS',true),'')
+ assert.equal(goalMapHint(task,goal,'Customs and Woodsman',true),'Woods, Customs')
+ assert.equal(goalMapHint(['the-lab','the-labyrinth'],['the-lab'],'Enter The Labyrinth',true),'The Lab')
+})
+test('checkpoint objectives and the two propane drops retain the missing location inline',()=>{
+ const {tasks}=JSON.parse(gunzipSync(readFileSync('public/catalog/pve.pack')))
+ function hints(name,en){
+  const t=tasks.find(t=>t.name===name)
+  return t.goals.map(g=>goalMapHint(t.maps,g.maps,description(g.id,en),en))
+ }
+ for(const en of [false,true]){
+  const customs=en?'Customs':'海关'
+  assert.deepEqual(hints('同好俱乐部',en),['','',customs,customs,'','','','',''])
+  assert.deepEqual(hints('口干舌燥 - 送货服务',en),['','',en?'Woods':'森林',customs])
+ }
+ const ui=readFileSync('ui/Tasks.tsx','utf8')
+ assert.doesNotMatch(ui,/g\.maps\.length>0&&<p>/)
+ assert.match(ui,/!names\.length&&badge/)
+ assert.match(ui,/className="goalAttachment"[\s\S]*?<\/details>}\{badge}/)
 })

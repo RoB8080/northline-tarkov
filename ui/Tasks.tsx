@@ -15,9 +15,8 @@ import {Checkbox} from './components/ui/checkbox'
 import {SearchField} from './components/ui/search-field'
 import {SegmentedControl} from './components/ui/tabs'
 import {WindowRows} from './WindowRows'
-import {goalDone} from './objectives'
 import {taskPlace} from './places'
-import {description,inlineItemTitle,materials,type ObjectiveControls} from './objectives'
+import {description,goalDone,goalMapHint,inlineItemTitle,materials,type ObjectiveControls} from './objectives'
 import {LogSync} from './LogSync'
 import type {Sync} from './log-sync'
 import {locale,uiText} from './i18n'
@@ -236,13 +235,19 @@ function GoalText({goal,title,show,task,pending}:{task:Task;pending:Task['goals'
   if(!id)return <span key={i}>{name}</span>
   return <ItemSlot key={id+':'+i} id={id} name={name} detail kind={kind} {...context} item={items.get(id)} count={goal.count||1} onClick={()=>show({id,name,kind})}/>
  }
- const label=names.length===1?inlineItemTitle(title,names[0]):title
+ const label=(names.length===1?inlineItemTitle(title,names[0]):title)||title
+ const hint=goalMapHint(task.maps,goal.maps,label,en)
+ const badge=hint&&<span className="goalMap" title={hint}>{hint}</span>
  return <div className="goalLine">
-  <strong>{label||title}{goal.optional&&(en?' (Optional)':'（可选）')}</strong>
-  {names.length>0&&(names.length<=3?<div className="goalItems">{names.map(chip)}</div>:<details className="goalOptions">
+  <div className="goalTitle"><strong>{label}{goal.optional&&(en?' (Optional)':'（可选）')}</strong>
+   {!names.length&&badge}
+   {goal.fir&&<FirBadge/>}
+   {(!!goal.count||!!goal.items.length)&&<span className="goalCount">× {goal.count||1}</span>}
+  </div>
+  {names.length>0&&<div className="goalAttachment">{names.length<=3?<div className="goalItems">{names.map(chip)}</div>:<details className="goalOptions">
   <summary>{en?names.length+' eligible items':'可用 '+names.length+' 种物品'}</summary>
   <WindowRows rows={names} className="goalScroll scroll" height={36} empty={null} render={chip}/>
- </details>)}
+ </details>}{badge}</div>}
  </div>
 }
 function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;current:Task;locked:boolean;set:(s:ManualStatus)=>void;go:(id:string)=>void;parents:Task[];children:Task[]}){
@@ -280,7 +285,7 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  return <div className="brief">
  <div className="sheet">
  <div className="dossier"><div><div className="brow"><TraderAvatar name={t.trader}/>{t.trader}　/　 LV {t.level||1}</div><h1>{uiText(t.name)}</h1>
- <p><MapPin/>{uiText(t.maps.map(label).join('、')||'不限地图')} <span>+{(t.xp||0).toLocaleString()} EXP</span></p></div>
+ <p><MapPin/>{t.maps.length?t.maps.map(place).join(locale()==='en'?', ':'、'):uiText('不限地图')} <span>+{(t.xp||0).toLocaleString()} EXP</span></p></div>
  <div><SegmentedControl className="taskStatus" label={locale()==='en'?'Task status':'任务状态'} value={state==='active'||state==='done'?state:state==='available'||state==='locked'?'pending':null} onChange={set}
   options={(['pending','active','done'] as const).map(s=>[s,uiText(statusName[s]),{disabled:locked}])}/>
  {log.done.includes(t.id)&&<p>{uiText("日志已完成")}</p>}</div></div>
@@ -302,10 +307,8 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  <RouteNote task={t}/>
  <div><h2><Crosshair/>{uiText("任务目标")} <small>{t.goals.length}</small></h2>
  {t.goals.map(g=><div className="objective" key={g.id}>
- <Checkbox className="objectiveCheck" label={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} checked={goalDone(log,t.id,g.id)||log.done.includes(t.id)&&!g.optional} disabled={locked||props.verified.objectives.includes(g.id)} onChange={()=>props.toggleGoal(g.id,t.id)}/><div>
+ <Checkbox className="objectiveCheck" label={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} checked={goalDone(log,t.id,g.id)||log.done.includes(t.id)&&!g.optional} disabled={locked||props.verified.objectives.includes(g.id)} onChange={()=>props.toggleGoal(g.id,t.id)}/>
  <GoalText goal={g} task={t} pending={pending} title={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} show={props.showItem}/>
- {g.maps.length>0&&<p>{uiText(g.maps.map(label).join('、'))}</p>}
- </div><span>{g.fir&&<FirBadge/>}{g.count||g.items.length?'× '+(g.count||1):''}</span>
  </div>)}
  </div>
  <div>{linked.length>0&&<h2><MapPin/>{uiText("地图位置")}</h2>}
