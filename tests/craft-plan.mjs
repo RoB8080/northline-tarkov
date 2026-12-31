@@ -121,3 +121,13 @@ test('fixed ingredient and output columns reserve a separate quantity or tool ro
  assert.match(css,/\.craftSlot\{[^}]*grid-template-rows:var\(--icon-size\) 15px/)
  assert.doesNotMatch(css,/\.craftIcon>svg/)
 })
+
+test('hideout surfaces and shadows are sourced from shared root tokens',()=>{
+ const css=readFileSync('ui/hideout.css','utf8')
+ const root=readFileSync('ui/tokens.css','utf8').match(/:root\s*\{([^}]*)\}/)[1]
+ assert.doesNotMatch(css,/#(?:[0-9a-f]{3,8})\b|(?:rgba?|hsla?|oklch)\(/i)
+ for(const token of ['surface-track','surface-card','surface-card-head','surface-card-foot','surface-slot','shadow-slot','shadow-card','shadow-popover']){
+  assert.ok(root.includes('--'+token+':'),token)
+  assert.ok(css.includes('var(--'+token+')'),token)
+ }
+})
