@@ -43,15 +43,15 @@ export function fit(wanted:Box,safe:Box,used:Box[]){
 export const rightAligned=(anchor:Box,safe:Box,side:Side)=>
  side==='right'||side==='float'&&anchor.x+anchor.w/2>safe.x+safe.w/2
 
-// Keep the horizontal edge fixed. Reserve room for the floor strip below
-// the scrollable menu, including on short windows and after resizing.
-export function dockSlots(anchor:Box,safe:Box,side:Side,stripHeight:number){
+// The narrow floor strip owns the outside edge. Menus share the remaining
+// width so opening even a full-height drawer never moves the floor buttons.
+export function dockSlots(anchor:Box,safe:Box,side:Side,stripWidth:number){
  const right=rightAligned(anchor,safe,side)
- const x=(w:number)=>bound(right?anchor.x+anchor.w-w:anchor.x,safe.x,safe.x+safe.w-w)
+ const reserved=stripWidth?stripWidth+gap:0
+ const menuSafe={...safe,x:safe.x+(right?0:reserved),w:safe.w-reserved}
+ const x=(w:number)=>bound(right?anchor.x+anchor.w-w:anchor.x,menuSafe.x,menuSafe.x+menuSafe.w-w)
  const y=anchor.y+anchor.h+gap
- const available=Math.max(0,safe.y+safe.h-y)
- const reserved=Math.min(stripHeight,Math.floor(available*.45))
- return {right,x,y,menuHeight:Math.max(0,available-(reserved?reserved+gap:0)),available}
+ return {right,x,y,menuSafe,menuHeight:Math.max(0,safe.y+safe.h-y)}
 }
 // Keep the picker anchored to its button even with another drawer open.
 export function dropdownSlots(button:Box,width:number,drawer:Box|undefined,safe:Box){

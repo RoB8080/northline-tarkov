@@ -90,7 +90,7 @@ export function RaidProvider({shell,game,children}:{shell?:Shell;game:Game;child
  return <RaidEvents.Provider value={events}><Deadline.Provider value={clock}><RaidState.Provider value={state}>{children}</RaidState.Provider></Deadline.Provider></RaidEvents.Provider>
 }
 
-export function RaidClock({names,go}:{names:Record<string,string>;go?:(key:string)=>void}){
+export function RaidClock({names,go,away}:{away?:boolean;names:Record<string,string>;go?:(key:string)=>void}){
  const {clock,remainingSeconds:left,offline,set}=useRaid()
  const [open,show]=useState(false)
  const [draft,write]=useState('')
@@ -113,7 +113,7 @@ export function RaidClock({names,go}:{names:Record<string,string>;go?:(key:strin
  const ratio=Math.min(1,left*1000/clock.duration)
  return <div className="raidClock" ref={holder} data-urgency={urgency} data-paused={paused}>
   <Button id="raid-map" disabled={!go} onClick={()=>{show(false);go?.(map)}} title={uiText(go?'返回当前战局地图':'当前地图尚未收录')}>
-   <span className="raidSignal"/>{uiText(names[map]||map)}
+   <span className="raidSignal"/>{away&&go&&<span aria-hidden="true">↩</span>}{uiText(names[map]||map)}
   </Button>
   <Button id="raid-toggle" aria-label={uiText('校时 '+formatTime(left))} aria-expanded={open} aria-controls="raid-controls"
    data-urgency={urgency} onClick={()=>show(!open)} title={uiText(paused?'已暂停':sources[clock.source])}>

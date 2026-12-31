@@ -78,7 +78,17 @@ export function MapCanvas(props:Props){
  const [undo,setUndo]=useState<Action>()
  const handled=useRef(false)
  useEffect(()=>{showMenu(undefined);showSpot(undefined);setUndo(undefined)},[props.quests.game,props.hidden,props.replay])
- const [peek,inspect]=useState<Placement>()
+ const [selection,inspect]=useState<Placement>()
+ // Keep grouped cards tied to the current marker set, including partial completion.
+ const peek=useMemo(()=>{
+  if(!selection)return
+  const points=selection.points.flatMap(p=>{
+   const live=props.goals.find(g=>g.uid===p.uid)
+   return live?[{...p,objectives:live.objectives,preview:live.preview}]:[]
+  })
+  if(points.length)return {...selection,points}
+ },[selection,props.goals])
+ useEffect(()=>{if(selection&&!peek)inspect(undefined)},[selection,peek])
  const previousGoals=useRef(props.goals)
  useEffect(()=>{
   if(previousGoals.current===props.goals)return
@@ -93,7 +103,7 @@ export function MapCanvas(props:Props){
  const anchor=useRef<MoveCard>(uid=>{
   const hit=hits.current.find(m=>m.anchor?.uid===uid||m.anchor?.members?.some(p=>p.uid===uid))
   if(hit)return [hit.sx,hit.sy,hit.w]
-  // Checking the last objective can remove its marker while the card stays open.
+  // A live point may briefly lack a screen hit during camera movement.
   const point=opened.current?.points.find(p=>p.uid===uid)
   const engine=currentBoard.current
   if(point&&engine){
@@ -179,10 +189,11 @@ export function MapCanvas(props:Props){
  const iconVersion=useDocumentIcons([...new Set(pools.map(p=>p.icon))])
  const bossVersion=useBossIcons(view.pois.includes('spawn-boss')?(bundle.bosses??[]).map(p=>bossSlug(p[3])||''):[])
  useEffect(()=>{wake.current()},[iconVersion,bossVersion])
+ const planned=props.routing&&!!props.actor&&!!route
  const labels=useMemo(()=>{
-  const tasks=goals.filter(g=>g.uid!==props.pin?.uid).map((g,i)=>{
-   const idx=props.routing&&route?route.direct.legs.findIndex(l=>(route.stops[l.to] as Goal&Fix).uid===g.uid):i
-   return {...g,goal:g,total:taskChoices([g],props.quests.log,taskName).length,type:'task',label:(g.priority?'★ ':'')+(props.routing?(idx<0?'!':String(idx+1).padStart(2,'0'))+'  ':'')+taskName(g.task,g.name)+(g.candidate?' ?':''),title:uiText(taskPlace(g,placeLocale()==='en'))+' / '+taskName(g.task,g.name)+(g.candidate?(en?' (candidate)':' (候选位置)'):'')}
+  const tasks=goals.filter(g=>g.uid!==props.pin?.uid).map(g=>{
+   const idx=planned&&!g.preview?route.direct.legs.findIndex(l=>(route.stops[l.to] as Goal&Fix).uid===g.uid):undefined
+   return {...g,goal:g,total:taskChoices([g],props.quests.log,taskName).length,type:'task',label:(g.priority?'★ ':'')+(idx!==undefined?(idx<0?'!':String(idx+1).padStart(2,'0'))+'  ':'')+taskName(g.task,g.name)+(g.candidate?' ?':''),title:uiText(taskPlace(g,placeLocale()==='en'))+' / '+taskName(g.task,g.name)+(g.candidate?(en?' (candidate)':' (候选位置)'):'')}
   }).sort((a,b)=>a.label.localeCompare(b.label))
   const docs=pools.map(p=>({
    x:p.x,y:p.y,z:p.z,bid:p.bid,floor:p.floor,icon:p.icon,matched:p.matched,mixed:'mixed' in p&&p.mixed,type:'seasonal',label:'',title:seasonalTitle(p,language==='en',documents.reference)
@@ -211,7 +222,7 @@ export function MapCanvas(props:Props){
    }
    return {...a,...pos}
   })
- },[props.quests.log,props.quests.game,props.locks,binary,bundle,route,goals,props.pin,props.routing,view.pois,language,pools,documents.reference])
+ },[props.quests.log,props.quests.game,props.locks,binary,bundle,route,goals,props.pin,planned,view.pois,language,pools,documents.reference])
  const anchors=useRef(labels);anchors.current=labels
  useEffect(()=>{
   const raster=!prepared(binary)&&!!bundle.data.raster
@@ -710,6 +721,7 @@ export function MapCanvas(props:Props){
   const p=tools.focus
   if(!p||props.replay)return
   const pos=spawnLevel(currentBoard.current?.sites??[],p)
+  if(pos.bid)changeInterior(true)
   flight.current=performance.now()+360;fx.current.pulse={x:p.x,z:p.z,t:flight.current}
   update({x:p.x,z:p.z,range:54,follow:false,door:undefined,replayCuts:pos.bid?[[pos.bid,pos.floor]]:undefined})
   tools.fly(undefined)
@@ -801,6 +813,7 @@ export function MapCanvas(props:Props){
    const dest=h?.anchor??h?.group?.points[0]
    if(!props.replay&&h&&dest&&!h.anchor?.members){
     if(h.ghost&&dest.bid&&dest.floor){
+     if(h.anchor?.goal)changeInterior(true)
      flight.current=performance.now()+360
      fx.current.pulse={x:dest.x,z:dest.z,t:performance.now()}
      update({x:dest.x,z:dest.z,follow:false,range:Math.min(54,view.range),replayCuts:[[dest.bid,dest.floor]],door:undefined})
@@ -852,6 +865,7 @@ export function MapCanvas(props:Props){
  <Presence exit={120}>{!props.replay&&peek&&!props.hidden&&!props.mini&&<TaskPeek key={peek.points.map(p=>p.uid).join('/')} quests={props.quests} placement={peek} anchor={anchor}
   close={()=>inspect(undefined)} locate={p=>{
    const target=spawnLevel(currentBoard.current?.sites??[],p)
+   if(target.bid)changeInterior(true)
    update({x:p.x,z:p.z,range:Math.min(peek.points.length>1?24:54,view.range),follow:false,door:undefined,
     replayCuts:target.bid?[[target.bid,target.floor]]:undefined})
   }}/>}</Presence>

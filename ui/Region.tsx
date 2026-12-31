@@ -42,7 +42,7 @@ export function Region({current,entries,en,open}:{current:string;entries:MapEntr
     {/* The map layout manager positions this portal alongside the other drawers. */}
     <Select.Portal container={picker} data-dropdown="" hidden={!popup.open} className="regionMenu">
      <Select.Positioner alignItemWithTrigger={false} style={{position:'static',transform:'none'}}>
-      <Select.Popup data-slot="select-popup" className="regionSurface">
+      <Select.Popup finalFocus={false} data-slot="select-popup" className="regionSurface">
        <Select.List id="region-list" hidden={!popup.open} className="scroll" aria-label={label} onPointerLeave={hover.cancel}>
         {maps.map(({value,label})=><Select.Item key={value} value={value} label={label} data-map={value}
          className="nlOption" onFocus={()=>preheat(value)}>

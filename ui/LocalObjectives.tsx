@@ -3,10 +3,10 @@ import {Checkbox} from './components/ui/checkbox'
 import {SearchField} from './components/ui/search-field'
 import {SegmentedControl} from './components/ui/tabs'
 import {useState} from 'react'
-import {MapPin,ChevronDown,Star} from 'lucide-react'
+import {MapPin,ChevronDown,ChevronLeft,ChevronRight,Star} from 'lucide-react'
 import {stage,stageGroup} from './questGraph'
 import {uiText} from './i18n'
-import {description,goalDone,materials} from './objectives'
+import {description,goalDone,materials,pointIndex} from './objectives'
 import {spawnLevel} from './sections'
 import {levelTag} from './marker-level'
 import type {Journal} from './TaskPeek'
@@ -15,9 +15,10 @@ import {type RaidTools} from './raid-marks'
 
 export function LocalObjectives({q,en,tools,marks,sites,jump}:{
  q:Journal;en:boolean;tools:RaidTools;marks:Goal[]
- sites:Parameters<typeof spawnLevel>[0];jump:(p:Goal)=>void
+ sites:Parameters<typeof spawnLevel>[0];jump:(p:Goal,highlight:boolean)=>void
 }){
  const [term,search]=useState(''),[all,browse]=useState(false),[closed,fold]=useState<string[]>([])
+ const [locations,setLocations]=useState<Record<string,string>>({})
  const {hidden,priority,preview}=tools.marks
  const rows=q.tasks.flatMap(t=>{
   const points=marks.filter(p=>p.task===t.id)
@@ -48,16 +49,29 @@ export function LocalObjectives({q,en,tools,marks,sites,jump}:{
    {expanded&&goals.map(({g,k,label,linked,star})=>{
     if(hidden.includes(k))return null
     const checked=goalDone(q.log,t.id,g.id)
-    const p=linked[0]
+    const index=pointIndex(linked,locations[k])
+    const p=linked[index]
+    function locate(step:-1|0|1=0){
+     const next=linked[pointIndex(linked,p?.uid,step)]
+     if(!next)return
+     if(!active&&!viewing)tools.patch({preview:[...preview,t.id]})
+     if(next!==p)setLocations(prev=>({...prev,[k]:next.uid}))
+     jump(next,active&&!checked&&linked.length>1)
+    }
     const f=p&&spawnLevel(sites,p)
     return <div key={k} data-star={star} data-checked={active&&checked} className="localGoal" onContextMenu={e=>{
      e.preventDefault()
      if(active&&!checked)tools.show({x:e.clientX,y:e.clientY,items:[{task:t.id,id:g.id,name:t.name,point:p}]})
     }}>
      {active&&<Checkbox label={label} className="objectiveCheck" checked={checked} disabled={q.verified.objectives.includes(g.id)} onChange={()=>q.toggleGoal(g.id,t.id)}/>}
-     <button className="goalJump" title={label} aria-disabled={!p} onClick={()=>{if(p){if(!active&&!viewing)tools.patch({preview:[...preview,t.id]});jump(p)}}}>
+     <button className="goalJump" title={label} disabled={!p} onClick={()=>locate()}>
       {star&&<Star size={12} fill="currentColor"/>}<span>{label}</span><small>{!p?(en?'Any':'全图'):f?.bid?levelTag(f.floor):'↗'}</small>
      </button>
+     {linked.length>1&&<div className="goalPoints" role="group" aria-label={label}>
+      <button aria-label={en?'Previous location':'上一处'} onClick={()=>locate(-1)}><ChevronLeft size={14}/></button>
+      <span aria-live="polite">{index+1}/{linked.length}</span>
+      <button aria-label={en?'Next location':'下一处'} onClick={()=>locate(1)}><ChevronRight size={14}/></button>
+     </div>}
     </div>
    })}
    {expanded&&!goals.length&&<small>{en?'No objectives here':'本图暂无具体目标'}</small>}

@@ -227,3 +227,60 @@ test('inline objective links replace only matching item suffixes',()=>{
  assert.equal(inlineItemTitle('Find tripwire','wire'),'Find tripwire')
  assert.equal(inlineItemTitle('Find BANDAGE','Bandage'),'Find')
 })
+
+import {currentGoal,pointIndex} from '../ui/objectives.ts'
+import {raidDestination} from '../ui/map-modes.ts'
+import {raidGoals} from '../ui/atlas.ts'
+
+test('follow every known raid leg once, including repeat scenes and same-session transfers',()=>{
+ const entries=JSON.parse(readFileSync('maps/manifest.json')).maps
+ for(const {key} of entries){
+  const clock={id:'one',raidMapId:key}
+  const leg=raidDestination(clock,entries)
+  assert.equal(leg.map,key)
+  assert.equal(raidDestination({...clock},[...entries],leg.stamp),undefined)
+  assert.equal(raidDestination({...clock,id:'two'},entries,leg.stamp).map,key)
+  const other=entries.find(e=>e.key!==key).key
+  assert.equal(raidDestination({...clock,raidMapId:other},entries,leg.stamp).map,other)
+  assert.equal(raidDestination(clock,[]),undefined)
+ }
+ assert.equal(raidDestination(null,entries),undefined)
+})
+
+test('task focus requires a live UID, even with no objective evidence or an explicit preview',()=>{
+ const pin={task:'quest',uid:'p',objectives:['a','b']}
+ const render=(active,done,objectives,preview=[],hidden=[])=>currentGoal(
+  raidGoals([pin],{active,done,objectives},{tasks:{},skip:[]},new Set(['quest']),preview,hidden,[]),pin)
+ assert.deepEqual(render(['quest'],[],['quest:a']).objectives,['b'])
+ assert.equal(render([],['quest'],[]),undefined)
+ assert.equal(render([],['quest'],[],['quest']),undefined)
+ assert.equal(render(['quest'],[],['a'],[],['quest:b']),undefined)
+ assert.equal(currentGoal([{...pin,uid:'q'}],pin),undefined)
+})
+
+test('local objectives can address every distinct PvE point without duplicating repeated links',()=>{
+ let multi=0,repeated=0
+ for(const {key} of JSON.parse(readFileSync('maps/manifest.json')).maps){
+  const map=JSON.parse(readFileSync('maps/'+key+'.json'))
+  const marks=map.marksByMode?.pve??map.marks
+  const indexes=new Map()
+  for(const p of marks)for(const id of p.objectives){
+   const k=p.task+':'+id
+   if(!indexes.has(k))indexes.set(k,[])
+   indexes.get(k).push(p)
+  }
+  for(const group of indexes.values()){
+   if(group.length<2)continue
+   const linked=[...new Set(group)]
+   if(linked.length===1){repeated++;continue}
+   multi++
+   assert.equal(pointIndex(linked,'obsolete'),0)
+   linked.forEach((p,i)=>{
+    assert.equal(pointIndex(linked,p.uid),i)
+    assert.equal(pointIndex(linked,p.uid,1),(i+1)%linked.length)
+    assert.equal(pointIndex(linked,p.uid,-1),(i+linked.length-1)%linked.length)
+   })
+  }
+ }
+ assert(multi>0&&repeated>0)
+})

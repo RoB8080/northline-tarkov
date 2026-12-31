@@ -70,7 +70,15 @@ export function goalDone(log:{objectives:string[]|ReadonlySet<string>},task:stri
  const ids=log.objectives,key=task+':'+id
  return Array.isArray(ids)?ids.includes(id)||ids.includes(key):ids.has(id)||ids.has(key)
 }
-export const outstanding=(log:Log,p:Goal)=>!p.objectives.length||p.objectives.some(id=>!goalDone(log,p.task,id))
+// A log can close a task without reporting any completed objective IDs.
+export function currentGoal(goals:readonly Goal[],pin?:Goal){
+ return pin&&goals.find(g=>!g.preview&&g.uid===pin.uid&&g.task===pin.task)
+}
+
+export function pointIndex(points:readonly Pick<Goal,'uid'>[],uid?:string,step:-1|0|1=0){
+ const index=Math.max(0,points.findIndex(p=>p.uid===uid))
+ return points.length?(index+step+points.length)%points.length:0
+}
 export function effectiveLog(log:Log,checked?:string[]){
  return checked?.length?{...log,objectives:[...new Set([...log.objectives,...checked])]}:log
 }

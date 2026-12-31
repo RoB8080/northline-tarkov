@@ -26,6 +26,9 @@
 .localGoal[data-star=true]{border-left-color:var(--primary);color:var(--primary)}
 #task-panel .goalJump,.hiddenGoals>button{padding:0 4px;flex:1;font-size:12px;color:var(--text-subtle);height:27px;min-height:0;background:transparent;border:none}
 .localGoal[data-checked=true] .goalJump span{opacity:.5;text-decoration:line-through}
+.goalPoints{display:flex;align-items:center;gap:2px;color:var(--primary);font:11px var(--mono);font-variant-numeric:tabular-nums}
+#task-panel .goalPoints button{display:grid;place-items:center;width:22px;min-height:24px;height:24px;padding:0;border:none;background:var(--secondary);border-radius:var(--radius)}
+#task-panel .goalPoints button:hover{background:var(--accent);color:var(--primary)}
 .localGoal small{background:var(--card);border:1px solid var(--border-strong);border-radius:var(--radius-popover);font:700 10px/14px system-ui;padding:0 3px}
 .localGoal:hover,.hiddenGoals button:hover{background:var(--surface-tint-faint)}
 .hiddenGoals{font-size:12px;color:var(--muted-foreground);max-height:100px;overflow:auto;flex:none}

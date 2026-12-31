@@ -1,6 +1,8 @@
 /* Drawers follow the toolbar. The map list follows its own trigger. */
 .viewport .okWindow :is(.mapCapsule,.tool,.mapRegion,.regionPicker){position:static;transform:none;box-shadow:none;backdrop-filter:none;border:0;background:none}
-.viewport .okWindow .mapRegion{flex:none;gap:3px;border-right:1px solid #ffffff26;padding-right:5px}
+.viewport .okWindow .mapRegion{flex:none;gap:3px;border-right:1px solid var(--border);padding-right:5px}
+.viewport .okWindow[data-side=right] .mapRegion{order:1;flex-direction:row-reverse;border-right:0;border-left:1px solid var(--border);padding:0 0 0 5px}
+.viewport .okWindow[data-side=right] .tool[role=group]{flex-direction:row-reverse}
 .viewport .okWindow .mapRegion .mapCapsule{min-width:0;height:36px;padding:0 9px;font-size:13px;gap:8px;background:#ffffff08;border-radius:var(--radius);font-weight:600}
 .viewport .okWindow .mapRegion .mapCapsule:hover,.viewport .okWindow .mapCapsule[aria-expanded=true]{background:#d2b07825}
 .okWindow .regionMode{background:none;border:0;box-shadow:none;padding:0}

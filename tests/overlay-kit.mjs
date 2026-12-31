@@ -45,17 +45,20 @@ test('resize 2560 to 1280 moves a detached panel to the closest safe spot withou
  assert.equal(placed.y+placed.h,678)
  assert.deepEqual(fit(b,large,[]),b)
 })
-test('each drawer stays below its toolbar, flush to the dock and clear of centre',()=>{
+test('drawers leave a fixed outside lane for floors and otherwise sit flush to the dock',()=>{
  for(const safe of [small,large])for(const side of ['left','right'])for(const width of [164,280,316,336]){
   const edge=side==='left'?safe.x:safe.x+safe.w
   const a={x:side==='left'?edge:edge-510,y:safe.y,w:510,h:48}
-  const d=dockSlots(a,safe,side,208)
+  const d=dockSlots(a,safe,side,64)
   const rect={x:d.x(width),y:d.y,w:width,h:d.menuHeight}
   inside(rect,safe)
   assert.equal(rect.y,a.y+a.h+10)
-  assert.equal(side==='left'?rect.x:rect.x+width,edge)
+  assert.equal(side==='left'?rect.x:rect.x+width,edge+(side==='left'?74:-74))
+  const flush=dockSlots(a,safe,side,0)
+  assert.equal(flush.y,d.y)
+  assert.equal(flush.x(width)+(side==='left'?0:width),edge)
   assert(Math.abs(rect.x+width/2-(safe.x+safe.w/2))>width/2)
-  assert.equal(rect.y+rect.h+10+208,safe.y+safe.h)
+  assert.equal(rect.y+rect.h,safe.y+safe.h)
  }
 })
 test('the map dropdown stays at its own trigger without closing or overlapping a drawer',()=>{
@@ -74,12 +77,12 @@ test('the map dropdown stays at its own trigger without closing or overlapping a
 })
 
 test('floating menu alignment follows its half and reserves space for narrow controls',()=>{
- for(const x of [80,710]){
+ for(const x of [105,710]){
   const a={x,y:210,w:440,h:46}
-  const d=dockSlots(a,small,'float',320)
-  assert.equal(d.x(280),x===80?x:x+160)
-  assert(d.menuHeight>170&&d.menuHeight<d.available)
-  assert.equal(dockSlots(a,small,'float',0).menuHeight,d.available)
+  const d=dockSlots(a,small,'float',64)
+  assert.equal(d.x(280),x===105?x:x+160)
+  assert(d.menuHeight>170)
+  assert.equal(dockSlots(a,small,'float',0).menuHeight,d.menuHeight)
  }
 })
 test('clamp and separate overlapping floating groups and cards',()=>{
@@ -163,4 +166,16 @@ test('continuous zoom dismisses a preview while a deliberate click can pin immed
   if(i===1)card=clicked
  }
  assert.ok(gate.move({...p,clientY:71},600))
+})
+
+test('mirrored map picker and open drawer clear the same fixed floor rail at both edges',()=>{
+ for(const safe of [small,large])for(const side of ['left','right']){
+  const anchor={x:side==='left'?safe.x:safe.x+safe.w-480,y:safe.y,w:480,h:46}
+  const button={x:side==='left'?anchor.x+28:anchor.x+386,y:anchor.y+5,w:90,h:36}
+  const d=dockSlots(anchor,safe,side,64)
+  const strip={x:side==='left'?safe.x:safe.x+safe.w-64,y:d.y,w:64,h:204}
+  const {list,drawer}=dropdownSlots(button,175,{x:d.x(335),y:d.y,w:335,h:d.menuHeight},d.menuSafe)
+  inside(list,safe);inside(drawer,safe)
+  assert(!collide(list,drawer)&&!collide(list,strip)&&!collide(drawer,strip))
+ }
 })
