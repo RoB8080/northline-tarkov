@@ -61,7 +61,7 @@ test('the map manager stays mounted inline and protects external sources',()=>{
  assert.match(source,/hidden=\{!visible\}/)
  assert.match(source,/!info\?\.pool&&!info\?\.external/)
  assert.match(source,/!info\?\.configured\|\|r\.local/)
- assert.match(source,/!removable\(r\)/)
+ assert.match(source,/row.key===args.key&&!row.local/)
 })
 
 test('Northline provides one dark palette for Tailwind, portals and legacy pages',()=>{
@@ -188,4 +188,43 @@ test('Base UI exposes controlled checkboxes, switches and a collapsed popover tr
  const pop=renderToStaticMarkup(h(Popover,{label:'Maps',trigger:h('button',{},'Filter')},'Map options'))
  assert.match(pop,/aria-expanded="false"/)
  assert.doesNotMatch(pop,/Map options/)
+})
+
+test('map cards stably prioritize installable updates without changing the inventory',async()=>{
+ const {orderedPacks}=await import('../ui/packs.ts')
+ const rows=[{key:'installed'},{key:'a',update:true},{key:'external',update:true,local:true},{key:'b',update:true},{key:'missing'}]
+ assert.deepEqual(orderedPacks(rows).map(r=>r.key),['a','b','installed','external','missing'])
+ assert.equal(rows[0].key,'installed')
+})
+
+test('package cards expose just the relevant action and keep destructive operations behind confirmation',async t=>{
+ const {createServer}=await import('vite')
+ const {createElement:h}=await import('react')
+ const {renderToStaticMarkup:render}=await import('react-dom/server')
+ const server=await createServer({configFile:false,server:{middlewareMode:true,hmr:false,watch:null},
+  esbuild:{jsx:'automatic'},optimizeDeps:{noDiscovery:true},appType:'custom'})
+ t.after(()=>server.close())
+ const {PackageCard}=await server.ssrLoadModule('/ui/PackageCard.tsx')
+ const row={key:'test',size:1e6,stored:1e6,ready:true,bytes:2e6,sha256:'a'.repeat(64)}
+ const card=(patch={},props={})=>render(h(PackageCard,{en:true,configured:true,name:'Ground Zero',row:{...row,...patch},...props}))
+ const ready=card()
+ assert.match(ready,/aria-expanded="false"/)
+ assert.doesNotMatch(ready,/Redownload|Delete|data-variant="primary"|[a-f0-9]{32}/)
+ assert.equal(ready.replace(/<[^>]*>/g,'').match(/Ground Zero/g)?.length,1)
+ assert.match(card({update:true}),/data-variant="primary"[^>]*>Update</)
+ assert.match(card({size:0,stored:0,ready:false}),/data-variant="secondary"[^>]*>Download</)
+ assert.doesNotMatch(card({builtin:true,stored:0},{configured:false}),/<button/)
+ assert.doesNotMatch(card({local:true,update:true,partial:50},{confirm:{key:'test'}}),/<button|progressbar/)
+ assert.match(card({partial:20}),/Resume/)
+ const pending=card({builtin:true},{confirm:{key:'test',name:'Delete',size:1e6,cmd:'pack_delete'}})
+ assert.match(pending,/Delete cached files 1\.0 MB/)
+ assert.match(pending,/packConfirmButtons/)
+ assert.match(pending,/Cancel/)
+ assert.match(pending,/Confirm deletion/)
+ assert.doesNotMatch(pending,/packMore/)
+ const downloading=card({},{transfer:{state:'downloading',bytes:1e6,total:2e6,speed:2e6}})
+ assert.match(downloading,/aria-valuenow="50"/)
+ assert.match(downloading,/MB\/s/)
+ assert.match(downloading,/aria-label="Pause"/)
+ assert.doesNotMatch(downloading,/packMore/)
 })

@@ -1,41 +1,55 @@
-.packHead,.packActions,.packMeta,.packConfirm{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.packHead{justify-content:space-between;margin-top:22px;color:var(--primary)}
-.packHead span,.packMeta,.packNote,.packActions{font-size:13px;color:var(--muted-foreground)}
-.packMeta{margin:8px 0 14px;gap:8px 14px}
-.packMeta button:first-of-type{margin-left:auto}
-.packActions,.packNote{padding-bottom:14px}
-.packConfirm{width:100%}
+.settingsPane:has(.packManager:not([hidden])){background:color-mix(in srgb,var(--background) 70%,var(--card))}
+.packManager{container-type:inline-size}
+.packHead,.packActions,.packMeta,.packConfirm,.packTitle,.packDetails,.packControls{display:flex;align-items:center;gap:8px}
+.packHead,.packActions,.packMeta,.packConfirm{flex-wrap:wrap}
+.packHead,.packTitle,.packDetails,.packMeta{justify-content:space-between}
+.packHead{margin-top:24px;color:var(--primary)}
+.packHead span,.packMeta,.packNote,.packActions,.packConfirm{font-size:13px;color:var(--muted-foreground)}
+.packMeta{margin:7px 0 14px;gap:8px 14px}
+.packActions,.packNote{padding-bottom:16px}
 .packConfirm span{margin-right:auto}
-.packRows{border-top:1px solid var(--input)}
-.packRow{display:grid;align-items:center;gap:8px;border-bottom:1px solid var(--border);min-height:clamp(44px,4.2vh,51px)}
-.packRow strong{font-size:14px;font-weight:500}
-.packRow button{font-size:13px;min-height:30px;padding:4px 6px}
-.packRow .packSize{overflow-wrap:anywhere}
-@media(max-width:1000px){.packRow{grid-template-columns:1fr 1fr 1fr!important}.packRow button{grid-row:2}}
-.packRow,.mapLoading{--tone:var(--primary);font-variant-numeric:tabular-nums}
-.packRow{position:relative;overflow:hidden;grid-template-columns:minmax(110px,1.3fr) minmax(92px,1fr) minmax(90px,1.4fr) 100px 98px;padding:5px 0;border-color:var(--border)}
-.packRow span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--tone)}
-.packRow .packSize{display:block;color:var(--muted-foreground);margin-right:5px}
-.packRow small,.mapLoading em{font-style:normal;border:1px solid currentColor;padding:1px 4px;font-size:10px;border-radius:var(--radius);opacity:.85}
-.packRow[data-state=idle]{--tone:var(--muted-foreground)}
-.packRow:is([data-state=ready],[data-state=local],[data-state=cached]){--tone:var(--success)}
-.packRow:is([data-state=paused],[data-state=queued]){--tone:var(--muted-foreground)}
-.packRow[data-state=error]{--tone:var(--destructive)}
-.packRow:is([data-state=retrying],[data-state=update]),.mapLoading[data-transfer=retrying]{--tone:var(--warning)}
-.packRow:is([data-state=verifying],[data-state=installing],[data-state=importing]),.mapLoading:is([data-transfer=verifying],[data-transfer=installing]){--tone:var(--info)}
-.packTrack{position:absolute;bottom:0;width:100%;height:2px;transform-origin:left}
-.packTrack,.mapLoading .loadTrack i{overflow:hidden;background:var(--tone);transition:transform 200ms ease-out}
-.packRow[data-state=paused] .packTrack{background:var(--input)}
+.packConfirmButtons{display:flex;gap:8px;margin-left:auto}
+.packGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@container (min-width:1000px){.packGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}}
+@container (max-width:620px){.packGrid{grid-template-columns:1fr}}
+.packCard,.mapLoading{--tone:var(--primary);font-variant-numeric:tabular-nums}
+.packCard{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:9px;min-width:0;
+ background:var(--card);color:var(--card-foreground);border-radius:var(--radius-popover);
+ border:1px solid color-mix(in srgb,var(--border) 44%,transparent);padding:10px 16px 14px;transition:background .12s}
+.packCard:is(:hover,:focus-within){background:color-mix(in srgb,var(--card) 60%,var(--secondary))}
+.packCard[data-state=update]{box-shadow:inset 2px 0 var(--primary)}
+.packTitle{min-height:32px}
+.packTitle strong{font-size:1.06em;line-height:1.3;font-weight:600}
+.packDetails,.packConfirm{min-height:34px}
+.packStatus{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;color:var(--tone);font-size:13px;line-height:1.5}
+.packStatus small{margin-left:6px;font-size:inherit}
+.packStatus span{display:flex;align-items:center;gap:5px}
+.packSize{color:var(--muted-foreground);overflow-wrap:anywhere}
+.packCard:is([data-state=idle],[data-state=paused],[data-state=queued],[data-state=local]){--tone:var(--muted-foreground)}
+.packCard:is([data-state=ready],[data-state=cached]){--tone:var(--success)}
+.packCard[data-state=error]{--tone:var(--destructive)}
+.packCard[data-state=retrying],.mapLoading[data-transfer=retrying]{--tone:var(--warning)}
+.packCard:is([data-state=verifying],[data-state=installing],[data-state=importing]),.mapLoading:is([data-transfer=verifying],[data-transfer=installing]){--tone:var(--info)}
+.packCard .packSpin{width:13px;height:13px}
+.packCard .packMore,.packCard .packControls button{min-height:30px;width:32px;padding:4px}
+.packCard .packMore{margin-right:-6px}
+.packControls{gap:2px}
+.packCard .packMore[aria-expanded=true]{color:var(--primary);background:var(--accent)}
+.packMenu{min-width:152px}
+.packMenu button[data-slot=button]{display:flex;width:100%;align-items:center;justify-content:flex-start;gap:10px;min-height:34px;padding:6px 10px;color:var(--popover-foreground)}
+.packMenu button[data-danger]{color:var(--destructive)}
+.packMenu svg,.packControls svg{width:15px;height:15px}
+.packTrack{position:absolute;bottom:0;left:0;right:0;height:3px;overflow:hidden;border-radius:0 0 var(--radius-popover) var(--radius-popover);background:var(--border)}
+.packTrack i{display:block;width:100%;height:100%;transform-origin:left;background:var(--primary)}
+.packTrack i,.mapLoading .loadTrack i{overflow:hidden;transition:transform 200ms ease-out}
+.mapLoading .loadTrack i{background:var(--tone)}
+.packCard[data-state=paused] .packTrack i{background:var(--muted-foreground)}
 .packSpin{animation:packSpin 900ms linear infinite}
-.packRow[data-state=connecting] .packTrack{animation:packScan 1.4s linear infinite}
-.packRow[data-state=downloading] .packTrack:after,.mapLoading[data-transfer=downloading] .loadTrack i:after{content:'';display:block;height:100%;background:linear-gradient(90deg,transparent,color-mix(in srgb, var(--foreground) 25%, transparent),transparent);animation:packSweep 1.8s linear infinite}
-.packRow:is([data-state=verifying],[data-state=importing]) .packTrack,.mapLoading[data-transfer=verifying] i{animation:packVerify 1200ms ease-in-out infinite alternate}
-.packRow[data-state=ready]:before{content:'';position:absolute;inset:0;background:color-mix(in srgb, var(--primary) 14%, transparent);pointer-events:none;animation:packDone 450ms both}
-@keyframes packDone{to{opacity:0}}
+.packCard[data-state=connecting] .packTrack i{animation:packScan 1.4s linear infinite}
+.packCard[data-state=downloading] .packTrack i:after,.mapLoading[data-transfer=downloading] .loadTrack i:after{content:'';display:block;height:100%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--foreground) 25%,transparent),transparent);animation:packSweep 1.8s linear infinite}
+.packCard:is([data-state=verifying],[data-state=importing]) .packTrack i,.mapLoading[data-transfer=verifying] i{animation:packVerify 1200ms ease-in-out infinite alternate}
 @keyframes packSpin{to{transform:rotate(360deg)}}
 @keyframes packScan{from{transform:translateX(-25%) scaleX(.25)}to{transform:translateX(100%) scaleX(.25)}}
 @keyframes packSweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 @keyframes packVerify{from{opacity:.55}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.packManager *,.packManager *:before,.packManager *:after,.mapLoading *,.mapLoading *:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
-
-.packRow .packSpin{width:12px;height:12px;margin:0}

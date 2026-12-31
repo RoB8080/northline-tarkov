@@ -7,13 +7,14 @@ type Props={
  label:string
  children:ReactNode
  className?:string
+ align?:'start'|'end'
 }
 
-export function Popover({trigger,label,children,className=''}:Props){
+export function Popover({trigger,label,children,className='',align='start'}:Props){
  return <Base.Root>
   <Base.Trigger render={trigger}/>
   <Base.Portal>
-   <Base.Positioner className="nlPopoverPositioner" sideOffset={6} align="start" collisionPadding={12}>
+   <Base.Positioner className="nlPopoverPositioner" sideOffset={6} align={align} collisionPadding={12}>
     <Base.Popup className={'nlPopover '+className} data-slot="popover" aria-label={label}>
      {children}
     </Base.Popup>

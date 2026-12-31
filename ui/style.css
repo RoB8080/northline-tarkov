@@ -17,7 +17,7 @@ input:is([type="range"],[type="checkbox"],[type="radio"],[type="file"],[type="bu
 /* Opt in only editable text, diagnostic values and copyable detail text. */
 :where(input,textarea,[contenteditable]:not([contenteditable="false"]),
  .settingValue,.packNote,
- .packRow[data-state="error"] .packSize,.logSync code,.logSync .logCount,
+ .packCard[data-state="error"] .packSize,.logSync code,.logSync .logCount,
  p[role="alert"],span[role="alert"],div[role="alert"],.mapLoading [role="alert"]>p,
  .feedback code,.fbGrid>div,.fbFallback>span,.qa-pos,.qa-box output,
  .dossier h1,.sheet .objective strong,.sheet .objective p,.sheet .material span,.sheet .keyitem,

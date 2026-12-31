@@ -45,7 +45,7 @@ export function telemetry(p:Transfer,en:boolean){
 }
 export function fraction(p:Transfer){return Math.min(1,Math.max(0,p.bytes/Math.max(1,p.total)))}
 
-export type MapRow={key:string;ready:boolean;size:number;bytes:number;local:boolean;partial?:number;update?:boolean;stored?:number;builtin?:boolean}
+export type MapRow={key:string;keys?:string[];ready:boolean;size:number;bytes:number;local:boolean;partial?:number;update?:boolean;stored?:number;builtin?:boolean}
 export function mapSummary(rows:MapRow[]){
  const ready=rows.filter(r=>r.ready).length
  const used=rows.reduce((n,r)=>n+r.size+(r.partial??0),0)
@@ -54,4 +54,9 @@ export function mapSummary(rows:MapRow[]){
 }
 export function removable(r:MapRow){
  return !r.local&&((r.stored??r.size)>0||!!r.partial)
+}
+
+export function orderedPacks(rows:MapRow[]){
+ const priority=(row:MapRow)=>Number(!row.local&&row.update===true)
+ return [...rows].sort((a,b)=>priority(b)-priority(a))
 }
