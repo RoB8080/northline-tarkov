@@ -441,3 +441,29 @@ test('real item detail distinguishes materials and products for the current loca
  assert.ok(board.obtain.length&&board.obtain.every(r=>r.output[0]===id))
  assert.ok(board.uses.length&&board.uses.every(r=>r.inputs.some(([key])=>key===id)))
 })
+
+test('item retention splits required quantities by source and counts FiR as a subset',()=>{
+ const data={rows:[['vent2','vent',2,'battery',1,false],['vent3','vent',3,'battery',4,true]],
+  quests:[{taskId:'repair',give:{id:'hand'},consumeCount:4,itemIds:['battery'],foundInRaid:true},
+   {taskId:'repair',give:{id:'choice'},consumeCount:2,itemIds:['battery','cell']}]}
+ const parts=(level,done)=>{
+  const b=balance(data,{vent:level},()=> 'active',done,new Set(['repair'])).get('battery')
+  return [b.total,b.total-b.needed,b.needed,b.fir]
+ }
+ assert.deepEqual(parts(0,[]),[9,4,5,8])
+ assert.deepEqual(parts(2,[]),[8,4,4,8])
+ assert.deepEqual(parts(3,[]),[4,4,0,4])
+ assert.deepEqual(parts(0,['repair:hand']),[5,0,5,4])
+ assert.deepEqual(parts(3,['repair:hand']),[0,0,0,0])
+})
+test('item cards use shared slots and only label nonempty loose sources',()=>{
+ const ui=readFileSync('ui/Items.tsx','utf8')
+ assert.match(ui,/className="sourceCounts">\{n>0&&/)
+ assert.match(ui,/候选点位数/)
+ assert.match(ui,/b.total-b.needed/)
+ assert.match(ui,/<ItemHoverCard /)
+ assert.match(ui,/className="catalogSlot"[^\n]*\n\s*<ItemSlot /)
+ assert.match(ui,/className="itemDemand"/)
+ assert.match(ui,/className="recipeItem"[^>]*>\s*<ItemSlot /)
+ assert.doesNotMatch(ui+readFileSync('ui/items.css','utf8'),/#[a-f0-9]{3,8}\b|·/i)
+})
