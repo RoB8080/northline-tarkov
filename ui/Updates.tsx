@@ -51,7 +51,7 @@ export function useUpdates(core?:Core){
   finally{busy.current=false}
  }
  const [linkError,setLinkError]=useState('')
- async function openCredit(id:'data'|'license'|'afdian'|'coffee'|'kofi'){
+ async function openCredit(id:'data'|'wiki'|'afdian'|'coffee'|'kofi'){
   setLinkError('')
   try{await core?.invoke('open_credit',{id})}
   catch{setLinkError('无法打开默认浏览器')}
@@ -88,11 +88,11 @@ export function About({updates:u}:{updates:Updates}){
    {supportLinks.map(link=><a key={link.id} href={link.href} target="_blank" rel="noopener noreferrer" onClick={e=>{if(u.openCredit){e.preventDefault();void u.openCredit(link.id)}}}>
     {link.id==='afdian'&&<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d={bolt}/></svg>}{en?link.en:link.zh}</a>)}
   </SettingActionRow>}
-  <SettingActionRow label={uiText("数据与底图致谢")}>
+  <SettingActionRow label={uiText("数据致谢")}>
    <a href="https://tarkov.dev" target="_blank" rel="noopener noreferrer"
     onClick={e=>{if(u.openCredit){e.preventDefault();void u.openCredit('data')}}}>tarkov.dev ↗</a>
-   <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer"
-    onClick={e=>{if(u.openCredit){e.preventDefault();void u.openCredit('license')}}}>Northline (CC BY-NC-SA 4.0)</a>
+   <a href="https://escapefromtarkov.fandom.com/wiki/Escape_from_Tarkov_Wiki" target="_blank" rel="noopener noreferrer"
+    onClick={e=>{if(u.openCredit){e.preventDefault();void u.openCredit('wiki')}}}>Escape from Tarkov Wiki ↗</a>
    {u.linkError&&<span role="alert">{u.linkError}</span>}
   </SettingActionRow>
  </>

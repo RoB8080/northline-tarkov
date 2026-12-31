@@ -1,3 +1,6 @@
+import {cached,storage} from './wikiCache.ts'
+import {extractGuide,sectionIndices,imageUrl,type Block} from './wikiParser.ts'
+
 const base='https://escapefromtarkov.fandom.com/wiki/'
 export function pageName(link?:string){
  if(!link?.startsWith(base))return
@@ -8,56 +11,6 @@ export function pageName(link?:string){
 }
 type Info={url:string;thumburl?:string;width:number;height:number}
 type ResponseData={parse?:{sections?:{index:string;line:string}[];text?:string;images?:string[]};query?:{pages?:{title:string;imageinfo?:Info[]}[]}}
-const cdn='https://static.wikia.nocookie.net/escapefromtarkov_gamepedia/images/'
-function imageUrl(url?:string){
- if(!url?.startsWith(cdn))return
- try{const u=new URL(url);if(u.href.startsWith(cdn)&&/\.(png|jpe?g|webp)(?:\/|$)/i.test(u.pathname))return u.href}catch{}
-}
-function plain(s:string){
- return s.replace(/<[^>]*>/g,' ').replace(/&(amp|nbsp|quot|lt|gt|#39|#039|#x27);/gi,(_,k)=>({amp:'&',nbsp:' ',quot:'"',lt:'<',gt:'>'}[k as string]??"'")).replace(/[\s\u00b7]+/g,' ').replace(/\s+([.,!?])/g,'$1').trim()
-}
-const key=(s:string)=>s.replace(/^File:/i,'').replaceAll(' ','_').toLowerCase()
-export function sectionIndex(data:ResponseData){
- const n=data.parse?.sections?.find(x=>plain(x.line).toLowerCase()==='guide')?.index
- return n&&/^\d{1,5}$/.test(n)?+n:undefined
-}
-// The API already limits HTML to the requested section. Never mount remote markup.
-export function extractGuide(data:ResponseData){
- const html=(data.parse?.text||'').replace(/<!--[\s\S]*?-->/g,'')
-  .replace(/<(table|style|script|nav|aside|sup|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi,'')
-  .replace(/<div\b[^>]*class="[^"]*(?:notice|navbox|toc|infobox|metadata|hatnote|mw-editsection|template)[^"]*"[^>]*>[\s\S]*?<\/div>/gi,'')
- const points:string[]=[]
- for(const m of html.matchAll(/<(p|li)\b([^>]*)>([\s\S]*?)<\/\1>/gi)){
-  if(/gallerybox|<img|<figure/i.test(m[2]+m[3]))continue
-  const line=plain(m[3]).split(/(?<=[.!?])\s+/)[0]
-  if(line.length>14&&!points.includes(line))points.push(line.length>200?line.slice(0,197)+'…':line)
-  if(points.length>=3)break
- }
- const captions=new Map<string,string>()
- const available=new Map((data.parse?.images??[]).map(s=>[key(s),s]))
- for(const m of html.matchAll(/<img\b[^>]*>/gi)){
-  const a=m[0]
-  const name=a.match(/data-image-name="([^"]+)"/i)?.[1]||a.match(/\/images\/(?:thumb\/)?\w\/\w\w\/([^/?"]+)/i)?.[1]||a.match(/alt="([^"]+)"/)?.[1]
-  if(!name)continue
-  let id=plain(name)
-  try{id=decodeURIComponent(id)}catch{}
-  const file=available.get(key(id))
-  if(!file||file.length>170||!/(\.png|\.jpe?g|\.webp)$/i.test(file)||/icon|portrait|avatar|trader|logo|sprite|badge|banner|inventory|(?:^|[_ -])ui[_ -]/i.test(file))continue
-  const tail=html.slice(m.index!+a.length,m.index!+a.length+1600).split(/<img\b/i)[0]
-  const caption=tail.match(/<(?:figcaption\b|div\b[^>]*class="[^"]*(?:gallerytext|thumbcaption))[^>]*>([\s\S]*?)<\/(?:figcaption|div)>/i)?.[1]
-  captions.set('File:'+file,plain(caption||'').slice(0,100))
-  if(captions.size>=20)break
- }
- return {points,captions}
-}
-export function photos(data:ResponseData,captions:Map<string,string>){
- const pages=new Map(data.query?.pages?.map(p=>[key(p.title),p.imageinfo?.[0]]))
- return [...captions].flatMap(([name,caption])=>{
-  const i=pages.get(key(name)),src=imageUrl(i?.url)
-  if(!i||!src||!(i.width>=600&&i.height>=340)||i.width/i.height>3.4)return []
-  return [{src,thumb:imageUrl(i.thumburl)||src,caption,rank:Number(/room|location|map|entrance|spawn|route|view|door/i.test(name+caption))}]
- }).sort((a,b)=>b.rank-a.rank).slice(0,6)
-}
 export type Core={invoke:<T>(name:string,args:object)=>Promise<T>}
 export const desktop=()=> (window as Window&{__TAURI__?:{core:Core}}).__TAURI__?.core
 async function api(slug:string,section?:number,files?:string[]):Promise<ResponseData>{
@@ -84,20 +37,64 @@ async function browserApi(slug:string,section?:number,files?:string[]):Promise<R
  if(body.length>1048576)throw Error()
  return JSON.parse(body)
 }
-async function load(slug:string){
- const n=sectionIndex(await api(slug))
- if(!n)return
- const {points,captions}=extractGuide(await api(slug,n))
- const images=captions.size?photos(await api(slug,undefined,[...captions.keys()]).catch(()=>({})),captions):[]
- if(points.length||images.length)return {points,images}
+
+export type Guide={blocks:Block[]}
+function validGuide(doc:Guide){
+ return Array.isArray(doc?.blocks)&&doc.blocks.every(b=>b?.type==='photo'?
+  !!imageUrl(b.image?.src)&&!!imageUrl(b.image?.thumb)&&typeof b.image.caption==='string':
+  b&&['heading','text','step','row'].includes(b.type)&&typeof b.text==='string')
 }
-const cache=new Map<string,{expires:number;promise:ReturnType<typeof load>}>()
-export function guide(slug:string){
- const old=cache.get(slug)
- if(old&&old.expires>Date.now())return old.promise
- if(cache.size>=32)cache.delete(cache.keys().next().value!)
- const entry={expires:Date.now()+600000,promise:load(slug).catch(()=>undefined)}
- entry.promise.then(d=>{if(!d)entry.expires=Date.now()+30000})
- cache.set(slug,entry)
- return entry.promise
+async function load(slug:string):Promise<Guide>{
+ const sections=(await api(slug)).parse?.sections
+ if(!Array.isArray(sections))throw Error('Wiki unavailable')
+ const blocks:Block[]=[]
+ for(const n of sectionIndices(sections)){
+  const html=(await api(slug,n)).parse?.text
+  if(!html)throw Error('Missing section')
+  const part=extractGuide(html)
+  // A few lazy images only supply a file title. Respect the desktop API's
+  // request limit without limiting how many pictures a guide can contain.
+  const names=[...part.missing.keys()].filter(s=>new TextEncoder().encode(s).length<=180)
+  for(let i=0;i<names.length;i+=20){
+   const data=await api(slug,undefined,names.slice(i,i+20)).catch(()=>undefined)
+   for(const p of data?.query?.pages??[]){
+    const file=p.imageinfo?.[0],src=imageUrl(file?.url)
+    if(src)for(const photo of part.missing.get(p.title.replaceAll(' ','_'))??[]){
+     photo.src=src;photo.thumb=imageUrl(file?.thumburl)||src
+    }
+   }
+  }
+  for(const b of part.blocks){
+   if(b.type==='photo'&&!b.image.src){
+    if(b.image.caption)blocks.push({type:'text',text:b.image.caption})
+   }else blocks.push(b)
+  }
+ }
+ return {blocks}
+}
+const articles=storage<Guide>('articles')
+function readGuide(key:string,slug:string,refresh:boolean){
+ return cached(articles,key,refresh,()=>load(slug),validGuide,doc=>new Blob([JSON.stringify(doc)]).size)
+}
+const pending=new Map<string,ReturnType<typeof readGuide>>()
+export function guide(taskId:string,slug:string,refresh=false){
+ const key=JSON.stringify([taskId,base+slug])
+ const request=pending.get(key)
+ if(request)return request
+ const next=readGuide(key,slug,refresh).finally(()=>pending.delete(key))
+ pending.set(key,next)
+ return next
+}
+
+const pictures=storage<Blob>('pictures')
+const limit=8*1024*1024
+export async function picture(src:string,refresh=false){
+ const url=imageUrl(src)
+ if(!url)throw Error('Invalid media')
+ const result=await cached(pictures,url,refresh,async()=>{
+  const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(15000)})
+  if(!r.ok||Number(r.headers.get('content-length'))>limit)throw Error('Image unavailable')
+  return r.blob()
+ },blob=>blob instanceof Blob&&blob.size>0&&blob.size<=limit&&/^image\/(webp|jpe?g|png|avif)$/i.test(blob.type),b=>b.size)
+ return result.data
 }

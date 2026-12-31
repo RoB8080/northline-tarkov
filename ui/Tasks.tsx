@@ -170,7 +170,7 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  },[t.id,props.game])
  const {progress}=props
  const state=stage(t,get),winner=progress.winner.get(t.id)
- const delay=unlockDelay(t,locale()==='en')
+ const delay=state==='locked'?unlockDelay(t,locale()==='en'):''
  const sources=progress.sources.get(t.id)??[],conflicts=progress.conflicts.get(t.id)??[]
  const keys=[...new Set([...t.keys.flatMap(k=>k.items),...t.goals.flatMap(g=>g.keys)])]
  const label=(m:string)=>names[m]||m
@@ -183,14 +183,14 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
      {rule&&(rule.status.length!==1||rule.status[0]!=='complete')&&<small>{uiText('需')}{locale()==='en'?' ':''}{condition(rule.status,locale()==='en')}</small>}<ArrowRight/></Button>
    })}</div>
  }
- return <div className="brief scroll">
+ return <div className="brief">
  <div className="sheet">
  <div className="dossier"><div><div className="brow"><TraderAvatar name={t.trader}/>{t.trader}　/　 LV {t.level||1}</div><h1>{uiText(t.name)}</h1>
  <p><MapPin/>{uiText(t.maps.map(label).join('、')||'不限地图')} <span>+{(t.xp||0).toLocaleString()} EXP</span></p></div>
  <div><SegmentedControl className="taskStatus" label={locale()==='en'?'Task status':'任务状态'} value={state==='active'||state==='done'?state:state==='available'||state==='locked'?'pending':null} onChange={set}
   options={(['pending','active','done'] as const).map(s=>[s,uiText(statusName[s]),{disabled:locked}])}/>
  {log.done.includes(t.id)&&<p>{uiText("日志已完成")}</p>}</div></div>
- <div className={'relationSummary '+state}>
+ {(!['active','done'].includes(state)||t.hasOtherFail)&&<div className={'relationSummary '+state}>
   <strong>{uiText(state==='inferredDone'?'已完成，来自后续推导':stages[state])}</strong>
   {delay&&<small className="unlockDelay">{delay}</small>}
   {winner&&<span>{uiText('已完成')} <Button variant="ghost" onClick={()=>go(winner.id)}>{winner.name}</Button></span>}
@@ -198,12 +198,13 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
   {sources.map(u=><Button variant="ghost" key={u.id} onClick={()=>go(u.id)}>{u.name} <ArrowRight/></Button>)}
   {state==='inferredDone'&&<small>{uiText('仅推导任务完成，子目标仍按实际记录显示')}</small>}
   {t.hasOtherFail&&<small>{uiText('另有非任务失败条件')}</small>}
- </div>
+ </div>}
  {!!conflicts.length&&<div className="links conflictLinks"><small>{uiText('完成将导致以下任务失败')}</small>
   {conflicts.map(u=><Button variant="ghost" key={u.id} onClick={()=>go(u.id)}>{u.name}</Button>)}
  </div>}
- <WikiGuide link={t.wikiLink}/>
- <div className="cols">
+ <div className="taskColumns">
+ <div className="guidePane scroll"><WikiGuide expanded taskId={t.id} link={t.wikiLink}/></div>
+ <div className="taskChecklist scroll">
  <div><h2><Crosshair/>{uiText("任务目标")} <small>{t.goals.length}</small></h2>
  {t.goals.map(g=><div className="objective" key={g.id}>
  <Checkbox className="objectiveCheck" label={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} checked={goalDone(log,t.id,g.id)||log.done.includes(t.id)&&!g.optional} disabled={locked||props.verified.objectives.includes(g.id)} onChange={()=>props.toggleGoal(g.id,t.id)}/><div>
@@ -222,15 +223,16 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  {failed&&<p className="warning">{uiText("暂时无法加载地图")}</p>}
  {linked.map(k=><div key={k} className="locations">
  <Button onClick={()=>open(k)}>{uiText(label(k))} <small>{k.toUpperCase()}</small><ChevronRight/></Button>
- {props.get(t.id)!=='active'&&!!spots[k]?.length&&<Button variant="ghost" className="viewOnMap" onClick={()=>open(k,spots[k][0].uid,t.id)}><MapPin size={13}/>{uiText('地图查看')}</Button>}
+ {!!spots[k]?.length&&<Button variant="ghost" className="viewOnMap" onClick={()=>open(k,spots[k][0].uid,state==='active'?undefined:t.id)}><MapPin size={13}/>{uiText('地图查看')}</Button>}
  {spots[k]?.map(p=><Button key={p.uid} className="spot" onClick={()=>open(k,p.uid,props.get(t.id)==='active'?undefined:t.id)}>
  <Crosshair/><span>{uiText(taskPlace(p,placeLocale()==='en'))}　{uiText(floorName(p.floor))} {uiText(p.candidate?'候选点':'')}
  <small>X {p.x.toFixed(1)}　Z {p.z.toFixed(1)}</small></span><ArrowRight/></Button>)}
  </div>)}
  {keys.length>0&&<h2><KeyRound/>{uiText("钥匙要求")}</h2>}
  {keys.map(k=><div className="keyitem" key={k}><KeyRound/>{uiText(k)}</div>)}
- </div></div>
+ </div>
  {(parents.length>0||children.length>0)&&<footer>{chips(parents,true)}{chips(children,false)}</footer>}
+ </div></div>
  </div>
  </div>
 }

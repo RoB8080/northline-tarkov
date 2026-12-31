@@ -3,7 +3,7 @@ use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWN
 fn credit_url(id: &str) -> Option<&'static str> {
     match id {
         "data" => Some("https://tarkov.dev"),
-        "license" => Some("https://creativecommons.org/licenses/by-nc-sa/4.0/"),
+        "wiki" => Some("https://escapefromtarkov.fandom.com/wiki/Escape_from_Tarkov_Wiki"),
         _ => None,
     }
 }
@@ -50,7 +50,7 @@ fn only_open_known_credits() {
     assert!(support_url("afdian").unwrap().starts_with("https://afdian.com/a/"));
     assert!(support_url("afdian/..").is_none());
     assert_eq!(credit_url("data"), Some("https://tarkov.dev"));
-    assert_eq!(credit_url("license"), Some("https://creativecommons.org/licenses/by-nc-sa/4.0/"));
+    assert_eq!(credit_url("wiki"), Some("https://escapefromtarkov.fandom.com/wiki/Escape_from_Tarkov_Wiki"));
     for id in ["", "file:///x", "data/other", "https://example.com"] {
         assert!(credit_url(id).is_none());
     }

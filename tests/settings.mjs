@@ -165,7 +165,9 @@ test('updates and credits are separate and only the shared updates entry can sho
  const about=renderToStaticMarkup(h(About,{updates}))
  assert.match(about,/v1\.0\.0/)
  assert.match(about,/tarkov\.dev/)
- assert.match(about,/CC BY-NC-SA 4\.0/)
+ assert.match(about,/Escape from Tarkov Wiki/)
+ assert.match(about,/数据致谢|Data credits/)
+ assert.doesNotMatch(about,/CC BY-NC-SA 4\.0/)
  assert.doesNotMatch(about,/check-update|<progress|1\.1\.0/)
 })
 test('Base UI exposes controlled checkboxes, switches and a collapsed popover trigger',async t=>{
