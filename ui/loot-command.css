@@ -1,80 +1,82 @@
-.lootDialog{margin:auto;padding:0;width:min(850px,94vw);height:min(680px,78vh);border:1px solid var(--border);border-radius:var(--radius-panel);overflow:hidden;background:var(--sidebar);color:var(--foreground);box-shadow:0 20px 72px #0009}
-.lootDialog::backdrop{background:#05070988}
+.nlDialog.lootDialog{padding:0;width:min(920px,94vw);height:min(760px,82dvh);border:1px solid var(--border-card-highlight);border-radius:var(--radius-panel);overflow:visible;background:var(--surface-card);color:var(--foreground);box-shadow:var(--shadow-card);outline:none}
+.nlBackdrop.lootBackdrop{background:color-mix(in srgb,var(--background) 64%,transparent)}
+.lootDialog .lootExplorer{border-radius:inherit;overflow:hidden;background:var(--surface-card)}
 .lootExplorer{display:flex;flex-direction:column;height:100%;min-height:0;min-width:0;font:13px system-ui;color:var(--foreground);background:var(--sidebar);font-variant-numeric:tabular-nums}
 .itemSplit>.lootExplorer{flex:0 0 clamp(700px,57%,1040px);border-right:1px solid var(--border)}
-.lootExplorer button,.lootBar button{display:flex;align-items:center;gap:6px;color:inherit;background:none;border:none;min-width:0;cursor:pointer;text-align:left}
-.lootExplorer button:hover,.cmdRow:hover,.pinTray button:hover{background:var(--secondary);color:var(--accent-foreground)}
+.lootBar button{display:flex;align-items:center;gap:6px;color:inherit;background:none;border:none;min-width:0;cursor:pointer;text-align:left}
+.cmdRow:hover,.pinTray button:hover{background:var(--secondary);color:var(--accent-foreground)}
 .cmdHead{padding:14px 16px 11px;border-bottom:1px solid var(--border)}
 .cmdSearch.nlSearch{height:42px}
-#search-loot{display:flex;align-items:center;gap:9px;padding:0 12px;height:42px;background:var(--background);border:1px solid var(--border);border-radius:var(--radius);color:#a9afb8}
-#search-loot:hover{border-color:#c7b28999}
-#search-loot kbd,.displayOption kbd{font:11px var(--mono);padding:2px 5px;border:1px solid var(--border);border-radius:var(--radius);background:var(--popover);color:#adafae}
+#search-loot{display:flex;align-items:center;gap:9px;padding:0 12px;height:42px;background:var(--background);border:1px solid var(--border);border-radius:var(--radius);color:var(--muted-foreground)}
+#search-loot:hover{border-color:var(--border-track-accent)}
+#search-loot kbd,.displayOption kbd{font:11px var(--mono);padding:2px 5px;border:1px solid var(--border);border-radius:var(--radius);background:var(--popover);color:var(--muted-foreground)}
 .cmdQuick,.cmdFoot,.cmdFoot>div,.cmdRow,.cmdRow>button,.displayOption,.pinTray,.sourceSwitch,.tacticalKeys{display:flex;align-items:center;gap:8px}
 .cmdQuick{gap:5px;margin-top:10px}
 .cmdRow .cmdMap{height:27px;padding-inline:8px;font-size:12px;gap:4px}
 .cmdQuick button,.cmdFoot button{white-space:nowrap;padding:0 9px;height:27px;color:var(--secondary-foreground);background:var(--secondary);border:1px solid transparent;border-radius:var(--radius);font-size:12px}
 .cmdQuick .nlSelect{min-width:0;max-width:130px;text-overflow:ellipsis}
 .cmdQuick .cmdScopeSelect{margin-left:auto}
-.cmdQuick [aria-pressed=true],.cmdTree [aria-pressed=true]{background:#c7b28916;border-color:#c7b28988;color:#dbc296}
-.cmdQuick svg,.cmdRow .firBadge{color:var(--fir)}
-.cmdSplit{display:grid;grid-template-columns:clamp(210px,16vw,236px) 1fr;min-height:0;flex:1}
+.lootExplorer .cmdQuick button[aria-pressed=true],.lootExplorer .cmdTree button[aria-pressed=true]{background:var(--accent);border-color:var(--border-track-accent);color:var(--accent-foreground)}
+.cmdRow .firBadge{color:var(--fir)}
+.cmdSplit{display:grid;grid-template-columns:clamp(210px,16vw,236px) minmax(0,1fr);min-height:0;flex:1}
 .cmdTree,.cmdList{overflow:auto;min-width:0;overscroll-behavior:contain;overflow-anchor:none}
-.cmdTree{padding:8px;background:var(--background);border-right:1px solid #2e3235}
-.cmdTree button{width:100%;height:34px;padding:0 9px;color:#c2c6ca;border-radius:var(--radius)}
+.cmdTree{padding:8px;background:var(--background);border-right:1px solid var(--border)}
+.cmdTree button{display:flex;justify-content:flex-start;gap:7px;width:100%;height:34px;padding:0 10px;color:var(--foreground);border-radius:var(--radius)}
 .cmdTree [aria-expanded=true] svg{transform:rotate(90deg)}
-.cmdTree .cmdSub{padding-left:29px;color:#aaaeb3;font-size:12px}
-.cmdTree small{margin-left:auto;color:#959ba2}
+.cmdTree .cmdSub{padding-left:29px;color:var(--muted-foreground);font-size:12px}
+.cmdTree small{margin-left:auto;color:var(--muted-foreground)}
 .cmdTree span,.cmdRow button[data-item] span,.pinTray span,.cmdRow small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cmdTree svg,.cmdRow svg,.cmdRow small,.cmdRow em,.cmdRow i,.pinTray svg{flex:none}
-.cmdRow{height:46px;border-left:2px solid transparent;border-bottom:1px solid #ffffff09;padding:0 12px}
+.cmdRow{height:46px;border-left:2px solid transparent;border-bottom:1px solid var(--border-card);padding:0 12px}
 .cmdRow[data-focus=true],.cmdRow:has(button[aria-pressed=true]){background:var(--accent);border-left-color:var(--primary)}
-.cmdRow button[data-item]{flex:1;height:100%;gap:10px;padding:0}
+.cmdRow button[data-item]{display:flex;justify-content:start;flex:1;min-width:0;height:100%;gap:10px;padding:0;text-align:left;box-shadow:none}
 .cmdRow button[data-item] span{flex:1;color:var(--foreground);font-size:13px}
-.cmdRow small{display:block;color:#939ba5;font-size:11px}
-.cmdRow em{font:11px system-ui;color:#9bb5a8}
+.cmdRow small{display:block;color:var(--muted-foreground);font-size:11px}
+.cmdRow em{font:11px system-ui;color:var(--success)}
 .cmdRow .cmdGold{color:var(--primary)}
-.cmdRow .cmdBlue{color:#82adbf}
-.cmdRow .lootArt{height:28px;width:28px}
-.cmdList p{padding:25px;color:#939ba5;text-align:center}
-.cmdFoot{border-top:1px solid #35393e;padding:12px 16px}
+.cmdRow .cmdBlue{color:var(--info)}
+.cmdRow .lootArt{height:32px;width:32px;transform:none}
+.cmdList p{padding:25px;color:var(--muted-foreground);text-align:center}
+.cmdFoot{border-top:1px solid var(--border);padding:12px 16px}
 .cmdFoot>div,.pinTray>div{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px;max-height:62px;overflow:auto}
 .cmdFoot button{height:30px}
-.cmdFoot .cmdBatch{flex:none;color:#dac49b;border-color:#675b44;background:#c7b2890a}
+.cmdFoot .cmdBatch{flex:none;color:var(--primary);border-color:var(--border-track-accent);background:var(--surface-card-foot)}
 .cmdFoot .cmdHint{margin-left:auto}
-.cmdFoot>div button{height:26px;max-width:100%;overflow:hidden}
-.cmdFoot .cmdApply{color:#151719;background:#d4b77f;font-weight:600;padding:0 15px}
-#filter-panel .lootBar{position:sticky;top:0;z-index:4;padding:11px 12px;background:#151719;border-bottom:1px solid #323538}
-#filter-panel #search-loot{width:100%;height:34px;border-color:#2a2f36;font-size:13px}
+.cmdFoot>div button{height:28px;max-width:100%;gap:6px}
+.cmdFoot>div button span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cmdFoot .cmdApply{color:var(--primary-foreground);background:var(--primary);font-weight:600;padding:0 15px}
+#filter-panel .lootBar{position:sticky;top:0;z-index:4;padding:11px 12px;background:var(--sidebar);border-bottom:1px solid var(--border)}
+#filter-panel #search-loot{width:100%;height:34px;border-color:var(--border);font-size:13px}
 #search-loot kbd{margin-left:auto}
 .pinTray,.sourceSwitch{margin-top:8px}
 .pinTray{align-items:start}
-.pinTray button{font-size:11px;height:24px;color:#ccc;max-width:100%;padding:0 4px;border-radius:var(--radius)}
-.pinTray>div button{background:#25292c}
+.pinTray button{font-size:11px;height:24px;color:var(--foreground);max-width:100%;padding:0 4px;border-radius:var(--radius)}
+.pinTray>div button{background:var(--secondary)}
 .pinTray .lootArt{width:16px;height:16px;flex:none}
-.sourceSwitch button{flex:1;justify-content:center;height:27px;border:1px solid #383d41;background:var(--sidebar);color:#989fa7;border-radius:var(--radius);font-size:12px}
+.sourceSwitch button{flex:1;justify-content:center;height:27px;border:1px solid var(--border);background:var(--sidebar);color:var(--muted-foreground);border-radius:var(--radius);font-size:12px}
 .sourceSwitch button[aria-pressed=true]{color:var(--primary);border-color:currentColor}
-.sourceSwitch button:last-child[aria-pressed=true]{color:#6fa3b8}
+.sourceSwitch button:last-child[aria-pressed=true]{color:var(--info)}
 .sourceSwitch button:disabled{opacity:.45;cursor:default}
 #filter-panel #loot-loose,#filter-panel .exitOptions button:last-child:nth-child(odd),#filter-panel .lootOptions:has(#loot-loose) button:last-child:nth-child(even),.documentFilters .lootOptions button:last-child:nth-child(odd){grid-column:1/-1}
 .tacticalKeys{margin:10px 0}
 .tacticalKeys button{flex:1}
 .atlas .viewport #display-panel{width:284px;bottom:64px;top:auto;right:max(clamp(16px,20vw,300px),var(--guide-clearance,0px));transform-origin:bottom right;overflow:auto;padding:0;--nl-from:translateY(6px) scale(.98)}
 .displayHome{padding:12px 14px}
-.displayHome h2{color:#e7e3d9;margin:0 0 6px}
-.displayOption{height:38px;gap:10px;font-size:13px;color:#d4d7d9}
+.displayHome h2{color:var(--foreground-heading);margin:0 0 6px}
+.displayOption{height:38px;gap:10px;font-size:13px;color:var(--foreground)}
 .displayOption label{flex:1;cursor:pointer}
-.displayOption small{color:#91979e;font-size:11px}
+.displayOption small{color:var(--muted-foreground);font-size:11px}
 .displayOption #map-radar,.displayOption #clear-trail{height:24px;font-size:11px;padding:0 5px}
-.displayAdvanced{border-top:1px solid #ffffff10}
-#display-panel .boundaryOptions{border-top:1px solid #ffffff14;display:grid;gap:10px;padding:10px 0 2px}
+.displayAdvanced{border-top:1px solid var(--border-card)}
+#display-panel .boundaryOptions{border-top:1px solid var(--border-card-highlight);display:grid;gap:10px;padding:10px 0 2px}
 .boundaryOptions [role=group]{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;grid-template-rows:auto 28px;gap:5px 4px}
-.boundaryOptions [role=group]>span{grid-column:1/4;color:#bfc3c5;font-size:12px}
+.boundaryOptions [role=group]>span{grid-column:1/4;color:var(--foreground);font-size:12px}
 .boundaryOptions [role=group]:last-child>span{grid-column:1/5}
-#display-panel .boundaryOptions button{display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;min-width:0;padding:0;font-size:12px;color:#b4babd;background:#191d20;border:1px solid #393f43;border-radius:var(--radius)}
-#display-panel .boundaryOptions button:hover{border-color:#84765b;color:#ede4d2}
-#display-panel .boundaryOptions button[aria-pressed=true]{background:#302a20;color:#ecd095;border-color:#a78c56}
+#display-panel .boundaryOptions button{display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;min-width:0;padding:0;font-size:12px;color:var(--muted-foreground);background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius)}
+#display-panel .boundaryOptions button:hover{border-color:var(--border-track-accent);color:var(--foreground-heading)}
+#display-panel .boundaryOptions button[aria-pressed=true]{background:var(--accent);color:var(--accent-foreground);border-color:var(--border-track-accent)}
 .boundaryOptions button:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
-.boundaryOptions i{width:10px;height:10px;border:1px solid #ffffff38;border-radius:var(--radius)}
+.boundaryOptions i{width:10px;height:10px;border:1px solid var(--border-card-highlight);border-radius:var(--radius)}
 #display-panel .cutRadius{margin-top:10px}
 #display-panel #radar-panel .radarOptions>div>span{width:160px}
 #display-panel #radar-panel .radarOptions>div>.nlSelect{width:140px}
@@ -83,23 +85,23 @@
 @keyframes display-in{from{opacity:0;transform:translateY(4px)}}
 @media(prefers-reduced-motion:reduce){#display-panel :is(.displayHome,#radar-panel){animation:none}}
 @media(max-width:1400px){.itemSplit>.lootExplorer{flex-basis:55%}.cmdQuick button{padding-inline:6px;font-size:11px}.cmdQuick .nlSelect{max-width:102px}.cmdRow{padding-inline:8px}.cmdRow button[data-item]{gap:6px}}
-.lootExplorer .cmdRow em{background:transparent;padding:0;border:none;color:#9bb5a8}
-.cmdTree button.cmdSub[aria-pressed=true]{color:#dbc296}
-.cmdTree small{white-space:nowrap}
+.lootExplorer .cmdRow em{background:transparent;padding:0;border:none;color:var(--success)}
+.cmdTree button.cmdSub[aria-pressed=true]{color:var(--accent-foreground)}
+.cmdTree small{white-space:nowrap;flex:none}
 .cmdRow button[data-item]{border-radius:0}
-.cmdRow button[data-item]:hover{background:transparent}
-.cmdRow button[data-item] span{display:block}
-.cmdRow .lootArt{border-radius:var(--radius);background:#1e2228;border:1px solid #ffffff14}
-#display-panel .switch[role=switch]{position:relative;border:1px solid #605f59;width:34px;height:18px;padding:0;background:#363733;border-radius:var(--radius);cursor:pointer}
-#display-panel .switch[role=switch]>span{position:absolute;left:3px;top:2px;width:12px;height:12px;border-radius:50%;background:#d0cbbc;transition:transform 140ms var(--nl-ease-out)}
-#display-panel .switch[role=switch][data-checked]{background:#d4b77f;border-color:#d4b77f}
-#display-panel .switch[role=switch][data-checked]>span{transform:translateX(14px);background:#171610}
-#filter-panel .tacticalKeys button,#display-panel #map-radar{border:1px solid #454743;border-radius:var(--radius);background:var(--popover);color:#c3c4bf}
+.cmdRow button[data-item]:enabled:hover{background:transparent}
+.cmdRow button[data-item] span{display:block;min-width:0}
+.cmdRow .lootArt{border-radius:var(--radius);background:var(--surface-slot);border:1px solid var(--border-card-highlight)}
+#display-panel .switch[role=switch]{position:relative;border:1px solid var(--input);width:34px;height:18px;padding:0;background:var(--muted);border-radius:var(--radius);cursor:pointer}
+#display-panel .switch[role=switch]>span{position:absolute;left:3px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--foreground);transition:transform 140ms var(--nl-ease-out)}
+#display-panel .switch[role=switch][data-checked]{background:var(--primary);border-color:var(--primary)}
+#display-panel .switch[role=switch][data-checked]>span{transform:translateX(14px);background:var(--primary-foreground)}
+#filter-panel .tacticalKeys button,#display-panel #map-radar{border:1px solid var(--border);border-radius:var(--radius);background:var(--popover);color:var(--foreground)}
 #filter-panel .tacticalKeys button{height:30px;font-size:12px}
-#filter-panel .tacticalKeys button:is([aria-pressed=true],[aria-expanded=true],[data-active=true]){background:#c7b28912;color:#e6c889;border-color:#8c754a}
+#filter-panel .tacticalKeys button:is([aria-pressed=true],[aria-expanded=true],[data-active=true]){background:var(--accent);color:var(--accent-foreground);border-color:var(--border-track-accent)}
 #display-panel .displayHome section{padding:10px 0 0}
 #display-panel .displayHome section h2{display:none}
-#map-display[aria-expanded=true]{box-shadow:inset 0 0 0 1px #c7b28990}
+#map-display[aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--border-track-accent)}
 @media(prefers-reduced-motion:reduce){#display-panel .switch[role=switch]>span{transition:none}}
 .itemsPage .itemScroll{min-width:0;container-type:inline-size}
 .itemsPage .itemMeta{flex-wrap:wrap;gap:6px;line-height:1.35}
@@ -114,12 +116,12 @@
  .itemsPage .briefItem .keepMark{font-size:12px;padding:8px;gap:5px;flex:none}
 }
 
-.cmdScope{border-left:1px solid #42464a;padding-left:12px;margin-left:7px}
-.cmdHint{font-size:12px;color:#acb3ba}
+.cmdScope{border-left:1px solid var(--border);padding-left:12px;margin-left:7px}
+.cmdHint{font-size:12px;color:var(--muted-foreground)}
 .cmdRow :is(em,.firBadge)+:is(.cmdGold,.cmdBlue){margin-left:9px}
 .itemsPage .itemSplit{max-width:1800px;width:100%;margin-inline:auto}
 #display-panel .displayOption{position:relative;padding-right:18px}
-#display-panel .displayOption #map-radar{position:absolute;right:-7px;top:7px;background:none;border:0;color:#999fa6;width:23px;padding:0;justify-content:center}
+#display-panel .displayOption #map-radar{position:absolute;right:-7px;top:7px;background:none;border:0;color:var(--muted-foreground);width:23px;padding:0;justify-content:center}
 #display-panel .displayOption #map-radar:hover{color:var(--primary)}
 #display-panel .radarOptions h2{font-weight:400}
 #display-panel #radar-panel .cutRadius{display:flex;align-items:center;gap:6px;font-size:12px;padding:0 12px 10px}
@@ -132,3 +134,29 @@
  #filter-panel .layerGroup .poi button,#filter-panel .layerGroup .exitOptions button{height:27px}
  .itemsPage .decision{gap:8px;margin-top:10px;margin-bottom:10px}
 }
+
+/* Map command surface. Keep the virtual row pitch at 46px in both layouts. */
+.lootDialog .cmdHead{background:var(--surface-track-head);border-bottom-color:var(--border-track-divider)}
+.lootDialog .cmdQuick{gap:8px;flex-wrap:wrap}
+.lootDialog .cmdQuick button,.lootDialog .cmdFoot>button{height:32px;padding-inline:12px;font-size:13px;justify-content:center}
+.lootDialog .cmdQuick .nlSelect{max-width:180px;gap:12px;justify-content:space-between}
+.lootDialog .cmdEscape{padding:4px 9px;color:var(--muted-foreground)}
+.lootDialog .cmdEscape kbd{font:12px var(--mono);padding:3px 6px;border:1px solid var(--input);border-radius:var(--radius)}
+.lootDialog .cmdTree{background:var(--surface-card-foot)}
+.lootDialog .cmdTree button{height:36px;padding-inline:12px;font-size:13px}
+.lootDialog .cmdTree .cmdSub{padding-left:32px}
+.lootDialog .cmdTree button:enabled:hover,.lootDialog .cmdQuick button:enabled:hover,.lootDialog .cmdFoot button:not(.cmdApply):enabled:hover{background:var(--secondary-hover);color:var(--foreground-heading)}
+.lootDialog .cmdQuick button[aria-pressed=true]:hover,.lootDialog .cmdTree button[aria-pressed=true]:hover{background:var(--accent);color:var(--accent-foreground)}
+.lootDialog .cmdRow{padding:0 14px 0 12px;gap:12px;position:relative;isolation:isolate}
+.lootDialog .cmdRow .nlCheckbox{position:relative;z-index:1}
+.lootDialog .cmdRow button[data-item]{position:static;gap:10px}
+.lootDialog .cmdRow button[data-item]::after{content:"";position:absolute;inset:0}
+.lootDialog .cmdRow .firBadge{position:relative;z-index:1}
+.lootDialog .cmdRow button[data-item]>span{font-size:14px;line-height:18px}
+.lootDialog .cmdRow small{font-size:12px;line-height:16px}
+.lootDialog .cmdRow:is(:hover,:focus-within){background:var(--secondary-hover)}
+.lootDialog .cmdRow:has([aria-pressed=true]){box-shadow:inset 0 0 0 1px var(--border-track-accent)}
+.lootDialog .cmdList:focus-visible{outline:1px solid var(--ring);outline-offset:-1px}
+.lootDialog .cmdFoot{min-height:56px;background:var(--surface-card-foot);border-top-color:var(--border-track-divider)}
+.lootDialog .cmdFoot .cmdApply{min-width:112px;background:var(--primary);color:var(--primary-foreground)}
+.lootDialog .cmdFoot .cmdApply:enabled:hover{background:var(--primary-hover)}

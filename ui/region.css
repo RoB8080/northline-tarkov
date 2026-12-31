@@ -1,0 +1,9 @@
+/* OverlayLayoutManager places the portal and reserves room for open drawers. */
+.regionPicker .regionMenu{position:absolute;top:100%;left:0;z-index:1;width:max-content;min-width:max(204px,var(--trigger-width,0px));max-width:calc(100vw - 32px);pointer-events:auto}
+.regionSurface{padding:5px;outline:none;background:var(--surface-card);border:1px solid var(--border-card-highlight);border-radius:var(--radius-panel);box-shadow:var(--shadow-popover);color:var(--foreground)}
+.regionSurface #region-list{max-height:calc(var(--ok-slot,75dvh) - 12px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;outline:none}
+.regionSurface .nlOption{min-height:35px;padding:6px 12px;gap:16px;font-size:14px;line-height:20px;white-space:nowrap}
+.regionSurface .nlOption svg{display:block;color:var(--primary)}
+.regionSurface .nlOption:focus-visible{outline:1px solid var(--ring);outline-offset:-1px}
+.viewport .okWindow .mapRegion .mapCapsule:is(:hover,[aria-expanded=true]),.viewport .okWindow .mapRegion .regionMode button:is(:hover,[aria-pressed=true]){background:var(--accent);color:var(--accent-foreground);border-color:var(--border-track-accent)}
+.viewport .okWindow .mapRegion .regionMode button{padding-inline:8px;font-size:13px;min-width:34px;height:30px;color:var(--foreground)}

@@ -40,12 +40,7 @@ export async function checkControls({click,run,waitFor,call,settled}){
  await click('#map-tab')
  await waitFor(exists('#dock')+'?.getBoundingClientRect().width>0')
  await settled()
- await key('k',2)
- await waitFor('!!'+exists('#loot-search'))
- const composing=await run(exists('#loot-search')+'.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true,isComposing:true}))')
- assert.equal(composing,true,'IME Enter should belong to the editor')
- await key('Escape')
- await waitFor('!'+exists('#loot-search'))
+ await checkCommandControls({run,waitFor,call})
  await click('#tasks-tab')
  const toggle='.multi>button',chosen='.multiList [role=checkbox][aria-checked=true]'
  await waitFor('!!'+exists(toggle))
@@ -76,4 +71,42 @@ export async function checkControls({click,run,waitFor,call,settled}){
  await click('#map-tab')
  await waitFor(exists('#dock')+'?.getBoundingClientRect().width>0')
  await settled()
+}
+
+// Run with the map visible and a neutral catalog. Close the draft without committing any pins.
+export async function checkCommandControls({run,waitFor,call}){
+ const key=async(key,modifiers=0)=>{
+  const code=({k:'KeyK',' ':'Space'})[key]||key
+  const windowsVirtualKeyCode=({k:75,' ':32,ArrowUp:38,ArrowDown:40,Enter:13,Escape:27})[key]
+  for(const type of ['rawKeyDown','keyUp'])await call('Input.dispatchKeyEvent',{type,key,code,modifiers,windowsVirtualKeyCode})
+ }
+ await run('document.querySelector("#region").focus()')
+ await key('ArrowDown')
+ await waitFor('document.activeElement.matches("#region-list [data-highlighted]")')
+ const active='document.activeElement.dataset.map'
+ const first=await run(active)
+ await key('ArrowDown')
+ await waitFor(active+'!=='+JSON.stringify(first)+'&&!!'+active)
+ await key('ArrowUp')
+ await waitFor(active+'==='+JSON.stringify(first))
+ await key('Escape')
+ await waitFor('document.activeElement.id==="region"&&!document.querySelector("#region-list")?.offsetWidth')
+ await run('document.querySelector("#map-tasks").focus()')
+ await key('k',2)
+ await waitFor('document.activeElement.id==="loot-search"&&!!document.querySelector(".lootDialog .cmdRow")')
+ const composing=await run('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true,isComposing:true}))')
+ assert.equal(composing,true,'IME Enter should belong to the editor')
+ await key(' ')
+ await waitFor('document.querySelectorAll(".cmdFoot>div button").length===1')
+ await key('ArrowDown')
+ await key('Enter')
+ await waitFor('document.querySelectorAll(".cmdFoot>div button").length===2')
+ await run('document.querySelector(".lootDialog .nlSelect").focus()')
+ await key('ArrowDown')
+ await waitFor('!!document.querySelector(".lootDialog [role=listbox]")?.offsetWidth')
+ await key('Escape')
+ await waitFor('!document.querySelector(".lootDialog [role=listbox]")?.offsetWidth')
+ assert.equal(await run('document.querySelectorAll(".cmdFoot>div button").length'),2)
+ await key('Escape')
+ await waitFor('!document.querySelector("#loot-search")&&document.activeElement.id==="map-tasks"')
 }

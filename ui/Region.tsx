@@ -1,4 +1,8 @@
-import {useEffect,useRef,useState} from 'react'
+import {Select} from '@base-ui/react/select'
+import {Button} from './components/ui/button'
+import {usePopup} from './components/ui/layers'
+import './region.css'
+import {useEffect,useRef} from 'react'
 import {ChevronDown,Check} from 'lucide-react'
 import {primaryMap,mapModes,primaryEntries,modeLabel} from './map-modes'
 import type {MapEntry} from './types'
@@ -14,54 +18,45 @@ export function regionName(entries:MapEntry[],key:string,en:boolean){
 }
 
 export function Region({current,entries,en,open}:{current:string;entries:MapEntry[];en:boolean;open:(k:string)=>void}){
- const [show,toggle]=useState(false)
- const hover=useRef(intent()).current
- useEffect(()=>hover.cancel,[hover,show,current])
- function hints(key:string){
-  const hint=()=>hover.hint(()=>{
-   const native=sceneKey(primaryMap(key))
-   if(native&&key!==base)warmMap(native)
-  })
-  return {onPointerEnter:hint,onPointerLeave:hover.cancel,onFocus:hint,onBlur:hover.cancel}
- }
- const trigger=useRef<HTMLButtonElement>(null)
  const picker=useRef<HTMLDivElement>(null)
- const base=primaryMap(current),modes=mapModes(base),maps=primaryEntries(entries)
- const title=(id:string)=>regionName(maps,id,en)
- useEffect(()=>{
-  if(!show)return
-  const outside=(e:PointerEvent)=>{
-   if(!picker.current?.contains(e.target as Node))toggle(false)
-  }
-  document.addEventListener('pointerdown',outside,true)
-  return ()=>document.removeEventListener('pointerdown',outside,true)
- },[show])
- function close(){toggle(false);trigger.current?.focus()}
+ const hover=useRef(intent()).current
+ const popup=usePopup(hover.cancel)
+ useEffect(()=>hover.cancel,[hover,current])
+ const base=primaryMap(current),modes=mapModes(base)
+ const maps=primaryEntries(entries).map(m=>({value:m.key,label:regionName(entries,m.key,en)}))
+ const label=en?'Map':'地图'
+ function preheat(key:string|undefined){
+  if(!key||key===base){hover.cancel();return}
+  hover.hint(()=>{
+   const native=sceneKey(primaryMap(key))
+   if(native)warmMap(native)
+  })
+ }
  return <>
- <div ref={picker} className="regionPicker" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))toggle(false)}}
-  onKeyDown={e=>{
-   if(e.key==='Escape'&&show){e.preventDefault();e.stopPropagation();close()}
-   if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
-    e.preventDefault();e.stopPropagation()
-    const items=[...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=option]')]
-    const i=items.indexOf(e.target as HTMLButtonElement)
-    const index=e.key==='Home'?0:e.key==='End'?items.length-1:
-     i<0?Math.max(0,maps.findIndex(m=>m.key===base)):(i+(e.key==='ArrowUp'?-1:1)+items.length)%items.length
-    toggle(true)
-    requestAnimationFrame(()=>items[index]?.focus())
-   }
-  }}>
-  <button ref={trigger} type="button" className="mapCapsule" id="region" aria-haspopup="listbox" aria-expanded={show} aria-controls="region-list" onClick={()=>toggle(!show)}>
-   <strong>{title(base)}</strong><ChevronDown/>
-  </button>
-  <div data-dropdown="" role="listbox" aria-label={en?'Map':'地图'} id="region-list" className="regionList scroll" hidden={!show}>
-   {maps.map(m=><button key={m.key} {...hints(m.key)} data-map={m.key} role="option" tabIndex={-1} aria-selected={base===m.key} onClick={()=>{close();if(base!==m.key)open(m.key)}}>
-    {title(m.key)}{base===m.key&&<Check/>}
-   </button>)}
+  <div ref={picker} className="regionPicker">
+   <Select.Root<string> {...popup} modal={false} value={base} items={maps} onItemHighlighted={preheat}
+    onValueChange={key=>{if(key&&key!==base)open(key)}}>
+    <Select.Trigger id="region" className="mapCapsule" aria-controls={popup.open?'region-list':undefined} aria-label={label+' / '+regionName(entries,base,en)}>
+     <strong>{regionName(entries,base,en)}</strong><ChevronDown/>
+    </Select.Trigger>
+    {/* The map layout manager positions this portal alongside the other drawers. */}
+    <Select.Portal container={picker} data-dropdown="" hidden={!popup.open} className="regionMenu">
+     <Select.Positioner alignItemWithTrigger={false} style={{position:'static',transform:'none'}}>
+      <Select.Popup data-slot="select-popup" className="regionSurface">
+       <Select.List id="region-list" hidden={!popup.open} className="scroll" aria-label={label} onPointerLeave={hover.cancel}>
+        {maps.map(({value,label})=><Select.Item key={value} value={value} label={label} data-map={value}
+         className="nlOption" onFocus={()=>preheat(value)}>
+         <Select.ItemText>{label}</Select.ItemText>
+         <Select.ItemIndicator><Check size={16}/></Select.ItemIndicator>
+        </Select.Item>)}
+       </Select.List>
+      </Select.Popup>
+     </Select.Positioner>
+    </Select.Portal>
+   </Select.Root>
   </div>
- </div>
- {modes.length>1&&<div className="regionMode" role="group" aria-label={en?'Map mode':'地图模式'}>
-  {modes.map(id=><button key={id} data-mode={id} aria-pressed={id===current} onClick={()=>{if(id!==current)open(id)}}>{modeLabel(id,en)}</button>)}
- </div>}
+  {modes.length>1&&<div className="regionMode" role="group" aria-label={en?'Map mode':'地图模式'}>
+   {modes.map(id=><Button key={id} variant="ghost" data-mode={id} aria-pressed={id===current} onClick={()=>{if(id!==current)open(id)}}>{modeLabel(id,en)}</Button>)}
+  </div>}
  </>
 }

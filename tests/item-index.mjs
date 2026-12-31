@@ -476,5 +476,5 @@ test('custom item rows share explorer navigation while the map dialog keeps its 
  assert.match(explorer,/mode:'items-tab'[^}]+renderRow\?:/)
  assert.match(explorer,/!modal&&p\.renderRow\?p\.renderRow/)
  assert.match(explorer,/modal&&<Checkbox /)
- assert.match(explorer,/<\/button>\}\s*\{!modal&&best&&<Button [^>]+className="cmdMap"/)
+ assert.match(explorer,/<\/Button>\}\s*\{!modal&&best&&<Button [^>]+className="cmdMap"/)
 })
