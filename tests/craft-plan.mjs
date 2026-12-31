@@ -108,7 +108,16 @@ test('one shared item preview serves all slots and station materials, no collaps
  assert.match(ui,/ItemHoverCard/)
  assert.equal(ui.match(/<ItemHoverTrigger/g).length,2)
  assert.doesNotMatch(ui,/hoExpand|hoGrid|刚需|rows\.slice\(/)
- assert.match(ui,/count>1&&<b>/)
  assert.match(ui,/gain\('batch'\).*gain\('hour'\)/)
  assert.match(readFileSync('ui/ItemHoverCard.tsx','utf8'),/PreviewCard\.Positioner/)
+})
+
+test('fixed ingredient and output columns reserve a separate quantity or tool row',()=>{
+ const ui=readFileSync('ui/Hideout.tsx','utf8')
+ const css=readFileSync('ui/hideout.css','utf8')
+ assert.match(ui,/<span className="craftIcon"><Art [^<]+<\/span>\s*<span className="craftQty"[^>]+>\{tool\?<Wrench\/>:'×'\+num\(count\)\}/)
+ assert.match(css,/\.craftFormula\{[^}]*grid-template-columns:minmax\(0,1fr\) 22px 46px/)
+ assert.match(css,/\.craftFormula>div\{[^}]*repeat\(auto-fill,40px\)/)
+ assert.match(css,/\.craftSlot\{[^}]*grid-template-rows:var\(--icon-size\) 15px/)
+ assert.doesNotMatch(css,/\.craftIcon>svg/)
 })

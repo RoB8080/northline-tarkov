@@ -210,8 +210,8 @@ function CraftCard({p,c,sort,preview}:{p:Props;c:Craft;sort:Sort;preview:boolean
   const tool=a?.tool
   return <ItemHoverTrigger key={id+':'+index} {...{id,count,output,tool,functional:a?.functional}}>
    <button type="button" className="craftSlot" data-tool={!!tool} data-output={output} aria-label={name+' ×'+count+(tool?t(' 工具不消耗',' Tool kept'):'')} onClick={()=>p.inspect(id)}>
-    <span className="craftIcon"><Art item={item??{id}}/>{tool&&<Wrench/>}</span>
-    {count>1&&<b>×{num(count)}</b>}
+    <span className="craftIcon"><Art item={item??{id}}/></span>
+    <span className="craftQty" aria-hidden="true" data-single={!tool&&count===1}>{tool?<Wrench/>:'×'+num(count)}</span>
    </button>
   </ItemHoverTrigger>
  }
