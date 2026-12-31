@@ -24,7 +24,7 @@ test('settings use a flush sidebar, an inner form and accessible Base UI control
  const {Button}=await server.ssrLoadModule('/ui/components/ui/button.tsx')
  // Older map and tab buttons own their styles until they explicitly opt in.
  assert.doesNotMatch(render(Button,{}),/data-variant=/)
- for(const variant of ['default','secondary','ghost','destructive']){
+ for(const variant of ['default','primary','secondary','ghost','destructive','danger']){
   assert.ok(render(Button,{variant}).includes('data-variant="'+variant+'"'))
  }
  const shell=render(SettingsShell,{en:true,active:'window',updates:{}})
@@ -106,4 +106,34 @@ test('button surfaces keep text contrast in resting and hover states',()=>{
    assert.ok((b+.05)/(a+.05)>=4.5,text+' on '+surface)
   }
  }
+})
+
+test('shared selection, search and reset controls expose their state without nested buttons',async t=>{
+ const {createServer}=await import('vite')
+ const {createElement:h}=await import('react')
+ const {renderToStaticMarkup}=await import('react-dom/server')
+ const server=await createServer({configFile:false,server:{middlewareMode:true,hmr:false,watch:null},
+  esbuild:{jsx:'automatic'},optimizeDeps:{noDiscovery:true},appType:'custom'})
+ t.after(()=>server.close())
+ const load=file=>server.ssrLoadModule('/ui/components/ui/'+file+'.tsx')
+ const {Tabs,SegmentedControl}=await load('tabs')
+ const {AlertDialog}=await load('alert-dialog')
+ const {SearchField}=await load('search-field')
+ const {Button}=await load('button')
+ const render=(component,props)=>renderToStaticMarkup(h(component,props))
+ const choices={label:'Filters',options:[[0,'All'],[1,'Active']],value:0,onChange:()=>{}}
+ const tabs=render(Tabs,{...choices,children:'Tab content',panelClassName:'body'})
+ assert.equal(tabs.match(/role="tab"/g).length,2)
+ assert.equal(tabs.match(/aria-selected="true"/g).length,1)
+ assert.match(tabs,/role="tabpanel"/)
+ assert.equal(tabs.match(/Tab content/g).length,1)
+ assert.doesNotMatch(render(SegmentedControl,{...choices,value:null}),/aria-selected="true"|tabpanel/)
+ const field=value=>render(SearchField,{placeholder:'Find',value})
+ assert.doesNotMatch(field(''),/nlClear/)
+ assert.match(field('电池'),/type="search"[^>]*value="电池"/)
+ assert.match(field('电池'),/data-variant="ghost"/)
+ const reset=render(AlertDialog,{trigger:h(Button,{variant:'secondary'},'Reset'),title:'Confirm'})
+ assert.equal(reset.match(/<button/g).length,1)
+ assert.match(reset,/aria-expanded="false"/)
+ assert.doesNotMatch(reset,/role="alertdialog"/)
 })

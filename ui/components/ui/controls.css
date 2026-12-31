@@ -36,15 +36,53 @@
 
 /* Keep unstyled legacy Button call sites under page control. Explicit variants
    and the settings action rows share the same semantic interaction states. */
-[data-slot="button"]:is([data-variant="secondary"],[data-variant="default"],[data-variant="ghost"],[data-variant="destructive"]){
+[data-slot="button"]:is([data-variant="secondary"],[data-variant="default"],[data-variant="primary"],[data-variant="danger"],[data-variant="ghost"],[data-variant="destructive"]){
  border:1px solid transparent;border-radius:var(--radius);background:var(--secondary);color:var(--secondary-foreground)
 }
 [data-slot="button"]:is([data-variant="secondary"],[data-variant="ghost"]):enabled:hover{background:var(--secondary-hover);color:var(--secondary-foreground)}
-[data-slot="button"][data-variant="default"]{background:var(--primary);color:var(--primary-foreground)}
-[data-slot="button"][data-variant="default"]:enabled:hover{background:var(--primary-hover);color:var(--primary-foreground)}
+[data-slot="button"]:is([data-variant="default"],[data-variant="primary"]){background:var(--primary);color:var(--primary-foreground)}
+[data-slot="button"]:is([data-variant="default"],[data-variant="primary"]):enabled:hover{background:var(--primary-hover);color:var(--primary-foreground)}
 [data-slot="button"][data-variant="ghost"]{background:transparent;color:var(--muted-foreground)}
 [data-slot="button"][data-variant="destructive"]{background:var(--destructive);color:var(--destructive-foreground)}
 [data-slot="button"]:is([data-danger],[data-variant="destructive"]):enabled:hover{
  background:var(--destructive-hover);color:var(--destructive-hover-foreground)
 }
 [data-slot="button"][data-variant]:focus-visible,.nlSelect:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
+
+[data-slot="button"][data-variant="danger"]{background:var(--destructive-hover);color:var(--destructive-hover-foreground)}
+[data-slot="button"][data-variant="danger"]:enabled:hover{background:color-mix(in srgb,var(--destructive-hover) 80%,var(--destructive));color:var(--foreground)}
+
+.nlBackdrop{position:fixed;inset:0;z-index:10000;background:color-mix(in srgb,var(--background) 76%,transparent)}
+.nlAlert{position:fixed;z-index:10001;inset:0;margin:auto;width:min(422px,calc(100vw - 32px));height:fit-content;
+ max-height:calc(100dvh - 32px);overflow:auto;padding:24px;outline:0;border-radius:var(--radius-panel);
+ background:var(--popover);color:var(--popover-foreground);box-shadow:0 12px 60px var(--background)}
+.nlAlert h2{margin:0;font-size:19px;line-height:1.4;color:var(--foreground)}
+.nlAlert p{margin:12px 0 24px;color:var(--muted-foreground);font-size:14px;line-height:1.65}
+.nlAlertActions{display:flex;gap:8px;justify-content:flex-end}
+.nlAlertActions button{min-width:84px;height:36px;padding-inline:14px}
+
+.nlTabRoot{display:contents}
+.nlTabRoot>[role=tabpanel][hidden]{display:none}
+.nlTabRoot :is(.nlSegments,.nlTabs){display:flex;align-items:center;flex:none;min-width:0}
+.nlTabRoot .nlSegments{background:var(--background);border-radius:var(--radius);padding:3px;gap:3px}
+.nlTabRoot .nlSegments[data-orientation=vertical]{flex-direction:column}
+.nlTabRoot :is(.nlSegments,.nlTabs)>button[role=tab]{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;
+ border:0;border-radius:var(--radius);background:transparent;color:var(--muted-foreground);line-height:1.3}
+.nlTabRoot .nlSegments>button[role=tab]{flex:1;min-height:30px;padding:4px 11px;font-size:13px}
+.nlTabRoot .nlSegments>button.stTab{justify-content:flex-start;min-height:42px;gap:14px}
+.nlTabRoot :is(.nlSegments,.nlTabs)>button[role=tab]:enabled:hover{background:var(--secondary-hover);color:var(--secondary-foreground)}
+.nlTabRoot :is(.nlSegments,.nlTabs)>button[role=tab][aria-selected=true]{background:var(--accent);color:var(--accent-foreground);
+ box-shadow:inset 0 -2px var(--primary)}
+.nlTabRoot .nlSegments[data-orientation=vertical]>button[aria-selected=true]{box-shadow:inset 2px 0 var(--primary)}
+.nlTabRoot :is(.nlSegments,.nlTabs)>button[role=tab]:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
+
+.nlSearch{display:flex;align-items:center;gap:8px;height:36px;padding-inline:10px;min-width:0;
+ color:var(--muted-foreground);background:var(--background);border-radius:var(--radius);box-shadow:inset 0 0 0 1px var(--border)}
+.nlSearch:focus-within{box-shadow:inset 0 0 0 1px var(--ring)}
+.nlSearch>svg{flex:none}
+.nlSearch input[type=search]{min-width:0;flex:1;width:0;background:transparent;color:var(--foreground);border:0;padding:0;font:inherit}
+.nlSearch input[type=search]:focus{outline:none;box-shadow:none}
+.nlSearch input::-webkit-search-cancel-button{display:none}
+.nlSearch input::placeholder{color:var(--muted-foreground)}
+.nlSearch button[data-slot=button]{padding:0 4px;min-width:24px;height:24px;font-size:12px}
+.nlSearch kbd{font:12px var(--mono);color:var(--muted-foreground)}

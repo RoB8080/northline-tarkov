@@ -45,8 +45,7 @@
 .stFlag[aria-checked=true] i:before{transform:translateX(15px);background:#1a1a16}
 .stash input{background:#101113;width:100%}
 .stash input[type=number]{width:72px;margin-bottom:6px}
-.stSearch{border:1px solid #474740;padding-left:10px;background:#101113;margin-bottom:12px;color:#918a79}
-.stSearch input{border:none;color:#dfd9ce;padding:0}
+.stSearch{margin-bottom:12px}
 .stPanel button.stChoice{height:auto;padding:9px 12px;line-height:1.45}
 
 .stRight [role=alert],.stRight [role=status],.stText{font-size:13px;padding:10px;background:#302a22;color:#efc58a;overflow-wrap:anywhere;max-height:100px;overflow:auto;margin-bottom:14px}
@@ -72,9 +71,6 @@
 .stVerified{gap:5px}
 .stVerified svg{width:15px}
 .stSwitch{margin-left:auto;gap:0}
-.stSwitch button{border-radius:0;font-size:12px}
-.stSwitch button:first-child{border-radius:4px 0 0 4px}
-.stSwitch button:last-child{border-radius:0 4px 4px 0}
 .stRight{display:flex;flex-direction:column;padding:0;overflow:hidden}
 .stScroll{overflow:auto;flex:1;padding:18px 20px}
 .stFooter{border-top:1px solid #34352f;padding:14px 20px}

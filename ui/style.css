@@ -50,7 +50,7 @@ section,.pad,.details>h2,.tree>h2{padding:18px 21px}section,.catalog>.pad,.tree>
 h2{font-size:16px;font-weight:600;gap:9px;letter-spacing:.04em}h2 svg{color:var(--color-sand);width:18px;height:18px}h2 small{margin-left:auto;font-size:11px;color:#aca083;letter-spacing:.12em}section h2,.catalog h2{margin-bottom:14px}
 .row,.seg,.search{gap:7px}.row>*,.seg>*{flex:1;min-width:0}
 select,.search{height:37px;background:#0e0f10;border:1px solid #41413c;padding-inline:10px;width:100%}
-.search input{min-width:0;flex:1;outline:none}.search svg{color:#aca489}.search button{font-size:12px;color:var(--color-sand)}.search,.poi,.catalog .seg{margin-top:11px}.catalog .search{margin-bottom:11px}
+.search input{min-width:0;flex:1;outline:none}.search svg{color:#aca489}.search button{font-size:12px;color:var(--color-sand)}.search,.poi,.catalog .seg{margin-top:11px}.catalog .nlSearch{margin-block:11px}
 .seg{gap:1px;background:#3b3b35;border:1px solid #3b3b35}.seg button,.poi button,.tool button,.levels button{background:#191b1b;color:#bbbbb1;font-size:13px;height:34px}
 .poi button,.tool button,.levels button,.tick{border:1px solid #454540}
 .seg button[aria-pressed=true],.poi button[aria-pressed=true],.tool button[aria-pressed=true],.levels button[aria-pressed=true],.tick[aria-pressed=true]{color:#eed6a5;background:#3b3222;box-shadow:inset 0 0 0 1px var(--color-brass)}
@@ -90,7 +90,7 @@ section{padding-block:15px}
 .sync small{font-size:11px}.workspace,.treeView{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
 .viewbar{border-bottom:1px solid var(--line);background:#161716;min-height:56px;gap:0}
 .viewbar button{height:100%;padding:0 26px;border-right:1px solid var(--line);color:#b7b6ae;font-size:15px}
-.viewbar button[aria-pressed=true]{color:#ecd29a;box-shadow:inset 0 -2px var(--color-sand);background:#2a271f}
+.viewbar .nlSegments{margin-inline:8px}
 .legend{display:flex;align-items:center;gap:18px;font-size:12px;color:#bab7a8;margin-left:auto;padding-right:22px}.legend i{margin-right:8px}
 .treeTools{padding:9px 20px;border-bottom:1px solid #2b2c29;background:#101211;gap:6px}
 .treeTools small{margin-left:auto}.treeTools button,.actionbar button:not(.primary){background:#1c1e1c;color:#cdc9be;padding:0 12px;border:1px solid #464740;font-size:13px}
@@ -113,7 +113,7 @@ section{padding-block:15px}
 .brief{flex:1;padding:3.2%;background:linear-gradient(145deg,#191b19,#101011 55%)}
 .sheet{margin:auto;max-width:1290px}.dossier{justify-content:space-between;border-bottom:1px solid #494537;padding-bottom:25px;margin-bottom:26px}
 .brow{letter-spacing:.13em}.dossier h1{font-size:31px;letter-spacing:.035em;margin:8px 0;font-weight:600}
-.dossier p span{font:14px var(--mono);color:var(--color-task);margin-left:12px}.dossier .seg{width:290px}.dossier .seg+p{justify-content:flex-end;margin-top:8px;font-size:12px}
+.dossier p span{font:14px var(--mono);color:var(--color-task);margin-left:12px}.dossier .taskStatus{width:290px}.dossier .taskStatus+p{justify-content:flex-end;margin-top:8px;font-size:12px}
 .cols{display:grid;grid-template-columns:minmax(0,1.48fr) minmax(260px,1fr);gap:5%}
 .cols h2{font-size:16px;margin:0 0 14px}.cols h2:not(:first-child){margin-top:27px}
 .objective,.locations,.material,.keyitem{background:#1a1c1b;border:1px solid #383a34;margin-bottom:9px;padding:15px 17px}
@@ -214,7 +214,7 @@ section{padding-block:15px}
 .bandBlock b{color:#dec79a;padding:8px 13px;font-size:16px;white-space:nowrap;background:#22231e}
 .graphArea .qnode.dim:not(.chosen){opacity:.53}
 .qnode.linked:not(.chosen){border-color:#b69a64}
-@media(max-width:1200px){.compare button,.viewbar>button{padding-inline:7px;font-size:12px}.compare{margin-right:4px}.treeTools{flex-wrap:wrap}.laneNav small{display:none}}
+@media(max-width:1200px){.compare button,.viewbar .nlSegments button{padding-inline:7px;font-size:12px}.compare{margin-right:4px}.treeTools{flex-wrap:wrap}.laneNav small{display:none}}
 @media(max-width:980px){.viewbar{flex-wrap:wrap}.compare{width:100%;overflow:auto}.laneNav{overflow:auto;white-space:nowrap}}
 
 .crossIndex{position:absolute;right:14px;top:12px;background:#151714fa;box-shadow:0 8px 20px #0007;border:1px solid #6d6047;cursor:auto;max-height:calc(100% - 26px);overflow:auto}
@@ -271,7 +271,7 @@ section{padding-block:15px}
 .journal .gated.done:not(.chosen){color:#c2cebc}
 .journal .gated.locked:not(.chosen){color:#aea99e}
 .treeTools .leaveFocus{color:#edcd98}
-@media(max-width:1350px){.compare button{padding-inline:7px}.viewbar>button{padding-inline:12px}}
+@media(max-width:1350px){.compare button{padding-inline:7px}.viewbar .nlSegments button{padding-inline:12px}}
 
 .gateLegend{font-size:12px;color:#b6b3a7;white-space:nowrap;margin-left:8px}
 .gateLegend span{color:#b1cd97;font-style:normal}

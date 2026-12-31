@@ -8,6 +8,8 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "cn-button-variant-default",
+      primary: "cn-button-variant-default",
+      danger: "cn-button-variant-destructive",
         outline: "cn-button-variant-outline",
         secondary: "cn-button-variant-secondary",
         ghost: "cn-button-variant-ghost",

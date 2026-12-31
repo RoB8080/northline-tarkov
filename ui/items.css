@@ -4,25 +4,19 @@ header nav button{min-width:105px;padding-inline:15px}
 @media(max-width:1100px){header nav button svg,header .right .pve{display:none}header nav button{font-size:13px;min-width:70px;padding-inline:8px}}
 @media(max-width:940px){header nav{overflow-x:auto}header nav button{min-width:max-content}}
 .itemsPage{flex-direction:column;background:#0d0f11;color:#dedcd6;line-height:1.45;font-size:13px}
-.itemsPage :is(button,h2,h3,h4,.itemMeta,.market,footer,.itemSearch,.itemBar,.stationBar,.itemSegment,.buySummary,.keepMark,.briefItem){display:flex;align-items:center}
+.itemsPage :is(button,h2,h3,h4,.itemMeta,.market,footer,.itemBar,.stationBar,.buySummary,.keepMark,.briefItem){display:flex;align-items:center}
 .itemsPage :is(b,em,small){font:600 13px var(--mono);letter-spacing:0;font-variant-numeric:tabular-nums}
 .itemsPage small{font-size:12px;font-weight:400;color:var(--sec)}
 .itemsPage em{font-size:11px;color:var(--fir);border:1px solid #79654687;padding:1px 4px;background:#362d2080;border-radius:var(--radius-popover);white-space:nowrap}
 .itemsPage button:enabled:hover{background-color:#2e2b24;color:#ffe5ae}
 .itemBar{height:48px;flex:none;border-bottom:1px solid #393936;background:#161819;padding:0 20px;gap:12px}
-.itemSegment{border:1px solid #383a3b;padding:2px;background:var(--background);border-radius:var(--radius);gap:2px}
-.itemSegment button{min-height:26px;justify-content:center;padding:0 15px;border-radius:var(--radius);color:#a2a39f;white-space:nowrap;border:1px solid transparent}
-.itemSegment button[aria-pressed=true],.itemsPage button.itemTool[aria-expanded=true],.quickTags button[aria-pressed=true]{background:#332d22;color:#ecd19d;border-color:#806942}
+.itemsPage button.itemTool[aria-expanded=true],.quickTags button[aria-pressed=true]{background:#332d22;color:#ecd19d;border-color:#806942}
 .itemMetric{margin-left:auto;color:#aaa9a1;font-size:13px}
 .itemMetric b,.itemTool b{color:var(--gold);font-size:14px}
-.itemTool{border:1px solid #41403a;padding:0 12px;border-radius:var(--radius)}
+.itemTool{padding:0 12px;border-radius:var(--radius)}
 .itemSplit,.homeSplit{display:flex;min-height:0;flex:1}
 .stock{width:min(380px,34vw);flex:none;border-right:1px solid #353633;display:flex;flex-direction:column;background:#111315}
 .indexFilters{padding:16px 15px 12px;display:grid;gap:10px;border-bottom:1px solid var(--edge);background:#17191a}
-.itemSearch{gap:9px;background:var(--background);padding:0 10px;border:1px solid #434541;border-radius:var(--radius);height:36px;color:#b1b2ac}
-.itemSearch:focus-within{border-color:#a58a5c}
-.itemSearch input{outline:0;flex:1;min-width:0;color:var(--paper)}
-.itemSearch kbd{font:13px var(--mono);border:1px solid #414141;border-radius:var(--radius);width:18px;text-align:center;color:#95958f}
 .quickTags,.stockSort{display:flex;gap:6px}
 .quickTags button,.stockSort select{flex:auto;justify-content:center;border:1px solid #414240;border-radius:var(--radius);color:#c2c1bc;font-size:12px;min-height:28px}
 .stockSort select{width:50%;height:31px;padding-inline:9px;background:#111315}
@@ -56,8 +50,7 @@ header nav button{min-width:105px;padding-inline:15px}
 .market b{display:block;margin-top:3px;font:600 14px var(--mono);color:var(--foreground);overflow-wrap:anywhere}
 .marketStatus{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
 .marketStatus small{font-size:11px;display:flex;gap:4px 12px;flex-wrap:wrap}
-.marketStatus button{border:1px solid #554c39;border-radius:var(--radius);color:var(--gold);gap:5px;padding:3px 7px;font-size:11px}
-.marketStatus button:hover{background:#c7b28914}
+.marketStatus button{gap:5px;padding:3px 7px;font-size:11px}
 .marketStatus button:disabled{opacity:.55}
 .itemsPage h2{font-size:15px;letter-spacing:.025em;min-height:48px;padding:0 20px;border-bottom:1px solid #323434}
 .itemsPage h2 small{margin-left:auto}
@@ -79,7 +72,7 @@ header nav button{min-width:105px;padding-inline:15px}
 .decision footer span{color:#bdbeb6;background:#212324;border:1px solid #37393a;border-radius:var(--radius-panel);padding:2px 8px}
 .stations{min-width:0;flex:1;display:flex;flex-direction:column}
 .stationBar{justify-content:space-between;min-height:68px;padding:0 20px;gap:12px}
-.stationBar .itemSearch{width:min(40%,330px)}
+.stationBar .nlSearch{width:min(40%,330px)}
 .stationGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0 18px 24px}
 .stationGrid:not(:has(.station))::before{content:'无匹配模块';padding:12px;color:#aaa}
 :lang(en) .stationGrid:not(:has(.station))::before{content:'No matches'}
@@ -90,10 +83,10 @@ header nav button{min-width:105px;padding-inline:15px}
 .station h3 svg,.market svg{color:#bba477}
 .station.targeted{border-color:#bf9b65}
 .station.complete{box-shadow:inset 2px 0 #87ab75}
-.levelStepper{display:grid;grid-template-columns:24px 38px 24px;align-items:center;height:26px;flex:none;border:1px solid #454642;border-radius:var(--radius);background:#111315}
-.levelStepper button{justify-content:center;width:24px;height:24px;min-height:0;padding:0;background:#232627;color:#dcd8cd;border-radius:var(--radius)}
+.levelStepper{display:grid;grid-template-columns:24px 38px 24px;align-items:center;height:26px;flex:none;border-radius:var(--radius);background:var(--background)}
+.levelStepper button{justify-content:center;width:24px;height:24px;min-height:0;padding:0}
 .levelStepper button svg{width:14px;height:14px;stroke-width:2}
-.levelStepper button:disabled{color:#616361;background:var(--card)}
+.levelStepper button:disabled{color:var(--muted-foreground);background:var(--card)}
 .levelStepper b{text-align:center;color:#b2b4b4}
 .levelStepper .built{color:var(--gold)}
 .complete .levelStepper b,.complete h3 svg,.station.complete .materials>span{color:#a0c197}
@@ -120,17 +113,10 @@ header nav button{min-width:105px;padding-inline:15px}
 .buyList b{color:var(--gold)}
 .buyList button>svg{width:13px;color:#857d6d}
 .buySummary,.buyList p{justify-content:space-between;padding:10px 18px;color:#a2a39d;background:#1c1e1e;border-bottom:1px solid #373939;font-size:12px}
-.resetStation{background:#191b1c;color:var(--paper);margin:auto;border:1px solid #746144;border-radius:var(--radius-panel);padding:18px}
-.materialSheet::backdrop,.resetStation::backdrop{background:#050608a8}
-.resetStation p{padding:16px 20px}
-.resetStation[open] button{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;line-height:1;min-height:34px;margin:10px 8px 0 20px;border:1px solid #5b513e;border-radius:var(--radius);padding:0 14px}
-.resetStation[open] button:last-child{color:#f4b6a8;border-color:#935548;background:#402421}
-.resetStation[open] button:last-child:hover{color:#ffe1d9;background:#582e28;border-color:#b86c5c}
+.materialSheet::backdrop{background:#050608a8}
 @media(max-width:1240px){.homeSplit:has(.buyList) .stationGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.decision{width:calc(100% - 28px)}.stationBar button{padding:0 9px}.briefItem{flex-wrap:wrap}.keepMark{padding:7px}}
-@media(max-width:990px){.uses{grid-template-columns:1fr}.stationGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.stationBar,.market{flex-wrap:wrap}.stationBar .itemSearch{width:100%}.buyList{position:absolute;right:0;top:104px;bottom:0;max-width:90vw}.stock{width:310px}.quickTags button{font-size:11px}.stationBar{padding:12px}.itemBar{gap:6px;padding:0 7px}}
+@media(max-width:990px){.uses{grid-template-columns:1fr}.stationGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.stationBar,.market{flex-wrap:wrap}.stationBar .nlSearch{width:100%}.buyList{position:absolute;right:0;top:104px;bottom:0;max-width:90vw}.stock{width:310px}.quickTags button{font-size:11px}.stationBar{padding:12px}.itemBar{gap:6px;padding:0 7px}}
 .itemBar>strong{color:var(--gold);font-size:14px;font-weight:600}
-.resetStation{max-width:min(450px,90vw)}
-.resetStation h2{padding:0 20px}
 @media(min-width:1241px){
  .itemsPage #shopping,.itemsPage .buyList h2 button{display:none}
 }
@@ -147,20 +133,18 @@ header nav button{min-width:105px;padding-inline:15px}
 .itemSections{display:flex;flex-direction:column;min-height:190px;max-height:100%}
 .detailBody{min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none}
 .detailTabs,.recipeGroups{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}
-.detailTabs{padding:0 12px;background:#191c1e;border-bottom:1px solid var(--edge)}
-.detailTabs button,.recipeGroups button{gap:8px;padding:0 12px;font-size:13px;color:#b8bbba}
-.detailTabs button{height:46px;border-bottom:2px solid transparent}
+.detailTabs{padding:0 12px;background:var(--card);border-bottom:1px solid var(--border)}
+.detailTabs button,.recipeGroups button{gap:8px;padding:0 12px;font-size:13px;color:var(--muted-foreground)}
+.detailTabs button{height:46px}
 .detailTabs svg{width:16px}
-.detailTabs button[aria-pressed=true]{color:#efd39c;border-color:var(--gold)}
-.detailTabs b,.recipeGroups b{padding:2px 6px;font-size:12px;background:#282c2f;border-radius:var(--radius-panel)}
-.detailTabs [aria-pressed=true] b{background:#403626}
+.detailTabs b,.recipeGroups b{padding:2px 6px;font-size:12px;background:var(--secondary);border-radius:var(--radius)}
 .itemSections button:focus-visible,.recipeCard button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .sourceTitle,.sourceGrid button{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .sourceTitle{padding:14px 44px 6px 20px;color:var(--gold)}
 .sourceGrid{padding:0 16px}
 .sourceGrid button{width:100%;padding:0 4px;min-height:38px;border-bottom:1px solid #ffffff0c;text-align:left}
-.sourceGrid button span{margin-right:auto;overflow-wrap:anywhere}
-.sourceGrid b{white-space:nowrap;color:#e7ca96}
+.sourceGrid button span{white-space:normal;margin-right:auto;overflow-wrap:anywhere}
+.sourceGrid b{white-space:nowrap;color:var(--accent-foreground)}
 .sourceGrid .sourceCounts em{background:none;border:0;font-size:13px;color:#8ab6c4}
 .sourceGrid small{display:flex;align-items:center;gap:4px}
 .moreMaps{margin:4px auto;gap:6px;padding:8px;color:var(--gold)}
@@ -169,8 +153,6 @@ header nav button{min-width:105px;padding-inline:15px}
 .recipeGroups{padding:12px 16px;background:var(--ink)}
 .recipeGroups button,.recipeGroups>strong{height:30px;border-radius:var(--radius);font-size:12px}
 .recipeGroups>strong{display:flex;align-items:center;gap:6px;color:var(--gold);font-weight:500}
-.recipeGroups button[aria-pressed=true]{background:#393327;color:#f2d9a6}
-.recipeGroups b{background:#0002}
 .recipeCard{display:flex;flex-direction:column;max-height:100%}
 .detailBody:has(.recipeCard){display:flex;flex-direction:column}
 .recipeList{overflow-y:auto;overscroll-behavior:contain;scroll-padding:8px;display:grid;padding:0 16px 16px;gap:12px}

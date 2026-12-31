@@ -585,7 +585,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  useEffect(()=>{
   if(hidden||replay||floating){setCommand(false);return}
   function shortcut(e:KeyboardEvent){
-   if(!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=='k'||e.isComposing||document.querySelector('dialog[open]')||
+   if(!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=='k'||e.isComposing||document.querySelector('dialog[open],[role=alertdialog]')||
     (e.target as HTMLElement)?.closest?.('input,textarea,[role=combobox],[role=listbox],[contenteditable]'))return
    e.preventDefault();setCommand(true)
   }

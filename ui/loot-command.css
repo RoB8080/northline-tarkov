@@ -5,13 +5,14 @@
 .lootExplorer button,.lootBar button{display:flex;align-items:center;gap:6px;color:inherit;background:none;border:none;min-width:0;cursor:pointer;text-align:left}
 .lootExplorer button:hover,.cmdRow:hover,.pinTray button:hover{background:#ffffff09;color:#f3e4c4}
 .cmdHead{padding:14px 16px 11px;border-bottom:1px solid #303338}
-.cmdSearch,#search-loot{display:flex;align-items:center;gap:9px;padding:0 12px;height:42px;background:var(--background);border:1px solid #363a40;border-radius:var(--radius);color:#a9afb8}
-.cmdSearch:focus-within,#search-loot:hover{border-color:#c7b28999}
-.cmdSearch input{flex:1;outline:none;background:none;color:var(--foreground);border:0;font-size:14px;min-width:0}
-.cmdSearch kbd,#search-loot kbd,.displayOption kbd{font:11px var(--mono);padding:2px 5px;border:1px solid #3c4044;border-radius:var(--radius);background:var(--popover);color:#adafae}
+.cmdSearch.nlSearch{height:42px}
+#search-loot{display:flex;align-items:center;gap:9px;padding:0 12px;height:42px;background:var(--background);border:1px solid #363a40;border-radius:var(--radius);color:#a9afb8}
+#search-loot:hover{border-color:#c7b28999}
+#search-loot kbd,.displayOption kbd{font:11px var(--mono);padding:2px 5px;border:1px solid #3c4044;border-radius:var(--radius);background:var(--popover);color:#adafae}
 .cmdQuick,.cmdFoot,.cmdFoot>div,.cmdRow,.cmdRow>button,.displayOption,.pinTray,.sourceSwitch,.tacticalKeys{display:flex;align-items:center;gap:8px}
 .cmdQuick{gap:5px;margin-top:10px}
-.cmdQuick button,.cmdFoot button,.cmdRow .cmdMap{white-space:nowrap;padding:0 9px;height:27px;color:var(--secondary-foreground);background:var(--secondary);border:1px solid transparent;border-radius:var(--radius);font-size:12px}
+.cmdRow .cmdMap{height:27px;padding-inline:8px;font-size:12px;gap:4px}
+.cmdQuick button,.cmdFoot button{white-space:nowrap;padding:0 9px;height:27px;color:var(--secondary-foreground);background:var(--secondary);border:1px solid transparent;border-radius:var(--radius);font-size:12px}
 .cmdQuick .nlSelect{min-width:0;max-width:130px;text-overflow:ellipsis}
 .cmdQuick .cmdScopeSelect{margin-left:auto}
 .cmdQuick [aria-pressed=true],.cmdTree [aria-pressed=true]{background:#c7b28916;border-color:#c7b28988;color:#dbc296}
@@ -83,7 +84,6 @@
 @keyframes display-in{from{opacity:0;transform:translateY(4px)}}
 @media(prefers-reduced-motion:reduce){#display-panel :is(.displayHome,#radar-panel){animation:none}}
 @media(max-width:1400px){.itemSplit>.lootExplorer{flex-basis:55%}.cmdQuick button{padding-inline:6px;font-size:11px}.cmdQuick .nlSelect{max-width:102px}.cmdRow{padding-inline:8px}.cmdRow button[data-item]{gap:6px}}
-.lootExplorer .cmdSearch input:focus-visible{outline:none;box-shadow:none}
 .lootExplorer .cmdRow em{background:transparent;padding:0;border:none;color:#9bb5a8}
 .cmdTree button.cmdSub[aria-pressed=true]{color:#dbc296}
 .cmdTree small{white-space:nowrap}

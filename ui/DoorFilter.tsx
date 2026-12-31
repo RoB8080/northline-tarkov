@@ -1,5 +1,6 @@
+import {SearchField} from './components/ui/search-field'
 import {useRef,useState} from 'react'
-import {ChevronDown,LocateFixed,Check,Search} from 'lucide-react'
+import {ChevronDown,LocateFixed,Check} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {LegendIcon} from './LegendIcon'
 import {type Door,type DoorGroup,type Selection,chosen,matchesKey,toggleKey} from './door-keys'
@@ -20,10 +21,10 @@ export function DoorFilter({groups,keys,en,on,toggle,expanded,expand,select}:Pro
     {keys===null?(en?'All':'全部'):(en?'Selected':'已选')} {count}<ChevronDown size={14}/></Button>}
   </div>
   {expanded&&!!groups.length&&<div className="keyPanel">
-   <label><Search size={14}/><input type="search" aria-label={label} placeholder={en?'Key name or alias':'钥匙名称或简称'} value={query} onChange={e=>search(e.target.value)}/></label>
+   <SearchField label={label} placeholder={en?'Key name or alias':'钥匙名称或简称'} value={query} onChange={search}/>
    <div className="keyActions"><span>{found.length} / {groups.length}</span>
-    <button onClick={()=>select(null)}>{en?'Select all':'全选'}</button>
-    <button onClick={()=>select([])}>{en?'Clear':'清空'}</button>
+    <Button variant="ghost" onClick={()=>select(null)}>{en?'Select all':'全选'}</Button>
+    <Button variant="ghost" onClick={()=>select([])}>{en?'Clear':'清空'}</Button>
    </div>
    <div className="keyRows" role="group" aria-label={label}>
     {found.map(g=>{

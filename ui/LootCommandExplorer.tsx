@@ -1,7 +1,9 @@
+import {SearchField} from './components/ui/search-field'
+import {Button} from './components/ui/button'
 import {Select} from './components/ui/select'
 import {useVirtualizer} from '@tanstack/react-virtual'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {CheckCircle2,ChevronRight,Search,X,MapPin} from 'lucide-react'
+import {CheckCircle2,ChevronRight,MapPin} from 'lucide-react'
 import {useLocale} from './Language'
 import {uiText} from './i18n'
 import {LootArt} from './LootCard'
@@ -34,7 +36,7 @@ export function LootCommandExplorer(p:Props){
  useEffect(()=>{
   if(hidden||modal)return
   function key(e:KeyboardEvent){
-   if(e.key==='/'&&!document.querySelector('dialog[open]')&&!(e.target as HTMLElement)?.closest('input,textarea,[role=combobox],[role=listbox],[contenteditable]')){
+   if(!e.isComposing&&e.key==='/'&&!document.querySelector('dialog[open],[role=alertdialog]')&&!(e.target as HTMLElement)?.closest('input,textarea,[role=combobox],[role=listbox],[contenteditable]')){
     e.preventDefault();input.current?.focus();input.current?.select()
    }
   }
@@ -99,7 +101,7 @@ export function LootCommandExplorer(p:Props){
  function choose(id:string){if(modal)p.apply([id]);else p.select(id)}
  function resetTree(){category('');child('')}
  const body=<div className="lootExplorer" data-mode={p.mode} onKeyDown={e=>{
-  if((e.target as HTMLElement).closest('[role=listbox],button,input[type=checkbox]')||e.nativeEvent.isComposing)return
+  if((e.target as HTMLElement).closest('[role=listbox],button,input[type=checkbox]')||e.nativeEvent.isComposing||e.keyCode===229)return
   const row=rows[cursor]
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
    e.preventDefault()
@@ -114,10 +116,9 @@ export function LootCommandExplorer(p:Props){
   else if(e.key!==' ')delete e.currentTarget.dataset.moved
  }}>
   <div className="cmdHead">
-   <label className="cmdSearch"><Search size={17}/><input ref={input} id={modal?'loot-search':'items-search'} value={q} onChange={e=>{query(e.target.value);resetTree()}} placeholder={en?'Search name, short name or category':'搜索名称、简称或分类'}/>
-    {q&&<button aria-label={en?'Clear search':'清空搜索'} onClick={()=>{query('');input.current?.focus()}}><X size={15}/></button>}
-    {modal&&<button onClick={p.close}><kbd>Esc</kbd></button>}
-   </label>
+   <SearchField className="cmdSearch" ref={input} id={modal?'loot-search':'items-search'} value={q} onChange={value=>{query(value);resetTree()}} placeholder={en?'Search name, short name or category':'搜索名称、简称或分类'}>
+    {modal&&<Button variant="ghost" onClick={p.close}><kbd>Esc</kbd></Button>}
+   </SearchField>
    <div className="cmdQuick">
     {['','need','tasks','home'].map((f,i)=><button key={f} data-filter={f} id={!modal&&f==='need'?'global-needs':undefined} aria-pressed={filter===f} onClick={()=>{setFilter(filter===f?'':f);resetTree()}}>
      {(en?['All','Needed','Tasks','Hideout']:['全部','全部缺口','任务需要','藏身处待筹'])[i]}</button>)}
@@ -148,7 +149,7 @@ export function LootCommandExplorer(p:Props){
         {!!b?.needed&&<em title={en?'Hideout':'藏身处待筹'}>⌂{(modal||local)&&' '+b.needed}</em>}
         {modal||local?<>{!!n&&<small className="cmdGold">{en?'Loose':'散落'} {n}</small>}{!!m&&<small className="cmdBlue">{en?'Containers':'容器'} {m}</small>}</>:<small>{!!b?.total&&(en?'Need ':'缺 ')+b.total+' / '}{spots[i.id]?.length??0} {en?'maps':'图'}</small>}
        </button>
-       {!modal&&best&&<button className="cmdMap" title={uiText(names[best[0]])} onClick={()=>p.showMap(best[0],i.id)}><MapPin size={13}/>{en?'Map':'地图查看'}</button>}
+       {!modal&&best&&<Button variant="ghost" className="cmdMap" title={uiText(names[best[0]])} onClick={()=>p.showMap(best[0],i.id)}><MapPin size={13}/>{en?'Map':'地图查看'}</Button>}
       </div>
      })}
     </div>

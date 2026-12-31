@@ -7,7 +7,7 @@ header .brand{padding-right:24px}
 .accountGrid h2 svg{width:20px;height:20px}
 .accountGrid h2 small{color:#bca47c}
 .accountGrid label,.accountGrid time,.evidence,.totals{font-size:13px;color:#b9b4a8}
-.accountGrid .seg{margin:9px 0 18px}
+.accountGrid :is(.seg,.profileModes){margin:9px 0 18px}
 .accountGrid .seg button,.hudOptions button{padding:6px 12px;min-height:34px;font-size:13px}
 .accountGrid .seg button[aria-pressed=true],.hudOptions button[aria-pressed=true]{color:#f9db9e;background:#433927;border-color:#ad9058}
 .evidence,.numbers,.totals,.traderRow{display:flex;align-items:center;gap:18px}

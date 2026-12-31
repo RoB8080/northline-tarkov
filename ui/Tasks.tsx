@@ -1,3 +1,5 @@
+import {SearchField} from './components/ui/search-field'
+import {SegmentedControl} from './components/ui/tabs'
 import {WindowRows} from './WindowRows'
 import {goalDone} from './objectives'
 import {taskPlace} from './places'
@@ -27,7 +29,7 @@ function Multi({label,options,chosen,change}:{label:string;options:[string,strin
  const [open,set]=useState(false)
  return <div className="multi" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))set(false)}} onKeyDown={e=>{if(e.key==='Escape'){set(false);e.currentTarget.querySelector('button')?.focus()}}}>
  <Button aria-label={uiText(label+'筛选')} aria-expanded={open} onClick={()=>set(!open)}>{uiText(label)}　{uiText(chosen.length||'全部')} ▾</Button>
- {open&&<div className="multiList"><Button onClick={()=>change([])}>{uiText("清空")} {uiText(label)} {uiText("选择")}</Button>
+ {open&&<div className="multiList"><Button variant="ghost" onClick={()=>change([])}>{uiText("清空")} {uiText(label)} {uiText("选择")}</Button>
  {options.map(([k,n,count])=><label key={k}><input type="checkbox" checked={chosen.includes(k)} onChange={()=>change(flip(chosen,k))}/>{label==='商人'&&<TraderAvatar name={n}/>}{uiText(n)}<small>{count}</small></label>)}</div>}</div>
 }
 export function Tasks(props:Props){
@@ -115,10 +117,11 @@ export function Tasks(props:Props){
  const set=(s:Status)=>{if(!locked)change(current.id,s)}
  return <main className="journal">
  <aside className="catalog">
- {props.back&&<Button id="back-map" title="Alt + ←" onClick={props.back}>← {locale()==='en'?'Back to map':'返回地图'}<kbd>Alt + ←</kbd></Button>}
+ {props.back&&<Button variant="secondary" id="back-map" title="Alt + ←" onClick={props.back}>← {locale()==='en'?'Back to map':'返回地图'}<kbd>Alt + ←</kbd></Button>}
  <div className="pad"><h2><FolderOpen/> {uiText("任务目录")} <small>{list.length} / {tasks.length}</small></h2>
- <label className="search"><Search/><input id="task-search" placeholder={uiText("搜索任务、商人或 ID")} value={filter.term} onChange={e=>apply({term:e.target.value})}/>
- <Button aria-label={uiText("清除筛选")} onClick={()=>apply(clean)}>{uiText("重置")}</Button></label>
+ <SearchField id="task-search" placeholder={uiText("搜索任务、商人或 ID")} value={filter.term} onChange={term=>apply({term})}>
+  <Button variant="ghost" aria-label={uiText("清除筛选")} onClick={()=>apply(clean)}>{uiText("重置")}</Button>
+ </SearchField>
  <div className="multirow">
  <Multi label="地图" chosen={filter.maps} change={maps=>apply({maps})} options={facets.maps}/>
  <Multi label="商人" chosen={filter.traders} change={traders=>apply({traders})} options={facets.traders}/></div>
@@ -129,8 +132,9 @@ export function Tasks(props:Props){
  <LogSync log={log} sync={sync} place="tasks"/>
  </aside>
  <article className="workspace">
- <div className="viewbar"><Button id="tree-tab" aria-pressed={tree} onClick={()=>{toggle(true);go(current.id)}}><GitFork/>{uiText("全景任务树")}</Button>
- <Button id="detail-tab" aria-pressed={!tree} onClick={()=>toggle(false)}><ClipboardList/>{uiText("任务详情")}</Button>
+ <div className="viewbar">
+ <SegmentedControl label={locale()==='en'?'Task view':'任务视图'} value={tree?'tree':'detail'} onChange={mode=>{toggle(mode==='tree');if(mode==='tree')go(current.id)}}
+  options={[['tree',<><GitFork/>{uiText("全景任务树")}</>,{id:'tree-tab'}],['detail',<><ClipboardList/>{uiText("任务详情")}</>,{id:'detail-tab'}]]}/>
  {tree&&<div className="compare">{(['frontier','all'] as const).map(k=>viewButton(k))}
  <div className="moreViews" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))openMore(false)}} onKeyDown={e=>{if(e.key==='Escape'){openMore(false);e.currentTarget.querySelector('button')?.focus()}}}>
  <Button id="more-views" aria-expanded={more} aria-pressed={!target&&!['frontier','all'].includes(mode)} onClick={()=>openMore(!more)}>{uiText(target||['frontier','all'].includes(mode)?'更多视图':modes[mode])} ▾</Button>
@@ -175,7 +179,8 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  <div className="sheet">
  <div className="dossier"><div><div className="brow"><TraderAvatar name={t.trader}/>{t.trader}　/　 LV {t.level||1}</div><h1>{uiText(t.name)}</h1>
  <p><MapPin/>{uiText(t.maps.map(label).join('、')||'不限地图')} <span>+{(t.xp||0).toLocaleString()} EXP</span></p></div>
- <div><div className="seg">{(['pending','active','done'] as const).map(s=><Button key={s} disabled={locked} aria-pressed={get(t.id)===s} onClick={()=>set(s)}>{uiText(statusName[s])}</Button>)}</div>
+ <div><SegmentedControl className="taskStatus" label={locale()==='en'?'Task status':'任务状态'} value={get(t.id)} onChange={set}
+  options={(['pending','active','done'] as const).map(s=>[s,uiText(statusName[s]),{disabled:locked}])}/>
  {locked&&<p>{uiText("日志已完成")}</p>}</div></div>
  <WikiGuide link={t.wikiLink}/>
  <div className="cols">

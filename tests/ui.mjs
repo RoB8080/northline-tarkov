@@ -1,5 +1,6 @@
 // Serve only the web bundle. Chrome Headless Shell has no interactive browser UI.
 import {createServer} from 'node:http'
+import {checkControls} from './controls.mjs'
 import {checkPageSwitches} from './page-switch.mjs'
 import {spawn} from 'node:child_process'
 import {readFile,writeFile,mkdtemp,mkdir} from 'node:fs/promises'
@@ -129,6 +130,7 @@ checks:try{
  if(pageSwitch){
   await waitFor('!!document.querySelector("#dock")')
   console.log('PASS page switching',await checkPageSwitches({click,run,waitFor}))
+  await checkControls({click,run,waitFor,call})
   assert.deepEqual(await run('glErrors'),[])
   assert.equal(await run('document.querySelector("canvas[aria-label]").getContext("webgl2").isContextLost()'),false)
   assert.deepEqual(errors,[])
@@ -509,8 +511,8 @@ checks:try{
  await click('#tasks-tab')
  await run('Array.from(document.querySelectorAll(".record")).find(el=>el.dataset.id==="'+tid+'").click()')
  await click('#detail-tab')
- await waitFor('document.querySelector(".dossier .seg button").getAttribute("aria-pressed")==="true"')
- await click('.dossier .seg button:nth-child(2)')
+ await waitFor('document.querySelector(".dossier .taskStatus button").getAttribute("aria-selected")==="true"')
+ await click('.dossier .taskStatus button:nth-child(2)')
  await click('#map-tab')
  await waitFor('document.querySelector(".summary").innerText.includes("6 个位置")')
  await click('.taskname');await click('.sub .row button:last-child')

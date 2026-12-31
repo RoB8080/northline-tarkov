@@ -12,11 +12,7 @@
 .raidFilters .nlSelect{width:160px;height:32px;background:var(--secondary);border-radius:var(--radius);border-color:transparent}
 .raidFilters small,.raidOutcome .raidSeg,.raidDelete{margin-left:auto}
 .raidFilters b{font-size:15px;margin-left:5px}
-.raidSeg{padding:2px;gap:2px;border:1px solid #32363a;background:var(--background);border-radius:var(--radius-panel)}
-.raidSeg button,.saveNow,.raidDelete{height:26px;padding:0 11px;color:#aeb3b6;border:1px solid transparent}
-.raidSeg button[aria-pressed=true],.raidsPage .saveNow{border-color:#78613d;color:#e3c68b;background:#332b1e}
-.raidSeg [data-result=alive][aria-pressed=true]{color:#9ccfa5;background:#203426;border-color:#496a51}
-.raidSeg [data-result=dead][aria-pressed=true]{color:#eb9791;background:#392422;border-color:#794339}
+.saveNow,.raidDelete{height:30px;padding:0 11px}
 .raidColumns{display:grid;grid-template-columns:360px minmax(0,1fr);gap:16px;min-height:0;flex:1}
 .raidBlank{margin:auto;text-align:center;display:grid;justify-items:center;gap:12px}
 .raidTimeline button{width:100%;padding:12px 16px;margin-bottom:8px;border-left:3px solid #3a4047;display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}
@@ -31,12 +27,12 @@
 .raidTimeline em{font-style:normal}
 .raidTimeline svg{width:13px;height:13px;margin-left:7px}
 .raidTimeline [data-result=alive] span:last-child em,.raidLists b{color:#8abc91}
-.raidTimeline [data-result=dead] span:last-child em,.raidDelete:hover{color:#df7971}
+.raidTimeline [data-result=dead] span:last-child em{color:#df7971}
 .raidReport{display:flex;flex-direction:column;gap:10px;min-width:0;animation:raidIn 180ms var(--nl-ease-out)}
 .raidReport section,.raidHead{padding:14px 20px}
 .raidReport h1{font-size:22px;font-weight:600;line-height:1.4}
 .raidHead{padding-block:16px;background:linear-gradient(105deg,#202326,#16191c)}
-.raidReport .raidPlay{background:var(--primary);color:#17191b;padding:0 17px;height:36px;font-weight:600;gap:8px}
+.raidReport .raidPlay{padding:0 17px;height:36px;font-weight:600;gap:8px}
 .raidTimes{display:grid;grid-template-columns:repeat(4,1fr);margin-top:14px}
 .raidTimes div+div{border-left:1px solid #32363a;padding-left:22px}
 .raidTimes strong{display:block;font:500 19px var(--mono);margin-top:4px}

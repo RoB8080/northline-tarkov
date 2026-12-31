@@ -1,8 +1,11 @@
+import {SearchField} from './components/ui/search-field'
+import {SegmentedControl} from './components/ui/tabs'
+import {Button} from './components/ui/button'
 import type {Game} from './profile'
 import {useMarket} from './use-market'
 import {stackRanks} from './item-index'
 import {useState,useEffect,useRef} from 'react'
-import {FileUp,ArrowLeft,Ellipsis,ScanLine,PackageCheck,ChevronRight,Check,LockKeyhole,ArrowRight,RotateCw,Search,ShieldCheck} from 'lucide-react'
+import {FileUp,ArrowLeft,Ellipsis,ScanLine,PackageCheck,ChevronRight,Check,LockKeyhole,ArrowRight,RotateCw,ShieldCheck} from 'lucide-react'
 import {useLocale} from './Language'
 import './stash.css'
 type Rect={x:number,y:number,w:number,h:number}
@@ -140,12 +143,14 @@ export function Stash({invoke,hidden,game}:{invoke?:Invoke,hidden:boolean,game:G
  <details className="stOptions" key={db.size?'loaded':'empty'} open={!db.size&&!busy}>
  <summary aria-label={t('识别模型','Scanner pack')}><Ellipsis/></summary>
  <div><span className="stPack"><PackageCheck/>{db.size?t('词库 ','Catalog ')+db.size.toLocaleString('en-US'):t('未加载','Not loaded')}</span>
- <button disabled={busy} onClick={()=>pack.current?.click()}>{t('导入模型包','Import pack')}</button></div></details>
+ <Button variant="secondary" disabled={busy} onClick={()=>pack.current?.click()}>{t('导入模型包','Import pack')}</Button></div></details>
  <button disabled={!db.size||busy} onClick={()=>read()}><ScanLine/>{t('捕获','Capture')} 3s</button>
  <button className="stGold" disabled={!db.size||busy} onClick={()=>photo.current?.click()}><FileUp/>{t('导入截图','Import screenshot')}</button></div>
  <div className="stLayout">
  <div className="stPanel stLeft"><h3>{t('工作流程','Workflow')}</h3>
- {([t('核对识别','Review'),t('整理规则','Rules'),t('搬移向导','Guide')]).map((label,i)=><button key={i} className="stTab" aria-pressed={['scan','rules','guide'][i]===mode} disabled={busy||(i===2?!plan:i===1&&!scan)||!!step} onClick={()=>setMode((['scan','rules','guide'] as const)[i])}><small>0{i+1}</small>{label}<ChevronRight/></button>)}
+ <SegmentedControl vertical label={t('整理步骤','Workflow')} value={mode} onChange={setMode}
+  options={(['scan','rules','guide'] as const).map((key,i)=>[key,<><small>0{i+1}</small>{[t('核对识别','Review'),t('整理规则','Rules'),t('搬移向导','Guide')][i]}<ChevronRight/></>,
+   {className:'stTab',disabled:busy||(i===2?!plan:i===1&&!scan)||!!step}])}/>
  {g&&<><h3>{t('识别结果','Scan results')}</h3>
  <div className="stPair">{t('已确认','Confirmed')}<b className="stGreen">{boxes.length-count}</b></div>
  <div className="stPair">{t('待补齐','Unresolved')}<b className="stAmber">{count}</b></div>
@@ -155,7 +160,8 @@ export function Stash({invoke,hidden,game}:{invoke?:Invoke,hidden:boolean,game:G
  </>}
  </div>
  <div className="stBoard"><div className="stCaption"><b>{guide?t('搬移向导','Move guide'):t('识别画布','Scan canvas')}</b><small>{g&&g.cols+' × '+g.rows}</small>
- {guide&&<div className="stSwitch">{[t('当前布局','Current layout'),t('目标布局','Target layout')].map((a,i)=><button key={i} aria-pressed={preview===!!i} onClick={()=>previewTarget(!!i)}>{a}</button>)}</div>}</div>
+ {guide&&<SegmentedControl className="stSwitch" label={t('布局','Layout')} value={Number(preview)} onChange={i=>previewTarget(!!i)}
+  options={[[0,t('当前布局','Current layout')],[1,t('目标布局','Target layout')]]}/>}</div>
  <div className="stView">{!g?<div className="stEmpty"><ScanLine/>{db.size?t('导入完整仓库或容器截图','Import a stash or container screenshot'):t('请导入识别模型包','Import scanner pack')}<small>{!db.size?'northline-scanner-pack-poc.zip':'PNG / JPEG'}</small></div>:
  <div className={'stGrid'+(guide?' guide':'')+(guide&&m&&!preview?' moving':'')} style={{aspectRatio:g.cols+'/'+rows,width:'min(100%, '+(100*g.cols/rows)+'cqh)',backgroundSize:(100/g.cols)+'% '+(100/rows)+'%'}}>
  {scale('x',g.cols)}{scale('y',rows)}
@@ -180,11 +186,11 @@ export function Stash({invoke,hidden,game}:{invoke?:Invoke,hidden:boolean,game:G
  <button className="stFlag" role="switch" aria-checked={!!box.locked} disabled={busy} onClick={()=>change({locked:!box.locked})}>{t('锁定位置','Lock position')}<i/></button>
  {box.id&&box.fir===false&&<button className="stFlag" role="switch" aria-checked={!!box.sale} onClick={()=>change({sale:!box.sale})}>{t('待售分区','Set aside for sale')}<i/></button>}
  <h3>{t('详情窗识别','Inspect item')}</h3>
- <div className="stTwo"><button disabled={busy} onClick={()=>read(undefined,true)}><ScanLine/>{t('捕获','Capture')} 3s</button><button disabled={busy} onClick={()=>detail.current?.click()}>{t('导入详情','Import detail')}</button></div>
+ <div className="stTwo"><Button variant="secondary" disabled={busy} onClick={()=>read(undefined,true)}><ScanLine/>{t('捕获','Capture')} 3s</Button><Button variant="secondary" disabled={busy} onClick={()=>detail.current?.click()}>{t('导入详情','Import detail')}</Button></div>
  {detailText&&<div className="stText">{detailText}</div>}
  {!!box.parts?.length&&<div>{t("匹配配件","Matched parts")} {box.parts.map(name).join(' / ')}</div>}
  <h3>{t('候选与搜索','Matches & search')}</h3>
- <label className="stSearch"><Search/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('物品名称或 ID','Item name or ID')}/></label>
+ <SearchField className="stSearch" value={query} onChange={setQuery} placeholder={t('物品名称或 ID','Item name or ID')}/>
  {choices.map(id=><button className="stChoice" aria-pressed={id===box.id} key={id} disabled={busy} onClick={()=>{change({id,sale:false,parts:id===box.id?box.parts:[],strip:undefined});setQuery('')}}>{name(id)}<Check/></button>)}
  {box.id&&<button disabled={busy} onClick={()=>change({id:null,parts:[],strip:undefined})}>{t('标为待核','Mark unresolved')}</button>}
  {box.id&&['gun','preset'].includes(db.get(box.id)?.category||'')&&<><h3>{t('拆后枪身 / 配件尺寸','Body / part sizes')}</h3><input placeholder="5x1 + 1x1 + 1x2" value={partText} onChange={e=>{setPart(e.target.value);const a=e.target.value.split('+').map(v=>v.trim().split(/[x×]/).map(Number));change({strip:a.length>1&&a.every(v=>v.length===2&&v.every(n=>Number.isInteger(n)&&n>0&&n<129))?{body:a[0],parts:a.slice(1)}:undefined})}}/></>}
@@ -202,7 +208,8 @@ export function Stash({invoke,hidden,game}:{invoke?:Invoke,hidden:boolean,game:G
  })}
  <div className="stPair">{t('待核锁定','Unresolved locks')}<b>{count}</b></div>
  <h3>{t('排列顺序','Sort by')}</h3>
- <div className="stTwo">{['category','value','size'].map((k,i)=><button key={k} aria-pressed={rules.sort===k} onClick={()=>{reset();rule({...rules,sort:k})}}>{[t('类别','Category'),t('估价','Value'),t('尺寸','Size')][i]}</button>)}</div>
+ <SegmentedControl className="stTwo" label={t('排序','Sort')} value={rules.sort} onChange={sort=>{reset();rule({...rules,sort})}}
+  options={(['category','value','size'] as const).map((k,i)=>[k,[t('类别','Category'),t('估价','Value'),t('尺寸','Size')][i]])}/>
  {rules.sort==='value'&&<small>{market.loading?t('正在刷新价格','Refreshing prices'):!market.fetchedAt?t('暂无价格，按默认顺序排列','No prices, using default order'):market.offline?t('使用缓存价','Using cached prices'):t('按币种分组估价','Values grouped by currency')}</small>}
  {flag('protect',t('优先保护战局内找到物品','Protect FIR'))}{flag('strip',t('拆件净收益建议','Strip to save space'))}
  <h3>{t('外部中转','External staging')}</h3>

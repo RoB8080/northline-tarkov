@@ -1,3 +1,7 @@
+import {AlertDialog} from './components/ui/alert-dialog'
+import {Tabs,SegmentedControl} from './components/ui/tabs'
+import {SearchField} from './components/ui/search-field'
+import {Button} from './components/ui/button'
 import {useMarket} from './use-market'
 import {WindowRows} from './WindowRows'
 import {browseLabels} from './loot-taxonomy'
@@ -6,7 +10,7 @@ import {needs} from './loot'
 import {LegendIcon} from './LegendIcon'
 import {memo,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {Flame,Power,Fan,ShieldCheck,ShowerHead,Droplets,HeartPulse,Armchair,Radio,BookOpen,Lightbulb,Trophy,Wind,Sun,Beer,Bitcoin,TreePine,Dumbbell,BrickWall,Shirt,CircleDot} from 'lucide-react'
-import {ArrowUpRight,ArrowRight,Box,Boxes,Check,ChevronRight,ClipboardList,Coins,Component,Crosshair,FileText,KeyRound,Layers3,MapPinned,Minus,Plus,Package,PackageOpen,Pill,RotateCcw,Search,ShoppingBasket,Utensils,Wrench,X} from 'lucide-react'
+import {ArrowUpRight,ArrowRight,Box,Boxes,Check,ChevronRight,ClipboardList,Coins,Component,Crosshair,FileText,KeyRound,Layers3,MapPinned,Minus,Plus,Package,PackageOpen,Pill,RotateCcw,ShoppingBasket,Utensils,Wrench,X} from 'lucide-react'
 import {useLocale} from './Language'
 import {uiText} from './i18n'
 import type {Log,Status,Task} from './types'
@@ -38,7 +42,7 @@ function PriceStatus({market,t}:{market:ReturnType<typeof useMarket>;t:Tr}){
    <span title={fetchedAt?new Date(fetchedAt).toLocaleString():undefined}>{t('跳蚤 ','Flea ')}{status(fetchedAt,market.fleaLoading,offline)}</span>
    <span title={market.traderTime?new Date(market.traderTime).toLocaleString():undefined}>{t('商人 ','Trader ')}{status(market.traderTime,market.traderLoading,market.traderCached)}</span>
   </small>
-  <button disabled={loading} onClick={()=>void refresh(true)}><RotateCcw size={12}/>{t('刷新价格','Refresh prices')}</button>
+  <Button variant="secondary" disabled={loading} onClick={()=>void refresh(true)}><RotateCcw size={12}/>{t('刷新价格','Refresh prices')}</Button>
  </div>
 }
 const stationIcons:Record<string,typeof Layers3>={
@@ -98,22 +102,18 @@ const Materials=memo(function Materials({rows,name,lang,inspect}:{rows:Material[
   </dialog>}
  </>
 })
-function Chips({children}:{children:ReactNode}){return <div className="itemSegment">{children}</div>}
 function useSearch(hidden:boolean){
  const ref=useRef<HTMLInputElement>(null)
  useEffect(()=>{
   if(hidden)return
   const focus=(e:KeyboardEvent)=>{
-   if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||(e.target as HTMLElement)?.closest?.('input,textarea,[role=combobox],[role=listbox],[contenteditable]'))return
+   if(e.isComposing||e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||(e.target as HTMLElement)?.closest?.('input,textarea,[role=combobox],[role=listbox],[contenteditable]'))return
    e.preventDefault();ref.current?.focus();ref.current?.select()
   }
   window.addEventListener('keydown',focus)
   return ()=>window.removeEventListener('keydown',focus)
  },[hidden])
  return ref
-}
-function filterBox(ref:ReturnType<typeof useSearch>,q:string,set:(value:string)=>void,placeholder:string){
- return <label className="itemSearch"><Search/><input type="search" ref={ref} placeholder={placeholder} aria-label={placeholder} value={q} onChange={e=>set(e.target.value)}/><kbd>/</kbd></label>
 }
 export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,get,names,showTask,showMap}:Props){
  const lang=useLocale()==='en'?1:0
@@ -123,7 +123,7 @@ export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,ge
  const [reset,confirm]=useState(false)
  const [hq,search]=useState(''),[state,choose]=useState(0),[station,jump]=useState('')
  const modules=useSearch(hidden||!home||reset)
- const modal=useRef<HTMLDialogElement>(null),detail=useRef<HTMLDivElement>(null)
+ const detail=useRef<HTMLDivElement>(null)
  const {items,stations}=data
  const spots=useMemo(()=>locations(data.spots),[data.spots])
  const byId=useMemo(()=>new Map(items.map(i=>[i.id,i])),[items])
@@ -150,7 +150,6 @@ export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,ge
  const achieved=stationList.reduce((n,[key,m])=>n+(m.levels.includes(levels[key])?levels[key]:0),0)
  const maximum=stationList.reduce((s,[,m])=>s+m.levels.length,0)
  const full=stationList.filter(([key,m])=>levels[key]===m.levels.at(-1)).length
- useEffect(()=>{if(reset)modal.current?.showModal()},[reset])
  useEffect(()=>{
   if(hidden)return
   function close(e:KeyboardEvent){if(e.key==='Escape'&&!reset)expand(false)}
@@ -173,8 +172,12 @@ export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,ge
   {home&&<div className="itemBar">
    <strong>{t('藏身处进度','Hideout progress')}</strong>
    <span className="itemMetric">{t('已建','Built')} <b>{achieved}</b> / {maximum} {t('级','levels')}</span>
-   {home&&<><button className="itemTool" id="shopping" aria-expanded={drawer} onClick={()=>expand(!drawer)}><ShoppingBasket/>{t('待筹总清单','Shopping list')} <b>{shoppingList.length}</b></button>
-    <button className="itemTool" id="reset-hideout" onClick={()=>confirm(true)}><RotateCcw/>{t('重置','Reset')}</button></>}
+   <Button variant="secondary" className="itemTool" id="shopping" aria-expanded={drawer} onClick={()=>expand(!drawer)}><ShoppingBasket/>{t('待筹总清单','Shopping list')} <b>{shoppingList.length}</b></Button>
+   <AlertDialog trigger={<Button variant="secondary" className="itemTool" id="reset-hideout"><RotateCcw/>{t('重置','Reset')}</Button>}
+     title={t('重置藏身处等级？','Reset hideout levels?')}
+     description={<>{modeName(game,!!lang)} / {t('全部模块将回到 0 级，任务进度保留。','All stations return to level 0. Task progress is kept.')}</>}
+     cancelLabel={t('取消','Cancel')} confirmLabel={t('确认重置','Reset levels')}
+     onOpenChange={confirm} onConfirm={()=>save(()=>({}))}/>
   </div>}
   <div className="itemSplit" hidden={home}>
    <LootCommandExplorer key={revision} mode="items-tab" {...{map,data,spots,required,totals,names,showMap}} hidden={hidden||home} selected={id} select={select}/>
@@ -185,8 +188,10 @@ export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,ge
   </div>
   {home&&<div className="homeSplit">
    <div className="stations">
-    <div className="stationBar"><Chips>{[t('全部','All'),t('未满级','In progress'),t('已满级','Maxed')].map((label,n)=><button key={n} aria-pressed={state===n} onClick={()=>choose(n)}>{label} <b>{[stationList.length,stationList.length-full,full][n]}</b></button>)}</Chips>
-     {filterBox(modules,hq,search,t('搜索模块或所需物品','Station or material'))}</div>
+    <div className="stationBar">
+     <SegmentedControl label={t('模块等级','Station level')} value={state} onChange={choose}
+      options={[t('全部','All'),t('未满级','In progress'),t('已满级','Maxed')].map((label,n)=>[n,<>{label} <b>{[stationList.length,stationList.length-full,full][n]}</b></>])}/>
+     <SearchField ref={modules} value={hq} onChange={search} placeholder={t('搜索模块或所需物品','Station or material')}><kbd>/</kbd></SearchField></div>
     <div className="stationScroll"><div className="stationGrid">
      {stationList.map(([key,m])=>{
       const rows=data.rows.filter(r=>r[1]===key)
@@ -200,9 +205,9 @@ export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,ge
        <div className="stationHead">
         <h3 title={m.names[lang]}><Icon/><span>{m.names[lang]}</span></h3>
         <div className="levelStepper" role="group" aria-label={m.names[lang]}>
-         <button aria-label={t('降低','Decrease ')+m.names[lang]+t('等级',' level')} disabled={level===0} onClick={()=>step(-1)}><Minus/></button>
+         <Button variant="secondary" aria-label={t('降低','Decrease ')+m.names[lang]+t('等级',' level')} disabled={level===0} onClick={()=>step(-1)}><Minus/></Button>
          <b aria-live="polite" className={level?'built':''}>{level}/{max}</b>
-         <button aria-label={t('提升','Increase ')+m.names[lang]+t('等级',' level')} disabled={done} onClick={()=>step(1)}><Plus/></button>
+         <Button variant="secondary" aria-label={t('提升','Increase ')+m.names[lang]+t('等级',' level')} disabled={done} onClick={()=>step(1)}><Plus/></Button>
         </div>
        </div>
        {done||!next?<div className="materials"><span>{done?<><Check/>{t('已满级','Max level')}</>:t('下一级无物料需求','No materials required')}</span></div>:
@@ -217,14 +222,10 @@ export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,ge
      const i=byId.get(key)!
      const best=spots[key]?.[0]
      return <div key={key} className="buyRow"><button title={i.name[lang]} onClick={()=>inspect(key)}><Art item={i}/><span>{i.name[lang]}</span>{!!b.homeFir&&<em>FIR {num(b.homeFir)}</em>}<b>×{num(b.needed)}</b><ChevronRight/></button>
-     {best&&<button className="buyMap" title={uiText(names[best[0]])+' / '+t('散落','Loose')+' '+best[1]+' / '+t('容器','Containers')+' '+best[2]} aria-label={t('前往地图','Show on map')} onClick={()=>showMap(best[0],key)}><MapPinned/></button>}</div>
+     {best&&<Button variant="ghost" className="buyMap" title={uiText(names[best[0]])+' / '+t('散落','Loose')+' '+best[1]+' / '+t('容器','Containers')+' '+best[2]} aria-label={t('前往地图','Show on map')} onClick={()=>showMap(best[0],key)}><MapPinned/></Button>}</div>
     }}/>
    </aside>
   </div>}
-  <dialog className="resetStation" ref={modal} onCancel={()=>confirm(false)} onClose={()=>confirm(false)}>
-   <h2>{t('重置藏身处等级？','Reset hideout levels?')}</h2><p>{modeName(game,!!lang)} / {t('全部模块将回到 0 级，任务进度保留。','All stations return to level 0. Task progress is kept.')}</p>
-   <button onClick={()=>modal.current?.close()}>{t('取消','Cancel')}</button><button onClick={()=>{save(()=>({}));modal.current?.close()}}>{t('确认重置','Reset levels')}</button>
-  </dialog>
  </main>
 }
 
@@ -267,34 +268,34 @@ function Decision({market,data,options,item:i,b,lang,t,showTask,showMap,names,ad
    <h2><ClipboardList/>{t('留存与缺口','Requirements')}<small>{t('按进度计算，未扣库存','Progress only, before inventory')}</small></h2>
    <div className="uses">
     <div><h4>{t('任务需求','Tasks')}<small>{b?.tasks.length??0}</small></h4>{b?.tasks.length?b.tasks.map(row):<p>{t('无任务需求','No task requirements')}</p>}</div>
-    <div><h4>{t('藏身处需求','Hideout')}<small>{b?.home.length??0}</small><button onClick={()=>adjust(b?.home[0]?.owner??'')}>{t('去调整','Adjust')}<ArrowUpRight/></button></h4>
+    <div><h4>{t('藏身处需求','Hideout')}<small>{b?.home.length??0}</small><Button variant="ghost" onClick={()=>adjust(b?.home[0]?.owner??'')}>{t('去调整','Adjust')}<ArrowUpRight/></Button></h4>
      {b?.home.length?b.home.map(row):<p>{t('无建造需求','No build requirements')}</p>}
     </div>
    </div>
    {!!b?.possible&&<footer>{t('多选任务可用任一候选交付，未计入必留数量。','Alternative items share one target and are excluded from the keep total.')}</footer>}
   </article>
   <article className="itemSections">
-   <div className="detailTabs" role="group" aria-label={t('物品详情','Item details')}>
-    <button aria-pressed={section==='places'} onClick={()=>setSection('places')}><MapPinned/>{t('点位与门锁','Locations & locks')}<b>{num(points)}</b></button>
-    {total>0&&<button aria-pressed={section==='recipes'} onClick={()=>setSection('recipes')}><Wrench/>{t('制作与交换','Crafts & barters')}<b>{total}</b></button>}
-   </div>
-   <div key={section} className="detailBody">
+   <Tabs<'places'|'recipes'> className="detailTabs" panelClassName="detailBody" label={t('物品详情','Item details')} value={section} onChange={setSection}
+    options={[
+     ['places',<><MapPinned/>{t('点位与门锁','Locations & locks')}<b>{num(points)}</b></>],
+     ...total>0?[['recipes',<><Wrench/>{t('制作与交换','Crafts & barters')}<b>{total}</b></>] as const]:[]
+    ]}>
    {section==='recipes'?recipes:<>
    {doors.size>0&&<>
     <h2><LegendIcon name="lock"/>{t('可开启的锁门','Doors unlocked')}</h2>
-    <div className="sourceGrid doorSources">{[...doors].map(([map,n])=><button key={map} data-door-map={map} onClick={()=>showMap(map,i.id,true)}>
+    <div className="sourceGrid doorSources">{[...doors].map(([map,n])=><Button variant="ghost" key={map} data-door-map={map} onClick={()=>showMap(map,i.id,true)}>
      <span>{mapName(map)}</span><b>×{n}</b><small>{t('定位 3D','3D map')}<ArrowUpRight/></small>
-    </button>)}</div>
+    </Button>)}</div>
    </>}
    <h3 className="sourceTitle">{t('物资点位','Loot locations')}<small>{t('散落 / 容器','Loose / Containers')}</small></h3>
-   {sources.length?<div className="sourceGrid">{(all?sources:top).map(([map,n,c])=><button key={map} data-item-map={map} onClick={()=>showMap(map,i.id)}>
-    <span>{mapName(map)}</span><b className="sourceCounts" title={t('散落 / 容器','Loose / Containers')}>{n} <em>/ {c}</em></b><small><ArrowUpRight/></small></button>)}</div>:<p className="noSpots">{t('暂无已知点位','No known locations')}</p>}
-   {sources.length>top.length&&<button className="moreMaps" aria-expanded={all} onClick={()=>expand(!all)}>
+   {sources.length?<div className="sourceGrid">{(all?sources:top).map(([map,n,c])=><Button variant="ghost" key={map} data-item-map={map} onClick={()=>showMap(map,i.id)}>
+    <span>{mapName(map)}</span><b className="sourceCounts" title={t('散落 / 容器','Loose / Containers')}>{n} <em>/ {c}</em></b><small><ArrowUpRight/></small></Button>)}</div>:<p className="noSpots">{t('暂无已知点位','No known locations')}</p>}
+   {sources.length>top.length&&<Button variant="ghost" className="moreMaps" aria-expanded={all} onClick={()=>expand(!all)}>
     {all?t('收起地图','Show fewer maps'):t('展开其余 '+(sources.length-top.length)+' 张地图','Show '+(sources.length-top.length)+' more maps')}<ChevronRight size={14}/>
-   </button>}
+   </Button>}
    <footer><PackageOpen/>{t('容器参考：EFT Wiki','Container ref: EFT Wiki')}</footer>
    </>}
-   </div>
+   </Tabs>
   </article>
  </div>
 }
@@ -350,14 +351,15 @@ function RecipeCard({id,options,data,byId,inspect,levels,ll,get,showTask,lang,t}
   </div>
  }
  return <div className="recipeCard">
-  <div className="recipeGroups">
-   {obtain.length&&uses.length?<>
-    <button aria-pressed={!usage} onClick={()=>showUsage(false)}>{t('获取途径','Obtain')} <b>{obtain.length}</b></button>
-    <button aria-pressed={usage} onClick={()=>showUsage(true)}>{t('材料用途','Uses')} <b>{uses.length}</b></button>
-   </>:<strong>{usage?t('材料用途','Uses'):t('获取途径','Obtain')}<b>{options.total}</b></strong>}
-  </div>
-  <div key={String(usage)} className="recipeList">
+  {obtain.length&&uses.length?<Tabs className="recipeGroups" panelClassName="recipeList" label={t('配方方向','Recipe direction')}
+   value={usage?'uses':'obtain'} onChange={key=>showUsage(key==='uses')} options={[
+    ['obtain',<>{t('获取途径','Obtain')} <b>{obtain.length}</b></>],
+    ['uses',<>{t('材料用途','Uses')} <b>{uses.length}</b></>]
+   ]}>
    {(usage?uses:obtain).map(row)}
-  </div>
+  </Tabs>:<>
+   <div className="recipeGroups"><strong>{usage?t('材料用途','Uses'):t('获取途径','Obtain')}<b>{options.total}</b></strong></div>
+   <div className="recipeList">{(usage?uses:obtain).map(row)}</div>
+  </>}
  </div>
 }

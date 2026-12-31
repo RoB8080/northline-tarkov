@@ -1,5 +1,7 @@
+import {SearchField} from './components/ui/search-field'
+import {SegmentedControl} from './components/ui/tabs'
 import {useState} from 'react'
-import {Eye,ChevronDown,Search,Star} from 'lucide-react'
+import {Eye,ChevronDown,Star} from 'lucide-react'
 import {stage} from './questGraph'
 import {uiText} from './i18n'
 import {description,goalDone,materials} from './objectives'
@@ -31,7 +33,10 @@ export function LocalObjectives({q,en,tools,marks,sites,jump}:{
  const visible=rows.filter(({t,rank,goals})=>term?(t.name+t.trader+goals.map(g=>g.label).join(' ')).toLowerCase().includes(term.toLowerCase()):all||rank)
  const restore=(key?:string)=>tools.patch({hidden:hidden.filter(k=>!!key&&k!==key)})
  return <>
- <label className="search"><Search/><input placeholder={en?'Search tasks…':'搜本图任务…'} value={term} onChange={e=>search(e.target.value)}/><button aria-pressed={!all} onClick={()=>browse(false)}>{en?'Active':'可做'}</button><button aria-pressed={all} onClick={()=>browse(true)}>{en?'All':'全部'}</button></label>
+ <SearchField placeholder={en?'Search tasks…':'搜本图任务…'} value={term} onChange={search}>
+  <SegmentedControl label={en?'Task scope':'任务范围'} value={all?'all':'active'} onChange={key=>browse(key==='all')}
+   options={[['active',en?'Active':'可做'],['all',en?'All':'全部']]}/>
+ </SearchField>
  <div className="missionlist scroll">
  {visible.map(({t,state,goals})=>{
   const viewing=preview.includes(t.id),active=state==='active',expanded=!closed.includes(t.id)

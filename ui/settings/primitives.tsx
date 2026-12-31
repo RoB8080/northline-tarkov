@@ -1,3 +1,4 @@
+import {SegmentedControl} from '../components/ui/tabs'
 import {Button} from '../components/ui/button'
 import {useLayoutEffect,useRef,type ReactNode} from 'react'
 import {Select,type SelectOption} from '../components/ui/select'
@@ -53,9 +54,7 @@ export function SettingToggle({id,on,change,disabled,...row}:Row&{id?:string;on:
 export function SettingSegmented<T extends string|number>({options,selected,change,...row}:Row&{
  options:readonly (readonly [T,string])[];selected:T;change:(value:T)=>void
 }){
- return <SettingRow {...row}><div role="group" aria-label={row.label} className="settingSegments">
-  {options.map(([key,name])=><button type="button" key={key} aria-pressed={selected===key} onClick={()=>change(key)}>{name}</button>)}
- </div></SettingRow>
+ return <SettingRow {...row}><SegmentedControl className="settingSegments" label={row.label} options={options} value={selected} onChange={change}/></SettingRow>
 }
 export function SettingSelect({selected,change,options,...row}:Row&{selected:string;change:(v:string)=>void;options:SelectOption<string>[]}){
  return <SettingRow {...row}><Select label={row.label} value={selected} onChange={change} options={options}/></SettingRow>

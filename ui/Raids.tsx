@@ -1,3 +1,5 @@
+import {SegmentedControl} from './components/ui/tabs'
+import {Button} from './components/ui/button'
 import {Select} from './components/ui/select'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Clock3,History,MapPin,NotebookPen,Play,Trash2,Waypoints} from 'lucide-react'
@@ -36,7 +38,8 @@ export function Raids({book,tasks,visible,enter}:{book:Records;tasks:Task[];visi
  const outcomes:Record<string,string>={alive:t('生还','Survived'),dead:t('阵亡','Died'),unset:t('未标记','Unmarked')}
  const hosts:Record<string,string>={online:t('联网','Online'),local:t('本地','Local')}
  const all=t('全部','All')
- const segment=(items:Record<string,string>,current:string,set:(v:string)=>void)=><div className="raidSeg">{Object.entries(items).map(([k,v])=><button key={k} data-result={k} aria-pressed={k===current} onClick={()=>set(k)}>{v}</button>)}</div>
+ const segment=(label:string,items:Record<string,string>,current:string,set:(v:string)=>void)=>
+  <SegmentedControl className="raidSeg" label={label} options={Object.entries(items)} value={current} onChange={set}/>
  const total=(g:Raid[])=>g.reduce((n,x)=>n+x.duration,0)
  const span=(g:Raid[])=>(g.every(x=>x.complete)?'':'~')+duration(total(g))
  const blank=t('暂无记录','No entries')
@@ -46,9 +49,9 @@ export function Raids({book,tasks,visible,enter}:{book:Records;tasks:Task[];visi
    <h2><History/>{heading}</h2>
    <Select label={t('地图','Map')} value={map} onChange={pick}
     options={[{value:'',label:t('全部地图','All maps')},...Object.keys(names).map(value=>({value,label:name(value)}))]}/>
-   {segment({'':all,...hosts},host,setHost)}
-   {segment({'':all,...outcomes},result,setResult)}
-   {book.clock&&<button className="saveNow" onClick={book.archive}>{book.saved===book.clock.id?t('更新存档','Update raid'):t('存档本局','Save raid')}</button>}
+   {segment(t('角色','Character'),{'':all,...hosts},host,setHost)}
+   {segment(t('战果筛选','Outcome filter'),{'':all,...outcomes},result,setResult)}
+   {book.clock&&<Button variant="primary" className="saveNow" onClick={book.archive}>{book.saved===book.clock.id?t('更新存档','Update raid'):t('存档本局','Save raid')}</Button>}
    <small>{t('总局数','Raids')} <b>{shown.length}</b>　{t('平均时长','Avg time')} <b>{shown.length?duration(shown.reduce((n,g)=>n+total(g),0)/shown.length):'—'}</b></small>
   </div>
   {book.error&&<p role="alert">{t('保存失败，请检查存储空间','Storage unavailable')}</p>}
@@ -64,10 +67,10 @@ export function Raids({book,tasks,visible,enter}:{book:Records;tasks:Task[];visi
    })}</div>
    <div className="raidReport scroll" key={r.id}>
     <div className="raidHead"><div><small>{time(r.start).slice(0,10)}</small><h1>{name(r.map)}</h1></div>
-     <button className="raidDelete" aria-label={t('删除本段','Delete segment')} onClick={()=>{if(confirm===r.id){book.remove(r);ask('')}else ask(r.id)}}>{confirm===r.id?t('确认删除','Confirm delete'):<Trash2 size={16}/>}</button>
-     <button className="raidPlay" onClick={()=>enter(r)}><Play size={15}/>{t('在 3D 地图中回放','Replay in 3D')}</button>
+     <Button variant="ghost" className="raidDelete" data-danger="" aria-label={t('删除本段','Delete segment')} onClick={()=>{if(confirm===r.id){book.remove(r);ask('')}else ask(r.id)}}>{confirm===r.id?t('确认删除','Confirm delete'):<Trash2 size={16}/>}</Button>
+     <Button variant="secondary" className="raidPlay" onClick={()=>enter(r)}><Play size={15}/>{t('在 3D 地图中回放','Replay in 3D')}</Button>
     </div>
-    <section className="raidOutcome"><h2>{t('战果','Outcome')}</h2><small>{t('由玩家手动记录','Recorded manually')}</small>{segment(outcomes,r.result??'unset',v=>book.edit(r,{result:v==='unset'?undefined:v as Raid['result']}))}</section>
+    <section className="raidOutcome"><h2>{t('战果','Outcome')}</h2><small>{t('由玩家手动记录','Recorded manually')}</small>{segment(t('战果','Outcome'),outcomes,r.result??'unset',v=>book.edit(r,{result:v==='unset'?undefined:v as Raid['result']}))}</section>
     <section><h2><Clock3/>{t('时间轴','Timeline')}</h2>
      <div className="raidTimes">{[[t('开局时间','Started'),time(r.start).slice(11)],[t('匹配等待','Matchmaking'),duration(r.wait)],[t('准备总耗时','Preparation'),duration(r.prepare)],[t('估算在局时长','Est. raid time'),span([r])]].map(([label,value])=><div key={label}>{label}<strong>{value}</strong></div>)}</div>
      {!r.complete&&<p className="raidWarn">{t('缺少完整结束记录，时长为估算值。','End record incomplete. Duration is approximate.')}</p>}
