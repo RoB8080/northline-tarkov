@@ -3,7 +3,7 @@ import {Dialog} from './components/ui/dialog'
 import {BookOpen,ChevronDown,ExternalLink,RefreshCw} from 'lucide-react'
 import {useLocale} from './Language'
 import {desktop,guide,pageName,picture} from './wiki'
-import type {Photo} from './wikiParser'
+import type {Photo,TableBlock} from './wikiParser'
 import {taskReference,followReference} from './inapp'
 import './wiki.css'
 
@@ -52,6 +52,23 @@ function Illustration({photo,large=false,refresh=false}:{photo:Photo;large?:bool
   <img alt={photo.caption} referrerPolicy="no-referrer" src={src} onError={()=>failed(true)}/>:<span>…</span>
 }
 
+function GuideTable({block,show}:{block:TableBlock;show:(photo:Photo)=>void}){
+ return <div className="wikiTable" tabIndex={0}>
+  <table>
+   {block.caption&&<caption>{block.caption}</caption>}
+   <tbody>{block.rows.map((row,i)=><tr key={i}>
+    {row.map((cell,j)=>{
+     const Tag=cell.header?'th':'td'
+     return <Tag key={j} colSpan={cell.colSpan} rowSpan={cell.rowSpan}>
+      {cell.images?.map((photo,k)=><button key={k} type="button" className="wikiPhoto" aria-label={cell.text||'Zoom'} onClick={()=>show(photo)}><Illustration photo={photo}/></button>)}
+      {cell.text}
+     </Tag>
+    })}
+   </tr>)}</tbody>
+  </table>
+ </div>
+}
+
 function Reader({taskId,taskName,slug,link,expanded=false}:Props&{slug:string}){
  const en=useLocale()==='en'
  const [open,toggle]=useState(expanded)
@@ -89,7 +106,7 @@ function Reader({taskId,taskName,slug,link,expanded=false}:Props&{slug:string}){
     (en?'Guide unavailable. Check your connection and retry.':'暂时无法加载指引，请检查网络后重试。'):
     (en?'This page has no guide section.':'此页面暂未提供攻略章节。')}</div>}
    <div className="wikiBody" lang="en">
-    {blocks.map((b,i)=>b.type==='photo'?
+    {blocks.map((b,i)=>b.type==='table'?<GuideTable key={i} block={b} show={show}/>:b.type==='photo'?
      <button className="wikiPhoto" key={i+':'+b.image.thumb+':'+revision} type="button" aria-label={b.image.caption||title+' '+(i+1)} onClick={()=>show(b.image)}>
       <Illustration photo={b.image} refresh={revision>0&&result?.source==='online'}/>
       {b.image.caption&&<span>{b.image.caption}</span>}

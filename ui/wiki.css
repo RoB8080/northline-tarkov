@@ -9,17 +9,24 @@
 .wikiSource{display:flex;flex-wrap:wrap;gap:4px 12px}
 .wikiSource a{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted-foreground);}
 .wikiEmpty{padding:12px;background:var(--card);color:var(--muted-foreground);border-radius:var(--radius)}
-.wikiBody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:10px 12px}
-.wikiBody h3,.wikiLine{grid-column:1/-1}
+.wikiBody{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px 12px}
+.wikiBody h3,.wikiLine{flex-basis:100%}
 .wikiBody h3{font-size:16px;color:var(--primary);margin-top:6px}
-.wikiPhoto:not(:has(+.wikiPhoto)):not(.wikiPhoto+.wikiPhoto){grid-column:1/-1}
 .wikiLine.step{padding-left:12px;border-left:2px solid var(--input)}
 .wikiLine.row{padding:6px 10px;background:var(--card);font-size:13px;line-height:1.5;color:var(--muted-foreground)}
 .wikiLine.row+.row{margin-top:-9px}
-.wikiGuide .wikiPhoto,.inspect .wikiGuide .wikiPhoto{display:block;align-self:start;cursor:zoom-in;font-size:12px;line-height:1.4;white-space:normal;color:var(--muted-foreground)}
-.wikiPhoto img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:var(--card);border-radius:var(--radius-popover);margin-bottom:5px}
-.wikiPhoto:hover img,.wikiPhoto:focus-visible img{outline:1px solid var(--primary)}
+.wikiGuide .wikiPhoto,.inspect .wikiGuide .wikiPhoto{display:block;max-width:100%;min-width:0;width:fit-content;border:0;padding:0;cursor:zoom-in;background:none;font-size:12px;line-height:1.4;white-space:normal;color:var(--muted-foreground)}
+.wikiPhoto img{display:block;width:auto;height:auto;max-width:100%;max-height:360px;border-radius:var(--radius)}
+.wikiPhoto img+span{display:block;width:0;min-width:100%;padding-top:4px}
+.wikiPhoto:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.wikiTable{flex:1 0 100%;max-width:100%;min-width:0;overflow:auto}
+.wikiTable table{border-collapse:collapse;width:100%;font-size:13px;line-height:1.4}
+.wikiTable caption{text-align:left;color:var(--primary);padding:6px 0}
+.wikiTable :is(td,th){background:var(--surface-card);padding:7px 8px;border:1px solid var(--border);overflow-wrap:normal;text-align:left}
+.wikiTable th{background:var(--surface-track-head);color:var(--foreground-heading)}
 .inspect:has(.wikiGuide){max-height:65vh;overflow:auto;scrollbar-width:thin}
 .inspect .wikiGuide{margin-top:10px;border-top:1px solid var(--border);padding-top:10px;font-size:13px}
 .wikiZoom{padding:0 10px 10px;max-width:94vw;max-height:94vh;overflow-wrap:anywhere}
 .wikiZoom img{display:block;margin:auto;max-width:90vw;max-height:80vh;object-fit:contain}
+
+.wikiTable .wikiPhoto img{max-height:68px;max-width:min(105px,100%)}

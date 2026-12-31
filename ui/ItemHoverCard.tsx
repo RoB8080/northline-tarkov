@@ -8,7 +8,7 @@ import {Art} from './ItemArt'
 import type {Entry} from './item-index'
 import './item-hover.css'
 
-type Part={id:string;count:number;tool?:boolean;output?:boolean;functional?:boolean}
+type Part={id:string;name?:string;count:number;tool?:boolean;output?:boolean;functional?:boolean}
 type Details={
  name:string;item?:Entry;price?:{avg:number|null;low:number|null;sell:number|null}
  unit?:number|null;vendor?:boolean;needs?:string[];fir?:number;inspect:()=>void;map?:()=>void

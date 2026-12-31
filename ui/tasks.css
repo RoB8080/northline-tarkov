@@ -1,0 +1,80 @@
+.journal>.catalog{width:clamp(284px,22vw,308px);flex:none;background:var(--sidebar)}
+.journal .planHead{padding:12px 14px;border-bottom:1px solid var(--border)}
+.journal .planHead .nlSearch{margin:0 0 9px;gap:4px;padding-inline:6px;font-size:13px}
+.planHead .nlSegments{display:flex;width:100%}
+.planHead .nlSegments button{flex:1;padding-inline:4px;font-size:13px}
+.planHead .multi>button{font-size:12px;padding:4px 7px}
+.planNav,.planMap,.planMap button,.planEntry,.briefTask>button,.planGoal,.raidHeading,.kitList h3,.kitList>div,.departure,.openBriefMap{display:flex;align-items:center;gap:9px}
+.planEntry,.briefTask>button,.departure,.kitRule{width:100%;text-align:left}
+.planRail svg,.raidBrief svg,.nearby svg{width:16px;height:16px;flex:none}
+.planMap,.planEntry{height:50px}
+.planMap{font-size:14px;color:var(--foreground);background:var(--surface-card-head);border-bottom:1px solid var(--border);gap:0}
+.planMap button{height:100%;padding-inline:14px}
+.planMap button:first-child{flex:1}
+.planMap b{margin-left:auto;font:13px var(--mono)}
+.planMap[data-active=true]{color:var(--primary);box-shadow:inset 2px 0 var(--primary)}
+.planMap [aria-expanded=true] svg{transform:rotate(90deg)}
+.planEntry{padding:5px 12px 5px 18px;font-size:13px;line-height:1.35}
+.planEntry>span:not(.traderAvatar),.planEntry small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.journal .planEntry small,.nearby small{display:block;font:11px/1.4 var(--mono);color:var(--muted-foreground);margin-top:3px}
+.planEntry svg{color:var(--muted-foreground)}
+.planRail button:hover,.briefTask>button:hover,.departure:hover,.planEntry[aria-pressed=true],.nearby button:hover,.kitRule:hover{background-color:var(--accent);color:var(--primary)}
+.planRail .traderAvatar,.briefTask .traderAvatar{width:25px;height:25px;flex:none}
+.journal .viewbar:has(.planNav){min-height:44px;padding:0 16px;gap:8px;background:var(--surface-card-foot)}
+.journal .viewbar:has(.planNav) button{height:32px;border:0;font-size:13px;padding:0 12px;gap:7px}
+.planNav{flex:1;color:var(--muted-foreground);font-size:14px}
+.planNav #near-chain{margin-left:auto}
+.journal .workspace,.journal .brief{background:var(--surface-track)}
+.raidBrief{width:100%;max-width:1520px;min-height:0;margin:0 auto;flex:1;display:flex;flex-direction:column;padding:0 clamp(16px,1.6vw,28px) 16px}
+.raidHeading{padding:16px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.raidHeading>div{margin-right:auto}
+.raidHeading h1{font-size:clamp(21px,1.52vw,29px);font-weight:600;line-height:1.35}
+.raidHeading h1 span{font-size:.74em;color:var(--primary);font-weight:500;margin-left:6px}
+.raidHeading #tree-tab{padding:7px 9px;gap:6px;color:var(--muted-foreground)}
+.raidHeading small,.planGoal b,.kitList b{font:13px var(--mono);color:var(--muted-foreground)}
+.raidHeading .openBriefMap{width:auto;height:36px;padding-inline:14px}
+.raidColumns{display:grid;grid-template-columns:minmax(0,1fr) clamp(334px,26vw,400px);gap:16px;flex:1;min-height:0;padding-top:16px}
+.raidColumns h2{font-size:15px;padding:0 0 14px}
+.raidChecks{padding-right:6px}
+.briefTask,.kitPanel,.routeNote{background:var(--surface-card);border:1px solid var(--border-card);border-radius:var(--radius-popover);box-shadow:var(--shadow-card)}
+.briefTask{margin-bottom:14px;padding-bottom:9px}
+.briefTask>button,.kitList h2{background:var(--surface-card-head);border-bottom:1px solid var(--border-card);padding:11px 14px;margin-bottom:7px;font-size:clamp(15px,1vw,17px)}
+.briefTask>button strong{font-weight:600;flex:1;overflow-wrap:anywhere}
+.briefTask>button small{border-radius:var(--radius);color:var(--primary);background:var(--accent);padding:2px 6px;font-size:11px}
+.briefTask>button svg,.departure svg{color:var(--primary)}
+.planGoal{align-items:baseline;line-height:1.5;font-size:clamp(13px,.93vw,16px);padding:4px 14px;overflow-wrap:anywhere}
+.planGoal .nlCheckbox{align-self:flex-start;margin-top:2px}
+.planGoal b,.kitList b,.departure svg:last-child{margin-left:auto;white-space:nowrap}
+.departure{color:var(--primary);background:var(--accent);padding:12px 14px;font-size:13px;line-height:1.5;margin:8px 0}
+.departure strong{display:block;font-size:14px;color:var(--foreground)}
+.kitPanel{min-height:0;max-height:100%;align-self:start;display:flex}
+.kitList{flex:1;min-width:0;padding-bottom:10px}
+.kitList h3{font-weight:500;color:var(--muted-foreground);font-size:13px;padding:10px 14px 5px}
+.kitList>div,.kitRule,.kitList p{padding:4px 14px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.kitList h3:not(:first-of-type){margin-top:8px;border-top:1px solid var(--border)}
+.kitList b{color:var(--primary)}
+.kitRule{text-align:left;display:block}
+.routeNote{padding:12px;margin-bottom:14px}
+.routeNote h2{margin:0}
+.routeNote>div{padding-top:9px}
+.routeNote small,.locations .transferOnly{display:block;color:var(--warning);margin-top:3px}
+.locations .transferOnly{grid-column:1/-1;padding-inline:10px}
+.emptyPlan{display:grid;justify-items:center;gap:14px;margin:auto;color:var(--muted-foreground)}
+.goalLine strong{margin:0;font-weight:500}
+.goalItems,.goalOptions{margin-top:5px}
+.goalItems .inlineSlot{display:flex}
+.goalOptions summary{color:var(--primary);cursor:pointer;font-size:13px}
+.goalScroll{height:144px;margin-top:4px}
+.goalScroll .inlineSlot{display:flex;width:100%;height:36px}
+.goalScroll .inlineSlot>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.objective>span{font-variant-numeric:tabular-nums}
+.nlDialog.nearby{width:min(960px,89vw)}
+.nearGrid{display:grid;grid-template-columns:1fr auto .8fr auto 1fr;align-items:center;gap:20px;max-height:66vh;padding:24px;overflow-wrap:anywhere}
+.nearGrid>svg,.nearGrid h3,.nearby summary{color:var(--primary)}
+.nearGrid h3{font-size:14px;font-weight:500}
+.nearGrid button,.nearFocus{width:100%;text-align:left;line-height:1.5;padding:13px;background:var(--surface-card);border:1px solid var(--border)}
+.nearFocus{border-color:var(--primary);color:var(--primary);text-align:center}
+.nearFocus .traderAvatar{display:block;margin:0 auto 8px}
+.branch{margin:10px 0}
+.branch details{border-left:1px solid var(--border-card);padding-left:12px;margin-left:10px}
+.branch summary{cursor:pointer;font-size:12px;padding:7px 0}

@@ -1,3 +1,4 @@
+import {ItemSlot} from './ItemSlot'
 import {ItemHoverCard,ItemHoverTrigger} from './ItemHoverCard'
 import {FirBadge} from './FirBadge'
 import {usePopup,layerActive} from './components/ui/layers'
@@ -214,12 +215,7 @@ function CraftCard({p,c,sort,preview}:{p:Props;c:Craft;sort:Sort;preview:boolean
  function slot([id,count,a]:Ingredient,index:number,output=false){
   const item=p.byId.get(id),name=item?.name[lang]??data.recipes?.questNames[id]?.[lang]??id
   const tool=a?.tool
-  return <ItemHoverTrigger key={id+':'+index} {...{id,count,output,tool,functional:a?.functional}}>
-   <button type="button" className="craftSlot" data-tool={!!tool} data-output={output} aria-label={name+' ×'+count+(tool?t(' 工具不消耗',' Tool kept'):'')} onClick={()=>p.inspect(id)}>
-    <span className="craftIcon"><Art item={item??{id}}/></span>
-    <span className="craftQty" aria-hidden="true" data-single={!tool&&count===1}>{tool?<Wrench/>:'×'+num(count)}</span>
-   </button>
-  </ItemHoverTrigger>
+  return <ItemSlot key={id+':'+index} variant={output?'output':'ingredient'} {...{id,item,name,count,tool,functional:a?.functional}} onClick={()=>p.inspect(id)}/>
  }
  const title=p.byId.get(r.output[0])!.name[lang]
  const gain=craftProfit(profit,lang)

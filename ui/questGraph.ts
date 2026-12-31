@@ -7,7 +7,7 @@ export type Mode='all'|'ll'|'trader'|'clusters'|'matrix'
 export const stageFilters=['active','available','locked','ended'] as const
 type StageFilter=typeof stageFilters[number]
 export type Filter={term:string;maps:string[];traders:string[];stages:StageFilter[]}
-export const clean:Filter={term:'',maps:[],traders:[],stages:['active','available']}
+export const clean:Filter={term:'',maps:[],traders:[],stages:['active']}
 export function stage(t:Task,get:(id:string)=>Status):Stage{
  const state=get(t.id)
  return state==='pending'?t.parents.every(p=>accepts(p,get(p.id)))?'available':'locked':state
@@ -25,8 +25,8 @@ export function filtered(f:Filter){
  return !!(f.term.trim()||f.maps.length||f.traders.length||
   f.stages.length!==clean.stages.length||clean.stages.some(s=>!f.stages.includes(s)))
 }
-function inScope(t:Task,f:Filter){
- return (!f.traders.length||f.traders.includes(t.trader))&&(!f.maps.length||t.maps.some(m=>f.maps.includes(m)))
+function inScope(t:Task,f:Filter,maps=t.maps){
+ return (!f.traders.length||f.traders.includes(t.trader))&&(!f.maps.length||maps.some(m=>f.maps.includes(m)))
   &&(t.name+t.id+t.trader).toLowerCase().includes(f.term.trim().toLowerCase())
 }
 function includesStage(f:Filter,group:StageFilter){
@@ -36,11 +36,11 @@ function includesStage(f:Filter,group:StageFilter){
 export function matches(t:Task,f:Filter,get:(id:string)=>Status){
  return inScope(t,f)&&includesStage(f,stageGroup(t,stage(t,get)))
 }
-export function journalRows(tasks:Task[],f:Filter,get:(id:string)=>Status){
+export function journalRows(tasks:Task[],f:Filter,get:(id:string)=>Status,regions?:(task:Task)=>string[]){
  const counts={active:0,available:0,locked:0,ended:0}
  const stagesById=new Map<string,Stage>()
  const list=tasks.filter(t=>{
-  if(!inScope(t,f))return false
+  if(!inScope(t,f,regions?.(t)))return false
   const s=stage(t,get),group=stageGroup(t,s)
   stagesById.set(t.id,s)
   counts[group]++

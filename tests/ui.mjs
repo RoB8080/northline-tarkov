@@ -273,7 +273,11 @@ checks:try{
   await showDisplay()
   await waitFor('document.querySelector("#trail")?.getAttribute("aria-checked")==="'+shown+'" && Number(document.querySelector("#clear-trail")?.innerText.match(/[0-9]+/)?.[0]||0)==='+n)
  }
- const record=name=>run('Array.from(document.querySelectorAll(".record")).find(el=>el.firstElementChild.nextElementSibling.firstChild.textContent==="'+name+'").click()')
+ const record=async name=>{
+  await run(`(()=>{const el=document.querySelector('#task-search');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(name)});el.dispatchEvent(new Event('input',{bubbles:true}))})()`)
+  await waitFor(`Array.from(document.querySelectorAll('.planEntry span[title]')).some(el=>(el.title===${JSON.stringify(name)}||el.parentElement.dataset.id===${JSON.stringify(name)}))`)
+  await run(`Array.from(document.querySelectorAll('.planEntry span[title]')).find(el=>el.title===${JSON.stringify(name)}||el.parentElement.dataset.id===${JSON.stringify(name)}).closest('button').click()`)
+ }
  // Sample actual, post-composition Canvas pixels rather than trusting the layer model.
  await waitFor('northlineProbe.exits?.some(e=>e.badge==="dual") && performance.getEntriesByType("resource").filter(e=>e.name.includes("/tarkov-icons/") && e.responseStatus===200).length>=18')
  await delay(220)
@@ -475,6 +479,8 @@ checks:try{
  await waitFor('!document.querySelector(".pinTray")&&!document.querySelector(".drawLayer").dataset.pinned')
  console.log('PASS command search, pins, camera and reset')
  await click('#tasks-tab')
+ await waitFor('document.querySelectorAll(".stageGrid [data-stage]").length===4 && !document.querySelector(".planPills")')
+ await click('#tree-tab')
  await waitFor('!!document.querySelector(".advanceHead")')
  await click('#profile-tab')
  await waitFor('document.querySelectorAll(".traderRow").length===8')
@@ -502,7 +508,7 @@ checks:try{
  await click('[data-stage=ended] [role=checkbox]')
  await click('[data-stage=locked] [role=checkbox]')
  await record('化学品 - 2')
- await click('#view-detail')
+ await waitFor('!!document.querySelector(".taskColumns")')
  await waitFor('document.querySelector(".spot")!=null')
  assert.equal(await run('document.querySelectorAll(".qnode,.miniOverview").length'),0)
  const name=await textOf('.dossier h1')
@@ -520,8 +526,8 @@ checks:try{
  const tid=await run('document.querySelector(".tick").dataset.id')
  await click('.tick');await waitFor('document.querySelector(".summary").innerText.includes("3 个位置")')
  await click('#tasks-tab')
- await run('Array.from(document.querySelectorAll(".record")).find(el=>el.dataset.id==="'+tid+'").click()')
- await click('#detail-tab')
+ await record(tid)
+ await waitFor('!!document.querySelector(".dossier")')
  await waitFor('document.querySelector(".dossier .taskStatus button").getAttribute("aria-selected")==="true"')
  await click('.dossier .taskStatus button:nth-child(2)')
  await click('#map-tab')

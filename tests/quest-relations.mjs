@@ -191,20 +191,21 @@ test('delay hints retain seconds and ranges without inventing elapsed time',()=>
 
 test('four player filters partition exact stages without changing failure evidence',()=>{
  assert.deepEqual(stageFilters,['active','available','locked','ended'])
- assert.deepEqual(clean.stages,['active','available'])
+ assert.deepEqual(clean.stages,['active'])
  const rows=['active','available','locked','done','inferredDone','branchSettled','impossible','failed','retry'].map(id=>({
   ...task(id,id==='locked'?[rule('missing')]:[]),restartable:id==='retry'||id==='branchSettled'
  }))
  const get=id=>id==='retry'?'failed':['locked','available','missing'].includes(id)?'pending':id
  const {list,counts}=journalRows(rows,clean,get)
- assert.deepEqual(list.map(t=>t.id),['active','available','retry'])
+ assert.deepEqual(list.map(t=>t.id),['active'])
  assert.deepEqual(counts,{active:1,available:2,locked:1,ended:5})
  const ended=journalRows(rows,{...clean,stages:['ended']},get)
  assert.deepEqual(ended.list.map(t=>stageLabel(t,ended.stagesById.get(t.id))),['已完成','推导完成','分支已结算','已失效分支','已失败'])
  assert.equal(stageLabel(rows.at(-1),stage(rows.at(-1),get)),'可重接')
  assert.equal(stage(rows.at(-1),get),'failed')
  assert.equal(stageGroup(rows.at(-1),'failed'),'available')
- assert.ok(!filtered({...clean,stages:['available','active']}))
+ assert.ok(filtered({...clean,stages:['available','active']}))
+ assert.ok(!filtered(clean))
  assert.ok(filtered({...clean,stages:[]}))
 })
 

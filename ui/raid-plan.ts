@@ -1,44 +1,87 @@
 import type {Task,Log,Status} from './types.ts'
 import {goalDone,type Objective} from './objectives.ts'
+import {primaryMap} from './map-modes.ts'
+import {journalRows,type Filter} from './questGraph.ts'
 
 export type Assignment={task:Task;goals:Objective[]}
 export type Briefing={key:string;rows:Assignment[];departures:Task[]}
 export const anywhere='*'
 
-// A route is an assignment in its own right, never a collection of independent raids.
-export function raidPlan(tasks:Task[],get:(id:string)=>Status,log:Pick<Log,'objectives'>,available?:ReadonlySet<string>){
+export type GroupBy='map'|'trader'|'flat'
+export type Group={key:string;tasks:Task[];brief?:Briefing}
+export type Selection={key:string;id:string}
+export const transit='@transit'
+
+function assignments(tasks:Task[],log:Pick<Log,'objectives'>){
  const checked={objectives:new Set(log.objectives)}
- const sections=new Map<string,Briefing>()
- const routes:Task[]=[],review:Task[]=[]
- function section(key:string){
-  let group=sections.get(key)
-  if(!group){group={key,rows:[],departures:[]};sections.set(key,group)}
+ return new Map(tasks.map(task=>{
+  const required=task.goals.filter(g=>!g.optional)
+  const todo=required.filter(g=>!goalDone(checked,task.id,g.id))
+  const route=required.some(g=>g.transit)
+  const local=new Map<string,Objective[]>()
+  for(const g of todo){
+   for(const key of new Set(g.maps.length?g.maps.map(primaryMap):[anywhere])){
+    const goals=local.get(key)??[]
+    goals.push(g)
+    local.set(key,goals)
+   }
+  }
+  if(!local.size)local.set(anywhere,[])
+  const start=task.transitChain?.[0]
+  const departure=start&&todo.some(g=>g.transit?.from===start)?primaryMap(start):undefined
+  return [task.id,{task,local,route,departure,review:required.length>0&&!todo.length}]
+ }))
+}
+
+export function taskJournal(tasks:Task[],get:(id:string)=>Status,log:Pick<Log,'objectives'>,filter:Filter,by:GroupBy){
+ const data=assignments(tasks,log)
+ const maps=(task:Task)=>[...data.get(task.id)!.local.keys()]
+ const journal=journalRows([...data.values()].map(x=>x.task),filter,get,maps)
+ const groups=new Map<string,Group>(),review=new Set<string>()
+ function section(key:string,brief=false){
+  let group=groups.get(key)
+  if(!group){
+   group={key,tasks:[],brief:brief?{key,rows:[],departures:[]}:undefined}
+   groups.set(key,group)
+  }
   return group
  }
- for(const task of tasks){
-  if(get(task.id)!=='active')continue
-  const required=task.goals.filter(g=>!g.optional)
-  if(!required.length)continue
-  const todo=required.filter(g=>!goalDone(checked,task.id,g.id))
-  if(!todo.length){review.push(task);continue}
-  if(required.some(g=>g.transit)){
-   routes.push(task)
-   const start=task.transitChain?.[0]
-   if(start&&todo.some(g=>g.transit?.from===start))section(start).departures.push(task)
+ for(const task of journal.list){
+  const {route,local,departure,review:checked}=data.get(task.id)!
+  const active=get(task.id)==='active'
+  if(active&&checked)review.add(task.id)
+  if(by!=='map'){section(by==='flat'?'flat':'trader:'+task.trader).tasks.push(task);continue}
+  if(route&&!(checked&&active)){
+   section(transit).tasks.push(task)
+   if(active&&departure&&(!filter.maps.length||filter.maps.includes(departure)))section(departure,true).brief!.departures.push(task)
    continue
   }
-  const local=new Map<string,Objective[]>()
-  for(const g of todo)for(const map of new Set(g.maps.length?g.maps:[anywhere])){
-   if(available&&map!==anywhere&&!available.has(map))continue
-   const group=local.get(map)??[]
-   group.push(g)
-   local.set(map,group)
+  for(const [key,goals] of local){
+   if(filter.maps.length&&!filter.maps.includes(key))continue
+   const group=section(key,key!==anywhere)
+   group.tasks.push(task)
+   if(active&&goals.length)group.brief?.rows.push({task,goals})
   }
-  for(const [key,goals] of local)section(key).rows.push({task,goals})
  }
- const groups=[...sections.values()].sort((a,b)=>Number(a.key===anywhere)-Number(b.key===anywhere)||
-  b.rows.length-a.rows.length||b.departures.length-a.departures.length||a.key.localeCompare(b.key,'en'))
- return {groups,routes,review}
+ const rank=(g:Group)=>g.key===transit?-1:g.key===anywhere?2:g.brief&&!g.brief.rows.length?1:0
+ const ordered=[...groups.values()].sort((a,b)=>rank(a)-rank(b)||(b.brief?.rows.length??0)-(a.brief?.rows.length??0)||
+  b.tasks.length-a.tasks.length||a.key.localeCompare(b.key,'en'))
+ const facets=new Map<string,number>()
+ for(const {task} of data.values())for(const k of maps(task))facets.set(k,(facets.get(k)??0)+1)
+ return {...journal,groups:ordered,review,facets}
+}
+
+export function resolveSelection(groups:Group[],wanted:Selection,search:boolean):Selection{
+ const same=groups.find(g=>g.key===wanted.key)
+ if(wanted.id){
+  const has=(g:Group)=>g.tasks.some(t=>t.id===wanted.id)
+  const group=same&&has(same)?same:groups.find(has)
+  if(group)return {key:group.key,id:wanted.id}
+ }else if(same?.brief)return wanted
+ const first=!search&&groups.find(g=>g.brief&&(g.brief.rows.length||g.brief.departures.length))
+ if(first)return {key:first.key,id:''}
+ const group=groups.find(g=>g.tasks.length)
+ return {key:group?.key??'',id:group?.tasks[0]?.id??''}
 }
 
 type Supply={ids:string[];labels:string[];count:number}
@@ -50,7 +93,7 @@ function idsOf(v:unknown):string[]{
 }
 
 export function supplies(group:Briefing){
- const keys=new Map<string,string>(),items=new Map<string,Supply>(),gear:Assignment[]=[]
+ const keys=new Map<string,{id:string;label:string;sources:Set<string>}>(),items=new Map<string,Supply>(),gear:Assignment[]=[]
  function add(ids:string[],labels:string[],count:number){
   // Alternative items form one requirement, never one purchase per variant.
   if(!ids.length)return
@@ -61,18 +104,32 @@ export function supplies(group:Briefing){
  }
  for(const {task,goals} of group.rows){
   const restricted:Objective[]=[]
+  // Include checked goals in coverage, but never put their keys back in the bag.
+  const assigned=task.goals.filter(g=>g.maps.some(m=>primaryMap(m)===group.key))
+  const covered=new Set(assigned.flatMap(g=>idsOf(g.requiredKeys)))
+  const coveredLabels=new Set(assigned.flatMap(g=>g.keys))
+  function addKey(id:string,label:string){
+   const key=id||'name:'+label
+   const row=keys.get(key)??{id,label,sources:new Set<string>()}
+   row.sources.add(task.name)
+   keys.set(key,row)
+  }
   for(const g of goals){
    const keyIds=idsOf(g.requiredKeys)
-   g.keys.forEach((label,i)=>keys.set(label,keyIds[i]??''))
+   if(keyIds.length)keyIds.forEach((id,i)=>addKey(id,g.keys[i]??''))
+   else g.keys.forEach(label=>addKey('',label))
    if(g.type==='mark')add(idsOf(g.markerItem),[],g.count||1)
    if(g.type==='plantItem'||g.type==='plantQuestItem')add(g.itemIds,g.items,g.count||1)
    if(g.type==='useItem')add(idsOf(g.useAny).length?idsOf(g.useAny):g.itemIds,g.items,g.count||1)
    if([g.wearing,g.notWearing,g.usingWeapon,g.usingWeaponMods].some(v=>idsOf(v).length))restricted.push(g)
   }
   for(const [i,set] of task.keys.entries()){
-   if(set.map!==group.key)continue
+   if(primaryMap(set.map)!==group.key)continue
    const ids=idsOf(task.neededKeys?.[i]?.keys)
-   set.items.forEach((label,j)=>keys.set(label,ids[j]??keys.get(label)??''))
+   set.items.forEach((label,j)=>{
+    const id=ids[j]
+    if(id ? !covered.has(id) : !coveredLabels.has(label))addKey(id??'',label)
+   })
   }
   if(restricted.length)gear.push({task,goals:restricted})
  }

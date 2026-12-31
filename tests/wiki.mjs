@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {pageName,guide} from '../ui/wiki.ts'
+import {pageName,guide,validGuide} from '../ui/wiki.ts'
 import {sectionIndices,extractGuide,imageUrl} from '../ui/wikiParser.ts'
-import {cached,ttl} from '../ui/wikiCache.ts'
+import {cached,ttl,legacyCopy} from '../ui/wikiCache.ts'
 
 const cdn='https://static.wikia.nocookie.net/escapefromtarkov_gamepedia/images/'
 test('catalog pages are scoped to the EFT wiki including encoded punctuation',()=>{
@@ -18,7 +18,8 @@ test('complete paragraphs, short steps, nested lists, tables, captions and more 
  const long='Start. Continue here. '+'full '.repeat(130)+'End.'
  const figures=Array.from({length:24},(_,i)=>'<li class="gallerybox"><a href="'+cdn+i+'.png"><img data-src="'+cdn+i+'.png/revision/latest/scale-to-width-down/640"></a><div class="gallerytext">Room '+i+'</div></li>').join('')
  const {blocks}=extractGuide('<h2>Guide</h2><h3>Route<span class="mw-editsection">edit</span></h3><p>'+long+'</p><ol><li>Go.<ul><li>Stop.</li></ul></li></ol><table><tr><td>A</td><td>B &amp; C</td></tr></table>'+figures+'<p>Extract.</p>')
- assert.deepEqual(blocks.slice(0,5).map(b=>b.text),['Route',long,'Go.','Stop.','A / B & C'])
+ assert.deepEqual(blocks.slice(0,4).map(b=>b.text),['Route',long,'Go.','Stop.'])
+ assert.deepEqual(blocks[4].rows[0].map(c=>c.text),['A','B & C'])
  assert.equal(blocks.filter(b=>b.type==='photo').length,24)
  assert.equal(blocks.at(-2).image.caption,'Room 23')
  assert.equal(blocks.at(-2).image.src,cdn+'23.png')
@@ -69,4 +70,28 @@ test('details open by default and unlock delay only belongs to locked tasks',()=
  assert.match(ui,/WikiGuide expanded taskId=\{t.id\}/)
  assert.match(ui,/state==='locked'\?unlockDelay/)
  assert.match(ui,/guidePane scroll[^]*taskChecklist scroll/)
+})
+
+test('semantic wiki tables keep safe spans and icon images, not decorative alt or executable attributes',()=>{
+ const {blocks}=extractGuide('<table><tr><th colspan="3">Related Quest Items</th></tr><tr><th rowspan="2">Type</th><td><img alt="Salewa Icon 2" src="'+cdn+'x.png" onload="evil()"></td><td colspan="800">Yes</td></tr></table>')
+ const [table]=blocks
+ assert.equal(table.caption,'Related Quest Items')
+ const [head,icon,last]=table.rows[0]
+ assert.ok(head.header&&head.rowSpan===2)
+ assert.equal(last.colSpan,1)
+ assert.equal(icon.images[0].thumb,cdn+'x.png')
+ assert.equal(icon.text,'')
+ assert.doesNotMatch(JSON.stringify(blocks),/Icon 2|evil/)
+ assert.ok(validGuide({blocks}))
+ last.rowSpan=-1
+ assert.ok(!validGuide({blocks}))
+ const css=readFileSync('ui/wiki.css','utf8')
+ assert.match(css,/\.wikiPhoto img\{display:block;width:auto;height:auto;max-width:100%;max-height:360px/)
+ assert.doesNotMatch(css,/aspect-ratio|\.wikiPhoto:hover img/)
+})
+test('legacy flat rows are offline only',async()=>{
+ const data={blocks:[{type:'row',text:'A / B'}]}
+ assert.ok(!validGuide(data))
+ const store={get:async()=>({data,time:Date.now()})}
+ assert.equal((await legacyCopy(store,'old',doc=>validGuide(doc,true))).source,'stale')
 })

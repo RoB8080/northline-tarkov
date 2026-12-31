@@ -1,3 +1,4 @@
+import './item-art.css'
 import {useState} from 'react'
 import {Box,Coins,Component,Crosshair,FileText,KeyRound,Pill,Utensils,Wrench} from 'lucide-react'
 import {photo,type Entry} from './item-index'

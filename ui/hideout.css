@@ -61,16 +61,6 @@
 .craftFormula{display:grid;grid-template-columns:minmax(0,1fr) 22px 46px;align-items:center;gap:6px;margin:7px 12px}
 .craftFormula>div{display:grid;grid-template-columns:repeat(auto-fill,40px);justify-content:space-between;row-gap:4px}
 .craftFormula>svg{width:22px;height:22px;color:var(--primary);opacity:.74}
-.crafting .craftSlot{--icon-size:36px;display:grid;grid-template-rows:var(--icon-size) 15px;justify-items:center;align-items:center;gap:0;padding:0;width:100%;height:auto;background:none;border:0;border-radius:var(--radius);color:var(--foreground)}
-.crafting .craftIcon{display:grid;place-items:center;width:var(--icon-size);height:var(--icon-size);background:var(--surface-slot);border-radius:var(--radius);border:1px solid var(--border-card-highlight);box-shadow:var(--shadow-slot)}
-.craftSlot .itemArt{width:100%;height:100%;background:none;border:none;pointer-events:none}
-.crafting .craftSlot[data-output=true]{--icon-size:42px;color:var(--primary-hover)}
-.craftSlot[data-output=true] .craftIcon{border-color:var(--primary)}
-.craftSlot[data-tool=true] .craftIcon{border:1px dashed var(--muted-foreground)}
-.crafting .craftSlot:is(:focus-visible,:hover,[data-popup-open]) .craftIcon{outline:1px solid var(--primary-hover);outline-offset:-1px;background:var(--secondary-hover)}
-.craftQty{display:grid;place-items:center;width:100%;height:100%;font:600 12px/1 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
-.craftQty[data-single=true]{color:var(--muted-foreground);font-weight:400}
-.craftQty svg{width:13px;height:13px;color:var(--primary)}
 .craftStats{padding:0 12px;background:var(--surface-card-foot);border-top:1px solid var(--border-card);font:12px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;gap:5px;color:var(--muted-foreground)}
 .craftStats svg{width:13px;height:13px}
 .craftProfit{margin-left:auto;font-weight:600}

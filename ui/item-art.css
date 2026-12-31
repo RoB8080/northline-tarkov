@@ -1,0 +1,5 @@
+.itemArt{width:40px;height:40px;display:grid;place-items:center;flex:none;background:var(--item-art-base);border-radius:var(--radius-panel);border:1px solid var(--item-art-edge);position:relative;overflow:hidden}
+.itemArt svg{color:var(--item-art-fallback);width:53%;height:53%}
+.itemArt img{object-fit:contain;position:absolute;height:94%;width:94%;opacity:0}
+.itemArt img.loaded{opacity:1}
+.itemArt:has(.loaded) svg{visibility:hidden}

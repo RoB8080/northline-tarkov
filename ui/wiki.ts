@@ -1,5 +1,5 @@
-import {cached,storage} from './wikiCache.ts'
-import {extractGuide,sectionIndices,imageUrl,type Block} from './wikiParser.ts'
+import {cached,storage,legacyCopy} from './wikiCache.ts'
+import {extractGuide,sectionIndices,imageUrl,type Block,type Photo} from './wikiParser.ts'
 
 const base='https://escapefromtarkov.fandom.com/wiki/'
 export function pageName(link?:string){
@@ -39,10 +39,14 @@ async function browserApi(slug:string,section?:number,files?:string[]):Promise<R
 }
 
 export type Guide={blocks:Block[]}
-function validGuide(doc:Guide){
+const validSpan=(n:number)=>Number.isInteger(n)&&n>=1&&n<=32
+const validPhoto=(image:Photo)=>!!imageUrl(image?.src)&&!!imageUrl(image?.thumb)&&typeof image.caption==='string'
+export function validGuide(doc:Guide,legacy=false){
  return Array.isArray(doc?.blocks)&&doc.blocks.every(b=>b?.type==='photo'?
-  !!imageUrl(b.image?.src)&&!!imageUrl(b.image?.thumb)&&typeof b.image.caption==='string':
-  b&&['heading','text','step','row'].includes(b.type)&&typeof b.text==='string')
+  validPhoto(b.image):
+  b?.type==='table'?Array.isArray(b.rows)&&b.rows.length>0&&typeof b.caption==='string'&&
+   b.rows.every(row=>Array.isArray(row)&&row.length>0&&row.every(c=>c&&typeof c.text==='string'&&typeof c.header==='boolean'&&validSpan(c.colSpan)&&validSpan(c.rowSpan)&&(c.images===undefined||Array.isArray(c.images)&&c.images.every(validPhoto)))):
+  b&&(['heading','text','step'].includes(b.type)||legacy&&b.type==='row')&&typeof b.text==='string')
 }
 async function load(slug:string):Promise<Guide>{
  const sections=(await api(slug)).parse?.sections
@@ -78,10 +82,14 @@ function readGuide(key:string,slug:string,refresh:boolean){
 }
 const pending=new Map<string,ReturnType<typeof readGuide>>()
 export function guide(taskId:string,slug:string,refresh=false){
- const key=JSON.stringify([taskId,base+slug])
+ const key=JSON.stringify([2,taskId,base+slug])
  const request=pending.get(key)
  if(request)return request
- const next=readGuide(key,slug,refresh).finally(()=>pending.delete(key))
+ const next=readGuide(key,slug,refresh).catch(async error=>{
+  const old=await legacyCopy(articles,JSON.stringify([taskId,base+slug]),doc=>validGuide(doc,true))
+  if(old)return old
+  throw error
+ }).finally(()=>pending.delete(key))
  pending.set(key,next)
  return next
 }

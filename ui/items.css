@@ -19,11 +19,6 @@ header nav button{min-width:105px;padding-inline:15px}
 .stockList,.itemScroll{flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;overscroll-behavior:contain}
 .stockList button{height:56px;width:100%;padding:0 15px;gap:12px;border-bottom:1px solid #2b2c2b;text-align:left}
 .stockList button[aria-pressed=true]{box-shadow:inset 3px 0 #d3b478;background:linear-gradient(90deg,#403727,#24221d);color:#f3d79d}
-.itemArt{width:40px;height:40px;display:grid;place-items:center;flex:none;background:radial-gradient(ellipse at 50% 40%,#353633,#1b1e20);border-radius:var(--radius-panel);border:1px solid #444540;position:relative;overflow:hidden}
-.itemArt svg{color:#918b7d;width:53%;height:53%}
-.itemArt img{object-fit:contain;position:absolute;height:94%;width:94%;opacity:0}
-.itemArt img.loaded{opacity:1}
-.itemArt:has(.loaded) svg{visibility:hidden}
 .stockList button>span:nth-child(2){min-width:0;flex:1}
 .stockList strong,.stockList small,.useRow span{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .stockList strong{font-size:13px;font-weight:500}

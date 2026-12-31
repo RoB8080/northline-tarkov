@@ -115,7 +115,7 @@ test('hover demand reports separate counts for each quest and each next upgrade'
 test('one shared item preview serves all slots and station materials, no collapsed recipe list',()=>{
  const ui=readFileSync('ui/Hideout.tsx','utf8')
  assert.match(ui,/ItemHoverCard/)
- assert.equal(ui.match(/<ItemHoverTrigger/g).length,2)
+ assert.equal(ui.match(/<ItemHoverTrigger/g).length,1)
  assert.doesNotMatch(ui,/hoExpand|hoGrid|刚需|rows\.slice\(/)
  assert.match(ui,/gain\.batch.*gain\.hour.*:'—'/)
  assert.match(ui,/data-hour=\{sort==='hour'\}/)
@@ -123,9 +123,9 @@ test('one shared item preview serves all slots and station materials, no collaps
 })
 
 test('fixed ingredient and output columns reserve a separate quantity or tool row',()=>{
- const ui=readFileSync('ui/Hideout.tsx','utf8')
- const css=readFileSync('ui/hideout.css','utf8')
- assert.match(ui,/<span className="craftIcon"><Art [^<]+<\/span>\s*<span className="craftQty"[^>]+>\{tool\?<Wrench\/>:'×'\+num\(count\)\}/)
+ const ui=readFileSync('ui/ItemSlot.tsx','utf8')
+ const css=readFileSync('ui/hideout.css','utf8')+readFileSync('ui/item-slot.css','utf8')
+ assert.match(ui,/craftIcon[\s\S]*craftQty[\s\S]*tool\?<Wrench/)
  assert.match(css,/\.craftFormula\{[^}]*grid-template-columns:minmax\(0,1fr\) 22px 46px/)
  assert.match(css,/\.craftFormula>div\{[^}]*repeat\(auto-fill,40px\)/)
  assert.match(css,/\.craftSlot\{[^}]*grid-template-rows:var\(--icon-size\) 15px/)
@@ -133,7 +133,7 @@ test('fixed ingredient and output columns reserve a separate quantity or tool ro
 })
 
 test('hideout surfaces and shadows are sourced from shared root tokens',()=>{
- const css=readFileSync('ui/hideout.css','utf8')
+ const css=readFileSync('ui/hideout.css','utf8')+readFileSync('ui/item-slot.css','utf8')
  const root=readFileSync('ui/tokens.css','utf8').match(/:root\s*\{([^}]*)\}/)[1]
  assert.doesNotMatch(css,/#(?:[0-9a-f]{3,8})\b|(?:rgba?|hsla?|oklch)\(/i)
  for(const token of ['surface-track','surface-card','surface-card-head','surface-card-foot','surface-slot','shadow-slot','shadow-card','shadow-popover']){

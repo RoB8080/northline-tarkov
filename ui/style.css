@@ -111,23 +111,23 @@ section{padding-block:15px}
 .actionbar button{height:36px;padding:0 18px}
 .actionbar button[aria-pressed=true]{border-color:#8c7549;color:#ebc47e;background:#342c1d}
 .brief{flex:1;min-height:0;padding:16px clamp(16px,2vw,42px) 0;background:var(--background)}
-.sheet{margin:auto;max-width:1720px;height:100%;display:flex;flex-direction:column;min-height:0;overflow:auto}
+.sheet{margin:auto;max-width:1560px;height:100%;display:flex;flex-direction:column;min-height:0;overflow:auto}
 .dossier{justify-content:space-between;flex-wrap:wrap}.dossier>div:first-child{min-width:0;flex:1;overflow-wrap:anywhere}.dossier p{flex-wrap:wrap;font-size:13px}
 .brow{letter-spacing:.13em}.dossier h1{font-size:clamp(21px,1.6vw,28px);line-height:1.2;letter-spacing:.015em;margin:4px 0;font-weight:600}
 .dossier p span{font:14px var(--mono);color:var(--color-task);margin-left:12px}.dossier .taskStatus{width:290px}.dossier .taskStatus+p{justify-content:flex-end;margin-top:8px;font-size:12px}
-.taskColumns{display:grid;flex:1;min-height:220px;grid-template-columns:minmax(0,3fr) minmax(314px,2fr);border-top:1px solid var(--border)}
+.taskColumns{display:grid;flex:1;min-height:220px;grid-template-columns:minmax(0,min(58%,900px)) minmax(314px,1fr);border-top:1px solid var(--border)}
 .taskColumns>.scroll{min-width:0;padding-block:14px 20px;overflow-wrap:anywhere}
 .guidePane{padding-right:clamp(14px,1.5vw,28px)}
 .taskChecklist{border-left:1px solid var(--border);padding-inline:clamp(14px,1.5vw,28px) 8px;font-size:14px;line-height:1.4}
 .taskChecklist h2{font-size:15px;margin:0 0 8px;gap:7px}
 .taskChecklist h2:not(:first-child),.taskChecklist>div+div h2:first-child{margin-top:16px}
 .taskChecklist .links button{white-space:normal;text-align:left;max-width:100%;height:auto}
-.objective,.locations,.keyitem{background:var(--card);border-radius:var(--radius-popover);margin-bottom:5px;padding:9px 11px}
+.objective,.locations,.keyitem{background:var(--surface-card);border-radius:var(--radius-popover);margin-bottom:5px;padding:9px 11px}
 .objective{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:start}
 .objective>b{font:16px var(--mono);color:var(--color-sand)}.objective p{display:inline;margin:0 10px 0 0;font-size:12px;color:var(--muted-foreground)}
 .objective strong{display:block;margin-bottom:2px}
-.objective>span{color:var(--foreground);font:14px var(--mono);white-space:nowrap;align-items:center}.objective em{display:inline-block;color:#b6d8a1;background:#263223;border:1px solid #4e6544;padding:3px 6px;font-size:11px;font-style:normal}
-.objective em,.objective small{margin-top:6px;display:inline-block}
+.objective>span{color:var(--foreground);font:14px var(--mono);white-space:nowrap;align-items:center}
+.objective small{margin-top:6px;display:inline-block}
 .locations{padding:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
 .locations .spot{grid-column:1/-1}.locations .spot>span{min-width:0}.locations button svg{flex:none}.locations button:not(.viewOnMap){justify-content:start;width:100%;padding:8px 11px;gap:8px;white-space:normal;height:auto}
 .locations button.spot{border-top:1px solid var(--line)}.locations button svg:last-child{margin-left:auto}
@@ -137,15 +137,6 @@ section{padding-block:15px}
 .links{flex-wrap:wrap;padding-block:7px}.links>small{width:80px}.links>span{color:#999b93}
 .chip{background:#21221f;color:#d6d0bc;font-size:13px;padding:7px 12px;border:1px solid #494b44}
 
-.goalLine,.goalItems{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}
-.goalLine strong{margin:0}.goalOptions{width:100%}
-.taskChecklist .goalItem{min-width:0;max-width:100%;height:auto;justify-content:start;gap:7px;padding:3px 7px 3px 3px;background:var(--secondary);color:var(--primary);text-align:left;font-size:13px;white-space:normal}
-.taskChecklist .goalItem:hover{background:var(--accent);color:var(--primary-hover)}
-.goalItem .itemArt{width:28px;height:28px;border:0;background:var(--card)}
-.goalOptions summary{color:var(--primary);cursor:pointer;font-size:13px}
-.goalScroll{height:144px;margin-top:4px}
-.goalScroll .goalItem{display:flex;width:100%;height:36px}
-.goalScroll .goalItem>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .objective>span{display:flex;gap:6px}.objective>span svg{display:inline-block}
 
 .drawLayer{position:absolute;inset:0;pointer-events:none}

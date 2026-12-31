@@ -58,6 +58,14 @@ export function storage<T>(name:Store):Cache<T>{
  }
 }
 
+// Schema changes should not strand offline readers. Check the old key only
+// after the current entry and network have both failed, without promoting it.
+export async function legacyCopy<T>(cache:Cache<T>,key:string,valid:(data:T)=>boolean){
+ const saved=await cache.get(key).catch(()=>undefined)
+ const age=saved?Date.now()-saved.time:Infinity
+ if(saved&&age>=0&&age<=30*day&&valid(saved.data))return {data:saved.data,source:'stale' as const}
+}
+
 export async function cached<T>(cache:Cache<T>,key:string,refresh:boolean,load:()=>Promise<T>,
  valid:(data:T)=>boolean,size:(data:T)=>number){
  const saved=await cache.get(key).catch(()=>undefined)

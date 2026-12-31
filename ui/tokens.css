@@ -13,6 +13,9 @@
   --surface-card: #1c1d1b;
   --surface-card-head: #222421;
   --surface-card-foot: #161715;
+  --item-art-base: radial-gradient(ellipse at 50% 40%,#353633,#1b1e20);
+  --item-art-edge: #444540;
+  --item-art-fallback: #918b7d;
   --surface-slot: #101110;
   --shadow-slot: inset 0 2px 4px rgb(0 0 0 / 55%);
   --border-card: color-mix(in srgb, var(--primary) 14%, transparent);

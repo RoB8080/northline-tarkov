@@ -1,0 +1,14 @@
+.crafting .craftSlot{--icon-size:36px;display:grid;grid-template-rows:var(--icon-size) 15px;justify-items:center;align-items:center;gap:0;padding:0;width:100%;height:auto;background:none;border:0;border-radius:var(--radius);color:var(--foreground)}
+.crafting .craftIcon{display:grid;place-items:center;width:var(--icon-size);height:var(--icon-size);background:var(--surface-slot);border-radius:var(--radius);border:1px solid var(--border-card-highlight);box-shadow:var(--shadow-slot)}
+.craftSlot .itemArt{width:100%;height:100%;background:none;border:none;pointer-events:none}
+.crafting .craftSlot[data-output=true]{--icon-size:42px;color:var(--primary-hover)}
+.craftSlot[data-output=true] .craftIcon{border-color:var(--primary)}
+.craftSlot[data-tool=true] .craftIcon{border:1px dashed var(--muted-foreground)}
+.crafting .craftSlot:is(:focus-visible,:hover,[data-popup-open]) .craftIcon{outline:1px solid var(--primary-hover);outline-offset:-1px;background:var(--secondary-hover)}
+.craftQty{display:grid;place-items:center;width:100%;height:100%;font:600 12px/1 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.craftQty[data-single=true]{color:var(--muted-foreground);font-weight:400}
+.craftQty svg{width:13px;height:13px;color:var(--primary)}
+.itemSlot.inlineSlot{display:inline-flex;justify-content:start;align-items:center;gap:8px;min-width:0;max-width:100%;padding:2px 0;color:var(--primary);font-size:13px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.inlineSlot .itemArt{width:32px;height:32px;background:var(--surface-slot);border:1px solid var(--border-card-highlight);box-shadow:var(--shadow-slot)}
+.inlineSlot:is(:hover,:focus-visible,[data-popup-open]) .itemArt{border-color:var(--primary)}
+.inlineSlot small{display:block;color:var(--muted-foreground);margin-top:2px}
