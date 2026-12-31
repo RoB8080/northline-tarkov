@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 // Run only in an isolated browser profile. Never confirm the reset dialog.
 export async function checkPageSwitches({click,run,waitFor,settled}){
  const pages={
-  map:'.atlas:not([hidden]) #dock',profile:'#reset-progress',settings:'#paths',
+  map:'.atlas:not([hidden]) #dock',profile:'#profile-more',settings:'#paths',
   raids:'.raidsPage:not([hidden])',tasks:'.journal',
   items:'.itemsPage:not([hidden]) .itemSplit:not([hidden])',hideout:'.itemsPage:not([hidden]) .hideoutPage'
  }
@@ -23,7 +23,7 @@ export async function checkPageSwitches({click,run,waitFor,settled}){
  async function check(page){
   await waitFor(visible(pages[page]))
   const state=await run(`({
-   profiles:document.querySelectorAll('#reset-progress').length,
+   profiles:document.querySelectorAll('#profile-more').length,
    dialogs:document.querySelectorAll('[role=alertdialog]').length,
    settings:document.querySelectorAll('#paths').length,
    shown:document.querySelectorAll('#root > main:not([hidden])').length,
@@ -49,6 +49,8 @@ export async function checkPageSwitches({click,run,waitFor,settled}){
  }
  for(const game of ['regular','pvp-season','pve']){
   await visit('profile')
+  await click('#profile-more')
+  await waitFor(visible('#reset-progress'))
   await click('#reset-progress')
   await waitFor(visible('[role=alertdialog]'))
   await waitFor('document.querySelector("[role=alertdialog] button")===document.activeElement')

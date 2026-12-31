@@ -293,3 +293,27 @@ test('log adapter emits numbers and enums only',()=>{
  assert.deepEqual(parse('Matching with group id private'),['matching',''])
  assert.deepEqual(parse('WebSocketSharp userMatchOver private','backend'),['end',''])
 })
+
+test('raid report limits transit to linked sessions and opens pin and task targets from each row',()=>{
+ const view=readFileSync('ui/Raids.tsx','utf8')
+ assert.match(view,/group\.length>1&&<section className="raidTransit"/)
+ assert.doesNotMatch(view,/无转移记录|托管与转移|segment\(t\('战果',/)
+ assert.match(view,/enter\(r,p\.world\)/)
+ assert.match(view,/showTask\(id\)/)
+ assert.match(view,/onConfirm=\{\(\)=>book.remove\(r\)\}/)
+ const css=readFileSync('ui/raids.css','utf8')
+ assert.match(css,/\.raidLists button\[data-slot\]\{[^}]*padding:6px 8px/)
+ assert.match(css,/\.raidReport\{[^}]*max-width:1360px/)
+})
+
+test('profile log totals remain separate and destructive shortcuts require confirmation',()=>{
+ const profile=readFileSync('ui/ProfilePage.tsx','utf8')
+ assert.match(profile,/已完成',log.done.length/)
+ assert.match(profile,/推导完成',inferred/)
+ assert.match(profile,/<details><summary>.*日志目录/)
+ assert.equal(profile.match(/<AlertDialog /g)?.length,2)
+ assert.doesNotMatch(profile,/恢复自动|Restore auto/)
+ for(const path of ['ui/raids.css','ui/console.css','ui/Raids.tsx','ui/ProfilePage.tsx']){
+  assert.doesNotMatch(readFileSync(path,'utf8'),/#[\da-f]{3,8}\b|·/i)
+ }
+})

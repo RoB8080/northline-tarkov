@@ -8,17 +8,20 @@ export async function checkControls({click,run,waitFor,call,settled}){
  const exists=selector=>'document.querySelector('+JSON.stringify(selector)+')'
  for(const page of ['profile','hideout']){
   await click('#'+page+'-tab')
-  const trigger=page==='profile'?'#reset-progress':'#hideout-more'
+  const trigger=page==='profile'?'#profile-more':'#hideout-more'
   await waitFor('!!'+exists(trigger))
   const modal=exists('[role=alertdialog]')
   for(const escape of [true,false]){
    await run(exists(trigger)+'.focus()')
    await click(trigger)
-   if(page==='hideout'){await waitFor('!!'+exists('#reset-hideout'));await click('#reset-hideout')}
+   const action=page==='hideout'?'#reset-hideout':'#reset-progress'
+   await waitFor('!!'+exists(action))
+   await click(action)
    await waitFor(modal+'?.querySelector("button")===document.activeElement')
    if(escape)await key('Escape')
    else await click('[role=alertdialog] button:first-child')
    await waitFor('!'+modal)
+   if(page==='profile'&&await run('!!'+exists(action)))await key('Escape')
    await waitFor(exists(trigger)+'===document.activeElement')
   }
  }
