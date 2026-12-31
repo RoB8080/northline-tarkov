@@ -97,3 +97,17 @@ test('loopback Worker HTTP / RS256 exchange / R2 cleanup / rate limit',async t=>
  assert.equal((await post(payload)).status,201)
  assert.equal((await post(payload)).status,429)
 })
+
+test('feedback and screenshot preview use the shared layer lifecycle and focus targets',async()=>{
+ const {readFile}=await import('node:fs/promises')
+ const ui=await readFile(new URL('../ui/FeedbackDialog.tsx',import.meta.url),'utf8')
+ assert.doesNotMatch(ui,/<dialog\b|HTMLDialogElement|showModal\(|createPortal|dialog\[open\]/)
+ assert.equal(ui.match(/<Dialog\.Root\b/g)?.length,2)
+ assert.equal(ui.match(/<Dialog\.Portal\b/g)?.length,2)
+ assert.match(ui,/useLayer\(showing,dismiss\)/)
+ assert.match(ui,/useLayer\(zoomed,/)
+ assert.match(ui,/finalFocus=\{restoreFocus\}/)
+ assert.match(ui,/finalFocus=\{thumb\}/)
+ const css=await readFile(new URL('../ui/feedback.css',import.meta.url),'utf8')
+ assert.doesNotMatch(css,/#[a-f0-9]{3,8}\b|::backdrop|\[open\]|\u00b7/i)
+})

@@ -162,7 +162,7 @@ checks:try{
  for(const id of ['window','keys','paths','minimap','maps','about','developer']){
   await click('[data-section="'+id+'"]')
   assert.equal(await run('document.querySelector("#paths [aria-current=page]").dataset.section'),id)
-  assert.equal(await run('document.querySelectorAll("#paths h1,dialog[open]").length'),1)
+  assert.equal(await run('document.querySelectorAll("#paths h1,.nlBackdrop[data-open]").length'),1)
  }
  await click('[data-section="developer"]')
  await click('#developer-settings [role="switch"]')

@@ -1,12 +1,13 @@
 .guideTitle,.guideRow,.guideRow>span:first-child{display:flex;align-items:center;gap:5px}
 .guideTitle,.guideRow{justify-content:space-between}
-.guideTitle{font-weight:600;color:#dfc595;padding-bottom:6px;border-bottom:1px solid #383631;margin-bottom:5px}
+.viewport #map-guide{background:var(--surface-card);border-color:var(--border-card-highlight);color:var(--foreground);box-shadow:var(--shadow-card)}
+.guideTitle{font-weight:600;color:var(--foreground-heading);padding:8px 13px;border-bottom:1px solid var(--border);margin:-9px -13px 5px;background:var(--surface-card-head)}
 #map-guide button{height:26px;width:26px;padding:0;font-size:18px}
 .guideRow{padding:4px 0;text-align:right}
 .guideRow>span:first-child{flex-wrap:wrap;min-width:0}
 .guideRow>span:last-child{flex:none}
-.guideRow kbd{font:12px/19px var(--mono);min-width:23px;text-align:center;color:#eee7d8;background:#282928;border:1px solid #555349;border-bottom-width:2px;padding:0 6px;border-radius:var(--radius)}
-.guideRow small{display:block;font-size:11px;color:#b5aea0}
+.guideRow kbd{font:12px/19px var(--mono);min-width:23px;text-align:center;color:var(--foreground);background:var(--secondary);border:1px solid var(--border-card-highlight);border-bottom-width:2px;padding:0 6px;border-radius:var(--radius)}
+.guideRow small{display:block;font-size:11px;color:var(--muted-foreground)}
 #map-help:focus-visible,#map-guide button:focus-visible{outline:2px solid var(--primary)}
 
 

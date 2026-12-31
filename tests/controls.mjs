@@ -71,6 +71,20 @@ export async function checkControls({click,run,waitFor,call,settled}){
  await click('#map-tab')
  await waitFor(exists('#dock')+'?.getBoundingClientRect().width>0')
  await settled()
+ await waitFor('!!'+exists('.viewport canvas')+'&&!'+exists('.mapLoading'))
+ await run(exists('#feedback-open')+'.focus()')
+ await click('#feedback-open')
+ await waitFor('!!'+exists('.feedback input:focus'))
+ await click('.fbCapture')
+ await waitFor(exists('.fbThumb img')+'?.naturalWidth>0')
+ await click('.fbThumb')
+ await waitFor('!!'+exists('.fbZoom .fbClose:focus'))
+ await key('k',2)
+ assert.equal(await run('!!'+exists('#loot-search')),false,'modal preview blocks map search')
+ await key('Escape')
+ await waitFor('!'+exists('.fbZoom')+'&&!!'+exists('.feedback .fbThumb:focus'))
+ await key('Escape')
+ await waitFor('!'+exists('.feedback')+'&&!!'+exists('#feedback-open:focus'))
 }
 
 // Run with the map visible and a neutral catalog. Close the draft without committing any pins.
