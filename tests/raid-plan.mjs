@@ -133,3 +133,50 @@ test('map title and fold handle do not share a selection callback, tasks have on
  assert.match(brief,/selected&&selection.id===t.id/)
  assert.ok(brief.indexOf('openBriefMap')<brief.indexOf('raidColumns'))
 })
+
+test('map loadout merges per task and removes only checked supplies, including alternatives',()=>{
+ const mark=(id,count)=>goal(id,['m'],{type:'mark',markerItem:'tracker',count})
+ const a={...task('a',[mark('1',1),mark('2',2),goal('3',['m'],{type:'useItem',useAny:['blue','red']})]),name:'First'}
+ const b={...task('b',[mark('1',4),goal('3',['m'],{type:'useItem',useAny:['red','blue']})]),name:'Second'}
+ const bag=objectives=>supplies(raidPlan([a,b],active,{objectives}).groups[0].brief).items
+ const [markers,choice]=bag([])
+ assert.equal(markers.count,7)
+ assert.deepEqual([...markers.sources.values()],[{name:'First',count:3},{name:'Second',count:4}])
+ assert.equal(choice.count,2)
+ assert.equal(choice.sources.size,2)
+ const remaining=bag(['a:1','a:2','b:3'])
+ assert.deepEqual(remaining.map(r=>[r.count,...r.sources.keys()]),[[1,'a'],[4,'b']])
+})
+
+test('every catalog maps mandatory markers, planted items, on-site handoffs, usable items and keys to their task',()=>{
+ for(const mode of ['pve','regular','pvp-season']){
+  const {tasks}=JSON.parse(gunzipSync(readFileSync('public/catalog/'+mode+'.pack')))
+  for(const t of tasks){
+   if(t.goals.some(g=>!g.optional&&g.transit))continue
+   for(const {brief} of raidPlan([t],active,{objectives:[]}).groups){
+    if(!brief)continue
+    const kit=supplies(brief)
+    for(const {goals} of brief.rows)for(const g of goals){
+     for(const id of g.requiredKeys?.flat()??[])assert.ok(kit.keys.get(id)?.sources.has(t.name))
+     const ids=g.type==='mark'?[g.markerItem]:g.type==='useItem'?g.useAny:
+      ['plantItem','plantQuestItem','giveQuestItem'].includes(g.type)?g.itemIds:[]
+     for(const id of ids)assert.ok(kit.items.some(row=>row.ids.includes(id)&&row.sources.has(t.id)),t.name+' / '+id)
+    }
+   }
+  }
+  const chain=tasks.find(t=>t.name==='愿者上钩')
+  const customs=raidPlan([chain],active,{objectives:[]}).groups.find(g=>g.key==='customs')
+  const [gold]=supplies(customs.brief).items
+  assert.equal(gold.count,3)
+  assert.deepEqual([...gold.sources.values()],[{name:chain.name,count:3}])
+ }
+})
+
+test('map header uses only map name, kit labels and spaced hover actions are bilingual',()=>{
+ const brief=readFileSync('ui/RaidBrief.tsx','utf8')
+ assert.match(brief,/<h1>\{place\(group.key\)\}<\/h1>/)
+ assert.doesNotMatch(brief,/出征汇总|Raid brief|本局必带备品|Raid loadout/i)
+ for(const text of ['需携带物品','Items to Bring','带入 / 埋藏物品','Items to Plant & Bring'])assert.ok(brief.includes(text))
+ assert.match(readFileSync('ui/components/ui/controls.css','utf8'),/cn-button-size-sm\{padding:5px 10px;gap:5px/)
+ assert.match(readFileSync('ui/ItemHoverCard.tsx','utf8'),/part.sources.map/)
+})

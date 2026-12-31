@@ -10,4 +10,4 @@
 .itemPreview section{padding:0;border:0}
 .itemPreview section,.ipActions{border-top:1px solid var(--border);padding-top:9px;margin-top:10px}
 .itemPreview section strong{color:var(--primary);margin-bottom:4px}
-.ipActions{justify-content:space-between}
+.ipActions{justify-content:space-between;flex-wrap:wrap}

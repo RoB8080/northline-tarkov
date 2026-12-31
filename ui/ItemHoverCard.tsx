@@ -8,7 +8,8 @@ import {Art} from './ItemArt'
 import type {Entry} from './item-index'
 import './item-hover.css'
 
-type Part={id:string;name?:string;count:number;tool?:boolean;output?:boolean;functional?:boolean}
+export type ItemSource={name:string;count?:number}
+type Part={id:string;name?:string;count:number;tool?:boolean;output?:boolean;functional?:boolean;sources?:ItemSource[]}
 type Details={
  name:string;item?:Entry;price?:{avg:number|null;low:number|null;sell:number|null}
  unit?:number|null;vendor?:boolean;needs?:string[];fir?:number;inspect:()=>void;map?:()=>void
@@ -40,6 +41,10 @@ function Summary({part,info}:{part:Part;info:Details}){
    {part.functional&&<span>{en?'Functional':'需完好'}</span>}
    {part.tool?<><Wrench size={13}/>{en?'Tool kept':'工具不消耗'}</>:<b>{part.output?(info.vendor?(en?'Trader total':'回收小计'):(en?'Flea total':'跳蚤小计')):(en?'Subtotal':'小计')}　{cash(unit==null?null:unit*part.count)}</b>}
   </div>
+  {!!part.sources?.length&&<section>
+   <strong>{en?'Required by':'来源任务'}</strong>
+   {part.sources.map(({name,count},i)=><div key={i}>{name}{count?' ×'+count:''}</div>)}
+  </section>}
   {!!needs?.length&&<section>
    <strong>{en?'Keep for':'需留'}{!!fir&&<FirBadge count={fir}/>}</strong>
    {needs.map((s,i)=><div key={i}>{s}</div>)}

@@ -36,6 +36,7 @@
 
 /* Keep unstyled legacy Button call sites under page control. Explicit variants
    and the settings action rows share the same semantic interaction states. */
+[data-slot="button"].cn-button-size-sm{padding:5px 10px;gap:5px}
 [data-slot="button"]:is([data-variant="secondary"],[data-variant="default"],[data-variant="primary"],[data-variant="danger"],[data-variant="ghost"],[data-variant="destructive"]){
  border:1px solid transparent;border-radius:var(--radius);background:var(--secondary);color:var(--secondary-foreground)
 }

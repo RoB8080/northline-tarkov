@@ -84,7 +84,7 @@ export function resolveSelection(groups:Group[],wanted:Selection,search:boolean)
  return {key:group?.key??'',id:group?.tasks[0]?.id??''}
 }
 
-type Supply={ids:string[];labels:string[];count:number}
+type Supply={ids:string[];labels:string[];count:number;sources:Map<string,{name:string;count:number}>}
 function idsOf(v:unknown):string[]{
  if(Array.isArray(v))return v.flatMap(idsOf)
  if(typeof v==='string')return [v]
@@ -94,13 +94,16 @@ function idsOf(v:unknown):string[]{
 
 export function supplies(group:Briefing){
  const keys=new Map<string,{id:string;label:string;sources:Set<string>}>(),items=new Map<string,Supply>(),gear:Assignment[]=[]
- function add(ids:string[],labels:string[],count:number){
+ function add(task:Task,ids:string[],labels:string[],count:number){
   // Alternative items form one requirement, never one purchase per variant.
   if(!ids.length)return
   const key=[...new Set(ids)].sort().join('|')
-  const row=items.get(key)
-  if(row)row.count+=count
-  else items.set(key,{ids,labels,count})
+  const row:Supply=items.get(key)??{ids,labels,count:0,sources:new Map()}
+  row.count+=count
+  const source=row.sources.get(task.id)??{name:task.name,count:0}
+  source.count+=count
+  row.sources.set(task.id,source)
+  items.set(key,row)
  }
  for(const {task,goals} of group.rows){
   const restricted:Objective[]=[]
@@ -118,9 +121,14 @@ export function supplies(group:Briefing){
    const keyIds=idsOf(g.requiredKeys)
    if(keyIds.length)keyIds.forEach((id,i)=>addKey(id,g.keys[i]??''))
    else g.keys.forEach(label=>addKey('',label))
-   if(g.type==='mark')add(idsOf(g.markerItem),[],g.count||1)
-   if(g.type==='plantItem'||g.type==='plantQuestItem')add(g.itemIds,g.items,g.count||1)
-   if(g.type==='useItem')add(idsOf(g.useAny).length?idsOf(g.useAny):g.itemIds,g.items,g.count||1)
+   if(g.type==='mark')add(task,idsOf(g.markerItem),[],g.count||1)
+   // A handoff in a specific raid needs the quest item, unlike a trader turn-in.
+   if(g.type==='plantItem'||g.type==='plantQuestItem'||(g.type==='giveQuestItem'&&g.maps.length))
+    add(task,g.itemIds,g.items,g.count||1)
+   if(g.type==='useItem'){
+    const alternatives=idsOf(g.useAny)
+    add(task,alternatives.length?alternatives:g.itemIds,g.items,g.count||1)
+   }
    if([g.wearing,g.notWearing,g.usingWeapon,g.usingWeaponMods].some(v=>idsOf(v).length))restricted.push(g)
   }
   for(const [i,set] of task.keys.entries()){

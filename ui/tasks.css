@@ -29,7 +29,6 @@
 .raidHeading{padding:16px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
 .raidHeading>div{margin-right:auto}
 .raidHeading h1{font-size:clamp(21px,1.52vw,29px);font-weight:600;line-height:1.35}
-.raidHeading h1 span{font-size:.74em;color:var(--primary);font-weight:500;margin-left:6px}
 .raidHeading #tree-tab{padding:7px 9px;gap:6px;color:var(--muted-foreground)}
 .raidHeading small,.planGoal b,.kitList b{font:13px var(--mono);color:var(--muted-foreground)}
 .raidHeading .openBriefMap{width:auto;height:36px;padding-inline:14px}
