@@ -5,6 +5,10 @@
   --background: #0b0c0e;
   --foreground: #e6e1d7;
   --card: #181a1b;
+  --craft-surface: #1a1e23;
+  --craft-slot: #282f35;
+  --craft-legend: #101214;
+  --station-need: #91b7d6;
   --card-foreground: var(--foreground);
   --popover: #1b1d1e;
   --popover-foreground: var(--foreground);

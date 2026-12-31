@@ -48,7 +48,7 @@ export function Items({itemJump,ll,map,data,game,home,tab,levels,save,hidden,tas
  const lang=useLocale()==='en'?1:0
  const t:Tr=(zh,en)=>lang?en:zh
  const [page,setPage]=useState<HomePage>('crafts')
- const market=useMarket(game,!hidden&&(!home||page==='crafts'))
+ const market=useMarket(game,!hidden)
  const [station,jump]=useState('')
  const [checked,check]=useState(new Set<string>())
  const detail=useRef<HTMLDivElement>(null)
@@ -76,7 +76,7 @@ export function Items({itemJump,ll,map,data,game,home,tab,levels,save,hidden,tas
  const options=detailOptions(index,id,spots[id]??[],data.doors?.[id]?.length??0)
  const recipes=<RecipeCard key={id} {...{id,options,data,byId,inspect,levels,ll,get,lang,t,showTask}}/>
  return <main hidden={hidden} className="itemsPage">
-  {home&&<Hideout {...{page,setPage,station,jump,checked,check,market,hidden,data,levels,save,totals,byId,spots,get,game,names,showTask,showMap,inspect,lang,t}}/>}
+  {home&&<Hideout {...{page,setPage,station,jump,checked,check,market,hidden,data,levels,save,totals,byId,spots,get,game,names,showMap,inspect,lang,t}}/>}
   <div className="itemSplit" hidden={home}>
    <LootCommandExplorer key={revision} mode="items-tab" {...{map,data,spots,required,totals,names,showMap}} hidden={hidden||home} selected={id} select={select}/>
    <div className="itemScroll" ref={detail}>{current?<Decision key={id} {...{market,data,options,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust,recipes}}/>:special?<div className="decision">

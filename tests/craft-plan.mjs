@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {upgrades,currentNeeds,quotes,earnings,groupCrafts} from '../ui/craft-plan.ts'
+import {upgrades,currentNeeds,quotes,earnings,groupCrafts,lanes,margin,orderedInputs,craftDuration} from '../ui/craft-plan.ts'
 import {refreshMs,traderRefreshMs} from '../ui/live-prices.ts'
 
 const now=2*traderRefreshMs
@@ -34,7 +34,7 @@ test('only one next level per station, shared items sum and preserve partial che
  ]}
  const levels={a:1,c:1}
  const {materials,stations}=upgrades(data,levels,new Set())
- assert.deepEqual([...materials],[['x',{tasks:[],stations:['a','b'],count:6,fir:2}]])
+ assert.deepEqual([...materials],[['x',{tasks:new Map(),stations:new Map([['a',2],['b',4]]),count:6,fir:2}]])
  assert.equal(stations.at(-1).id,'c')
  const checked=upgrades(data,levels,new Set(['b1']))
  assert.equal(checked.materials.get('x').count,2)
@@ -44,13 +44,13 @@ test('active mandatory hand-ins only, avoid counting find objectives, alternativ
  const tasks=[{owner:'a',count:2,fir:true},{owner:'later',count:9},{owner:'a',count:1,findOnly:true},
   {owner:'a',count:8,optional:true},{owner:'a',count:9,alternatives:2},{owner:'a',count:9,done:true}]
  const needs=currentNeeds(new Map([['x',{tasks}]]),new Map(),id=>id==='a'?'active':'pending')
- assert.deepEqual(needs.get('x'),{tasks:['a'],stations:[],count:2,fir:2})
+ assert.deepEqual(needs.get('x'),{tasks:new Map([['a',2]]),stations:new Map(),count:2,fir:2})
 })
 test('rank orders differ, unavailable margins stay last except essentials; unlocks apply to built stations only',()=>{
  const recipes=[recipe,{...recipe,id:'slow',duration:7200,output:['result',3]},
   {...recipe,id:'loss',output:['result',1],inputs:[['input',9]]},{...recipe,id:'essential',output:['unknown',1]},
   {...recipe,id:'quest',task:'pending'},{...recipe,id:'limited',editions:['test']},{...recipe,id:'later',level:2}]
- const needs=new Map([['unknown',{tasks:['active'],stations:[],count:1,fir:1}]])
+ const needs=new Map([['unknown',{tasks:new Map([['active',1]]),stations:new Map(),count:1,fir:1}]])
  const order=(sort,level=1)=>groupCrafts(recipes,{bench:level},()=> 'pending',needs,q,sort).get('bench').map(c=>c.recipe.id)
  assert.deepEqual(order('need'),['essential','one','slow','loss'])
  assert.deepEqual(order('hour'),['one','slow','loss','essential'])
@@ -69,4 +69,46 @@ test('all three catalogues can preview every recipe and resolve station levels a
    assert.ok([...r.inputs,r.output].every(i=>items.has(i[0])))
   }
  }
+})
+
+test('show unbuilt lanes on first visit, otherwise append on request and filter by materials',()=>{
+ const second={...recipe,owner:'lab',inputs:[['unique',1]],output:['other',1]}
+ const groups=groupCrafts([recipe,second],{},()=> 'pending',new Map([['result',{}]]),q,'batch')
+ const view=(levels,unbuilt,needed,term)=>lanes(groups,levels,unbuilt,needed,term&&((id)=>id.includes(term))).visible.map(l=>l.id)
+ assert.deepEqual(view({}),['bench','lab'])
+ assert.deepEqual(view({lab:1}),['lab'])
+ assert.deepEqual(view({lab:1},true),['lab','bench'])
+ assert.deepEqual(view({lab:1},true,true),['bench'])
+ assert.deepEqual(view({},true,false,'unique'),['lab'])
+ assert.deepEqual(view({},true,false,'tool'),['bench'])
+ assert.deepEqual(view({},true,false,'unknown'),[])
+})
+test('craft slots place tools last without mutation, keep counts and quote expiry',()=>{
+ const r={...recipe,inputs:[recipe.inputs[1],recipe.inputs[0]],questItems:['required']}
+ assert.deepEqual(orderedInputs(r),[recipe.inputs[0],['required',1],recipe.inputs[1]])
+ assert.equal(r.inputs[0][0],'tool')
+ assert.deepEqual(q.reference('result'),{avg:300,low:240,sell:350})
+ assert.equal(quotes({...feed,offline:true},now).reference('result').avg,null)
+ assert.equal(q.reference('eur'),undefined)
+ assert.equal(margin(42500),'+₽42.5k')
+ assert.equal(margin(-1500000),'−₽1.5m')
+ assert.equal(margin(undefined),'--')
+ assert.equal(craftDuration(6600),'1h 50m')
+ assert.equal(craftDuration(2700),'45m')
+})
+test('hover demand reports separate counts for each quest and each next upgrade',()=>{
+ const plan=upgrades({stations:{a:{levels:[1]},b:{levels:[1]}},rows:[['a1','a',1,'x',2,true],['b1','b',1,'x',3,false]]},{},new Set())
+ const needs=currentNeeds(new Map([['x',{tasks:[{owner:'q1',count:4,fir:true},{owner:'q2',count:1},{owner:'q1',count:3}]}]]),plan.materials,()=> 'active').get('x')
+ assert.deepEqual([...needs.stations],[['a',2],['b',3]])
+ assert.deepEqual([...needs.tasks],[['q1',7],['q2',1]])
+ assert.equal(needs.fir,6)
+})
+test('one shared item preview serves all slots and station materials, no collapsed recipe list',()=>{
+ const ui=readFileSync('ui/Hideout.tsx','utf8')
+ assert.match(ui,/ItemHoverCard/)
+ assert.equal(ui.match(/<ItemHoverTrigger/g).length,2)
+ assert.doesNotMatch(ui,/hoExpand|hoGrid|刚需|rows\.slice\(/)
+ assert.match(ui,/count>1&&<b>/)
+ assert.match(ui,/gain\('batch'\).*gain\('hour'\)/)
+ assert.match(readFileSync('ui/ItemHoverCard.tsx','utf8'),/PreviewCard\.Positioner/)
 })

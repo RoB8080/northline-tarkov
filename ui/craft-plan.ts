@@ -3,7 +3,7 @@ import {refreshMs,traderRefreshMs,type Prices} from './live-prices.ts'
 import type {Status} from './types.ts'
 
 export type Sort='need'|'hour'|'batch'
-export type Need={tasks:string[];stations:string[];count:number;fir:number}
+export type Need={tasks:Map<string,number>;stations:Map<string,number>;count:number;fir:number}
 export type Upgrade={id:string;level:number;max:number;rows:Catalog['rows'];missing:number}
 export function upgrades(data:Pick<Catalog,'stations'|'rows'>,levels:Levels,checked:ReadonlySet<string>){
  const materials=new Map<string,Need>()
@@ -14,10 +14,10 @@ export function upgrades(data:Pick<Catalog,'stations'|'rows'>,levels:Levels,chec
   for(const [key,, ,item,count,fir] of rows){
    if(checked.has(key))continue
    missing++
-   const entry=materials.get(item)??{tasks:[],stations:[] as string[],count:0,fir:0}
+   const entry=materials.get(item)??{tasks:new Map<string,number>(),stations:new Map<string,number>(),count:0,fir:0}
    entry.count+=count
    if(fir)entry.fir+=count
-   entry.stations.push(id)
+   entry.stations.set(id,(entry.stations.get(id)??0)+count)
    materials.set(item,entry)
   }
   return {id,level,max,rows,missing}
@@ -33,7 +33,9 @@ export function currentNeeds(totals:Map<string,Balance>,materials:Map<string,Nee
   const tasks=b.tasks.filter(r=>!r.done&&!r.optional&&!r.findOnly&&!r.alternatives&&get(r.owner)==='active')
   if(!tasks.length)continue
   const home=materials.get(id)
-  needs.set(id,{stations:home?.stations??[],tasks:[...new Set(tasks.map(r=>r.owner))],
+  const byTask=new Map<string,number>()
+  for(const r of tasks)byTask.set(r.owner,(byTask.get(r.owner)??0)+r.count)
+  needs.set(id,{stations:home?.stations??new Map(),tasks:byTask,
    count:(home?.count??0)+tasks.reduce((n,r)=>n+r.count,0),
    fir:(home?.fir??0)+tasks.reduce((n,r)=>n+(r.fir?r.count:0),0)})
  }
@@ -58,7 +60,12 @@ export function quotes(feed:Feed,now:number){
   if(vendor!=null&&vendor>(listing??0))return {unit:vendor,trader:true}
   return listing!=null?{unit:listing,trader:false}:null
  }
- return {flea,trader,buy,sell}
+ const reference=(id:string)=>{
+  const q=feed.prices[id]
+  if(q?.currency!=='RUB')return
+  return {avg:flea?q.avg:null,low:flea?q.low:null,sell:trader?q.sell:null}
+ }
+ return {flea,trader,buy,sell,reference}
 }
 export type Quotes=ReturnType<typeof quotes>
 export function earnings(r:Recipe,q:Quotes){
@@ -77,7 +84,7 @@ export function earnings(r:Recipe,q:Quotes){
 }
 export type Craft={recipe:Recipe;need?:Need;profit:ReturnType<typeof earnings>;gate:ReturnType<typeof recipeGate>}
 export function compareCraft(a:Craft,b:Craft,sort:Sort){
- const rank=(c:Craft)=>!c.need?0:c.need.tasks.length?3+Number(c.need.fir>0):1+Number(c.need.fir>0)
+ const rank=(c:Craft)=>!c.need?0:c.need.tasks.size?3+Number(c.need.fir>0):1+Number(c.need.fir>0)
  if(sort==='need'&&rank(a)!==rank(b))return rank(b)-rank(a)
  const key=sort==='batch'?'batch':'hour'
  return Number(!!b.profit)-Number(!!a.profit)||(b.profit?.[key]??0)-(a.profit?.[key]??0)
@@ -94,4 +101,31 @@ export function groupCrafts(recipes:Recipe[],levels:Levels,get:(id:string)=>Stat
  }
  for(const rows of groups.values())rows.sort((a,b)=>compareCraft(a,b,sort))
  return groups
+}
+
+export function orderedInputs(recipe:Recipe){
+ const quest=(recipe.questItems??[]).map(id=>[id,1] as Recipe['output'])
+ return [...recipe.inputs.filter(i=>!i[2]?.tool),...quest,...recipe.inputs.filter(i=>i[2]?.tool)]
+}
+export function craftDuration(seconds=0){
+ if(!seconds)return '--'
+ const h=Math.floor(seconds/3600),m=Math.floor(seconds/60)%60,s=seconds%60
+ return [h&&h+'h',m&&m+'m',!h&&s&&s+'s'].filter(Boolean).join(' ')
+}
+export function margin(value?:number){
+ if(value==null||!Number.isFinite(value))return '--'
+ const n=Math.abs(value)
+ const short=n>=1e6?(n/1e6).toFixed(1)+'m':n>=1e3?(n/1e3).toFixed(1)+'k':String(Math.round(n))
+ return (value>0?'+':value<0?'−':'')+'₽'+short
+}
+export function lanes(groups:Map<string,Craft[]>,levels:Levels,includeUnbuilt:boolean|undefined,needed:boolean,matches?:(id:string)=>boolean){
+ const built=[...groups.keys()].filter(id=>levels[id]>0).sort((a,b)=>groups.get(b)!.length-groups.get(a)!.length)
+ const inactive=[...groups.keys()].filter(id=>!levels[id])
+ const showUnbuilt=includeUnbuilt??!built.length
+ const visible=(showUnbuilt?[...built,...inactive]:built).flatMap(id=>{
+  const rows=groups.get(id)!.filter(({recipe:r,need})=>(!needed||need)&&(!matches||
+   matches(r.output[0])||r.inputs.some(i=>matches(i[0]))||r.questItems?.some(matches)))
+  return rows.length||(!needed&&!matches)?[{id,level:levels[id]??0,rows}]:[]
+ })
+ return {visible,inactive,showUnbuilt,first:!built.length&&!!inactive.length}
 }

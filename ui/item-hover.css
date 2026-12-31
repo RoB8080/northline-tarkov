@@ -1,0 +1,13 @@
+.itemPreview{width:min(320px,var(--available-width),calc(100vw - 22px));max-height:min(var(--available-height),calc(100vh - 22px));overflow:auto;background:var(--popover);color:var(--popover-foreground);border:1px solid var(--border);border-radius:var(--radius-popover);box-shadow:0 9px 28px color-mix(in srgb,var(--background) 72%,transparent);padding:13px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.itemPreview :is(.ipHead,.ipTotal,.ipActions,section strong){display:flex;gap:8px;align-items:center}
+.itemPreview .ipHead{font-size:15px;gap:12px}
+.itemPreview .itemArt{width:50px;height:50px;background:var(--craft-slot);border:none}
+.itemPreview dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0 6px;font-variant-numeric:tabular-nums}
+.itemPreview dt{color:var(--muted-foreground);font-size:12px}
+.itemPreview dd{margin:0}
+.ipTotal{color:var(--primary);font-variant-numeric:tabular-nums}
+.ipTotal b{margin-left:auto}
+.itemPreview section{padding:0;border:0}
+.itemPreview section,.ipActions{border-top:1px solid var(--border);padding-top:9px;margin-top:10px}
+.itemPreview section strong{color:var(--primary);margin-bottom:4px}
+.ipActions{justify-content:space-between}
