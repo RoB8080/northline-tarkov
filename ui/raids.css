@@ -9,7 +9,7 @@
 .raidFilters,.raidReport section,.raidHead,.raidTimeline button{background:#16191c;border:1px solid #2a2e33;border-radius:7px}
 .raidFilters,.raidHead,.raidOutcome,.raidTransit,.raidSeg,.raidTimeline span,.raidPlay,.raidDelete{display:flex;align-items:center;gap:12px}
 .raidFilters{padding:8px 14px;height:52px;gap:16px}
-.raidFilters select{width:160px;height:32px;background:#101214;border-radius:4px;border-color:#373c40}
+.raidFilters .nlSelect{width:160px;height:32px;background:#101214;border-radius:4px;border-color:#373c40}
 .raidFilters small,.raidOutcome .raidSeg,.raidDelete{margin-left:auto}
 .raidFilters b{font-size:15px;margin-left:5px}
 .raidSeg{padding:2px;gap:2px;border:1px solid #32363a;background:#101214;border-radius:6px}

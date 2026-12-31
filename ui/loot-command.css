@@ -11,9 +11,9 @@
 .cmdSearch kbd,#search-loot kbd,.displayOption kbd{font:11px var(--mono);padding:2px 5px;border:1px solid #3c4044;border-radius:4px;background:#1b1e21;color:#adafae}
 .cmdQuick,.cmdFoot,.cmdFoot>div,.cmdRow,.cmdRow>button,.displayOption,.pinTray,.sourceSwitch,.tacticalKeys{display:flex;align-items:center;gap:8px}
 .cmdQuick{gap:5px;margin-top:10px}
-.cmdQuick button,.cmdQuick select,.cmdFoot button,.cmdRow .cmdMap{white-space:nowrap;padding:0 9px;height:27px;color:#b9bec3;background:#1b1e21;border:1px solid #34393d;border-radius:5px;font-size:12px}
-.cmdQuick select{min-width:0;max-width:130px;text-overflow:ellipsis}
-.cmdQuick select:first-of-type{margin-left:auto}
+.cmdQuick button,.cmdFoot button,.cmdRow .cmdMap{white-space:nowrap;padding:0 9px;height:27px;color:#b9bec3;background:#1b1e21;border:1px solid #34393d;border-radius:5px;font-size:12px}
+.cmdQuick .nlSelect{min-width:0;max-width:130px;text-overflow:ellipsis}
+.cmdQuick .cmdScopeSelect{margin-left:auto}
 .cmdQuick [aria-pressed=true],.cmdTree [aria-pressed=true]{background:#c7b28916;border-color:#c7b28988;color:#dbc296}
 .cmdQuick svg,.cmdRow .cmdFir{color:#f2c14e}
 .cmdSplit{display:grid;grid-template-columns:clamp(210px,16vw,236px) 1fr;min-height:0;flex:1}
@@ -77,12 +77,12 @@
 .boundaryOptions i{width:10px;height:10px;border:1px solid #ffffff38;border-radius:2px}
 #display-panel .cutRadius{margin-top:10px}
 #display-panel #radar-panel .radarOptions>div>span{width:160px}
-#display-panel #radar-panel .radarOptions>div>select{width:140px}
+#display-panel #radar-panel .radarOptions>div>.nlSelect{width:140px}
 #display-panel #radar-panel .radarOptions>div>span button{font-size:11px}
 #display-panel :is(.displayHome,#radar-panel){animation:display-in 160ms var(--nl-ease-out)}
 @keyframes display-in{from{opacity:0;transform:translateY(4px)}}
 @media(prefers-reduced-motion:reduce){#display-panel :is(.displayHome,#radar-panel){animation:none}}
-@media(max-width:1400px){.itemSplit>.lootExplorer{flex-basis:55%}.cmdQuick button,.cmdQuick select{padding-inline:6px;font-size:11px}.cmdQuick select{max-width:102px}.cmdRow{padding-inline:8px}.cmdRow button[data-item]{gap:6px}}
+@media(max-width:1400px){.itemSplit>.lootExplorer{flex-basis:55%}.cmdQuick button{padding-inline:6px;font-size:11px}.cmdQuick .nlSelect{max-width:102px}.cmdRow{padding-inline:8px}.cmdRow button[data-item]{gap:6px}}
 .lootExplorer .cmdSearch input:focus-visible{outline:none;box-shadow:none}
 .lootExplorer .cmdRow em{background:transparent;padding:0;border:none;color:#9bb5a8}
 .cmdTree button.cmdSub[aria-pressed=true]{color:#dbc296}

@@ -99,7 +99,7 @@
 .documentFilters button span{overflow:hidden;text-overflow:ellipsis}
 html[lang=en] #filter-panel .documentFilters .lootOptions button{font-size:11px;padding-inline:3px}
 html[lang=en] #filter-panel .poi button{font-size:11px}
-#radar-panel .radarOptions>div>select,#radar-panel .radarOptions>div>span{width:180px;max-width:100%;flex:none}
+#radar-panel .radarOptions>div>.nlSelect,#radar-panel .radarOptions>div>span{width:180px;max-width:100%;flex:none}
 #radar-panel .radarOptions>div>span button{flex:1;padding-inline:3px}
 #s2-docs .documentHead{display:flex;align-items:center;gap:5px;margin-bottom:5px;white-space:nowrap}
 #filter-panel #s2-docs h3{margin:0;gap:4px}

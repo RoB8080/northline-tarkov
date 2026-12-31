@@ -104,7 +104,7 @@ function useSearch(hidden:boolean){
  useEffect(()=>{
   if(hidden)return
   const focus=(e:KeyboardEvent)=>{
-   if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||(e.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable]'))return
+   if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||(e.target as HTMLElement)?.closest?.('input,textarea,[role=combobox],[role=listbox],[contenteditable]'))return
    e.preventDefault();ref.current?.focus();ref.current?.select()
   }
   window.addEventListener('keydown',focus)

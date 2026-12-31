@@ -3,7 +3,7 @@
 .hudOptions label,.hudOptions>div{display:grid;grid-template-columns:1fr 128px 55px;align-items:center;gap:10px;margin:8px 0;font-size:13px}
 .hudOptions h2{margin:12px 0 8px}
 .hudOptions b,.miniTools small{font:12px var(--mono);color:#ddc596}
-.hudOptions select{padding:4px;background:#202121;border:1px solid #534b3d}
+.hudOptions .nlSelect{padding:4px;background:#202121;border:1px solid #534b3d}
 .miniTools input,.hudOptions input{accent-color:#c7b289;min-width:0}
 .miniGoal{display:none}
 .grip{cursor:move}
@@ -42,4 +42,4 @@ body:is([data-hud=mini],[data-hud=edit]) .miniGoal{position:absolute;bottom:10px
 body[data-hud=edit] .freshness{top:54px}
 body:is([data-hud=mini],[data-hud=edit]) #raid-toggle{padding:3px 6px;gap:5px}
 @media(max-width:310px){.miniTools{gap:1px;padding:2px}.miniTools small{display:none}.miniTools .grip{width:28px}.miniTools button{width:23px}.freshness{font-size:10px;right:6px;padding:5px 3px}}
-.hudOptions select{color:#e2d5b6}
+.hudOptions .nlSelect{color:#e2d5b6}

@@ -1,3 +1,4 @@
+import {Select} from './components/ui/select'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Clock3,History,MapPin,NotebookPen,Play,Trash2,Waypoints} from 'lucide-react'
 import {useLocale} from './Language'
@@ -43,7 +44,8 @@ export function Raids({book,tasks,visible,enter}:{book:Records;tasks:Task[];visi
  return <main className="raidsPage" hidden={!visible}>
   <div className="raidFilters">
    <h2><History/>{heading}</h2>
-   <select aria-label={t('地图','Map')} value={map} onChange={e=>pick(e.target.value)}><option value="">{t('全部地图','All maps')}</option>{Object.keys(names).map(m=><option key={m} value={m}>{name(m)}</option>)}</select>
+   <Select label={t('地图','Map')} value={map} onChange={pick}
+    options={[{value:'',label:t('全部地图','All maps')},...Object.keys(names).map(value=>({value,label:name(value)}))]}/>
    {segment({'':all,...hosts},host,setHost)}
    {segment({'':all,...outcomes},result,setResult)}
    {book.clock&&<button className="saveNow" onClick={book.archive}>{book.saved===book.clock.id?t('更新存档','Update raid'):t('存档本局','Save raid')}</button>}

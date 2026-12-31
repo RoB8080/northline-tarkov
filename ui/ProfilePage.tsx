@@ -1,3 +1,4 @@
+import {Select} from './components/ui/select'
 import {LogSync} from './LogSync'
 import type {Sync} from './log-sync'
 import {uiText} from './i18n'
@@ -8,7 +9,7 @@ import {TraderAvatar} from './TraderAvatar'
 const traders=['Prapor','Therapist','Skier','Peacekeeper','Mechanic','Ragman','Jaeger','Ref']
 import type {Log} from './types'
 import {useLocale} from './Language'
-import {modeName,modes,type identity,type Game,type Side,type Profile} from './profile'
+import {modeName,modes,type identity,type Game,type Profile} from './profile'
 export function ProfilePage({game,choose,reset,value:v,save,identity:i,log,sync}:{reset:()=>void;game:Game;choose:(g:Game)=>void;value:Profile;save:(v:Profile)=>void;identity:ReturnType<typeof identity>;log:Log;sync:Sync}){
  const en=useLocale()==='en'
  const mode=modeName(game,en)
@@ -20,10 +21,10 @@ export function ProfilePage({game,choose,reset,value:v,save,identity:i,log,sync}
  <label>{uiText("PMC 阵营")}</label>
  <div className="factionRow">
   <div className="seg sides">{(['BEAR','USEC'] as const).map(side=><Button key={side} data-side={side} aria-pressed={v.side===side} onClick={()=>save({...v,side})}>{side}</Button>)}</div>
-  <select aria-label={en?'Faction scope':'阵营范围'} value={v.side==='BEAR'||v.side==='USEC'?'':v.side} onChange={e=>save({...v,side:e.target.value as Side})}>
-   <option disabled value="">{en?'Manual':'手动指定'}</option>
-   {(['自动探测','全部'] as const).map(side=><option key={side} value={side}>{uiText(side)}</option>)}
-  </select>
+  <Select label={en?'Faction scope':'阵营范围'} value={v.side==='BEAR'||v.side==='USEC'?'':v.side}
+   onChange={side=>{if(side)save({...v,side})}}
+   options={[{value:'',label:en?'Manual':'手动指定',disabled:true},
+    ...(['自动探测','全部'] as const).map(value=>({value,label:uiText(value)}))]}/>
  </div>
  <div className="evidence">{uiText("专属任务")} <b>BEAR {i.bear}</b><b>USEC {i.usec}</b>{uiText(!!i.bear&&!!i.usec&&'记录冲突')}</div>
  <div className="numbers"><label>{uiText("PMC 等级")}<input aria-label={uiText("PMC 等级")} type="number" min="1" max="100" placeholder={uiText("未设")} value={v.pmc??''} onChange={e=>save({...v,pmc:e.target.value?Math.min(100,Math.max(1,Math.trunc(e.target.valueAsNumber))):undefined})}/></label>

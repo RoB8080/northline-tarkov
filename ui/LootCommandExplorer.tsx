@@ -1,3 +1,4 @@
+import {Select} from './components/ui/select'
 import {useVirtualizer} from '@tanstack/react-virtual'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {CheckCircle2,ChevronRight,Search,X,MapPin} from 'lucide-react'
@@ -33,7 +34,7 @@ export function LootCommandExplorer(p:Props){
  useEffect(()=>{
   if(hidden||modal)return
   function key(e:KeyboardEvent){
-   if(e.key==='/'&&!document.querySelector('dialog[open]')&&!(e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable]')){
+   if(e.key==='/'&&!document.querySelector('dialog[open]')&&!(e.target as HTMLElement)?.closest('input,textarea,[role=combobox],[role=listbox],[contenteditable]')){
     e.preventDefault();input.current?.focus();input.current?.select()
    }
   }
@@ -98,7 +99,7 @@ export function LootCommandExplorer(p:Props){
  function choose(id:string){if(modal)p.apply([id]);else p.select(id)}
  function resetTree(){category('');child('')}
  const body=<div className="lootExplorer" data-mode={p.mode} onKeyDown={e=>{
-  if((e.target as HTMLElement).closest('select,button,input[type=checkbox]')||e.nativeEvent.isComposing)return
+  if((e.target as HTMLElement).closest('[role=listbox],button,input[type=checkbox]')||e.nativeEvent.isComposing)return
   const row=rows[cursor]
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
    e.preventDefault()
@@ -120,8 +121,11 @@ export function LootCommandExplorer(p:Props){
    <div className="cmdQuick">
     {['','need','tasks','home'].map((f,i)=><button key={f} data-filter={f} id={!modal&&f==='need'?'global-needs':undefined} aria-pressed={filter===f} onClick={()=>{setFilter(filter===f?'':f);resetTree()}}>
      {(en?['All','Needed','Tasks','Hideout']:['全部','全部缺口','任务需要','藏身处待筹'])[i]}</button>)}
-    {modal?<span className="cmdScope"><button aria-pressed={local} data-filter="local" onClick={()=>{restrict(!local);resetTree()}}>{en?'This map':'仅本图产出'}</button></span>:<select aria-label={en?'Map':'地图'} value={local?map:''} onChange={e=>{setMap(e.target.value||p.map);restrict(!!e.target.value);resetTree()}}><option value="">{en?'All maps':'全部地图'}</option>{Object.entries(names).map(([k,v])=><option key={k} value={k}>{uiText(v)}</option>)}</select>}
-    <select aria-label={en?'Sort':'排序'} value={sort} onChange={e=>order(e.target.value)}>{['rank','name','need','price','slot'].map((s,i)=><option key={s} value={s}>{(en?['Relevance','Name','Most needed','Price','Per slot']:['推荐排序','名称','缺口优先','参考价','单格价'])[i]}</option>)}</select>
+    {modal?<span className="cmdScope"><button aria-pressed={local} data-filter="local" onClick={()=>{restrict(!local);resetTree()}}>{en?'This map':'仅本图产出'}</button></span>:<Select className="cmdScopeSelect" label={en?'Map':'地图'} value={local?map:''}
+     onChange={v=>{setMap(v||p.map);restrict(!!v);resetTree()}}
+     options={[{value:'',label:en?'All maps':'全部地图'},...Object.entries(names).map(([value,v])=>({value,label:uiText(v)}))]}/>}
+    <Select align="end" className={modal?'cmdScopeSelect':undefined} container={modal?dialog:undefined} label={en?'Sort':'排序'} value={sort} onChange={order}
+     options={['rank','name','need','price','slot'].map((value,i)=>({value,label:(en?['Relevance','Name','Most needed','Price','Per slot']:['推荐排序','名称','缺口优先','参考价','单格价'])[i]}))}/>
    </div>
   </div>
   <div className="cmdSplit">

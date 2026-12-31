@@ -35,7 +35,7 @@ export function OverlayLayoutManager({storageKey,defaults,en,active,className,ch
  useLayoutEffect(()=>{
   if(!active)return
   const keys=(e:KeyboardEvent)=>{
-   if(!cleanKey(e,e.target instanceof HTMLElement?e.target:null)||document.querySelector('dialog[open]'))return
+   if(!cleanKey(e,e.target instanceof HTMLElement?e.target:null)||document.querySelector('dialog[open],[data-slot=select-popup][data-open]'))return
    e.preventDefault();hide(v=>!v)
   }
   const dispose=observeLayout(root.current!)

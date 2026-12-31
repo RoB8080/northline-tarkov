@@ -24,7 +24,7 @@ header .brand{padding-right:24px}
 .traderRow strong{font-weight:500}
 .rail .hudOptions>div{grid-template-columns:1fr auto}
 .rail .hudOptions>div span{display:flex;gap:3px}
-.rail .hudOptions select{width:auto;margin:0}
+.rail .hudOptions .nlSelect{width:auto;margin:0}
 .rail .hudOptions button{padding:4px 8px;border:1px solid #46453d;font-size:12px;min-height:28px}
 .rail .hudOptions h2{margin:0 0 10px}
 .rail .hudOptions h2 button{margin-left:auto}
@@ -47,7 +47,7 @@ header .brand{padding-right:24px}
 .rail .hudOptions>div,.rail .hudOptions label{margin:12px 0;min-height:26px}
 .rail .hudOptions label:last-child{margin-bottom:0}
 .rail .hudOptions input{width:100%;cursor:pointer}
-.rail .hudOptions select{font-size:13px;min-width:122px}
+.rail .hudOptions .nlSelect{font-size:13px;min-width:122px}
 .rail .hudOptions b{font-size:13px}
 .rail .hudOptions>div span button{min-width:42px}
 body :is(button,input,select):focus-visible{outline:2px solid #f4d699;outline-offset:-2px}

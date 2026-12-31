@@ -1,4 +1,8 @@
-@import "tailwindcss" source(none);
+/* Preserve the existing base reset once, below opt-in component styles. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
 @source "./";
 @theme{--color-base:#0b0c0e;--color-panel:#131416;--color-sand:#c7b289;--color-brass:#9a8866;--color-task:#e6b854;--color-clear:#94b27e;--color-risk:#df7965}
 :root{color-scheme:dark;--line:#333430;--muted:#a09f96;--paper:#e6e1d7;--mono:Consolas,monospace;font:14px "Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:var(--paper);background:var(--color-base)}
@@ -188,7 +192,7 @@ section{padding-block:15px}
 
 /* Journal filters and switchable layouts */
 .multirow,.stageGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
-.multirow{position:relative}.multi>button,.stageGrid button,.treeTools select,.laneNav button{background:#1c1e1c;border:1px solid #43443d;font-size:13px;color:#c7c5ba;padding:5px 10px}
+.multirow{position:relative}.multi>button,.stageGrid button,.treeTools .nlSelect,.laneNav button{background:#1c1e1c;border:1px solid #43443d;font-size:13px;color:#c7c5ba;padding:5px 10px}
 .multi>button,.stageGrid button{width:100%;justify-content:start}
 .stageGrid button small{margin-left:auto;color:inherit;letter-spacing:0}
 .stageGrid i{width:9px;height:9px;border:1px solid #827862;background:none;border-radius:1px}
@@ -202,7 +206,7 @@ section{padding-block:15px}
 .compare{margin:0 14px 0 auto}.compare button,.laneNav button{height:32px;font-size:13px;padding:0 12px;border:1px solid transparent}
 .compare button[aria-pressed=true]{border:1px solid #8e764c;box-shadow:none}
 .laneNav{padding:6px 20px;background:#151613;border-bottom:1px solid var(--line);color:#cdc4ad;font-size:13px;min-height:44px}
-.laneNav small{margin-left:auto}.laneNav button:disabled{opacity:.44}.treeTools select{max-width:218px;margin-left:8px}
+.laneNav small{margin-left:auto}.laneNav button:disabled{opacity:.44}.treeTools .nlSelect{max-width:218px;margin-left:8px}
 .questBand,.bandBlock,.bandBlock b{position:absolute;pointer-events:none}
 .questBand{left:0;background:#8f846709;border-top:1px solid #6a614c}
 .questBand.odd{background:#8493840b}

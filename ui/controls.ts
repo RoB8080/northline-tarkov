@@ -1,6 +1,6 @@
 function shortcutAllowed(e:{key:string;altKey?:boolean;metaKey?:boolean;ctrlKey?:boolean;isComposing?:boolean;defaultPrevented?:boolean},target:{tagName?:string;isContentEditable?:boolean;closest?:(selector:string)=>unknown}|null){
  if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing||e.defaultPrevented||target?.isContentEditable)return false
- if(/^(INPUT|TEXTAREA|SELECT)$/i.test(target?.tagName||'')||target?.closest?.('[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="combobox"]'))return false
+ if(/^(INPUT|TEXTAREA|SELECT)$/i.test(target?.tagName||'')||target?.closest?.('[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="combobox"],[role="listbox"],[data-slot="select-popup"]'))return false
  return true
 }
 type Keys=Parameters<typeof shortcutAllowed>

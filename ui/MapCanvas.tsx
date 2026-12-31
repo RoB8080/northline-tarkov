@@ -1,3 +1,4 @@
+import {Select} from './components/ui/select'
 import {placeCard} from './overlay-kit/position'
 import {LootCard,type LootSelection} from './LootCard'
 import {keepPinned,mapHover,mapWheelTarget} from './map-pointer'
@@ -29,7 +30,7 @@ import {documentLayers,seasonalTitle,selectedPools} from './seasonal'
 import {transitTitle} from './transit'
 import {restoreSlice,cameraFrame} from './map-refresh'
 import {demandFrames} from './performance.ts'
-import {Building2,ChevronDown,RotateCcw} from 'lucide-react'
+import {Building2,RotateCcw} from 'lucide-react'
 import {useLocale} from './Language'
 import {taskName,uiText} from './i18n'
 import type {Layer} from './btr'
@@ -285,7 +286,8 @@ export function MapCanvas(props:Props){
    Object.assign(gesture.current,advance(base,keys,dt))
   }
   function press(e:KeyboardEvent){
-   if(frame.current.hidden||frame.current.mini||drag.current||document.querySelector('dialog[open]'))return
+   if(frame.current.hidden||frame.current.mini||drag.current||document.querySelector('dialog[open],[data-slot=select-popup][data-open]')||
+    (e.target as HTMLElement)?.closest?.('[role=combobox]'))return
    if(e.code==='KeyV'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.repeat&&prepared(binary)?.plants.length&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]'))){
     const {view,update}=frame.current
     update({pois:view.pois.includes('vegetation')?view.pois.filter(x=>x!=='vegetation'):[...view.pois,'vegetation']})
@@ -691,7 +693,7 @@ export function MapCanvas(props:Props){
  }
  useEffect(()=>{
   if(!measure||props.replay)return
-  const cancel=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){e.preventDefault();e.stopImmediatePropagation();tools.patch({measure:undefined})}}
+  const cancel=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!document.querySelector('dialog[open],[data-slot=select-popup][data-open]')){e.preventDefault();e.stopImmediatePropagation();tools.patch({measure:undefined})}}
   window.addEventListener('keydown',cancel,true)
   return()=>window.removeEventListener('keydown',cancel,true)
  },[measure,props.replay])
@@ -708,10 +710,9 @@ export function MapCanvas(props:Props){
  const floorRail=panel&&!props.mini&&<div className="localFloors" data-strip={props.replay?undefined:''} data-count={ctrl?.cuts.size}>
   {!props.replay&&<button className="indoorSwitch" title={toggleLabel} aria-label={toggleLabel} aria-pressed={indoors} onClick={()=>changeInterior(!indoors)}><Building2 size={17}/></button>}
   {site&&ctrl&&<>
-  {view.follow&&ctrl.auto.size>1?<label className="buildingPicker">
-   <span>{buildingTitle(site,en)}</span><ChevronDown size={13} aria-hidden="true"/>
-   <select aria-label={en?'Building':'建筑'} value={site.id} onChange={e=>{ctrl.preferred=Number(e.target.value);wake.current()}}>{ctrl.sites.filter(s=>ctrl.auto.has(s.id)).map(s=><option value={s.id} key={s.id}>{buildingTitle(s,en)}</option>)}</select>
-  </label>:<strong title={buildingTitle(site,en)}>{buildingTitle(site,en)}</strong>}
+  {view.follow&&ctrl.auto.size>1?<Select className="buildingPicker" label={en?'Building':'建筑'} value={String(site.id)}
+   options={ctrl.sites.filter(s=>ctrl.auto.has(s.id)).map(s=>({value:String(s.id),label:buildingTitle(s,en)}))}
+   onChange={id=>{ctrl.preferred=Number(id);wake.current()}}/>:<strong title={buildingTitle(site,en)}>{buildingTitle(site,en)}</strong>}
   {view.follow&&<small>{ctrl.manual.size?(en?'Manual':'手动'):ctrl.auto.size>1?(en?`Following (${ctrl.auto.size})`:`跟随 ${ctrl.auto.size} 栋`):(en?'Following':'自动跟随')}</small>}
   <div>{view.follow&&undergroundOnly(site)&&<button aria-pressed={!ctrl.cuts.has(site.id)} onClick={()=>{ctrl.surface();wake.current()}}>{en?'Surface':'地面'}</button>}
    {site.levels.filter(l=>view.follow||props.replay||!l.openApron&&!l.connector).reverse().map(l=><button key={l.ordinal} title={deckTitle(bundle.data.key,l.ordinal,en)||undefined} aria-pressed={ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>{

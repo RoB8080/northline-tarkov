@@ -82,5 +82,5 @@ export function exclusive<T extends string>(active:T|undefined,next:T):T|undefin
 export function cleanKey(e:Pick<KeyboardEvent,'key'|'repeat'|'ctrlKey'|'metaKey'|'shiftKey'|'altKey'|'isComposing'|'defaultPrevented'>,
  target:Pick<HTMLElement,'isContentEditable'|'closest'>|null){
  return e.key.toLowerCase()==='h'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.isComposing&&!e.defaultPrevented&&
-  !target?.isContentEditable&&!target?.closest('input,textarea,select,[role="textbox"],[role="combobox"],[contenteditable="true"]')
+  !target?.isContentEditable&&!target?.closest('input,textarea,select,[role="textbox"],[role="combobox"],[role="listbox"],[contenteditable="true"]')
 }

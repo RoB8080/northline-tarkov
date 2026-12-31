@@ -1,3 +1,4 @@
+import {Select} from './components/ui/select'
 import './map-layout.css'
 import {OverlayLayoutManager,OverlayWindow} from './overlay-kit'
 import {mapDefaults,mapLayoutKey} from './map-layout'
@@ -15,7 +16,7 @@ import {refreshKey} from './map-refresh'
 import {applyMapCopy} from './map-copy'
 import {createPortal} from 'react-dom'
 import './atlas-controls.css'
-import {ChevronDown,History} from 'lucide-react'
+import {History} from 'lucide-react'
 import {Raids} from './Raids'
 import {ReplayBar,useRecords,type Records} from './RaidHistory'
 import {MapHelp,useMapPanel} from './MapHelp'
@@ -49,7 +50,7 @@ import type {Journal} from './TaskPeek'
 import {effectiveLog,toggleObjective,outstanding} from './objectives'
 import {startTransition,useCallback,useState,useEffect,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Map as MapIcon,Settings,UserRound,NotebookTabs,RadarIcon,SlidersHorizontal,Truck,Layers3,ScanLine,Route,ChevronRight,Check,LocateFixed,Flag,Radio} from 'lucide-react'
+import {Map as MapIcon,Settings,UserRound,NotebookTabs,RadarIcon,SlidersHorizontal,Truck,Layers3,ScanLine,Route,ChevronRight,LocateFixed,Flag,Radio} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {Switch} from '@base-ui/react/switch'
 import './wiki.css'
@@ -103,14 +104,6 @@ function App(props:Initial){
 function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:Initial&{page:string;setPage:(p:string)=>void;game:Game;chooseGame:(g:Game)=>void}){
  const reactStart=monitor?.running?performance.now():undefined
  const language=useLocale()
- const [archives,showArchives]=useState(false)
- useEffect(()=>{
-  if(!archives)return
-  const dismiss=(e:PointerEvent)=>{if(!(e.target as Element).closest('.saveSwitcher'))showArchives(false)}
-  const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'){showArchives(false);e.stopImmediatePropagation()}}
-  document.addEventListener('pointerdown',dismiss);window.addEventListener('keydown',esc,true)
-  return ()=>{document.removeEventListener('pointerdown',dismiss);window.removeEventListener('keydown',esc,true)}
- },[archives])
  const mirror=useMirror()
  const [profilesByMode,saveBook]=useState(()=>loadProgress(localStorage,game))
  const {profile,state:localState,hideout}=profilesByMode[game]
@@ -360,12 +353,8 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   {hud.mini&&!clock&&<span className="raidClock idleTimer">--:--</span>}
   <RaidClock names={names} go={entries.some(e=>e.key===clock?.raidMapId)?open:undefined}/>
   {!floating&&<>
-   <div className="saveSwitcher">
-    <button id="save-mode" aria-expanded={archives} title={language==='en'?'Switch save':'切换存档'} onClick={()=>showArchives(!archives)}>{modeName(game,language==='en')}<ChevronDown/></button>
-    {archives&&<div className="saveMenu" role="group" aria-label={uiText('游戏模式')}>
-     {modes.map(g=><button key={`mode:${g}`} data-game={g} aria-pressed={game===g} onClick={()=>{chooseGame(g);showArchives(false)}}>{modeName(g,language==='en')}<small>{uiText(profilesByMode[g].profile.side)}</small>{game===g&&<Check/>}</button>)}
-    </div>}
-   </div>
+   <Select id="save-mode" align="end" label={uiText('游戏模式')} value={game} onChange={chooseGame}
+    options={modes.map(g=>({value:g,label:modeName(g,language==='en'),detail:uiText(profilesByMode[g].profile.side)}))}/>
    <Feedback core={shell?.core} game={game} en={language==='en'} map={key} name={regionName(entries,key,language==='en')} visible={mapVisible} issue={loader?.snapshot().issue}/>
    <button id="settings-tab" aria-label={uiText('设置')} title={uiText('设置')} aria-pressed={page==='settings'} onClick={()=>setPage('settings')}><Settings/></button>
   </>}
@@ -585,7 +574,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
   if(!replay){seek(undefined);pan(undefined)}
   else{
    if(replay.focusPoint)pan({...overview,x:replay.focusPoint.x,z:replay.focusPoint.z,range:44,pitch:65,follow:false})
-   const exit=(e:KeyboardEvent)=>{if(e.key==='Escape')leave()}
+   const exit=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!e.defaultPrevented&&!document.querySelector('[data-slot=select-popup][data-open]'))leave()}
    window.addEventListener('keydown',exit)
    return ()=>window.removeEventListener('keydown',exit)
   }
@@ -597,7 +586,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
   if(hidden||replay||floating){setCommand(false);return}
   function shortcut(e:KeyboardEvent){
    if(!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=='k'||e.isComposing||document.querySelector('dialog[open]')||
-    (e.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable]'))return
+    (e.target as HTMLElement)?.closest?.('input,textarea,[role=combobox],[role=listbox],[contenteditable]'))return
    e.preventDefault();setCommand(true)
   }
   window.addEventListener('keydown',shortcut)

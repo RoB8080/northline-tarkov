@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {groups,sections,tipPosition,keyConflict} from '../ui/settings/sections.ts'
+import {groups,sections,keyConflict} from '../ui/settings/sections.ts'
 import {recordKey} from '../ui/radar.ts'
 import {preferences} from '../ui/perf/monitor.ts'
 
@@ -12,19 +12,30 @@ test('settings navigation visits seven distinct bilingual destinations in three 
  assert.deepEqual(Object.keys(sections),destinations)
  for(const id of destinations)assert.ok(sections[id].length===4&&sections[id].every(Boolean))
 })
-test('settings descriptions stay inside both viewports, including lower corners',()=>{
- for(const [width,height] of [[1280,800],[2560,1440]]){
-  for(const x of [0,width/2,width-16])for(const y of [0,height/2,height-16]){
-   const {left,top}=tipPosition({left:x,right:x+16,top:y,bottom:y+16},316,88,width,height)
-   assert.ok(left>=10&&top>=10&&left+316<=width-10&&top+88<=height-10)
-   assert.ok(top+88<=y||top>=y+16||left>=x+16)
-  }
- }
-})
-test('tips occupy the free column without covering adjacent settings or switches',()=>{
- const icon={left:550,right:572,top:294,bottom:316}
- assert.deepEqual(tipPosition(icon,316,62,1280,800,1122),{left:582,top:274})
- assert.ok(tipPosition(icon,316,62,1280,800,790).top>=324)
+test('settings use a flush sidebar, an inner form and accessible Base UI controls',async t=>{
+ const {createServer}=await import('vite')
+ const {createElement:h}=await import('react')
+ const {renderToStaticMarkup}=await import('react-dom/server')
+ const server=await createServer({configFile:false,server:{middlewareMode:true,hmr:false,watch:null},
+  esbuild:{jsx:'automatic'},optimizeDeps:{noDiscovery:true},appType:'custom'})
+ t.after(()=>server.close())
+ const {SettingsShell,SettingToggle,SettingSelect}=await server.ssrLoadModule('/ui/settings/primitives.tsx')
+ const render=(component,props)=>renderToStaticMarkup(h(component,props))
+ const shell=render(SettingsShell,{en:true,active:'window',updates:{}})
+ assert.match(shell,/<main id="paths" class="settingsShell"><nav/)
+ assert.match(shell,/<div class="settingsPane"[^>]*><div class="settingsForm">/)
+ assert.equal(shell.match(/data-section=/g).length,7)
+ const toggle=render(SettingToggle,{label:'Tray',description:'Hide to tray',on:true,disabled:true})
+ assert.match(toggle,/role="switch"/)
+ assert.match(toggle,/aria-checked="true"/)
+ assert.match(toggle,/aria-disabled="true"/)
+ assert.match(toggle,/class="settingInfo"/)
+ assert.doesNotMatch(render(SettingToggle,{label:'Tray',on:false}),/settingInfo/)
+ const select=render(SettingSelect,{label:'Display',selected:'',options:[{value:'',label:'Auto'}]})
+ assert.match(select,/role="combobox"/)
+ assert.match(select,/aria-label="Display"/)
+ assert.match(select,/>Auto</)
+ assert.doesNotMatch(select,/<select\b/)
 })
 test('minimap recording detects a conflicting chord without rejecting the same slot',()=>{
  const value=recordKey({ctrlKey:true,code:'F12',key:'F12'})

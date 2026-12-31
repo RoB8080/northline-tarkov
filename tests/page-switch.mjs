@@ -49,7 +49,7 @@ export async function checkPageSwitches({click,run,waitFor}){
   await click('.consolePage dialog.resetStation button:first-of-type')
   await waitFor('!document.querySelector(".consolePage dialog.resetStation[open]")')
   await click('#save-mode')
-  const option='.saveMenu [data-game="'+game+'"]'
+  const option='[data-slot=select-popup][data-open] [data-value="'+game+'"]'
   await waitFor(visible(option))
   await click(option)
   await waitFor('localStorage.getItem("northline.game")==='+JSON.stringify(game))

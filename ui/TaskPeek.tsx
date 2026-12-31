@@ -44,7 +44,7 @@ export function TaskPeek({quests:q,placement,close,locate,anchor}:{
   viewport.addEventListener('questmove',position)
   viewport.addEventListener('overlaylayout',position)
   function escape(e:KeyboardEvent){
-   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
+   if(e.key==='Escape'&&!document.querySelector('[data-slot=select-popup][data-open]')){e.preventDefault();e.stopImmediatePropagation();close()}
   }
   window.addEventListener('keydown',escape,true)
   return ()=>{obs.disconnect();viewport.removeEventListener('overlaylayout',position);viewport.removeEventListener('questmove',position);window.removeEventListener('keydown',escape,true)}

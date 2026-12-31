@@ -1,3 +1,4 @@
+import {Select} from './components/ui/select'
 import {uiText} from './i18n'
 import {GateBadges} from './GateSettings'
 import type {Projection,Levels} from './advance'
@@ -137,10 +138,12 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
   <Button id="locate" onClick={()=>locate()}><LocateFixed/>{uiText("定位选中")}</Button>
   {front?<><Button id="tree-history" aria-pressed={history} onClick={onHistory}>{uiText(history?'折叠历史':'展开已完成历史')}</Button>
    {!!projection!.optional&&<Button id="tree-isolates" aria-pressed={isolates} onClick={onIsolates}>{uiText(isolates?'收起 独立任务':'展开 独立任务')} {projection!.optional}</Button>}</>:summary?
-  <Button className="leaveFocus" onClick={onFocus}>{uiText("退出聚焦")}</Button>:split?<><select aria-label={uiText("跳转分区")} value={lane?.name} onChange={e=>{
-   const l=lanes.find(v=>v.name===e.target.value)
-   if(l?.first){select(l.first);jump(0,l.y)}
-  }}>{lanes.map(l=><option key={l.name} value={l.name} disabled={!l.count}>{uiText(l.name)}　{l.count}</option>)}</select>
+  <Button className="leaveFocus" onClick={onFocus}>{uiText("退出聚焦")}</Button>:split?<><Select label={uiText("跳转分区")} value={lane?.name??lanes[0]?.name??''}
+    onChange={name=>{
+     const l=lanes.find(v=>v.name===name)
+     if(l?.first){select(l.first);jump(0,l.y)}
+    }}
+    options={lanes.map(l=>({value:l.name,label:uiText(l.name)+'　'+l.count,disabled:!l.count}))}/>
   {mode==='clusters'?<Button aria-pressed={expanded} onClick={fold}>{uiText(expanded?'收起 独立任务':'展开 独立任务')} {graph.singles.length}</Button>:<small>{cross} {uiText("条跨区依赖")}</small>}</>:null}
  </div>
  {summary&&<div className="focusBar"><strong>{uiText("目标")}　{uiText(summary.name)}</strong><span>{uiText("未完成前置")} <b>{summary.remaining}</b></span><span>{uiText("最高等级")} <b>Lv.{summary.level}</b></span><span>{uiText("最高好感")} <b>LL{summary.ll}</b></span></div>}

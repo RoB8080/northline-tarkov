@@ -1,3 +1,4 @@
+import {Select} from './components/ui/select'
 import {SettingRow,SettingActionRow,SettingToggle,SettingSelect} from './settings/primitives'
 import {keyConflict} from './settings/sections'
 import {useLocale} from './Language'
@@ -160,9 +161,8 @@ export function OverlaySettings({hud,section,monitors=[]}:{hud:Hud;section:'cont
   commit({...draft,keys})
  }
  if(section==='controls')return <section className="hudOptions radarOptions"><h2>{en?'Enable':'启用'} <Button id="radar-switch" aria-expanded={state.enabled} aria-label={uiText("小地图独立窗")} aria-pressed={state.enabled} onClick={()=>hud.mode(state.enabled?'off':'mini')}>{uiText(state.enabled?'已开启':'已关闭')}<i/></Button></h2>
-  <div>{uiText("朝向")}<select aria-label={uiText("小地图朝向")} value={draft.camera} onChange={e=>commit({...draft,camera:e.target.value as Radar['camera']})}>
-    <option value="north">{uiText("指北固定")}</option><option value="heading">{uiText("随视角")}</option>
-  </select></div>
+  <div>{uiText("朝向")}<Select<Radar['camera']> label={uiText("小地图朝向")} value={draft.camera}
+   onChange={camera=>commit({...draft,camera})} options={[{value:'north',label:uiText("指北固定")},{value:'heading',label:uiText("随视角")}]}/></div>
   <div>{uiText("贴边停靠")}<span>{(['left','center','right'] as const).map((dock,i)=><Button key={dock} aria-pressed={draft.dock===dock} onClick={()=>commit({...draft,dock},true)}>{uiText(['左上','中上','右上'][i])}</Button>)}</span></div>
   <div>{uiText("楼层剖切")}<span>{(['B','C'] as const).map((cut,i)=><Button key={cut} aria-pressed={draft.cut===cut} onClick={()=>commit({...draft,cut})}>{uiText(['透视圈','当前楼栋'][i])}</Button>)}</span></div>
   <label>{en?'Zoom':'缩放'}<input type="range" min="40" max="800" value={840-draft.zoom} onChange={e=>set({...draft,zoom:840-Number(e.target.value)})} onPointerUp={()=>commit(draft)} onKeyUp={()=>commit(draft)}/><b>{draft.zoom} m</b></label>
@@ -172,11 +172,10 @@ export function OverlaySettings({hud,section,monitors=[]}:{hud:Hud;section:'cont
    }} onPointerUp={()=>commit(draft)} onKeyUp={()=>commit(draft)}/><b>{draft.opacity[0]}%</b></label>
   {feedback&&<p role="status">{feedback}</p>}</section>
  if(section==='minimap')return <>
-  <SettingSelect label={uiText("目标显示器")} selected={state.monitor} change={monitor=>commit({...draft,monitor},true)}>
-   <option value="">{uiText("自动探测塔科夫所在屏幕")}</option>
-   {state.monitor&&!monitors.some(m=>m.id===state.monitor)&&<option disabled value={state.monitor}>{uiText("显示器离线，自动定位")}</option>}
-   {monitors.map((m,i)=><option key={m.id} value={m.id}>{uiText("显示器")} {i+1}　{m.width} × {m.height}</option>)}
-  </SettingSelect>
+  <SettingSelect label={uiText("目标显示器")} selected={state.monitor} change={monitor=>commit({...draft,monitor},true)}
+   options={[{value:'',label:uiText("自动探测塔科夫所在屏幕")},
+    ...(state.monitor&&!monitors.some(m=>m.id===state.monitor)?[{value:state.monitor,label:uiText("显示器离线，自动定位"),disabled:true}]:[]),
+    ...monitors.map((m,i)=>({value:m.id,label:uiText("显示器")+' '+(i+1)+'　'+m.width+' × '+m.height}))]}/>
   <SettingToggle label={uiText("战局前台自动显隐")} id="auto-radar" on={state.automatic} change={()=>commit({...draft,automatic:!state.automatic})}/>
   {feedback&&<p role="alert">{feedback}</p>}
  </>
