@@ -43,3 +43,12 @@ test('content pages share a single 1600px rail, only crafts expand and the atlas
  for(const name of ['raids','tasks','items','console','loot-command','hideout'])
   assert.doesNotMatch(ui(name+'.css'),/\.(?:raidColumns|raidReport|accountGrid|hoStations|itemSplit|raidBrief)\s*\{[^}]*max-width:\s*\d+px/)
 })
+
+test('contained pages share the root canvas and only the full craft board paints a deep track',()=>{
+ assert.match(ui('style.css'),/:root\s*\{[^}]*background:var\(--background\)/)
+ assert.doesNotMatch(ui('page-shell.css'),/\.pageShell(?:\[data-page-shell="contained"\])?\s*\{[^}]*background(?:-color)?:/)
+ for(const name of ['raids','tasks','items','console','loot-command','hideout']){
+  const css=ui(name+'.css').replace(/\.craftBoard\{[^}]*\}/g,'')
+  assert.doesNotMatch(css,/var\(--surface-track\)/,name)
+ }
+})

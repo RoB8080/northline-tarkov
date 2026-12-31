@@ -3,7 +3,7 @@
  --page-gap:16px;
  display:flex;flex:1;flex-direction:column;min-width:0;min-height:0;
  height:calc(100dvh - var(--header-height));width:100%;margin-inline:auto;
- background:var(--surface-track);color:var(--foreground);
+ color:var(--foreground);
 }
 .pageShell[data-page-shell="contained"]{max-width:1600px;padding:var(--page-inset);gap:var(--page-gap)}
 .pageHeader,.pageFooter{display:flex;align-items:center;flex:none;min-width:0}

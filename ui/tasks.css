@@ -24,7 +24,6 @@
 .journal .viewbar:has(.planNav) button{height:32px;border:0;font-size:13px;padding:0 12px;gap:7px}
 .planNav{flex:1;color:var(--muted-foreground);font-size:14px}
 .planNav #near-chain{margin-left:auto}
-.journal .workspace,.journal .brief{background:var(--surface-track)}
 .raidBrief{min-height:0;flex:1;display:flex;flex-direction:column}
 .raidHeading{padding:16px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
 .raidHeading>div{margin-right:auto}
