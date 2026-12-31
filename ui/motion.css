@@ -77,12 +77,12 @@ dialog:not([open])::backdrop{opacity:0;transition-duration:var(--nl-exit);transi
 }
 .nl-toast{
  --stripe:var(--primary);max-width:100%;overflow-wrap:anywhere;padding:11px 16px;
- background:#171a1df7;color:#f1eee5;border:1px solid #ffffff24;border-left:2px solid var(--stripe);
- border-radius:var(--radius-popover);box-shadow:0 6px 22px #0006;font:500 13px/1.45 system-ui
+ background:var(--surface-glass-raised);color:var(--foreground-heading);border:1px solid var(--border-card-highlight);border-left:2px solid var(--stripe);
+ border-radius:var(--radius-popover);box-shadow:0 6px 22px var(--shadow-color);font:500 13px/1.45 system-ui
 }
-.nl-toast[data-tone=success]{--stripe:#83cca4}
-.nl-toast[data-tone=warning]{--stripe:#ecac56}
-.nl-toast[data-tone=error]{--stripe:#e8756b}
+.nl-toast[data-tone=success]{--stripe:var(--status-positive)}
+.nl-toast[data-tone=warning]{--stripe:var(--warning)}
+.nl-toast[data-tone=error]{--stripe:var(--status-urgent)}
 
 /* Retain the floor selector's existing translateY(-50%). */
 .localFloors{animation:nl-floors var(--nl-base) var(--nl-ease-out)}

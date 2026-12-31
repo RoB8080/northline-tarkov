@@ -272,7 +272,6 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  const sources=progress.sources.get(t.id)??[],conflicts=progress.conflicts.get(t.id)??[]
  const pending=state==='active'?t.goals.filter(g=>!g.optional&&!goalDone(log,t.id,g.id)):[]
  const keys=[...new Set([...t.keys.flatMap(k=>k.items),...t.goals.flatMap(g=>g.keys)])]
- const label=(m:string)=>names[m]||m
  function chips(rows:Task[],before:boolean){
   if(!rows.length)return null
   return <div className="links"><small>{uiText(before?'前置任务':'后续任务')}</small>
@@ -313,16 +312,18 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  </div>
  <div>{linked.length>0&&<h2><MapPin/>{uiText("地图位置")}</h2>}
  {failed&&<p className="warning">{uiText("暂时无法加载地图")}</p>}
- {linked.map(k=><div key={k} className="locations">
+ {linked.map(k=>{
+ const title=uiText(names[k]||k),subtitle=k.toUpperCase()
+ return <div key={k} className="locations">
  {t.goals.filter(g=>g.transit?.to===k).map(g=><small key={g.id} className="transferOnly">
   {locale()==='en'?'No direct queue. Enter from ':'不可直排，需从'}{place(g.transit!.from)}{locale()==='en'?'':'转入'}
  </small>)}
- <Button onClick={()=>open(k)}>{uiText(label(k))} <small>{k.toUpperCase()}</small><ChevronRight/></Button>
+ <Button onClick={()=>open(k)}>{title}{title.trim().toUpperCase()!==subtitle&&<small>{subtitle}</small>}<ChevronRight/></Button>
  {!!spots[k]?.length&&<Button variant="ghost" className="viewOnMap" onClick={()=>open(k,spots[k][0].uid,state==='active'?undefined:t.id)}><MapPin size={13}/>{uiText('地图查看')}</Button>}
  {spots[k]?.map(p=><Button key={p.uid} className="spot" onClick={()=>open(k,p.uid,props.get(t.id)==='active'?undefined:t.id)}>
  <Crosshair/><span>{uiText(taskPlace(p,locale()==='en'))}　{uiText(floorName(p.floor))} {uiText(p.candidate?'候选点':'')}
  <small>X {p.x.toFixed(1)}　Z {p.z.toFixed(1)}</small></span><ArrowRight/></Button>)}
- </div>)}
+ </div>})}
  {keys.length>0&&<h2><KeyRound/>{uiText("钥匙要求")}</h2>}
  {keys.map(k=><div className="keyitem" key={k}><KeyRound/>{uiText(k)}</div>)}
  </div>

@@ -1,39 +1,39 @@
 .taskPeek{
  position:absolute;z-index:8;display:flex;flex-direction:column;width:320px;max-height:min(492px,calc(100% - 148px));
- color:#e4e5e0;background:#151819fa;border:1px solid #595341;border-top:2px solid #bc9c5f;
- box-shadow:0 10px 32px #0009;border-radius:var(--radius-popover);font-size:13px;line-height:1.55;overflow-wrap:anywhere
+ color:var(--foreground);background:var(--surface-glass);border:1px solid var(--border-accent-muted);border-top:2px solid var(--border-accent);
+ box-shadow:0 10px 32px var(--shadow-color-heavy);border-radius:var(--radius-popover);font-size:13px;line-height:1.55;overflow-wrap:anywhere
 }
 .peekHeading,.peekActions,.peekLocate,.peekKeys,.peekMore,.peekRow label,.peekOpen,.peekClose,.catalog #back-map{
  display:flex;align-items:center;gap:9px
 }
-.peekHeading{padding:13px 14px;background:#202322;border-bottom:1px solid #373a35}
-.peekHeading strong{font-size:16px;line-height:1.35;color:#f0e5cb}
+.peekHeading{padding:13px 14px;background:var(--surface-card-head);border-bottom:1px solid var(--border)}
+.peekHeading strong{font-size:16px;line-height:1.35;color:var(--foreground)}
 .peekHeading .traderAvatar,.peekHeading .traderAvatar img{width:36px;height:36px;flex:none}
-.peekHeading small,.peekChoice small{display:block;color:#b5b8b4;font-size:12px;margin-top:3px}
-.peekHeading b{color:#a7c88f;font-weight:500}
-.peekClose{margin-left:auto;flex:none;color:#b8b9ad;justify-content:center;width:26px;height:26px}
-.peekClose:hover,.peekChoice:hover,.peekLocate:hover,.peekMore:hover{color:var(--foreground);background:#2c302f}
+.peekHeading small,.peekChoice small{display:block;color:var(--muted-foreground);font-size:12px;margin-top:3px}
+.peekHeading b{color:var(--success);font-weight:500}
+.peekClose{margin-left:auto;flex:none;color:var(--muted-foreground);justify-content:center;width:26px;height:26px}
+.peekClose:hover,.peekChoice:hover,.peekLocate:hover,.peekMore:hover{color:var(--foreground);background:var(--secondary)}
 .peekBody{min-height:0;padding:5px 14px 10px}
-.peekLocate,.peekMore,.peekChoice{width:100%;padding:8px 0;text-align:left;color:#d6c296}
-.peekChoice{display:block;border-bottom:1px solid #353935}
+.peekLocate,.peekMore,.peekChoice{width:100%;padding:8px 0;text-align:left;color:var(--primary)}
+.peekChoice{display:block;border-bottom:1px solid var(--border)}
 .peekLocate span,.peekMore svg{margin-left:auto;flex:none}
 .peekLocate svg,.peekKeys svg{flex:none}
-.peekRow{padding:9px 0;border-top:1px solid #333733}
+.peekRow{padding:9px 0;border-top:1px solid var(--border)}
 .peekRow label{align-items:flex-start;cursor:pointer}
 .nlCheckbox.objectiveCheck{margin-top:3px}
-.peekRow p{margin:4px 0 0 24px;color:#bfc5bf;font-size:12px}
-.peekKeys{color:#e0bd75;font-size:12px;padding:4px 0 8px}
-.peekMore{border-top:1px solid #414238;padding-bottom:4px;color:#c0c3bf}
+.peekRow p{margin:4px 0 0 24px;color:var(--text-subtle);font-size:12px}
+.peekKeys{color:var(--primary);font-size:12px;padding:4px 0 8px}
+.peekMore{border-top:1px solid var(--border);padding-bottom:4px;color:var(--text-subtle)}
 .peekMore[aria-expanded=true] svg{transform:rotate(180deg)}
-.peekActions{padding:10px 14px;border-top:1px solid #404138;color:#c9c5b8}
-.peekOpen,.catalog #back-map{background:#302b20;border:1px solid #776643;color:#edd39c;border-radius:var(--radius);justify-content:center;height:34px;flex:1}
+.peekActions{padding:10px 14px;border-top:1px solid var(--border);color:var(--text-subtle)}
+.peekOpen,.catalog #back-map{background:var(--accent);border:1px solid var(--border-accent-muted);color:var(--accent-foreground);border-radius:var(--radius);justify-content:center;height:34px;flex:1}
 .catalog #back-map{margin:14px 20px 0;flex:none;font-weight:600;padding:0 12px;justify-content:flex-start}
-.catalog #back-map kbd{font-size:11px;color:#c0ae8e;margin-left:auto}
-.peekOpen:hover,.catalog #back-map:hover{background:#473d28;border-color:#bd9d60}
+.catalog #back-map kbd{font-size:11px;color:var(--primary);margin-left:auto}
+.peekOpen:hover,.catalog #back-map:hover{background:var(--surface-accent-raised);border-color:var(--border-accent)}
 
 .objective:has(.objectiveCheck[data-checked])>div,.peekRow label:has(.objectiveCheck[data-checked])>span:last-child{opacity:.5;text-decoration:line-through}
-.goalMenu,.goalUndo{position:fixed;z-index:88;line-height:1.4;color:#e1e4e6;font-size:12px}
-.goalChoice,.goalAction,.goalUndo{background:rgba(20,22,24,.96);border:1px solid #2d333b;box-shadow:0 8px 24px #0008;border-radius:var(--radius-panel);padding:4px;animation:goalIn 110ms cubic-bezier(.22,1,.36,1)}
+.goalMenu,.goalUndo{position:fixed;z-index:88;line-height:1.4;color:var(--foreground);font-size:12px}
+.goalChoice,.goalAction,.goalUndo{background:rgba(20,22,24,.96);border:1px solid var(--border);box-shadow:0 8px 24px var(--shadow-color);border-radius:var(--radius-panel);padding:4px;animation:goalIn 110ms cubic-bezier(.22,1,.36,1)}
 .goalAction{width:214px}
 .goalChoice{width:272px;max-height:296px;overflow:auto}
 .goalMenu small,.goalMenu span,.goalMenu b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
@@ -42,10 +42,10 @@
 .goalMenu span{flex:1}
 .goalMenu button{display:flex;align-items:center;justify-content:flex-start;gap:7px;height:30px;width:100%;font-size:12px;background:transparent;border:0}
 .goalChoice button{height:32px}
-.goalMenu button:hover,.goalMenu button[aria-expanded=true]{background:#d4af6a1f;color:var(--primary)}
+.goalMenu button:hover,.goalMenu button[aria-expanded=true]{background:var(--surface-tint);color:var(--primary)}
 .goalAction button:first-of-type svg,.goalUndo svg{color:var(--success)}
-.goalAction button:first-of-type:hover{background:#6fa87624;color:#8ed196}
+.goalAction button:first-of-type:hover{background:var(--surface-success);color:var(--status-positive)}
 .goalUndo{bottom:20px;left:50%;translate:-50% 0;min-width:260px;padding:9px 12px;display:flex;gap:8px;align-items:center;border-left:3px solid var(--success)}
-.goalUndo button{margin-left:auto;padding:0 8px;border-radius:var(--radius);color:#8ed196;border:1px solid #6fa87688;height:24px;min-height:24px;font-size:12px}
+.goalUndo button{margin-left:auto;padding:0 8px;border-radius:var(--radius);color:var(--status-positive);border:1px solid var(--border-success);height:24px;min-height:24px;font-size:12px}
 @keyframes goalIn{from{opacity:0;transform:scale(.96)}}
 @media(prefers-reduced-motion:reduce){.goalChoice,.goalAction,.goalUndo{animation:none}}

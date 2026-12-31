@@ -11,8 +11,8 @@
 .localFloors button:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
 .localFloors button[aria-pressed=true]{background:var(--primary);color:var(--primary-foreground)}
 .cutChoices button{white-space:nowrap;padding:0 4px;font-size:12px}
-.cutRadius{display:flex;align-items:center;gap:10px;margin-top:10px;color:#bbb9ae;font-size:12px}
+.cutRadius{display:flex;align-items:center;gap:10px;margin-top:10px;color:var(--muted-foreground);font-size:12px}
 .cutRadius input{min-width:0;width:0;flex:1;accent-color:var(--primary)}
-.cutRadius output{font:12px monospace;color:#dbc69b}
+.cutRadius output{font:12px monospace;color:var(--primary)}
 
 .localFloors .indoorSwitch{padding-block:5px;gap:2px;font-size:11px;line-height:14px}
