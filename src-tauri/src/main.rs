@@ -7,6 +7,7 @@ mod packs;
 mod prices;
 #[cfg_attr(not(any(test,feature="custom-protocol")),allow(dead_code))]
 mod map_assets;
+mod browser;
 mod credits;
 mod updates;
 mod paths;

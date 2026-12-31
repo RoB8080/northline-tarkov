@@ -22,25 +22,26 @@ fn support_url(id: &str) -> Option<String> {
         .then(|| url.to_string())
 }
 
-fn eftask_url(id: &str) -> Option<String> {
-    (id.len() == 24 && id.bytes().all(|c| c.is_ascii_hexdigit()))
-        .then(|| format!("https://www.eftarkov.com/task/{id}"))
-}
-
 #[tauri::command]
-pub fn open_credit(window: tauri::WebviewWindow, id: String) -> Result<(), String> {
+pub async fn open_credit(window: tauri::WebviewWindow, id: String) -> Result<(), String> {
     if window.label() != "main" {
         return Err("仅主窗口可打开链接".into());
     }
     let url = match id.strip_prefix("wiki:") {
         Some(slug) if valid_slug(slug) => wiki_url(slug)?,
-        _ if id.starts_with("eftask:") => eftask_url(&id[7..]).ok_or("invalid")?,
         _ if id.starts_with("issue:") => crate::feedback::issue_link(&id[6..]).ok_or("invalid")?,
         _ if id=="recovery" => crate::packs::recovery().ok_or("offline")?,
         _ => credit_url(&id).map(String::from).or_else(|| support_url(&id)).ok_or("未知来源")?,
     };
+    if matches!(id.as_str(),"data"|"wiki") || id.starts_with("wiki:") {
+        return crate::browser::open_inapp_browser(window,url).await;
+    }
+    system_open(&url)
+}
+
+pub(crate) fn system_open(url:&str)->Result<(),String>{
     let target: Vec<u16> = url.encode_utf16().chain([0]).collect();
-    // Only fixed HTTPS destinations; no user-controlled URI, arguments or shell commands.
+    // The caller passes a validated URL without shell commands or arguments.
     let result = unsafe {
         ShellExecuteW(std::ptr::null_mut(), windows_sys::core::w!("open"), target.as_ptr(),
                       std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL)
@@ -53,9 +54,6 @@ pub fn open_credit(window: tauri::WebviewWindow, id: String) -> Result<(), Strin
 
 #[test]
 fn only_open_known_credits() {
-    assert!(eftask_url("aabbccddeeff001122334455").is_some());
-    assert!(eftask_url("aabbccddeeff00112233/../").is_none());
-    assert!(eftask_url("").is_none());
     assert!(support_url("afdian").unwrap().starts_with("https://afdian.com/a/"));
     assert!(support_url("afdian/..").is_none());
     assert_eq!(credit_url("data"), Some("https://tarkov.dev"));

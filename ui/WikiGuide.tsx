@@ -4,20 +4,31 @@ import {BookOpen,ChevronDown,ExternalLink,RefreshCw} from 'lucide-react'
 import {useLocale} from './Language'
 import {desktop,guide,pageName,picture} from './wiki'
 import type {Photo} from './wikiParser'
+import {taskReference,followReference} from './inapp'
 import './wiki.css'
 
-type Props={taskId:string;link?:string;expanded?:boolean}
-function ChineseGuide({id,en}:{id:string;en:boolean}){
- if(!/^[0-9a-f]{24}$/i.test(id))return null
- return <a href={'https://www.eftarkov.com/task/'+id} target="_blank" rel="noopener noreferrer" onClick={e=>{
-  const core=desktop()
-  if(core){e.preventDefault();void core.invoke('open_credit',{id:'eftask:'+id}).catch(()=>{})}
- }}>{en?'EFTarkov (CN)':'EFTarkov 中文站'} <ExternalLink/></a>
+function Sources({id,name,link}:{id?:string;name?:string;link?:string}){
+ const en=useLocale()==='en'
+ const [failed,warn]=useState(false)
+ const cn=id!==undefined&&taskReference(id,name)
+ function source(url:string,label:string){
+  return <a href={url} target="_blank" rel="noopener noreferrer" onClick={event=>{
+   warn(false)
+   if(followReference(url,desktop(),()=>warn(true)))event.preventDefault()
+  }}>{label}<ExternalLink/></a>
+ }
+ return <div className="wikiSource">
+  {link&&source(link,(en?'Source: ':'来源：')+'Escape from Tarkov Wiki')}
+  {cn&&source(cn,en?'EFTarkov (Chinese)':'EFTarkov 中文站')}
+  {failed&&<small role="alert">{en?'Cannot open page':'无法打开网页'}</small>}
+ </div>
 }
+
+type Props={taskId:string;taskName?:string;link?:string;expanded?:boolean}
 export function WikiGuide(props:Props){
  const slug=pageName(props.link)
  const en=useLocale()==='en'
- if(!slug)return props.expanded?<><div className="wikiSource"><ChineseGuide id={props.taskId} en={en}/></div><div className="wikiEmpty">{en?'No community guide linked.':'暂无社区指引链接。'}</div></>:null
+ if(!slug)return props.expanded?<><Sources id={props.taskId} name={props.taskName}/><div className="wikiEmpty">{en?'No community guide linked.':'暂无社区指引链接。'}</div></>:null
  return <Reader key={props.taskId+slug} {...props} slug={slug}/>
 }
 
@@ -41,7 +52,7 @@ function Illustration({photo,large=false,refresh=false}:{photo:Photo;large?:bool
   <img alt={photo.caption} referrerPolicy="no-referrer" src={src} onError={()=>failed(true)}/>:<span>…</span>
 }
 
-function Reader({taskId,slug,link,expanded=false}:Props&{slug:string}){
+function Reader({taskId,taskName,slug,link,expanded=false}:Props&{slug:string}){
  const en=useLocale()==='en'
  const [open,toggle]=useState(expanded)
  const [attempt,reload]=useState(0)
@@ -70,13 +81,7 @@ function Reader({taskId,slug,link,expanded=false}:Props&{slug:string}){
   {!expanded&&<button type="button" aria-expanded={open} onClick={()=>toggle(!open)}><BookOpen/>{title}<ChevronDown/></button>}
   {open&&<>
    <div className="wikiBar">
-   <div className="wikiSource">
-    <a href={link} target="_blank" rel="noopener noreferrer" onClick={e=>{
-     const core=desktop()
-     if(core){e.preventDefault();void core.invoke('open_credit',{id:'wiki:'+slug}).catch(()=>{})}
-    }}>{en?'Source: ':'来源：'}Escape from Tarkov Wiki <ExternalLink/></a>
-    {expanded&&<ChineseGuide id={taskId} en={en}/>}
-   </div>
+    <Sources id={expanded?taskId:undefined} name={taskName} link={link}/>
     <small role="status">{message}</small>
     <button type="button" disabled={status==='busy'} aria-label={retry?(en?'Retry':'重试'):(en?'Refresh':'刷新')} title={retry?(en?'Retry':'重试'):(en?'Refresh':'刷新')} onClick={()=>{refresh.current=true;reload(n=>n+1)}}><RefreshCw/></button>
    </div>

@@ -49,6 +49,7 @@ import {LootBar,LootModal,LootFilters,useLoot} from './LootFilters'
 import type {Journal} from './TaskPeek'
 import {effectiveLog,toggleObjective,outstanding} from './objectives'
 import {startTransition,useCallback,useState,useEffect,useMemo,useRef} from 'react'
+import {ReferenceBar} from './ReferenceBar'
 import {createRoot} from 'react-dom/client'
 import {Map as MapIcon,Settings,UserRound,NotebookTabs,RadarIcon,SlidersHorizontal,Truck,Layers3,ScanLine,Route,ChevronRight,LocateFixed,Flag,Radio} from 'lucide-react'
 import {Button} from './components/ui/button'
@@ -715,4 +716,5 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  </OverlayLayoutManager></>
 }
 const root=createRoot(document.getElementById('root')!)
-Promise.all([file<{maps:MapEntry[]}>('manifest'),file<Task[]>('tasks'),shell?blank:file<Log>('progress'),loadIcons()]).then(([m,t,l])=>root.render(<App entries={m.maps} tasks={t} initial={l}/>)).catch(e=>root.render(<div className="pad">{uiText("地图数据不可用")}　{String(e)}</div>))
+if(shell&&(window as Window&{__NORTHLINE_REFERENCE__?:boolean}).__NORTHLINE_REFERENCE__)root.render(<ReferenceBar core={shell.core}/>)
+else Promise.all([file<{maps:MapEntry[]}>('manifest'),file<Task[]>('tasks'),shell?blank:file<Log>('progress'),loadIcons()]).then(([m,t,l])=>root.render(<App entries={m.maps} tasks={t} initial={l}/>)).catch(e=>root.render(<div className="pad">{uiText("地图数据不可用")}　{String(e)}</div>))

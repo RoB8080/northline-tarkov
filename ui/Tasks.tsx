@@ -204,7 +204,7 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
   {conflicts.map(u=><Button variant="ghost" key={u.id} onClick={()=>go(u.id)}>{u.name}</Button>)}
  </div>}
  <div className="taskColumns">
- <div className="guidePane scroll"><WikiGuide expanded taskId={t.id} link={t.wikiLink}/></div>
+ <div className="guidePane scroll"><WikiGuide expanded taskId={t.id} taskName={t.name} link={t.wikiLink}/></div>
  <div className="taskChecklist scroll">
  <div><h2><Crosshair/>{uiText("任务目标")} <small>{t.goals.length}</small></h2>
  {t.goals.map(g=><div className="objective" key={g.id}>

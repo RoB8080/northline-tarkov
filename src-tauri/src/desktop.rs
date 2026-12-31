@@ -140,7 +140,7 @@ fn subscribe_clock(window:tauri::WebviewWindow,state:tauri::State<'_,Shared>,cha
     });
 }
 
-fn visible_on([x,y,w,h]:[i32;4], [mx,my,mw,mh]:[i32;4])->bool{
+pub(crate) fn visible_on([x,y,w,h]:[i32;4], [mx,my,mw,mh]:[i32;4])->bool{
     w>=480 && h>=320 && w<=16384 && h<=16384 &&
     x.saturating_add(w)>=mx+120 && x<=mx+mw-120 && y>=my && y<=my+mh-64
 }
@@ -245,9 +245,12 @@ pub fn launch(){
         .manage(Missions::default())
         .manage(Arc::new(Mutex::new(MonitorState::new(Paths::load()))))
         .manage(Mutex::new(Mirror::default()))
-        .invoke_handler(tauri::generate_handler![crate::prices::item_prices,crate::perf::save_perf_trace,crate::perf::open_traces_dir,crate::feedback::feedback_enabled,crate::feedback::feedback_submit,crate::packs::pool::data_status,crate::packs::pool::data_check,crate::packs::pool::data_get,crate::packs::pack_list,crate::packs::pack_check,crate::packs::pack_clean,crate::packs::pack_import,crate::packs::pack_get,crate::packs::pack_cancel,crate::packs::pack_delete,crate::packs::pack_folder,crate::pin_export::qa_enabled,crate::pin_export::export_pins,close_preference,crate::credits::open_credit,crate::credits::wiki_api,crate::credits::document_icon,crate::credits::boss_portrait,crate::updates::update_info,crate::updates::check_update,crate::updates::install_update,publish_map,listen_map,crate::displays::displays,observe,mission_progress,raid_clock,subscribe_clock,path_settings,change_path,
+        .invoke_handler({
+            let commands: Box<dyn Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![crate::browser::open_inapp_browser,crate::browser::browser_control,crate::prices::item_prices,crate::perf::save_perf_trace,crate::perf::open_traces_dir,crate::feedback::feedback_enabled,crate::feedback::feedback_submit,crate::packs::pool::data_status,crate::packs::pool::data_check,crate::packs::pool::data_get,crate::packs::pack_list,crate::packs::pack_check,crate::packs::pack_clean,crate::packs::pack_import,crate::packs::pack_get,crate::packs::pack_cancel,crate::packs::pack_delete,crate::packs::pack_folder,crate::pin_export::qa_enabled,crate::pin_export::export_pins,close_preference,crate::credits::open_credit,crate::credits::wiki_api,crate::credits::document_icon,crate::credits::boss_portrait,crate::updates::update_info,crate::updates::check_update,crate::updates::install_update,publish_map,listen_map,crate::displays::displays,observe,mission_progress,raid_clock,subscribe_clock,path_settings,change_path,
             crate::overlay::overlay_connect,crate::overlay::overlay_mode,
-            crate::overlay::overlay_config,crate::overlay::overlay_drag,crate::overlay::overlay_record])
+            crate::overlay::overlay_config,crate::overlay::overlay_drag,crate::overlay::overlay_record]);
+            move |invoke| crate::browser::permitted(invoke.message.webview_ref().label(),invoke.message.command()) && commands(invoke)
+        })
         .setup(|app|{
             let cache=home().join("WebView2");
             fs::create_dir_all(&cache)?;
