@@ -5,7 +5,7 @@ import {SearchField} from './components/ui/search-field'
 import {Button} from './components/ui/button'
 import {Select} from './components/ui/select'
 import {useVirtualizer} from '@tanstack/react-virtual'
-import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {ChevronRight,MapPin} from 'lucide-react'
 import {useLocale} from './Language'
 import {uiText} from './i18n'
@@ -18,7 +18,8 @@ import './loot-command.css'
 
 type Props={data:Catalog;map:string;names:Record<string,string>;totals:Map<string,Balance>;required:ReadonlyMap<string,boolean>;spots:ReturnType<typeof locations>} & (
  {mode:'map-modal';pins:string[];apply:(ids:string[])=>void;close:()=>void}|
- {mode:'items-tab';selected:string;externalSelection:boolean;select:(id:string)=>void;showMap:(key:string,id:string)=>void;hidden:boolean})
+ {mode:'items-tab';selected:string;externalSelection:boolean;select:(id:string)=>void;showMap:(key:string,id:string)=>void;hidden:boolean
+  renderRow?:(row:{item:Entry;local:boolean;loose:number;containers:number})=>ReactNode})
 const height=46
 export function LootCommandExplorer(p:Props){
  const {data,spots,totals,required,names}=p,modal=p.mode==='map-modal',en=useLocale()==='en',lang=en?1:0
@@ -148,14 +149,15 @@ export function LootCommandExplorer(p:Props){
      {visible.map(({index:j})=>{
       const {i,n,m}=rows[j]
       const b=totals.get(i.id),best=spots[i.id]?.find(r=>r[0]===map)??spots[i.id]?.[0]
-      return <div className="cmdRow" key={i.id} data-focus={cursor===j}>
+      return <div className="cmdRow" key={i.id} data-focus={cursor===j} data-selected={modal?undefined:selected===i.id}>
        {modal&&<Checkbox label={i.name[lang]} checked={selectedIds.has(i.id)} onChange={()=>{toggle(i.id);focus(j);input.current?.focus()}}/>}
+       {!modal&&p.renderRow?p.renderRow({item:i,local,loose:n,containers:m}):
        <button data-item={i.id} title={i.name[lang]} onClick={()=>choose(i.id)} aria-pressed={modal?selectedIds.has(i.id):selected===i.id}>
         <LootArt item={i}/><span title={i.name[lang]}>{i.name[lang]}<small>{i.category[lang]}</small></span>
         {required.get(i.id)&&<FirBadge container={modal?dialog:undefined}/>}
         {!!b?.needed&&<em title={en?'Hideout':'藏身处待筹'}>⌂{(modal||local)&&' '+b.needed}</em>}
         {modal||local?<>{!!n&&<small className="cmdGold">{en?'Loose':'散落'} {n}</small>}{!!m&&<small className="cmdBlue">{en?'Possible containers':'候选容器'} {m}</small>}</>:<small>{!!b?.total&&(en?'Need ':'缺 ')+b.total+' / '}{spots[i.id]?.length??0} {en?'maps':'图'}</small>}
-       </button>
+       </button>}
        {!modal&&best&&<Button variant="ghost" className="cmdMap" title={uiText(names[best[0]])} onClick={()=>p.showMap(best[0],i.id)}><MapPin size={13}/>{uiText('地图查看')}</Button>}
       </div>
      })}

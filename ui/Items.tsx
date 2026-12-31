@@ -7,21 +7,17 @@ import {Tabs} from './components/ui/tabs'
 import {Button} from './components/ui/button'
 import {useMarket} from './use-market'
 import {browseLabels} from './loot-taxonomy'
-import {layerActive} from './components/ui/layers'
-import {Select} from './components/ui/select'
-import {SearchField} from './components/ui/search-field'
-import {useVirtualizer} from '@tanstack/react-virtual'
-import './loot-command.css'
+import {LootCommandExplorer} from './LootCommandExplorer'
 import {needs} from './loot'
 import {LegendIcon} from './LegendIcon'
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
-import {ArrowUpRight,ArrowRight,Check,ChevronRight,ClipboardList,MapPin,MapPinned,Package,PackageOpen,RotateCcw,Wrench} from 'lucide-react'
+import {ArrowUpRight,ArrowRight,Check,ChevronRight,ClipboardList,MapPinned,Package,PackageOpen,RotateCcw,Wrench} from 'lucide-react'
 import {useLocale} from './Language'
 import {uiText} from './i18n'
 import type {ItemJump,Log,Status,Task} from './types'
 import type {Game} from './profile'
-import {locations,lootRank,matchesDemand} from './loot-index'
-import {normalize,terms,reference,compareValues,detailOptions,recipeGate,recipeIndex,type Recipe,type Ingredient,balance,itemSubtitle,perSlot,type Balance,type Catalog,type Demand,type Entry} from './item-index'
+import {locations} from './loot-index'
+import {detailOptions,recipeGate,recipeIndex,type Recipe,type Ingredient,balance,itemSubtitle,perSlot,type Balance,type Catalog,type Demand,type Entry} from './item-index'
 import './items.css'
 
 type Props={itemJump?:ItemJump;ll:Record<string,number>;map:string;home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(apply:(levels:Record<string,number>)=>Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string,door?:boolean)=>void}
@@ -99,7 +95,25 @@ export function Items({itemJump,ll,map,data,game,home,tab,levels,save,hidden,tas
     inspect:()=>inspect(key),map:target&&kind!=='quest'?()=>showMap(target[0],key):undefined}
   }}>
   <div className="itemSplit" hidden={home}>
-   <ItemList key={revision} prices={market.prices} {...{map,data,spots,required,totals,names,showMap}} hidden={hidden||home} selected={id} externalSelection={!!special&&!current} select={select}/>
+   <LootCommandExplorer key={revision} mode="items-tab" {...{map,data,spots,required,totals,names,showMap}}
+    hidden={hidden||home} selected={id} externalSelection={!!special&&!current} select={select}
+    renderRow={({item,local,loose,containers})=>{
+     const key=item.id,need=totals.get(key)?.total??0,maps=spots[key]?.length??0
+     return <>
+      <div className="catalogSlot" data-item={key} aria-current={id===key}>
+       <ItemSlot id={key} item={item} name={item.name[lang]} onClick={()=>select(key)}/>
+       <small>{item.category[lang]}</small>
+      </div>
+      <div className="itemCounts">
+       {required.get(key)&&<FirBadge/>}
+       {local?<>{loose>0&&<small className="cmdGold">{t('散落','Loose')} {loose}</small>}
+        {containers>0&&<small className="cmdBlue">{t('候选容器','Possible containers')} {containers}</small>}</>:<>
+        {need>0&&<small className="itemDemand">{t('缺 ','Need ')}{num(need)}</small>}
+        <small>{maps} {t('图',maps===1?'map':'maps')}</small>
+       </>}
+      </div>
+     </>
+    }}/>
    <div className="itemScroll" ref={detail}>{current?<Decision key={id} {...{market,data,options,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust,recipes}}/>:special?<div className="decision">
     <article className="summaryCard"><div className="briefItem"><h1><ItemSlot id={id} name={special} kind="quest" detail onClick={()=>detail.current?.querySelector<HTMLElement>('.recipeItem button')?.focus()}/></h1></div></article>
     <div className="detailBody">{recipes}</div>
@@ -107,137 +121,6 @@ export function Items({itemJump,ll,map,data,game,home,tab,levels,save,hidden,tas
   </div>
   </ItemHoverCard>
  </main>
-}
-
-
-type ListProps=Pick<Props,'data'|'map'|'names'|'showMap'|'hidden'>&{
- totals:Map<string,Balance>;required:ReadonlyMap<string,boolean>;spots:ReturnType<typeof locations>
- selected:string;externalSelection:boolean;select:(key:string)=>void;prices:ReturnType<typeof useMarket>['prices']
-}
-const itemRowHeight=46
-const emptyPrices:ListProps['prices']={}
-function ItemList(p:ListProps){
- const {data,totals,required,spots,selected,externalSelection,names,hidden}=p
- const en=useLocale()==='en',lang=en?1:0
- const [q,query]=useState(''),[filter,setFilter]=useState(''),[scope,setScope]=useState('')
- const map=scope||p.map
- const [cursor,focus]=useState(0)
- const box=useRef<HTMLDivElement>(null),input=useRef<HTMLInputElement>(null)
- const [group,category]=useState(''),[sub,child]=useState(''),[expanded,expand]=useState('Barter items'),[sort,order]=useState('rank')
- const valueSort=sort==='price'||sort==='slot'
- const prices=valueSort?p.prices:emptyPrices
- useEffect(()=>{
-  if(hidden)return
-  function key(e:KeyboardEvent){
-   if(!e.isComposing&&e.key==='/'&&!layerActive(e)&&!(e.target as HTMLElement)?.closest('input,textarea,[role=combobox],[role=listbox],[contenteditable]')){
-    e.preventDefault();input.current?.focus();input.current?.select()
-   }
-  }
-  window.addEventListener('keydown',key)
-  return ()=>window.removeEventListener('keydown',key)
- },[hidden])
- const index=useMemo(()=>data.items.map(raw=>{
-  const i={...raw,...browseLabels(raw)}
-  return {i,text:terms(raw)+' '+normalize([...i.group,...i.category].join(' '))}
- }),[data])
- const {compare,rank}=useMemo(()=>{
-  const compare=new Intl.Collator(en?'en':'zh',{numeric:true}).compare
-  const rank=new Map<string,number>()
-  let previous:string|undefined,n=0
-  for(const name of index.map(row=>row.i.name[lang]).sort(compare)){
-   if(previous!==undefined&&compare(previous,name))n++
-   rank.set(name,n);previous=name
-  }
-  return {compare,rank}
- },[index,lang])
- const {rows,tree,total}=useMemo(()=>{
-  const key=normalize(q),tree=new Map<string,{title:string;n:number;children:Map<string,{title:string;n:number}>}>()
-  const rows:{i:Entry;n:number;m:number;score:number}[]=[]
-  let total=0
-  for(const {i,text} of index){
-   if(key&&!text.includes(key))continue
-   const b=totals.get(i.id),source=spots[i.id]?.find(r=>r[0]===map)
-   if(scope&&!source||!matchesDemand(filter,required.has(i.id),b))continue
-   total++
-   const g=i.group[1],s=i.category[1]
-   let root=tree.get(g)
-   if(!root){root={title:i.group[lang],n:0,children:new Map()};tree.set(g,root)}
-   root.n++
-   const leaf=root.children.get(s)??{title:i.category[lang],n:0}
-   leaf.n++;root.children.set(s,leaf)
-   if(group&&(group!==g||sub&&sub!==s))continue
-   const score=sort==='price'?reference(prices,i.id)??-1:sort==='slot'?perSlot(prices,i)??-1:sort==='name'?0:sort==='need'?b?.total??0:
-    lootRank(false,source,!!required.get(i.id),!!b?.needed,!!spots[i.id]?.length)
-   rows.push({i,n:source?.[1]??0,m:source?.[2]??0,score})
-  }
-  rows.sort((a,b)=>(valueSort?compareValues(prices,a.i.id,b.i.id,a.score,b.score):b.score-a.score)
-   ||rank.get(a.i.name[lang])!-rank.get(b.i.name[lang])!)
-  return {rows,total,tree:[...tree].sort((a,b)=>compare(a[1].title,b[1].title))}
- },[q,index,compare,rank,lang,scope,map,filter,sort,group,sub,totals,spots,required,valueSort,prices])
- const virtual=useVirtualizer({count:rows.length,getScrollElement:()=>box.current,estimateSize:()=>itemRowHeight,overscan:5,enabled:!hidden})
- const visible=virtual.getVirtualItems()
- useLayoutEffect(()=>{
-  if(hidden)return
-  const idx=rows.findIndex(r=>r.i.id===selected)
-  const i=Math.max(0,idx)
-  if(idx<0&&!externalSelection&&selected!==(rows[0]?.i.id??''))p.select(rows[0]?.i.id??'')
-  focus(i)
-  const el=box.current!
-  if(!i||i*itemRowHeight<el.scrollTop||(i+1)*itemRowHeight>el.scrollTop+el.clientHeight)el.scrollTop=Math.max(0,(i-2)*itemRowHeight)
- },[rows,hidden,selected,externalSelection])
- function resetTree(){category('');child('')}
- return <div className="lootExplorer" data-mode="items-tab" onKeyDown={e=>{
-  if((e.target as HTMLElement).closest('[role=listbox],button,[role=checkbox],input[type=checkbox]')||e.nativeEvent.isComposing||e.keyCode===229)return
-  const row=rows[cursor]
-  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-   e.preventDefault()
-   const i=Math.max(0,Math.min(rows.length-1,cursor+(e.key==='ArrowDown'?1:-1)))
-   focus(i)
-   virtual.scrollToIndex(i,{align:'auto'})
-  }else if(row&&e.key==='Enter'){e.preventDefault();p.select(row.i.id)}
- }}>
-  <div className="cmdHead">
-   <SearchField className="cmdSearch" ref={input} id="items-search" value={q} onChange={value=>{query(value);resetTree()}} placeholder={en?'Search name, short name or category':'搜索名称、简称或分类'}/>
-   <div className="cmdQuick">
-    {['','need','tasks','home'].map((f,i)=><button key={f} data-filter={f} id={f==='need'?'global-needs':undefined} aria-pressed={filter===f} onClick={()=>{setFilter(filter===f?'':f);resetTree()}}>
-     {(en?['All','Needed','Tasks','Hideout']:['全部','全部缺口','任务需要','藏身处待筹'])[i]}</button>)}
-    <Select className="cmdScopeSelect" label={en?'Map':'地图'} value={scope} onChange={v=>{setScope(v);resetTree()}}
-     options={[{value:'',label:en?'All maps':'全部地图'},...Object.entries(names).map(([value,v])=>({value,label:uiText(v)}))]}/>
-    <Select align="end" label={en?'Sort':'排序'} value={sort} onChange={order}
-     options={['rank','name','need','price','slot'].map((value,i)=>({value,label:(en?['Relevance','Name','Most needed','Price','Per slot']:['推荐排序','名称','缺口优先','参考价','单格价'])[i]}))}/>
-   </div>
-  </div>
-  <div className="cmdSplit">
-   <div className="cmdTree scroll"><button aria-pressed={!group} onClick={()=>{resetTree();expand('')}}>{en?'All items':'全部物品'}<small>{total}</small></button>
-    {tree.map(([g,r])=><div key={g}><button aria-expanded={r.children.size>1?expanded===g:undefined} aria-pressed={group===g&&!sub} onClick={()=>{category(g);child('');expand(expanded===g?'':g)}}>{r.children.size>1&&<ChevronRight size={13}/>}<span title={r.title}>{r.title}</span><small>{r.n}</small></button>
-     {r.children.size>1&&expanded===g&&[...r.children].map(([s,v])=><button className="cmdSub" key={s} aria-pressed={group===g&&sub===s} onClick={()=>{category(g);child(s)}}><span title={v.title}>{v.title}</span><small>{v.n}</small></button>)}
-    </div>)}
-   </div>
-   <div className="cmdList scroll" tabIndex={0} ref={box}>
-    {!rows.length&&<p>{en?'No matching items':'没有符合条件的物品'}</p>}
-    <div style={{height:virtual.getTotalSize(),paddingTop:visible[0]?.start??0}}>
-     {visible.map(({index:j})=>{
-      const {i,n,m}=rows[j],id=i.id,b=totals.get(id),places=spots[id]
-      const best=places?.find(r=>r[0]===map)??places?.[0]
-      return <div className="cmdRow" key={id} data-focus={cursor===j} data-selected={selected===id}>
-       <div className="catalogSlot" data-item={id} aria-current={selected===id}>
-        <ItemSlot id={id} item={i} name={i.name[lang]} onClick={()=>p.select(id)}/>
-        <small>{i.category[lang]}</small>
-       </div>
-       <div className="itemCounts">
-        {required.get(id)&&<FirBadge/>}
-        {scope?<>{!!n&&<small className="cmdGold">{en?'Loose':'散落'} {n}</small>}{!!m&&<small className="cmdBlue">{en?'Possible containers':'候选容器'} {m}</small>}</>:<>
-         {!!b?.total&&<small className="itemDemand">{en?'Need ':'缺 '}{num(b.total)}</small>}
-         <small>{places?.length??0} {en?(places?.length===1?'map':'maps'):'图'}</small>
-        </>}
-       </div>
-       {best&&<Button variant="ghost" className="cmdMap" title={uiText(names[best[0]])} onClick={()=>p.showMap(best[0],id)}><MapPin size={13}/>{uiText('地图查看')}</Button>}
-      </div>
-     })}
-    </div>
-   </div>
-  </div>
- </div>
 }
 
 type Details={recipes:ReactNode;market:ReturnType<typeof useMarket>}&Pick<Props,'data'|'names'|'showTask'|'showMap'>&{options:ReturnType<typeof detailOptions>;item:Entry;b?:Balance;lang:0|1;t:Tr;adjust:(key:string)=>void}

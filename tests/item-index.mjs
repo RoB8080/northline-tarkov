@@ -467,3 +467,14 @@ test('item cards use shared slots and only label nonempty loose sources',()=>{
  assert.match(ui,/className="recipeItem"[^>]*>\s*<ItemSlot /)
  assert.doesNotMatch(ui+readFileSync('ui/items.css','utf8'),/#[a-f0-9]{3,8}\b|·/i)
 })
+
+test('custom item rows share explorer navigation while the map dialog keeps its own controls',()=>{
+ const explorer=readFileSync('ui/LootCommandExplorer.tsx','utf8')
+ const page=readFileSync('ui/Items.tsx','utf8')
+ assert.match(page,/<LootCommandExplorer [^>]*mode="items-tab"/)
+ assert.doesNotMatch(page,/useVirtualizer|function ItemList\(/)
+ assert.match(explorer,/mode:'items-tab'[^}]+renderRow\?:/)
+ assert.match(explorer,/!modal&&p\.renderRow\?p\.renderRow/)
+ assert.match(explorer,/modal&&<Checkbox /)
+ assert.match(explorer,/<\/button>\}\s*\{!modal&&best&&<Button [^>]+className="cmdMap"/)
+})
