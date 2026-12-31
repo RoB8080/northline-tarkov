@@ -234,3 +234,9 @@ test('a restartable failure can be found in all available chains and still opens
  assert.equal(stage(recovery,get),'available')
  assert.ok(project(indexTasks(tasks),get,false,false,undefined,{all:true}).graph.cells.has(retry.id))
 })
+
+test('conflict links distinguish homonyms without merging distinct tasks',async()=>{
+ const {conflictLabels}=await import('../ui/relations.ts')
+ const a={id:'a',name:'Same'},b={id:'b',name:'Same'},c={id:'c',name:'Other'}
+ assert.deepEqual(conflictLabels([a,b,c,a]),[{id:'a',label:'Same #1'},{id:'b',label:'Same #2'},{id:'c',label:'Other'}])
+})

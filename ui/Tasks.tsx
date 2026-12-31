@@ -19,7 +19,7 @@ import type {Levels} from './advance'
 import {useEffect,useMemo,useState} from 'react'
 import {Search,ChevronRight,Check,MapPin,GitFork,FolderOpen,ClipboardList,KeyRound,Crosshair,ArrowRight} from 'lucide-react'
 import {Button} from './components/ui/button'
-import {completed,unlockDelay,type Progress} from './relations'
+import {completed,conflictLabels,unlockDelay,type Progress} from './relations'
 import type {ManualStatus} from './types'
 import {stageNames as stages,indexTasks,clean,condition,layout,matches,stage,stageLabel,stageFilters,journalRows,filtered as isFiltered,type Mode,type Filter} from './questGraph'
 import {TraderAvatar} from './TraderAvatar'
@@ -266,7 +266,7 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
   {t.hasOtherFail&&<small>{uiText('另有非任务失败条件')}</small>}
  </div>}
  {!!conflicts.length&&<div className="links conflictLinks"><small>{uiText('完成将导致以下任务失败')}</small>
-  {conflicts.map(u=><Button variant="ghost" key={u.id} onClick={()=>go(u.id)}>{u.name}</Button>)}
+  {conflictLabels(conflicts).map(({id,label})=><Button variant="ghost" key={id} onClick={()=>go(id)}>{label}</Button>)}
  </div>}
  <div className="taskColumns">
  <div className="guidePane scroll"><WikiGuide expanded taskId={t.id} taskName={t.name} link={t.wikiLink}/></div>

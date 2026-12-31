@@ -3,6 +3,16 @@ import type {Log,State,Status,Task,TaskCondition} from './types.ts'
 export type Stage=Exclude<Status,'pending'>|'available'|'locked'
 export const stageNames:Record<Stage,string>={active:'进行中',available:'可接取',locked:'未解锁',done:'已完成',inferredDone:'推导完成',branchSettled:'分支已结算',failed:'已失败',impossible:'已失效分支'}
 
+// Distinct quest IDs can share both a localized title and a trader.
+export function conflictLabels(tasks:Pick<Task,'id'|'name'>[]){
+ const unique=[...new Map(tasks.map(t=>[t.id,t])).values()]
+ return unique.map(({id,name})=>{
+  const same=unique.filter(t=>t.name===name)
+  const label=same.length>1?name+' #'+(same.findIndex(t=>t.id===id)+1):name
+  return {id,label}
+ })
+}
+
 // One task-level window, not a countdown. No timestamp is inferred from progress.
 export function unlockDelay(t:Pick<Task,'availableDelaySecondsMin'|'availableDelaySecondsMax'>,en:boolean){
  const min=t.availableDelaySecondsMin??t.availableDelaySecondsMax??0
