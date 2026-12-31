@@ -3,6 +3,7 @@ import {FirBadge} from './FirBadge'
 import {usePopup,layerActive} from './components/ui/layers'
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {Menu} from '@base-ui/react/menu'
+import {ScrollArea} from '@base-ui/react/scroll-area'
 import {AlertDialog} from '@base-ui/react/alert-dialog'
 import {Boxes,Layers3,Utensils,Wrench,Crosshair,PackageOpen,ChevronDown,CircleCheck,House,ArrowRight,Clock3,Ellipsis,Info,MapPinned,Minus,Plus,RotateCcw,ShoppingBasket,X} from 'lucide-react'
 import {Button} from './components/ui/button'
@@ -192,10 +193,15 @@ function StationLane({p,id,level,rows,sort}:{p:Props;id:string;level:number;rows
  const name=s.names[p.lang]
  return <article className="craftLane" data-unbuilt={!level}>
   <div className="hoHead"><Icon/><h3>{name}</h3><b>Lv.{level}</b><span>{rows.length}</span></div>
-  <div className="craftList" aria-label={name} tabIndex={0}>
-   {rows.map(c=><CraftCard key={c.recipe.id} c={c} p={p} sort={sort} preview={!level}/>)}
-   {!rows.length&&<p className="hoEmpty">{p.t('当前进度尚未解锁配方','No unlocked recipes yet')}</p>}
-  </div>
+  <ScrollArea.Root className="craftScroll">
+   <ScrollArea.Viewport className="craftList" aria-label={name}>
+    <ScrollArea.Content>
+     {rows.map(c=><CraftCard key={c.recipe.id} c={c} p={p} sort={sort} preview={!level}/>)}
+     {!rows.length&&<p className="hoEmpty">{p.t('当前进度尚未解锁配方','No unlocked recipes yet')}</p>}
+    </ScrollArea.Content>
+   </ScrollArea.Viewport>
+   <ScrollArea.Scrollbar className="craftBar"><ScrollArea.Thumb/></ScrollArea.Scrollbar>
+  </ScrollArea.Root>
  </article>
 }
 

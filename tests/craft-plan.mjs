@@ -131,3 +131,16 @@ test('hideout surfaces and shadows are sourced from shared root tokens',()=>{
   assert.ok(css.includes('var(--'+token+')'),token)
  }
 })
+
+test('recipe lists share the header width and keep their scrollbars out of flow',()=>{
+ const css=readFileSync('ui/hideout.css','utf8')
+ const ui=readFileSync('ui/Hideout.tsx','utf8')
+ assert.match(css,/\.craftBoard\{[^}]*background:var\(--surface-track\)/)
+ assert.doesNotMatch(css.match(/\.craftLane\{[^}]*\}/)[0],/background|border|padding/)
+ assert.match(css,/\.hoLanes\{[^}]*gap:20px/)
+ const list=css.match(/\.craftList\{[^}]*\}/)[0]
+ assert.doesNotMatch(list,/padding(?:-inline|-left|-right)?:/)
+ assert.match(list,/scrollbar-width:none/)
+ assert.match(ui,/<ScrollArea\.Viewport className="craftList"/)
+ assert.match(ui,/<ScrollArea\.Scrollbar className="craftBar"><ScrollArea\.Thumb/)
+})

@@ -20,14 +20,14 @@
 .hoTools .nlThumb{width:12px;height:12px}
 .hoTools .nlSegments{padding:2px}
 .hoTools .nlSegments button{height:26px;font-size:13px;padding:0 12px}
-.craftBoard{grid-area:2/1/3/-1;display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--background)}
+.craftBoard{grid-area:2/1/3/-1;display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--surface-track)}
 .hoNotice{padding:3px 16px;color:var(--muted-foreground);background:var(--card);font-size:12px}
 .hoNotice button{height:25px;font-size:12px}
 .hoNotice button:first-of-type{margin-left:auto}
-.hoLanes{flex:1;min-height:0;display:flex;overflow:auto hidden;padding:10px 11px 6px;gap:18px}
-.hoLanes,.craftList{scrollbar-color:var(--input) transparent;scrollbar-width:thin;overscroll-behavior:contain}
-/* Six 408px lanes, five 18px gaps and the canvas padding fit 2560px. */
-.craftLane{display:flex;flex:0 0 clamp(344px,calc(10vw + 152px),416px);min-width:0;flex-direction:column;background:var(--surface-track);border-radius:var(--radius-popover)}
+.hoLanes{flex:1;min-height:0;display:flex;overflow:auto hidden;padding:10px 6px 6px;gap:20px}
+.hoLanes{scrollbar-color:var(--input) transparent;scrollbar-width:thin;overscroll-behavior:contain}
+/* Six 408px lanes, five 20px gaps and the canvas padding fit 2560px. */
+.craftLane{display:flex;flex:0 0 clamp(344px,calc(10vw + 152px),416px);min-width:0;flex-direction:column}
 .craftLane[data-unbuilt=true]{opacity:.64;filter:saturate(.55)}
 .craftLane[data-unbuilt=true]:is(:hover,:focus-within){opacity:.88}
 .hoHead{height:50px;flex:none;padding:0 12px;background:var(--surface-track-head);border-radius:var(--radius-popover) var(--radius-popover) 0 0;border-top:2px solid var(--border-track-accent);border-bottom:1px solid var(--border-track-divider);gap:9px}
@@ -35,7 +35,13 @@
 .hoHead h3{font-size:18px;font-weight:700;color:var(--foreground-heading);margin:0}
 .hoHead b{padding:3px 7px;border-radius:var(--radius);background:var(--accent);color:var(--accent-foreground);font:700 13px/18px var(--mono)}
 .hoHead span{margin-left:auto;color:var(--muted-foreground);font:12px var(--mono)}
-.craftList{flex:1;min-height:0;overflow-y:auto;padding:12px 10px}
+.craftScroll{flex:1;min-height:0}
+.craftList{height:100%;padding-block:12px;overscroll-behavior:contain;scrollbar-width:none}
+/* Float the thumb in the gutter so native scrollbar preferences cannot change card width. */
+.craftBar{width:10px;transform:translateX(6px);padding:0 1px 0 6px;opacity:0}
+.craftBar:is([data-hovering],[data-scrolling],:hover,:active),.craftScroll:focus-within .craftBar{opacity:1}
+.craftBar>div{background:var(--input);border-radius:var(--radius)}
+.craftBar:is(:hover,:active)>div{background:var(--primary)}
 .craftList:focus-visible{outline:1px solid var(--ring);outline-offset:-1px}
 .craftCard{position:relative;display:grid;grid-template-rows:30px auto 26px;background:var(--surface-card);border-radius:var(--radius);
  border:1px solid var(--border-card);border-top-color:var(--border-card-highlight);box-shadow:var(--shadow-card)}
