@@ -14,7 +14,11 @@
 .relationSummary,.conflictLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
 .relationSummary strong{color:var(--stage,var(--foreground))}
 .journal .conflictLinks small{color:var(--destructive)}
-.journal .stageGrid button{gap:5px;font-size:12px;padding:4px 6px}
+.stageGrid label{display:flex;align-items:center;gap:6px;border-radius:var(--radius);padding:5px 7px;
+ background:var(--muted);color:var(--muted-foreground);font-size:12px;cursor:pointer;user-select:none}
+.stageGrid label:has([data-checked]){background:var(--accent);color:var(--accent-foreground)}
+.stageGrid label:hover{background:var(--secondary-hover);color:var(--foreground)}
+.stageGrid small{margin-left:auto;color:inherit;letter-spacing:0;font-variant-numeric:tabular-nums}
 .journal .treeTools #tree-broad{color:var(--primary)}
 .journal .treeTools #tree-broad[aria-pressed=true]{background:var(--accent)}
 .journal .actionbar>div{min-width:0}

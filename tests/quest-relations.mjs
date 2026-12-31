@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {tasksFrom} from '../scripts/sync.ts'
 import {resolveProgress,relationships,accepts,unlockDelay} from '../ui/relations.ts'
-import {layout,indexTasks,stage,condition} from '../ui/questGraph.ts'
+import {layout,indexTasks,stage,condition,stageLabel,stageGroup,stageFilters,filtered,clean,matches,journalRows} from '../ui/questGraph.ts'
 import {project} from '../ui/advance.ts'
 import {balance,recipeGate} from '../ui/item-index.ts'
 
@@ -187,4 +187,50 @@ test('delay hints retain seconds and ranges without inventing elapsed time',()=>
  assert.equal(unlockDelay({availableDelaySecondsMin:5,availableDelaySecondsMax:5},false),'满足前置条件后 5 秒解锁')
  assert.equal(unlockDelay({availableDelaySecondsMin:1800,availableDelaySecondsMax:2100},true),'Unlocks 30–35 min after requirements are met')
  assert.equal(unlockDelay({availableDelaySecondsMin:36000},false),'满足前置条件后 10 小时解锁')
+})
+
+test('four player filters partition exact stages without changing failure evidence',()=>{
+ assert.deepEqual(stageFilters,['active','available','locked','ended'])
+ assert.deepEqual(clean.stages,['active','available'])
+ const rows=['active','available','locked','done','inferredDone','branchSettled','impossible','failed','retry'].map(id=>({
+  ...task(id,id==='locked'?[rule('missing')]:[]),restartable:id==='retry'||id==='branchSettled'
+ }))
+ const get=id=>id==='retry'?'failed':['locked','available','missing'].includes(id)?'pending':id
+ const {list,counts}=journalRows(rows,clean,get)
+ assert.deepEqual(list.map(t=>t.id),['active','available','retry'])
+ assert.deepEqual(counts,{active:1,available:2,locked:1,ended:5})
+ const ended=journalRows(rows,{...clean,stages:['ended']},get)
+ assert.deepEqual(ended.list.map(t=>stageLabel(t,ended.stagesById.get(t.id))),['已完成','推导完成','分支已结算','已失效分支','已失败'])
+ assert.equal(stageLabel(rows.at(-1),stage(rows.at(-1),get)),'可重接')
+ assert.equal(stage(rows.at(-1),get),'failed')
+ assert.equal(stageGroup(rows.at(-1),'failed'),'available')
+ assert.ok(!filtered({...clean,stages:['available','active']}))
+ assert.ok(filtered({...clean,stages:[]}))
+})
+
+test('search bypasses only the four stage filters and clearing restores the same user selection',()=>{
+ const {get}=resolve(pve,[a.id,d.id],[b.id,c.id])
+ const stages=Object.freeze(['locked'])
+ const query={...clean,term:'  '+b.name+'  ',stages}
+ assert.ok(matches(b,query,get))
+ assert.equal(matches(b,{...query,term:' '},get),false)
+ assert.equal(matches(b,{...query,traders:['other']},get),false)
+ assert.equal(matches(b,{...query,maps:['elsewhere']},get),false)
+ assert.ok(matches(b,{...query,term:b.id.toUpperCase(),stages:[]},get))
+ const result=journalRows(pve,query,get)
+ assert.deepEqual(result.list,[b])
+ assert.equal(result.counts.ended,1)
+ assert.equal(result.stagesById.get(b.id),'branchSettled')
+ assert.deepEqual(query.stages,['locked'])
+ assert.ok(!journalRows(pve,{...query,term:''},get).list.includes(b))
+ const graph=project(indexTasks(pve),get,false,false,undefined,{match:new Set(result.list.map(t=>t.id))}).graph
+ assert.ok(graph.cells.has(b.id))
+ assert.equal(stage(graph.cells.get(b.id).task,get),'branchSettled')
+})
+
+test('a restartable failure can be found in all available chains and still opens failed-only children',()=>{
+ const retry={...task('retry'),restartable:true},child=task('child',[rule('retry')]),recovery=task('alt',[rule('retry','failed')])
+ const tasks=[retry,child,recovery],{get}=resolve(tasks,[],['retry'])
+ assert.equal(stage(recovery,get),'available')
+ assert.ok(project(indexTasks(tasks),get,false,false,undefined,{all:true}).graph.cells.has(retry.id))
 })

@@ -17,7 +17,7 @@ import {Search,ChevronRight,Check,MapPin,GitFork,FolderOpen,ClipboardList,KeyRou
 import {Button} from './components/ui/button'
 import {completed,unlockDelay,type Progress} from './relations'
 import type {ManualStatus} from './types'
-import {stageNames as stages,indexTasks,clean,condition,layout,matches,stage,type Stage,type Mode,type Filter} from './questGraph'
+import {stageNames as stages,indexTasks,clean,condition,layout,matches,stage,stageLabel,stageFilters,journalRows,filtered as isFiltered,type Mode,type Filter} from './questGraph'
 import {TraderAvatar} from './TraderAvatar'
 import {QuestTree} from './QuestTree'
 import {floorName} from './model'
@@ -25,7 +25,6 @@ import type {Bundle,Task,Status,Log,Goal} from './types'
 const statusName={active:'进行中',done:'已完成',pending:'未接取'}
 const action:Record<string,string>={shoot:'消灭目标',visit:'到达指定地点',giveItem:'提交物品',findItem:'找到物品',findQuestItem:'搜寻任务物品',giveQuestItem:'上交任务物品',extract:'成功撤离',plantItem:'放置物品',mark:'放置信标',skill:'提升技能',taskStatus:'完成指定任务',useItem:'使用物品',traderLevel:'提升商人等级',playerLevel:'提升等级',experience:'获得经验',buildWeapon:'组装武器',plantQuestItem:'放置任务物品',globalVariable:'满足任务条件',sellItem:'出售物品',traderStanding:'提升商人声望',dialogue:'对话'}
 type Props=ObjectiveControls&{game:import('./profile').Game;back?:()=>void;jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;progress:Progress;change:(id:string,s:ManualStatus)=>void;log:Log;open:(key:string,uid?:string,preview?:string)=>void;maps:string[];sync:Sync;hidden:boolean}
-const allStages=Object.keys(stages) as Stage[]
 type JournalMode=Mode|'frontier'
 const modes={frontier:'聚焦前沿',all:'全图',ll:'好感 × 深度',trader:'商人 × 深度',matrix:'商人 × 好感',clusters:'依赖链簇'}
 function flip<T,>(values:T[],v:T){return values.includes(v)?values.filter(x=>x!==v):[...values,v]}
@@ -56,20 +55,9 @@ export function Tasks(props:Props){
   update(clean)
   aim('');select(props.jump.id);toggle(false);recenter(n=>n+1)
  },[props.jump])
- const stagesById=useMemo(()=>new Map(tasks.map(t=>[t.id,stage(t,get)])),[tasks,get])
- const {list,counts}=useMemo(()=>{
-  const counts=Object.fromEntries(allStages.map(s=>[s,0])) as Record<Stage,number>
-  const all={...filter,stages:Object.keys(counts) as Stage[]}
-  const list=tasks.filter(t=>{
-   if(!matches(t,all,get))return false
-   const s=stagesById.get(t.id)!
-   counts[s]++
-   return filter.stages.includes(s)
-  }).sort((a,b)=>Number(get(b.id)==='active')-Number(get(a.id)==='active'))
-  return {list,counts}
- },[tasks,filter,stagesById])
+ const {list,counts,stagesById}=useMemo(()=>journalRows(tasks,filter,get),[tasks,filter,get])
  const match=useMemo(()=>new Set(list.map(t=>t.id)),[list])
- const filtered=!!(filter.term.trim()||filter.maps.length||filter.traders.length||filter.stages!==clean.stages)
+ const filtered=isFiltered(filter)
  const projection=useMemo(()=>target||mode==='frontier'?project(base,get,history,isolates,target,{
   levels:props.levels,all:broad,match:filtered?match:undefined,pin
  }):undefined,[base,get,history,isolates,target,props.levels,broad,filtered,match,pin,mode])
@@ -112,14 +100,11 @@ export function Tasks(props:Props){
  }
  function apply(delta:Partial<Filter>){
   const f={...filter,...delta}
-  const hasTerm=(v:Filter)=>!!(v.maps.length||v.traders.length||v.term.trim())
-  if(hasTerm(f)&&filter.stages===clean.stages&&!delta.stages)f.stages=allStages
-  if(!hasTerm(f)&&f.stages===allStages)f.stages=clean.stages
-  if(hasTerm(f))switchMode('frontier')
+  if(isFiltered(f))switchMode('frontier')
   pinTask('');aim('');update(f)
   if(!matches(current,f,get)){
    const first=tasks.find(t=>matches(t,f,get))
-   if(!hasTerm(f)&&f.stages===clean.stages)select('')
+   if(!isFiltered(f))select('')
    else if(first){select(first.id);recenter(n=>n+1)}
   }
  }
@@ -139,10 +124,15 @@ export function Tasks(props:Props){
  <div className="multirow">
  <Multi label="地图" chosen={filter.maps} change={maps=>apply({maps})} options={facets.maps}/>
  <Multi label="商人" chosen={filter.traders} change={traders=>apply({traders})} options={facets.traders}/></div>
- <div className="stageGrid">{(Object.keys(stages) as Stage[]).map(k=><Button key={k} data-stage={k} aria-pressed={filter.stages.includes(k)} onClick={()=>apply({stages:flip(filter.stages,k)})}>
- <span className="checkBox" aria-hidden="true">{filter.stages.includes(k)&&<Check/>}</span>{uiText(stages[k])}<small>{counts[k]}</small></Button>)}</div>
+ <div className="stageGrid">{stageFilters.map(k=>{
+  const label=uiText(k==='ended'?'已结束':stages[k])
+  return <label key={k} data-stage={k}>
+   <Checkbox label={label} checked={filter.stages.includes(k)} onChange={()=>apply({stages:flip(filter.stages,k)})}/>
+   {label}<small>{counts[k]}</small>
+  </label>
+ })}</div>
  </div>
- <WindowRows className="scroll" rows={list} height={56} inset={12} current={list.findIndex(t=>t.id===current.id)} revision={focus} empty={<p className="pad">{uiText("无匹配任务")}</p>} render={t=><Button key={t.id} data-id={t.id} className={'record '+stagesById.get(t.id)} aria-pressed={current.id===t.id} onClick={()=>go(t.id)}><TraderAvatar name={t.trader}/><span className="questTitle" title={t.name}>{t.name}<small>{t.trader}　{uiText(stages[stagesById.get(t.id)!])}</small></span>{completed(get(t.id))?<Check/>:<ChevronRight/>}</Button>}/>
+ <WindowRows className="scroll" rows={list} height={56} inset={12} current={list.findIndex(t=>t.id===current.id)} revision={focus} empty={<p className="pad">{uiText("无匹配任务")}</p>} render={t=><Button key={t.id} data-id={t.id} className={'record '+stagesById.get(t.id)} aria-pressed={current.id===t.id} onClick={()=>go(t.id)}><TraderAvatar name={t.trader}/><span className="questTitle" title={t.name}>{t.name}<small>{t.trader}　{uiText(stageLabel(t,stagesById.get(t.id)!))}</small></span>{completed(get(t.id))?<Check/>:<ChevronRight/>}</Button>}/>
  <LogSync log={log} sync={sync} place="tasks"/>
  </aside>
  <article className="workspace">
@@ -232,7 +222,7 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  {failed&&<p className="warning">{uiText("暂时无法加载地图")}</p>}
  {linked.map(k=><div key={k} className="locations">
  <Button onClick={()=>open(k)}>{uiText(label(k))} <small>{k.toUpperCase()}</small><ChevronRight/></Button>
- {props.get(t.id)!=='active'&&!!spots[k]?.length&&<Button className="previewTask" onClick={()=>open(k,spots[k][0].uid,t.id)}>{locale()==='en'?'Preview on map':'地图临时看'}</Button>}
+ {props.get(t.id)!=='active'&&!!spots[k]?.length&&<Button variant="ghost" className="viewOnMap" onClick={()=>open(k,spots[k][0].uid,t.id)}><MapPin size={13}/>{uiText('地图查看')}</Button>}
  {spots[k]?.map(p=><Button key={p.uid} className="spot" onClick={()=>open(k,p.uid,props.get(t.id)==='active'?undefined:t.id)}>
  <Crosshair/><span>{uiText(taskPlace(p,placeLocale()==='en'))}　{uiText(floorName(p.floor))} {uiText(p.candidate?'候选点':'')}
  <small>X {p.x.toFixed(1)}　Z {p.z.toFixed(1)}</small></span><ArrowRight/></Button>)}

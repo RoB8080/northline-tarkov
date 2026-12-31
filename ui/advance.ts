@@ -1,4 +1,4 @@
-import {layout,indexTasks,stage,stageNames,traders,type Stage} from './questGraph.ts'
+import {layout,indexTasks,stage,stageGroup,stageNames,traders,type Stage} from './questGraph.ts'
 import {accepts,completed,excluded} from './relations.ts'
 import type {Task,Status} from './types.ts'
 
@@ -38,7 +38,7 @@ export function project(input:Index|Graph,get:(id:string)=>Status,history:boolea
  const lonely=new Set(base.singles)
  const optional=base.singles.filter(t=>states.get(t)!=='active')
  const active=all.filter(t=>states.get(t)==='active')
- const available=all.filter(t=>!lonely.has(t)&&states.get(t)==='available')
+ const available=all.filter(t=>!lonely.has(t)&&stageGroup(t,states.get(t)!)==='available')
  const unlocked=(t:Task)=>checks(t,options.levels??{ll:{}}).every((g,i)=>g.pass===true||i===0&&g.pass===null&&t.level<=1)
  const score=(t:Task)=>children.get(t.id)!.filter(u=>!excluded(get(u.id))&&!done(u)).length
  const recovery=(t:Task)=>t.parents.some(r=>r.status.includes('failed')&&accepts(r,get(r.id))&&!completed(get(r.id)))

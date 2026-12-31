@@ -1,18 +1,52 @@
 import type {Status,Task} from './types.ts'
 
 import {accepts,relationships} from './relations.ts'
-import type {Stage} from './relations.ts'
-export {stageNames,type Stage} from './relations.ts'
+import {stageNames,type Stage} from './relations.ts'
+export {stageNames,type Stage}
 export type Mode='all'|'ll'|'trader'|'clusters'|'matrix'
-export type Filter={term:string;maps:string[];traders:string[];stages:Stage[]}
+export const stageFilters=['active','available','locked','ended'] as const
+type StageFilter=typeof stageFilters[number]
+export type Filter={term:string;maps:string[];traders:string[];stages:StageFilter[]}
 export const clean:Filter={term:'',maps:[],traders:[],stages:['active','available']}
 export function stage(t:Task,get:(id:string)=>Status):Stage{
  const state=get(t.id)
  return state==='pending'?t.parents.every(p=>accepts(p,get(p.id)))?'available':'locked':state
 }
-export function matches(t:Task,f:Filter,get:(id:string)=>Status){
- return (!f.traders.length||f.traders.includes(t.trader))&&(!f.maps.length||t.maps.some(m=>f.maps.includes(m)))&&f.stages.includes(stage(t,get))
+// Only the journal groups statuses. Graph predicates and task labels still
+// use the precise stage, including failures that can be restarted.
+export function stageGroup(t:Task,s:Stage):StageFilter{
+ if(s==='failed'&&t.restartable)return 'available'
+ return s==='active'||s==='available'||s==='locked'?s:'ended'
+}
+export function stageLabel(t:Task,s:Stage){
+ return s==='failed'&&t.restartable?'可重接':stageNames[s]
+}
+export function filtered(f:Filter){
+ return !!(f.term.trim()||f.maps.length||f.traders.length||
+  f.stages.length!==clean.stages.length||clean.stages.some(s=>!f.stages.includes(s)))
+}
+function inScope(t:Task,f:Filter){
+ return (!f.traders.length||f.traders.includes(t.trader))&&(!f.maps.length||t.maps.some(m=>f.maps.includes(m)))
   &&(t.name+t.id+t.trader).toLowerCase().includes(f.term.trim().toLowerCase())
+}
+function includesStage(f:Filter,group:StageFilter){
+ // Search bypasses only the status facet. Do not mutate the player's selection.
+ return !!f.term.trim()||f.stages.includes(group)
+}
+export function matches(t:Task,f:Filter,get:(id:string)=>Status){
+ return inScope(t,f)&&includesStage(f,stageGroup(t,stage(t,get)))
+}
+export function journalRows(tasks:Task[],f:Filter,get:(id:string)=>Status){
+ const counts={active:0,available:0,locked:0,ended:0}
+ const stagesById=new Map<string,Stage>()
+ const list=tasks.filter(t=>{
+  if(!inScope(t,f))return false
+  const s=stage(t,get),group=stageGroup(t,s)
+  stagesById.set(t.id,s)
+  counts[group]++
+  return includesStage(f,group)
+ }).sort((a,b)=>Number(get(b.id)==='active')-Number(get(a.id)==='active'))
+ return {list,counts,stagesById}
 }
 export const traders=['Prapor','Therapist','Skier','Peacekeeper','Mechanic','Ragman','Jaeger','Lightkeeper','Ref','BTR Driver','Fence']
 // Only the display tier defaults to LL1. Keep raw requirements intact.

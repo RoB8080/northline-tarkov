@@ -10,7 +10,7 @@ import {Expand,LocateFixed,ZoomIn,ZoomOut,ChevronRight,Check,Play} from 'lucide-
 import {Button} from './components/ui/button'
 import {TraderAvatar} from './TraderAvatar'
 import {completed,type Progress} from './relations'
-import {stageNames,W,H,DX,DY,stage,tier,zoomAt,type layout,type Viewport} from './questGraph'
+import {stageLabel,W,H,DX,DY,stage,tier,zoomAt,type layout,type Viewport} from './questGraph'
 import type {ManualStatus,Task,Status} from './types'
 type Props={
  progress:Progress;broad:boolean;onBroad:()=>void
@@ -217,7 +217,7 @@ export function QuestTree({projection,progress,broad,onBroad,levels,history,isol
     if(!visibleCard(visible,c)&&c!==center)return null
     const t=c.task,state=stage(t,get)
     const risk=completed(get(t.id))||state==='branchSettled'||state==='impossible'?undefined:progress.conflicts.get(t.id),winner=progress.winner.get(t.id)
-    const note=state==='branchSettled'&&winner?uiText('分支已结算')+' / '+winner.trader:state==='failed'&&t.restartable?uiText('失败，可重接'):uiText(stageNames[state])
+    const note=state==='branchSettled'&&winner?uiText('分支已结算')+' / '+winner.trader:uiText(stageLabel(t,state))
     const tip=[t.name,note,winner?.name,risk?.length?uiText('完成将导致以下任务失败')+' '+risk.map(u=>u.name).join(', '):''].filter(Boolean).join('\n')
     return <button key={t.id} onMouseEnter={()=>setHover(t.id)} onMouseLeave={()=>setHover(undefined)} className={'qnode '+state+(conflicts.includes(t)?' threatened':'')+(projection?' gated':'')+(c===center?' chosen':'')+(chain.has(t.id)?' linked':active(t.id)||projection?'':' dim')}
      aria-pressed={c===center} data-id={t.id} style={{width:W,height:H,left:c.x,top:c.y}}

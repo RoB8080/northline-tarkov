@@ -1,9 +1,10 @@
+import {Button} from './components/ui/button'
 import {Checkbox} from './components/ui/checkbox'
 import {SearchField} from './components/ui/search-field'
 import {SegmentedControl} from './components/ui/tabs'
 import {useState} from 'react'
-import {Eye,ChevronDown,Star} from 'lucide-react'
-import {stage} from './questGraph'
+import {MapPin,ChevronDown,Star} from 'lucide-react'
+import {stage,stageGroup} from './questGraph'
 import {uiText} from './i18n'
 import {description,goalDone,materials} from './objectives'
 import {spawnLevel} from './sections'
@@ -29,7 +30,7 @@ export function LocalObjectives({q,en,tools,marks,sites,jump}:{
    const label=description(g.id,en)??(g.items.length?materials(g,en,uiText).join(' / '):uiText(g.type))
    return [{g,k,label,linked,star:priority.includes(k)}]
   }).sort((a,b)=>Number(b.star)-Number(a.star))
-  return [{t,goals,state,rank:(goals.some(g=>g.star)?4:0)+(preview.includes(t.id)?3:0)+(state==='active'?2:state==='available'?1:0)}]
+  return [{t,goals,state,rank:(goals.some(g=>g.star)?4:0)+(preview.includes(t.id)?3:0)+(state==='active'?2:stageGroup(t,state)==='available'?1:0)}]
  }).sort((a,b)=>b.rank-a.rank)
  const visible=rows.filter(({t,rank,goals})=>term?(t.name+t.trader+goals.map(g=>g.label).join(' ')).toLowerCase().includes(term.toLowerCase()):all||rank)
  const restore=(key?:string)=>tools.patch({hidden:hidden.filter(k=>!!key&&k!==key)})
@@ -42,7 +43,7 @@ export function LocalObjectives({q,en,tools,marks,sites,jump}:{
  {visible.map(({t,state,goals})=>{
   const viewing=preview.includes(t.id),active=state==='active',expanded=!closed.includes(t.id)
   return <section key={t.id} className="localMission">
-   <div className="mission">{!active&&<button className="previewTask" aria-pressed={viewing} onClick={()=>tools.patch({preview:viewing?preview.filter(k=>k!==t.id):[...preview,t.id]})}><Eye size={12}/>{viewing?(en?'Hide':'关闭'):(en?'Preview':'临时看')}</button>}
+   <div className="mission">{!active&&<Button variant="ghost" className="viewOnMap" aria-pressed={viewing} onClick={()=>tools.patch({preview:viewing?preview.filter(k=>k!==t.id):[...preview,t.id]})}><MapPin size={13}/>{viewing?(en?'Hide':'关闭'):uiText('地图查看')}</Button>}
    <button className="taskname" aria-expanded={expanded} onClick={()=>fold(expanded?[...closed,t.id]:closed.filter(id=>id!==t.id))}><span className="questTitle" title={t.name}>{t.name}</span><small>{t.trader}</small><ChevronDown size={13}/></button></div>
    {expanded&&goals.map(({g,k,label,linked,star})=>{
     if(hidden.includes(k))return null
