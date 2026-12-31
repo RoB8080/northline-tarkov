@@ -1,3 +1,4 @@
+import {dismissLayers} from './components/ui/layers'
 import {Select} from './components/ui/select'
 import {SettingRow,SettingActionRow,SettingToggle,SettingSelect} from './settings/primitives'
 import {keyConflict} from './settings/sections'
@@ -38,7 +39,7 @@ export function useOverlay(core?:Core){
  useLayoutEffect(()=>{
   document.body.dataset.hud=state.mode
   if(mini||state.mode==='hidden'){
-   document.querySelectorAll('dialog[open]').forEach(el=>(el as HTMLDialogElement).close())
+   dismissLayers()
    if(document.activeElement instanceof HTMLElement)document.activeElement.blur()
   }
   return ()=>{delete document.body.dataset.hud}

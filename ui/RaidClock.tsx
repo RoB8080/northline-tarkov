@@ -1,3 +1,5 @@
+import {Field} from './components/ui/field'
+import {layerActive} from './components/ui/layers'
 import type {Game} from './profile'
 import {uiText} from './i18n'
 import {floating,useMirror} from './mirror'
@@ -98,7 +100,7 @@ export function RaidClock({names,go}:{names:Record<string,string>;go?:(key:strin
  useEffect(()=>{
   if(!open)return
   const outside=(e:PointerEvent)=>{if(!holder.current?.contains(e.target as Node))show(false)}
-  const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')show(false)}
+  const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!layerActive(e))show(false)}
   document.addEventListener('pointerdown',outside)
   document.addEventListener('keydown',escape)
   return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape)}
@@ -130,7 +132,7 @@ export function RaidClock({names,go}:{names:Record<string,string>;go?:(key:strin
      set(paused?{...clock,paused:direct}:{...clock,end:performance.now()+direct})
      write('')
     }}>
-     <input aria-label={uiText("剩余时间")} maxLength={5} placeholder="MM:SS" value={draft}
+     <Field aria-label={uiText("剩余时间")} maxLength={5} placeholder="MM:SS" value={draft}
       aria-invalid={!!draft&&direct===null} onChange={e=>write(e.target.value)}/>
      <Button type="submit" disabled={direct===null}>{uiText("校准")}</Button>
     </form>

@@ -98,9 +98,7 @@ header nav button{min-width:105px;padding-inline:15px}
 .materials>span{display:flex;align-items:center;gap:6px;padding:4px 0;color:#999d97;font-size:12px}
 .materials .unplaced{position:absolute;top:0;left:0;visibility:hidden}
 .materials .moreMaterials{width:38px;justify-content:center;color:#ebc98c;background:#2e281e;border-color:#645339;font-weight:600}
-.materialSheet{margin:auto;width:min(380px,90vw);background:#191b1c;border:1px solid #655b48;border-radius:var(--radius-panel);color:var(--paper)}
-.materialSheet h2{justify-content:space-between}
-.materialSheet h2 button{width:30px;justify-content:center}
+.materialSheet{width:min(390px,90vw)}
 .materialSheet .materials{padding:12px;display:grid;grid-template-columns:minmax(0,1fr)}
 .materialSheet .materials button{width:100%;min-height:34px;height:auto;padding:6px 10px;text-align:left}
 .materialSheet .materials button span{flex:1;max-width:none;white-space:normal;overflow-wrap:anywhere}
@@ -113,7 +111,6 @@ header nav button{min-width:105px;padding-inline:15px}
 .buyList b{color:var(--gold)}
 .buyList button>svg{width:13px;color:#857d6d}
 .buySummary,.buyList p{justify-content:space-between;padding:10px 18px;color:#a2a39d;background:#1c1e1e;border-bottom:1px solid #373939;font-size:12px}
-.materialSheet::backdrop{background:#050608a8}
 @media(max-width:1240px){.homeSplit:has(.buyList) .stationGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.decision{width:calc(100% - 28px)}.stationBar button{padding:0 9px}.briefItem{flex-wrap:wrap}.keepMark{padding:7px}}
 @media(max-width:990px){.uses{grid-template-columns:1fr}.stationGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.stationBar,.market{flex-wrap:wrap}.stationBar .nlSearch{width:100%}.buyList{position:absolute;right:0;top:104px;bottom:0;max-width:90vw}.stock{width:310px}.quickTags button{font-size:11px}.stationBar{padding:12px}.itemBar{gap:6px;padding:0 7px}}
 .itemBar>strong{color:var(--gold);font-size:14px;font-weight:600}
@@ -138,14 +135,14 @@ header nav button{min-width:105px;padding-inline:15px}
 .detailTabs button{height:46px}
 .detailTabs svg{width:16px}
 .detailTabs b,.recipeGroups b{padding:2px 6px;font-size:12px;background:var(--secondary);border-radius:var(--radius)}
-.itemSections button:focus-visible,.recipeCard button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.itemSections button:focus-visible,.recipeCard button:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
 .sourceTitle,.sourceGrid button{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .sourceTitle{padding:14px 44px 6px 20px;color:var(--gold)}
 .sourceGrid{padding:0 16px}
 .sourceGrid button{width:100%;padding:0 4px;min-height:38px;border-bottom:1px solid #ffffff0c;text-align:left}
 .sourceGrid button span{white-space:normal;margin-right:auto;overflow-wrap:anywhere}
 .sourceGrid b{white-space:nowrap;color:var(--accent-foreground)}
-.sourceGrid .sourceCounts em{background:none;border:0;font-size:13px;color:#8ab6c4}
+.sourceGrid .sourceCounts em{background:none;border:0;font:inherit;color:var(--info)}
 .sourceGrid small{display:flex;align-items:center;gap:4px}
 .moreMaps{margin:4px auto;gap:6px;padding:8px;color:var(--gold)}
 .moreMaps[aria-expanded=false] svg{transform:rotate(90deg)}
@@ -176,6 +173,7 @@ header nav button{min-width:105px;padding-inline:15px}
 .recipeItem b{margin-left:auto;padding:2px 5px;background:#ffffff0c;border-radius:var(--radius-popover);white-space:nowrap}
 .recipeCard button:hover{border-color:#897754}
 @media(max-height:840px){
+ .decision .uses{max-height:129px}
  .decision .uses>div{padding:5px 12px 8px}
  .decision .uses p{padding:6px 0}
  .decision .useRow{min-height:30px}

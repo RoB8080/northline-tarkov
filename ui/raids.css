@@ -8,7 +8,7 @@
 .raidsPage button{border-radius:var(--radius);font-size:13px;white-space:nowrap}
 .raidFilters,.raidReport section,.raidHead,.raidTimeline button{background:#16191c;border:1px solid #2a2e33;border-radius:var(--radius)}
 .raidFilters,.raidHead,.raidOutcome,.raidTransit,.raidSeg,.raidTimeline span,.raidPlay,.raidDelete{display:flex;align-items:center;gap:12px}
-.raidFilters{padding:8px 14px;height:52px;gap:16px}
+.raidFilters{padding:8px 14px;min-height:64px;gap:16px;flex-wrap:wrap}
 .raidFilters .nlSelect{width:160px;height:32px;background:var(--secondary);border-radius:var(--radius);border-color:transparent}
 .raidFilters small,.raidOutcome .raidSeg,.raidDelete{margin-left:auto}
 .raidFilters b{font-size:15px;margin-left:5px}
@@ -49,3 +49,7 @@
 @keyframes raidIn{from{opacity:0;transform:translateY(4px)}}
 @media(max-width:1330px){.raidFilters{gap:10px}.raidSeg button{padding:0 9px}header.flex:has(.raidClock) nav button{padding-inline:6px;min-width:60px;gap:4px}}
 @media(prefers-reduced-motion:reduce){.raidReport{animation:none}}
+
+.raidChoice>span{display:block;margin-bottom:3px;font-size:12px;color:var(--muted-foreground)}
+.raidTimeline button[data-slot]{display:block;white-space:normal;text-align:left;height:auto}
+.raidFilters .raidChoice{min-width:0}.raidBlank button{margin:8px auto}

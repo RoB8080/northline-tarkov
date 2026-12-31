@@ -19,9 +19,3 @@ fn main() {
     desktop::launch()
 }
 mod displays;
-
-mod stash;
-#[tauri::command]
-async fn stash_request(data:serde_json::Value)->Result<serde_json::Value,String>{
- tauri::async_runtime::spawn_blocking(move||stash::request(&paths::home().join("scanner"),data)).await.map_err(|_|"runtime".to_owned())?.map_err(str::to_owned)
-}

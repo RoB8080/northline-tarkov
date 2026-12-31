@@ -1,6 +1,9 @@
+import {layerActive} from './components/ui/layers'
+import {FirBadge} from './FirBadge'
+import type {Needs} from './loot'
 import {placeCard} from './overlay-kit/position'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {Box,CheckCircle2,X} from 'lucide-react'
+import {Box,ClipboardList,X} from 'lucide-react'
 import {photo,type Entry} from './item-index'
 import {contents,tables} from './loot-index'
 import {groups,type Cluster} from './loot'
@@ -12,7 +15,7 @@ export function LootArt({item}:{item?:Entry}){
  return <i className="lootArt"><Box size={14}/>{item&&<img loading="lazy" referrerPolicy="no-referrer" alt="" src={photo(item)} onLoad={e=>e.currentTarget.classList.add('loaded')} onError={e=>e.currentTarget.classList.remove('loaded')}/>}</i>
 }
 export type LootSelection={group:Cluster;x:number;y:number;tag?:string;locked:boolean}
-export function LootCard({selection,entries,notes,en,close}:{selection:LootSelection;entries:Map<string,Entry>;notes:Map<string,string[]>;en:boolean;close:()=>void}){
+export function LootCard({selection,entries,notes,required,en,close}:{selection:LootSelection;entries:Map<string,Entry>;notes:Map<string,string[]>;required:Needs;en:boolean;close:()=>void}){
  const {group:g,x,y,tag}=selection
  const card=useRef<HTMLDivElement>(null)
  const loose=g.group==='loose',first=g.points[0]
@@ -43,7 +46,7 @@ export function LootCard({selection,entries,notes,en,close}:{selection:LootSelec
   return ()=>{parent.removeEventListener('overlaylayout',position);observer.disconnect()}
  },[x,y,rows])
  useEffect(()=>{
-  const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')close()}
+  const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!layerActive(e))close()}
   const outside=(e:PointerEvent)=>{if(!card.current?.contains(e.target as Node))close()}
   window.addEventListener('pointerdown',outside,true);window.addEventListener('keydown',esc)
   return ()=>{window.removeEventListener('pointerdown',outside,true);window.removeEventListener('keydown',esc)}
@@ -57,7 +60,7 @@ export function LootCard({selection,entries,notes,en,close}:{selection:LootSelec
    <div style={{height:rows.length*34,paddingTop:start*34}}>
     {rows.slice(start,start+15).map(r=><div className="lootRow" key={r.id} data-match={r.match}>
      <LootArt item={entries.get(r.id)}/><span title={r.name}>{r.name}</span>
-     {r.tasks&&<b title={[en?'Tasks':'任务需要',...r.tasks].join('\n')}><CheckCircle2 size={16}/></b>}
+     {r.tasks&&(required.get(r.id)?<FirBadge details={r.tasks.join('\n')}/>:<b title={[en?'Tasks':'任务需要',...r.tasks].join('\n')}><ClipboardList size={16}/></b>)}
     </div>)}
    </div>
   </div>

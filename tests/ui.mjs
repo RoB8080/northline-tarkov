@@ -509,7 +509,7 @@ checks:try{
  await click('.chip')
  await waitFor('document.querySelector(".dossier h1").innerText!=="'+name+'"')
  await record('水瓶座行动')
- await waitFor('document.querySelector(".spot")!=null && document.querySelector(".brief").innerText.includes("FIR")')
+ await waitFor('document.querySelector(".spot")!=null && document.querySelector(".brief .firBadge")!=null')
  await shot('eft_ui_detail_v2')
  await click('.spot')
  await waitFor('document.querySelector(".inspect")?.innerText.includes("水瓶座行动") && document.querySelector(".drawLayer").dataset.highlight==="true"')

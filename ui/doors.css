@@ -7,13 +7,12 @@
 .keyActions button{height:29px;padding:0 6px;color:#dcc297}
 .keyRows{max-height:184px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .keyRows>div+div{margin-top:4px}
-.keyRows button{height:31px;justify-content:center;border:1px solid #ffffff1f;background:#ffffff05;color:#b9bab6;min-width:31px}
-.keyRows button:first-child{flex:1;min-width:0;padding:0 7px;gap:7px}
-.keyRows span{flex:1;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.keyRows i{transform:none;background:transparent;display:grid;place-items:center;flex:none;width:14px;height:14px;border:1px solid #ffffff40;border-radius:var(--radius-popover)}
+.keyRows label{display:flex;align-items:center;gap:7px;flex:1;min-width:0;cursor:pointer;padding:4px;border-radius:var(--radius)}
+.keyRows label:hover,.keyRows button:hover{background:var(--secondary-hover)}
+.keyRows .keyName{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.keyRows label:has([data-checked]){color:var(--primary)}
 .keyRows b{font:11px var(--mono)}
-.keyRows [aria-pressed=true],.keyPanel button:hover{color:#ebcb8c;background:#d4af6a18;border-color:#d4af6a77}
-.keyRows [aria-pressed=true] i{background:var(--primary);color:#16181a}
+.keyRows button{height:30px;width:30px;justify-content:center}
 .keyRows p{text-align:center;color:#afa896;padding:8px}
 .doorSources{margin-bottom:18px}
 .itemScroll h2 .legendIcon{width:20px;height:20px}

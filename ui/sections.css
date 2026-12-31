@@ -14,3 +14,5 @@
 .cutRadius{display:flex;align-items:center;gap:10px;margin-top:10px;color:#bbb9ae;font-size:12px}
 .cutRadius input{min-width:0;width:0;flex:1;accent-color:var(--primary)}
 .cutRadius output{font:12px monospace;color:#dbc69b}
+
+.localFloors .indoorSwitch{padding-block:5px;gap:2px;font-size:11px;line-height:14px}

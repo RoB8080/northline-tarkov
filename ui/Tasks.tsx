@@ -1,3 +1,4 @@
+import {FirBadge} from './FirBadge'
 import {Popover} from './components/ui/popover'
 import {Checkbox} from './components/ui/checkbox'
 import {SearchField} from './components/ui/search-field'
@@ -211,12 +212,12 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  <strong>{description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} {uiText(g.optional?'（可选）':'')}</strong>
  {g.maps.length>0&&<p>{uiText(g.maps.map(label).join('、'))}</p>}
  {g.items.length>0&&<p>{uiText(g.items.length===1?materials(g,locale()==='en',uiText)[0]:'可用 '+g.items.length+' 种物品')}</p>}
- {g.fir===true&&<em>{uiText("FIR 局内拾取")}</em>}
- {g.fir===false&&<small>{uiText("无需 FIR")}</small>}
+ {g.fir===true&&<FirBadge/>}
+ {g.fir===false&&<small>{uiText("无需战局内找到")}</small>}
  </div><span>{g.count?'× '+g.count:''}</span>
  </div>)}
  {t.goals.some(g=>g.items.length)&&<h2><PackageOpen/>{uiText("物品需求")}</h2>}
- {t.goals.filter(g=>g.items.length).map(g=><div key={g.id} className="material"><div><strong>{uiText(action[g.type])} {g.count||1} {uiText("件")}</strong>{g.fir&&<em>FIR</em>}</div>
+ {t.goals.filter(g=>g.items.length).map(g=><div key={g.id} className="material"><div><strong>{uiText(action[g.type])} {g.count||1} {uiText("件")}</strong>{g.fir&&<FirBadge/>}</div>
  <div>{materials(g,locale()==='en',uiText).map(k=><span key={k}>{k}</span>)}</div></div>)}
  </div>
  <div>{linked.length>0&&<h2><MapPin/>{uiText("地图位置")}</h2>}

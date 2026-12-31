@@ -1,3 +1,5 @@
+import {FirBadge} from './FirBadge'
+import {layerActive} from './components/ui/layers'
 import {stageNames} from './relations'
 import {Checkbox} from './components/ui/checkbox'
 import {placeCard} from './overlay-kit/position'
@@ -46,7 +48,7 @@ export function TaskPeek({quests:q,placement,close,locate,anchor}:{
   viewport.addEventListener('questmove',position)
   viewport.addEventListener('overlaylayout',position)
   function escape(e:KeyboardEvent){
-   if(e.key==='Escape'&&!document.querySelector('[data-slot=select-popup][data-open]')){e.preventDefault();e.stopImmediatePropagation();close()}
+   if(e.key==='Escape'&&!layerActive(e)){e.preventDefault();e.stopImmediatePropagation();close()}
   }
   window.addEventListener('keydown',escape,true)
   return ()=>{obs.disconnect();viewport.removeEventListener('overlaylayout',position);viewport.removeEventListener('questmove',position);window.removeEventListener('keydown',escape,true)}
@@ -61,7 +63,7 @@ export function TaskPeek({quests:q,placement,close,locate,anchor}:{
   return <div key={g.id} className="peekRow">
    <label>{!point.preview&&<Checkbox className="objectiveCheck" label={description(g.id,en)??uiText(g.type)} checked={checked} disabled={locked||q.verified.objectives.includes(g.id)} onChange={()=>q.toggleGoal(g.id,point.task)}/>}
     <span>{description(g.id,en)??uiText(g.type)}{g.optional&&(en?' (optional)':'（可选）')}</span></label>
-   {!!g.items.length&&<p>{g.fir?'FIR / ':''}{g.count||1} × {materials(g,en,uiText).join(en?' / ':'、')}</p>}
+   {!!g.items.length&&<p>{g.fir&&<FirBadge/>}{g.count||1} × {materials(g,en,uiText).join(en?' / ':'、')}</p>}
   </div>
  }
  function keyList(list:string[]){

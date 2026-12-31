@@ -1,16 +1,23 @@
 import {useEffect,useState,useRef} from 'react'
-import {createPortal} from 'react-dom'
-import {BookOpen,ChevronDown,ExternalLink,RefreshCw,X} from 'lucide-react'
+import {Dialog} from './components/ui/dialog'
+import {BookOpen,ChevronDown,ExternalLink,RefreshCw} from 'lucide-react'
 import {useLocale} from './Language'
 import {desktop,guide,pageName,picture} from './wiki'
 import type {Photo} from './wikiParser'
 import './wiki.css'
 
 type Props={taskId:string;link?:string;expanded?:boolean}
+function ChineseGuide({id,en}:{id:string;en:boolean}){
+ if(!/^[0-9a-f]{24}$/i.test(id))return null
+ return <a href={'https://www.eftarkov.com/task/'+id} target="_blank" rel="noopener noreferrer" onClick={e=>{
+  const core=desktop()
+  if(core){e.preventDefault();void core.invoke('open_credit',{id:'eftask:'+id}).catch(()=>{})}
+ }}>{en?'EFTarkov (CN)':'EFTarkov 中文站'} <ExternalLink/></a>
+}
 export function WikiGuide(props:Props){
  const slug=pageName(props.link)
  const en=useLocale()==='en'
- if(!slug)return props.expanded?<div className="wikiEmpty">{en?'No community guide linked.':'暂无社区指引链接。'}</div>:null
+ if(!slug)return props.expanded?<><div className="wikiSource"><ChineseGuide id={props.taskId} en={en}/></div><div className="wikiEmpty">{en?'No community guide linked.':'暂无社区指引链接。'}</div></>:null
  return <Reader key={props.taskId+slug} {...props} slug={slug}/>
 }
 
@@ -42,7 +49,6 @@ function Reader({taskId,slug,link,expanded=false}:Props&{slug:string}){
  const [result,set]=useState<Awaited<ReturnType<typeof guide>>>()
  const [status,update]=useState<'busy'|'error'|'ready'>('busy')
  const [photo,show]=useState<Photo>()
- const dialog=useRef<HTMLDialogElement>(null)
  const refresh=useRef(false)
  useEffect(()=>{
   if(!open)return
@@ -54,7 +60,6 @@ function Reader({taskId,slug,link,expanded=false}:Props&{slug:string}){
   refresh.current=false
   return ()=>{active=false}
  },[taskId,slug,open,attempt])
- useEffect(()=>{if(photo)dialog.current?.showModal()},[photo])
  const title=en?'Community guide':'社区指引'
  const stale=result?.source==='stale'||(result&&status==='error')
  const retry=stale||status==='error'
@@ -62,19 +67,18 @@ function Reader({taskId,slug,link,expanded=false}:Props&{slug:string}){
   result?.source==='cache'?(en?'Cached':'已缓存'):''
  const blocks=result?.data.blocks??[]
  return <section className="wikiGuide">
-  <div className="wikiBar">
-   <button type="button" aria-expanded={open} onClick={()=>toggle(!open)}><BookOpen/>{title}<ChevronDown/></button>
-   {open&&<><small role="status">{message}</small>
-    <button type="button" disabled={status==='busy'} onClick={()=>{refresh.current=true;reload(n=>n+1)}}>
-     <RefreshCw/>{retry?(en?'Retry':'重试'):(en?'Refresh':'刷新')}
-    </button></>}
-  </div>
+  {!expanded&&<button type="button" aria-expanded={open} onClick={()=>toggle(!open)}><BookOpen/>{title}<ChevronDown/></button>}
   {open&&<>
+   <div className="wikiBar">
    <div className="wikiSource">
     <a href={link} target="_blank" rel="noopener noreferrer" onClick={e=>{
      const core=desktop()
      if(core){e.preventDefault();void core.invoke('open_credit',{id:'wiki:'+slug}).catch(()=>{})}
-    }}>{en?'Source':'来源'}　Escape from Tarkov Wiki <ExternalLink/></a>
+    }}>{en?'Source: ':'来源：'}Escape from Tarkov Wiki <ExternalLink/></a>
+    {expanded&&<ChineseGuide id={taskId} en={en}/>}
+   </div>
+    <small role="status">{message}</small>
+    <button type="button" disabled={status==='busy'} aria-label={retry?(en?'Retry':'重试'):(en?'Refresh':'刷新')} title={retry?(en?'Retry':'重试'):(en?'Refresh':'刷新')} onClick={()=>{refresh.current=true;reload(n=>n+1)}}><RefreshCw/></button>
    </div>
    {!blocks.length&&status!=='busy'&&<div className="wikiEmpty">{status==='error'?
     (en?'Guide unavailable. Check your connection and retry.':'暂时无法加载指引，请检查网络后重试。'):
@@ -87,11 +91,8 @@ function Reader({taskId,slug,link,expanded=false}:Props&{slug:string}){
      </button>:b.type==='heading'?<h3 key={i}>{b.text}</h3>:<div key={i} className={'wikiLine '+b.type}>{b.text}</div>)}
    </div>
   </>}
-  {photo&&createPortal(<dialog className="wikiZoom" aria-label={title} ref={dialog}
-   onKeyDown={e=>e.stopPropagation()} onClick={e=>e.currentTarget.close()} onClose={()=>show(undefined)}>
-   <button type="button" aria-label={en?'Close':'关闭'}><X/></button>
+  {photo&&<Dialog className="wikiZoom" title={photo.caption||title} closeLabel={en?'Close':'关闭'} onClose={()=>show(undefined)}>
    <Illustration photo={photo} large/>
-   {photo.caption&&<div>{photo.caption}</div>}
-  </dialog>,document.body)}
+  </Dialog>}
  </section>
 }

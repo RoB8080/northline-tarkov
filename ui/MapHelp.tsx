@@ -1,3 +1,4 @@
+import {layerActive} from './components/ui/layers'
 import {useExiting} from './motion'
 import {useEffect,useState} from 'react'
 import {useLocale} from './Language'
@@ -36,7 +37,7 @@ export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
    if((active==='help'||active==='radar')&&e.target instanceof Element&&e.target.matches('.viewport,.viewport > canvas'))closePanels()
   }
   function keys(e:KeyboardEvent){
-   if(document.querySelector('dialog[open],[data-slot=select-popup][data-open]')||e.key==='Escape'&&document.querySelector('.taskPeek,.goalMenu,.spotMenu,#region-list:not([hidden])'))return
+   if(layerActive(e)||e.key==='Escape'&&document.querySelector('.taskPeek,.goalMenu,.spotMenu,#region-list:not([hidden])'))return
    const action=panelKey(e,e.target instanceof HTMLElement?e.target:document.activeElement as HTMLElement|null)
    if(!action||e.repeat||action==='btr'&&!hasBtr||action==='close'&&!active)return
    e.preventDefault();e.stopImmediatePropagation()

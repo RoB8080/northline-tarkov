@@ -98,7 +98,7 @@ export function materialFit(widths:number[],space:number,gap:number,more:number)
  }
  return fit
 }
-export type Demand={key:string;owner:string;count:number;fir:boolean;done:boolean;alternatives?:number;level?:number;findOnly?:boolean}
+export type Demand={key:string;owner:string;count:number;fir:boolean;done:boolean;alternatives?:number;level?:number;optional?:boolean;findOnly?:boolean}
 export type Balance={tasks:Demand[];home:Demand[];total:number;fir:number;possible:number;built:number;needed:number;homeFir:number}
 export function balance(data:Catalog,levels:Levels,get:(id:string)=>Status,objectives:string[],available:Set<string>){
  const completed={objectives:new Set(objectives)}
@@ -109,6 +109,7 @@ export function balance(data:Catalog,levels:Levels,get:(id:string)=>Status,objec
   if(!b){b={tasks:[],home:[],total:0,fir:0,possible:0,built:0,needed:0,homeFir:0};totals.set(id,b)}
   const home=r.level!=null
   ;(home?b.home:b.tasks).push(r)
+  if(r.optional)return
   if(r.done){b.built++;return}
   if(r.findOnly)return
   // An alternative is a shared turn-in target, not a debt for each candidate.
@@ -119,11 +120,11 @@ export function balance(data:Catalog,levels:Levels,get:(id:string)=>Status,objec
  }
  for(const q of data.quests){
   const objective=q.give??q.find
-  if(!objective||objective.optional||!available.has(q.taskId)||excluded(get(q.taskId))||seen.has(objective.id))continue
+  if(!objective||!available.has(q.taskId)||excluded(get(q.taskId))||seen.has(objective.id))continue
   seen.add(objective.id)
   const ids=new Set(q.itemIds)
   const done=taskComplete(get(q.taskId))||goalDone(completed,q.taskId,objective.id)
-  for(const id of ids)add(id,{owner:q.taskId,key:objective.id,done,count:q.give?q.consumeCount:q.count,findOnly:!q.give,
+  for(const id of ids)add(id,{owner:q.taskId,key:objective.id,done,count:q.give?q.consumeCount:q.count,optional:objective.optional,findOnly:!q.give,
    alternatives:ids.size>1?ids.size:undefined,fir:!!q.foundInRaid})
  }
  for(const [key,owner,level,id,count,fir] of data.rows){
@@ -150,16 +151,6 @@ export function compareValues(prices:Prices,a:string,b:string,left:number,right:
   if(diff)return diff
  }
  return right-left
-}
-// The planner uses price only as a descending key. Preserve ties and never
-// compare currencies or mutate an in-progress plan when a refresh finishes.
-export function stackRanks(prices:Prices,boxes:{id:string|null;stack?:number|null}[]){
- const rows=boxes.map(({id,stack},i)=>({i,id:id??'',amount:(reference(prices,id??'')??0)*(stack||1)}))
- const ranks=rows.map(()=>0)
- const compare=(a:typeof rows[number],b:typeof rows[number])=>compareValues(prices,a.id,b.id,a.amount,b.amount)
- const known=rows.filter(r=>r.amount>0).sort(compare)
- known.forEach((r,i)=>{ranks[r.i]=i&&compare(known[i-1],r)===0?ranks[known[i-1].i]:known.length-i})
- return ranks
 }
 export function listSlice(scroll:number,h:number,n:number){
  const start=Math.max(0,Math.min(Math.floor(scroll/56),n-Math.ceil(h/56))-4)

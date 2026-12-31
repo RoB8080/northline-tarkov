@@ -22,10 +22,10 @@ export function SettingsShell({en,active,select,hasUpdates,children}:ShellProps)
     <h2>{group[lang]}</h2>
     {group[2].map(id=>{
      const Icon=icons[id]
-     return <button key={id} data-section={id} aria-current={active===id?'page':undefined} onClick={()=>select(id)}>
+     return <Button variant="ghost" key={id} data-section={id} aria-current={active===id?'page':undefined} onClick={()=>select(id)}>
       <Icon size={18}/>{sections[id][lang]}
       {id==='maps'&&hasUpdates&&<span className="settingsDot" role="img" aria-label={en?'Update available':'有更新'}/>}
-     </button>
+     </Button>
     })}
    </div>)}</nav>
    <div className="settingsPane" ref={pane} role="region" aria-labelledby="settings-title" tabIndex={0}>
@@ -42,7 +42,7 @@ type Row={label:string;description?:string;badge?:ReactNode;value?:ReactNode;chi
 export function SettingRow({label,description,badge,value,children}:Row){
  return <div className="settingRow">
   <div className="settingText">
-   <div className="settingLabel">{label}{description&&<Tooltip content={description}><button type="button" className="settingInfo" aria-label={label}><Info size={15}/></button></Tooltip>}{badge}</div>
+   <div className="settingLabel">{label}{description&&<Tooltip content={description}><Button variant="ghost" type="button" className="settingInfo" aria-label={label}><Info size={15}/></Button></Tooltip>}{badge}</div>
    {value!=null&&<div className="settingValue">{value}</div>}
   </div>
   <div className="settingControls">{children}</div>
@@ -68,7 +68,7 @@ export function SettingDirectoryRow({field,label,path,manual,ready,busy,change}:
 }){
  const badge=ready!==undefined&&<span className="settingBadge" data-ready={ready}>{uiText(ready?(manual?'手动指定':'自动识别'):'目录不可用')}</span>
  return <SettingRow label={label} value={<output>{path}</output>} badge={badge}>
-  <button id={'pick-'+field} disabled={busy} onClick={()=>change(false)}><FolderSearch/>{uiText("选择文件夹")}</button>
-  <button disabled={busy} onClick={()=>change(true)}><RotateCcw/>{uiText(manual?'恢复自动识别':'重新检测')}</button>
+  <Button variant="secondary" id={'pick-'+field} disabled={busy} onClick={()=>change(false)}><FolderSearch/>{uiText("选择文件夹")}</Button>
+  <Button variant="secondary" disabled={busy} onClick={()=>change(true)}><RotateCcw/>{uiText(manual?'恢复自动识别':'重新检测')}</Button>
  </SettingRow>
 }

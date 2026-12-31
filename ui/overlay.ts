@@ -57,7 +57,7 @@ export function describe(hit:Hit,required:Needs,en=false){
   for(const i of p.items)items.set(i.itemId,i.name)
  }
  const title=c.points.length===1?c.points[0].name:groups[c.group]
- const label=([id,n]:[string,string])=>n+(required.has(id)?required.get(id)?' [FIR]':' [任务]':'')
+ const label=([id,n]:[string,string])=>n+(required.has(id)?required.get(id)?(en?' Found in Raid':' 战局内找到'):(en?' [Task]':' [任务]'):'')
  const first=!pins.size?'':c.group!=='loose'?(en?'\nWiki container':'\nWiki 容器'):(en?'\nPinned  ':'\n已钉选  ')+[...pins].map(label).join(en?', ':'、')
  const list=c.group==='loose'?[...items].filter(([id])=>!pins.has(id)).sort(([a],[b])=>Number(required.has(b))-Number(required.has(a))).map(label):
   [...names].map(([n,count])=>n+' ×'+count)
@@ -370,9 +370,9 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
    if(p?.bid&&p.floor&&(hit.ghost||a?.uid)){
     const tag=hit.tag??levelTag(p.floor)
     const {doc}=hit
-    const muted=hit.ghost&&!hover
+    const muted=hit.ghost&&!hover&&!a?.exit
     const x=Math.round(sx+(doc?.tagX??(a?.members?0:w+2)))
-    const y=Math.round(sy+(doc?.tagY??(a?.members?10:h-12+(a?.uid?8:0))))
+    const y=Math.round(sy+(doc?.tagY??(a?.members?10:a?.exit?h-4:h-12+(a?.uid?8:0))))
     stamp(ctx,atlas,'floor/'+Number(muted)+'/'+Number(!!a?.members)+'/'+tag,x,y,Math.max(42,tag.length*10+10),18,c=>{
      c.font='700 9px monospace'
      const bw=Math.max(18,Math.ceil(measure(c,tag).width)+6),left=(a?.members?Math.round(-bw/2):-bw)+.5

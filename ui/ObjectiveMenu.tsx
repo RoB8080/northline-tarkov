@@ -1,3 +1,4 @@
+import {layerActive} from './components/ui/layers'
 import {Star,EyeOff,MessageSquarePlus} from 'lucide-react'
 import {keyOf,flip,type RaidTools} from './raid-marks'
 import type {Goal} from './types'
@@ -17,7 +18,7 @@ export function ObjectiveMenu({menu,q,close,en,done,tools,report}:{tools:RaidToo
  const [top,move]=useState(0)
  useEffect(()=>{
   function outside(e:Event){if(!ref.current?.contains(e.target as Node))close(undefined)}
-  function escape(e:KeyboardEvent){if(e.key==='Escape')close(undefined)}
+  function escape(e:KeyboardEvent){if(e.key==='Escape'&&!layerActive(e))close(undefined)}
   window.addEventListener('pointerdown',outside,true)
   window.addEventListener('keydown',escape)
   window.addEventListener('wheel',outside,true)

@@ -1,3 +1,4 @@
+import {layerActive} from './components/ui/layers'
 import {Select} from './components/ui/select'
 import './map-layout.css'
 import {OverlayLayoutManager,OverlayWindow} from './overlay-kit'
@@ -22,8 +23,7 @@ import {ReplayBar,useRecords,type Records} from './RaidHistory'
 import {MapHelp,useMapPanel} from './MapHelp'
 import {loadMapPrefs,saveLayers} from './map-preferences'
 import {usePanels} from './usePanels'
-import './stash.css'
-import {Boxes,Package,House} from 'lucide-react'
+import {Package,House} from 'lucide-react'
 import {catalog as loadCatalog,type Catalog} from './item-index'
 import './loot-card.css'
 import './loot-command.css'
@@ -170,7 +170,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   const data=await loadCatalog(mode)
   startTransition(()=>setCatalogs(prev=>prev[mode]===data?prev:{...prev,[mode]:data}))
  },[])
- const {tasks:Tasks,items:Items,stash:Stash,profile:ProfilePage,hints,waiting,retry:retryPanel}=usePanels(page,loader,game,warmCatalog)
+ const {tasks:Tasks,items:Items,profile:ProfilePage,hints,waiting,retry:retryPanel}=usePanels(page,loader,game,warmCatalog)
  const [retry,reload]=useState(0)
  const [listening,listen]=useState(locationDefault(!!shell)),[pointSample,setFix]=useState<{raid:string;point:Position;capturedAt?:number}>()
  const live=mirror?.live??listening,sample=mirror?.sample??pointSample
@@ -346,9 +346,9 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   </span>
   <small>FIELD OPERATIONS</small>
  </div>
- {!floating&&<nav ref={tabIndicator}>{['map','raids','tasks','stash','items','hideout','profile'].map((k,i)=>{
-  const Icon=[MapIcon,History,NotebookTabs,Boxes,Package,House,UserRound][i]
-  return <Button key={`tab:${k}`} {...hints(k)} id={k+'-tab'} aria-pressed={page===k} onClick={()=>setPage(k)}><Icon/>{(language==='en'?['Map','Raids','Tasks','Stash','Items','Hideout','Profile']:['战术地图','战局','任务','仓库','物品','藏身处','角色'])[i]}</Button>
+ {!floating&&<nav ref={tabIndicator}>{['map','raids','tasks','items','hideout','profile'].map((k,i)=>{
+  const Icon=[MapIcon,History,NotebookTabs,Package,House,UserRound][i]
+  return <Button key={`tab:${k}`} {...hints(k)} id={k+'-tab'} aria-pressed={page===k} onClick={()=>setPage(k)}><Icon/>{(language==='en'?['Map','Raids','Tasks','Items','Hideout','Profile']:['战术地图','战局','任务','物品','藏身处','角色'])[i]}</Button>
  })}</nav>}
  <div className="right">
   {hud.mini&&!clock&&<span className="raidClock idleTimer">--:--</span>}
@@ -364,7 +364,6 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  </header>
  {/* Keep stable hosts mounted. Mode-scoped siblings must never share a React key. */}
  {!floating&&waiting&&<div key="status:panel" className="pad" role="status">{retryPanel?<Button onClick={retryPanel}>{language==='en'?'Retry':'重新加载'}</Button>:(language==='en'?'Loading…':'正在加载…')}</div>}
- {!floating&&Stash&&<Stash key="page:stash" game={game} hidden={page!=='stash'} invoke={shell?.core.invoke}/>}
  {page==='profile'&&ProfilePage&&<ProfilePage key={`profile:${game}`} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} inferred={progress.sources.size} log={log} sync={sync}/>}
  {page==='settings'&&<Paths key="page:settings" entries={entries} core={shell?.core} updated={id=>{if((id==='*'||id===primaryMap(key))&&loader?.snapshot().status==='error')reload(n=>n+1)}} updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);nlToast(uiText('路径已更新'),'success');void readLogs(true)}}/>}
  {!floating&&items&&Items&&<Items key={`items:${game}`} ll={profile.ll} map={key} data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={openIndex}
@@ -576,7 +575,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
   if(!replay){seek(undefined);pan(undefined)}
   else{
    if(replay.focusPoint)pan({...overview,x:replay.focusPoint.x,z:replay.focusPoint.z,range:44,pitch:65,follow:false})
-   const exit=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!e.defaultPrevented&&!document.querySelector('[data-slot=select-popup][data-open]'))leave()}
+   const exit=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!e.defaultPrevented&&!layerActive(e))leave()}
    window.addEventListener('keydown',exit)
    return ()=>window.removeEventListener('keydown',exit)
   }
@@ -587,7 +586,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  useEffect(()=>{
   if(hidden||replay||floating){setCommand(false);return}
   function shortcut(e:KeyboardEvent){
-   if(!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=='k'||e.isComposing||document.querySelector('dialog[open],[role=alertdialog]')||
+   if(!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=='k'||e.isComposing||layerActive(e)||
     (e.target as HTMLElement)?.closest?.('input,textarea,[role=combobox],[role=listbox],[contenteditable]'))return
    e.preventDefault();setCommand(true)
   }

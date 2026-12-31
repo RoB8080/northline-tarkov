@@ -102,7 +102,7 @@ export function MapPackages({core,entries,updated,visible,onAvailable}:ManagerPr
   finally{await refresh();mark('');report(undefined)}
  }
  const blocked=!!busy||running
- const recovery=info?.recovery&&<button title={tr('下载与恢复','Recovery')} onClick={()=>void command('open_credit',{id:'recovery'})}><ExternalLink/>{tr('恢复页','Recovery')}</button>
+ const recovery=info?.recovery&&<Button variant="secondary" title={tr('下载与恢复','Recovery')} onClick={()=>void command('open_credit',{id:'recovery'})}><ExternalLink/>{tr('恢复页','Recovery')}</Button>
  return <div className="packManager" hidden={!visible}>
   {info?.pool&&<GameData core={core} en={en} onUpdate={setDataUpdate}/>}
   <div className="packHead"><strong>{title}</strong><span>{info?summary:'…'}</span></div>
@@ -110,20 +110,20 @@ export function MapPackages({core,entries,updated,visible,onAvailable}:ManagerPr
     <span>{info?.checkedAt?tr('上次检查 ','Checked ')+new Date(info.checkedAt).toLocaleString(en?'en-GB':'zh-CN',{dateStyle:'short',timeStyle:'short'}):tr('尚未检查','Not checked')}</span>
   </div>
   <div className="packActions">
-   <button disabled={blocked||!info?.configured} onClick={()=>void command('pack_check')}><RefreshCw className={busy==='pack_check'?'packSpin':''}/>{tr('检查更新','Check for updates')}</button>{recovery}
+   <Button variant="secondary" disabled={blocked||!info?.configured} onClick={()=>void command('pack_check')}><RefreshCw className={busy==='pack_check'?'packSpin':''}/>{tr('检查地图更新','Check map updates')}</Button>{recovery}
    {confirm&&!confirm.key?<div className="packConfirm"><span>{confirm.name}　{mb(confirm.size)}{tr('？','?')}</span>
-    <button onClick={()=>ask(undefined)}>{tr('取消','Cancel')}</button>
+    <Button variant="secondary" onClick={()=>ask(undefined)}>{tr('取消','Cancel')}</Button>
     <Button variant="destructive" className="danger" disabled={blocked} onClick={()=>void command(confirm.cmd,{key:confirm.key||null})}>{tr('确认删除','Confirm deletion')}</Button></div>:
-    picker?<><button onClick={()=>void command('pack_import',{folder:false})}><FileArchive/>ZIP</button><button onClick={()=>void command('pack_import',{folder:true})}><FolderInput/>{tr('地图目录','Maps folder')}</button><button onClick={()=>pick(false)}>{tr('取消','Cancel')}</button></>:
+    picker?<><Button variant="secondary" onClick={()=>void command('pack_import',{folder:false})}><FileArchive/>ZIP</Button><Button variant="secondary" onClick={()=>void command('pack_import',{folder:true})}><FolderInput/>{tr('地图目录','Maps folder')}</Button><Button variant="secondary" onClick={()=>pick(false)}>{tr('取消','Cancel')}</Button></>:
     busy==='pack_import'?<span>{tr('导入本地包','Importing')}　{input&&telemetry(input,en)}</span>:
     running||paused.length?<><span role="status">{running?tr('下载中','Downloading'):tr('已暂停','Paused')}　{total>0&&telemetry({bytes:done,total},en)}　{total>0&&Math.floor(100*done/total)+'%'}</span>
     {paused.length>0&&<Button variant="default" className="packAll" onClick={()=>paused.forEach(start)}>{tr('全部继续','Resume all')}</Button>}
-    {running&&<button onClick={()=>controls.current.forEach((_,k)=>stop(k,'pause'))}>{tr('全部暂停','Pause all')}</button>}
-    <button onClick={()=>{for(const k of Object.keys(model.current)){stop(k,'cancel');change(k)}group([]);void refresh()}}>{tr('全部取消','Cancel all')}</button></>:
-    <>{missing.length>0&&<Button variant="primary" className="packAll" disabled={blocked||!info?.configured} onClick={()=>{group(missing.map(r=>r.key));missing.forEach(start)}}><Download/>{missing.some(r=>r.update)?tr('全部更新','Update all'):tr('全部下载','Download all')}</Button>}
-     {!info?.pool&&!info?.external&&<button disabled={blocked} onClick={()=>pick(true)}><Archive/>{tr('导入本地包','Import')}</button>}
-     <button onClick={()=>void command('pack_folder')}><FolderOpen/>{tr('打开目录','Open folder')}</button>
-     {!!info?.cleanupBytes&&<button disabled={blocked} onClick={()=>ask({cmd:'pack_clean',name:tr('清理历史与残留','Clear old files and partials'),size:info!.cleanupBytes,key:''})}>{tr('清理历史','Clean up')} {mb(info.cleanupBytes)}</button>}</>}
+    {running&&<Button variant="secondary" onClick={()=>controls.current.forEach((_,k)=>stop(k,'pause'))}>{tr('全部暂停','Pause all')}</Button>}
+    <Button variant="secondary" onClick={()=>{for(const k of Object.keys(model.current)){stop(k,'cancel');change(k)}group([]);void refresh()}}>{tr('全部取消','Cancel all')}</Button></>:
+    <>{missing.length>0&&<Button variant="primary" className="packAll" disabled={blocked||!info?.configured} onClick={()=>{group(missing.map(r=>r.key));missing.forEach(start)}}><Download/>{missing.every(r=>r.update)?tr('更新 '+missing.length+' 张地图','Update '+missing.length+' maps'):missing.some(r=>r.update)?tr('下载或更新 '+missing.length+' 张地图','Download or update '+missing.length+' maps'):tr('全部下载','Download all')}</Button>}
+     {!info?.pool&&!info?.external&&<Button variant="secondary" disabled={blocked} onClick={()=>pick(true)}><Archive/>{tr('导入本地包','Import')}</Button>}
+     <Button variant="secondary" onClick={()=>void command('pack_folder')}><FolderOpen/>{tr('打开目录','Open folder')}</Button>
+     {!!info?.cleanupBytes&&<Button variant="secondary" disabled={blocked} onClick={()=>ask({cmd:'pack_clean',name:tr('清理历史与残留','Clear old files and partials'),size:info!.cleanupBytes,key:''})}>{tr('清理历史','Clean up')} {mb(info.cleanupBytes)}</Button>}</>}
    </div>
    {(failure||info&&!info.configured&&missing.length>0)&&<div role="status" className="packNote">{packMessage(failure||'offline',en)}</div>}
    {visible&&<div className="packGrid">{rows.map(r=>{
@@ -168,5 +168,5 @@ function GameData({core,en,onUpdate}:{core:MapCore;en:boolean;onUpdate:(flag:boo
  }
  return <SettingActionRow label={en?'Game data':'游戏数据'}
   description={en?'Tasks, items and spawns':'任务、物品与刷新点'} value={message||null}
-  disabled={busy} run={()=>void run()} action={<><RefreshCw className={busy?'packSpin':''}/>{install?(en?'Update and reload':'更新并刷新'):(en?'Check':'检查更新')}</>}/>
+  disabled={busy} run={()=>void run()} action={<><RefreshCw className={busy?'packSpin':''}/>{install?(en?'Refresh task & item data':'刷新任务与物品数据'):(en?'Check task & item data':'检查任务与物品数据')}</>}/>
 }

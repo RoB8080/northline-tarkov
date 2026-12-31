@@ -1,3 +1,6 @@
+import {Dialog} from './components/ui/dialog'
+import {layerActive} from './components/ui/layers'
+import {FirBadge,firLabel} from './FirBadge'
 import {AlertDialog} from './components/ui/alert-dialog'
 import {Tabs,SegmentedControl} from './components/ui/tabs'
 import {SearchField} from './components/ui/search-field'
@@ -60,10 +63,9 @@ function Art({item}:{item:Pick<Entry,'id'|'icon'> & Partial<Pick<Entry,'category
 }
 type Material={item:Entry;count:number;fir:boolean}
 const Materials=memo(function Materials({rows,name,lang,inspect}:{rows:Material[];name:string;lang:0|1;inspect:(id:string)=>void}){
- const box=useRef<HTMLDivElement>(null),dialog=useRef<HTMLDialogElement>(null)
+ const box=useRef<HTMLDivElement>(null)
  const [fit,setFit]=useState(rows.length)
  const [opened,open]=useState(false)
- useLayoutEffect(()=>{if(opened)dialog.current?.showModal()},[opened])
  const en=lang===1
  useLayoutEffect(()=>{
   const el=box.current!
@@ -82,10 +84,10 @@ const Materials=memo(function Materials({rows,name,lang,inspect}:{rows:Material[
  const extra=rows.length-fit
  function chip({item,count,fir}:Material,index:number,full=false){
   const cost=compactCost(item.short[1],count)
-  const title=item.name[lang]+' ×'+num(count)+(fir?' FIR':'')
+  const title=item.name[lang]+' ×'+num(count)+(fir?' '+firLabel(en):'')
   return <button key={item.id} className={!full&&index>=fit?'unplaced':''} title={title} aria-label={title}
-   onClick={()=>{dialog.current?.close();inspect(item.id)}}>
-   {cost&&!full?<b>{cost}</b>:<><span>{full?item.name[lang]:materialLabel(item,lang)}</span><b>×{num(count)}</b></>}{fir&&<em>FIR</em>}
+   onClick={()=>{open(false);inspect(item.id)}}>
+   {cost&&!full?<b>{cost}</b>:<><span>{full?item.name[lang]:materialLabel(item,lang)}</span><b>×{num(count)}</b></>}{fir&&<FirBadge/>}
   </button>
  }
  return <>
@@ -96,10 +98,9 @@ const Materials=memo(function Materials({rows,name,lang,inspect}:{rows:Material[
     title={rows.slice(fit).map(({item,count})=>item.name[lang]+' ×'+num(count)).join('\n')}
     onClick={()=>open(true)}>+{extra}</button>
   </div>
-  {opened&&<dialog ref={dialog} onClose={()=>open(false)} className="materialSheet" aria-label={name}>
-   <h2>{name}<button aria-label={en?'Close':'关闭'} onClick={()=>dialog.current?.close()}><X/></button></h2>
+  {opened&&<Dialog className="materialSheet" title={name} closeLabel={en?'Close':'关闭'} onClose={()=>open(false)}>
    <div className="materials">{rows.map((row,i)=>chip(row,i,true))}</div>
-  </dialog>}
+  </Dialog>}
  </>
 })
 function useSearch(hidden:boolean){
@@ -107,7 +108,7 @@ function useSearch(hidden:boolean){
  useEffect(()=>{
   if(hidden)return
   const focus=(e:KeyboardEvent)=>{
-   if(e.isComposing||e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||(e.target as HTMLElement)?.closest?.('input,textarea,[role=combobox],[role=listbox],[contenteditable]'))return
+   if(layerActive(e)||e.isComposing||e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||(e.target as HTMLElement)?.closest?.('input,textarea,[role=combobox],[role=listbox],[contenteditable]'))return
    e.preventDefault();ref.current?.focus();ref.current?.select()
   }
   window.addEventListener('keydown',focus)
@@ -152,7 +153,7 @@ export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,ge
  const full=stationList.filter(([key,m])=>levels[key]===m.levels.at(-1)).length
  useEffect(()=>{
   if(hidden)return
-  function close(e:KeyboardEvent){if(e.key==='Escape'&&!reset)expand(false)}
+  function close(e:KeyboardEvent){if(e.key==='Escape'&&!reset&&!layerActive(e))expand(false)}
   window.addEventListener('keydown',close)
   return ()=>window.removeEventListener('keydown',close)
  },[hidden,reset])
@@ -221,7 +222,7 @@ export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,ge
     <WindowRows rows={shoppingList} height={50} empty={<p>{t('已全部建成','All built')}</p>} render={([key,b])=>{
      const i=byId.get(key)!
      const best=spots[key]?.[0]
-     return <div key={key} className="buyRow"><button title={i.name[lang]} onClick={()=>inspect(key)}><Art item={i}/><span>{i.name[lang]}</span>{!!b.homeFir&&<em>FIR {num(b.homeFir)}</em>}<b>×{num(b.needed)}</b><ChevronRight/></button>
+     return <div key={key} className="buyRow"><button title={i.name[lang]} onClick={()=>inspect(key)}><Art item={i}/><span>{i.name[lang]}</span>{!!b.homeFir&&<FirBadge count={b.homeFir}/>}<b>×{num(b.needed)}</b><ChevronRight/></button>
      {best&&<Button variant="ghost" className="buyMap" title={uiText(names[best[0]])+' / '+t('散落','Loose')+' '+best[1]+' / '+t('容器','Containers')+' '+best[2]} aria-label={t('前往地图','Show on map')} onClick={()=>showMap(best[0],key)}><MapPinned/></Button>}</div>
     }}/>
    </aside>
@@ -231,7 +232,7 @@ export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,ge
 
 type Details={recipes:ReactNode;market:ReturnType<typeof useMarket>}&Pick<Props,'data'|'names'|'showTask'|'showMap'>&{options:ReturnType<typeof detailOptions>;item:Entry;b?:Balance;lang:0|1;t:Tr;adjust:(key:string)=>void}
 function Decision({market,data,options,item:i,b,lang,t,showTask,showMap,names,adjust,recipes}:Details){
- const {maps:sources,points,total,top}=options
+ const {maps:sources,total,top}=options
  const [section,setSection]=useState<'places'|'recipes'>(options.initial)
  const [all,expand]=useState(false)
  const doors=new Map<string,number>()
@@ -241,21 +242,21 @@ function Decision({market,data,options,item:i,b,lang,t,showTask,showMap,names,ad
 
  const subtitle=itemSubtitle(i,lang)
  const need=b?.total??0
- const satisfied=b&&b.tasks.length+b.home.length===b.built
  function row(r:Demand){
   const title=r.level?data.stations[r.owner].names[lang]+'   LV '+r.level:data.taskNames[r.owner][lang]
   return <button key={r.key} className={'useRow'+(r.done?' satisfied':'')} onClick={()=>r.level?adjust(r.owner):showTask(r.owner)}>
    {r.done?<Check/>:<ArrowRight/>}<span title={title}>{title}</span>
    {r.alternatives&&<small title={t('全组共享，未重复计入必留数量','Shared target, excluded from required total')}>{r.alternatives}{t(' 选项',' options')}</small>}
+   {r.optional&&<small>{t('可选','Optional')}</small>}
    {r.findOnly&&<small>{t('仅寻找','Find only')}</small>}
-   {r.fir&&<em>FIR</em>}<b>×{num(r.count)}</b><ChevronRight/>
+   {r.fir&&<FirBadge/>}<b>×{num(r.count)}</b><ChevronRight/>
   </button>
  }
  return <div className="decision">
   <article className="summaryCard">
    <div className="briefItem"><Art item={i}/>
     <div><h1>{i.name[lang]}</h1>{subtitle&&<p>{subtitle}</p>}<div className="itemMeta">{browseLabels(i).category[lang]}<span>{i.w} × {i.h}</span><span>{t('单格','Per slot')} {cash(perSlot(market.prices,i),currency)}</span></div></div>
-    <div className={'keepMark'+(need?' needed':'')}><Package/>{need?t('需留 '+num(need)+' 个','Keep '+num(need)):satisfied?t('进度已满','Complete'):t('可出售','Can sell')}{!!b?.fir&&<em>FIR {num(b.fir)}</em>}</div>
+    <div className={'keepMark'+(need?' needed':'')}><Package/>{need?t('需留 '+num(need)+' 个','Keep '+num(need)):t('无强制上交','No required hand-in')}{!!b?.fir&&<FirBadge count={b.fir}/>}</div>
    </div>
    <div className="market">
     <div>{t('跳蚤均价 24H','Flea avg 24h')}<b>{cash(avg,currency)}</b></div>
@@ -265,7 +266,7 @@ function Decision({market,data,options,item:i,b,lang,t,showTask,showMap,names,ad
    </div>
   </article>
   <article className="requirements">
-   <h2><ClipboardList/>{t('留存与缺口','Requirements')}<small>{t('按进度计算，未扣库存','Progress only, before inventory')}</small></h2>
+   <h2><ClipboardList/>{t('留存与缺口','Requirements')}</h2>
    <div className="uses">
     <div><h4>{t('任务需求','Tasks')}<small>{b?.tasks.length??0}</small></h4>{b?.tasks.length?b.tasks.map(row):<p>{t('无任务需求','No task requirements')}</p>}</div>
     <div><h4>{t('藏身处需求','Hideout')}<small>{b?.home.length??0}</small><Button variant="ghost" onClick={()=>adjust(b?.home[0]?.owner??'')}>{t('去调整','Adjust')}<ArrowUpRight/></Button></h4>
@@ -277,7 +278,7 @@ function Decision({market,data,options,item:i,b,lang,t,showTask,showMap,names,ad
   <article className="itemSections">
    <Tabs<'places'|'recipes'> className="detailTabs" panelClassName="detailBody" label={t('物品详情','Item details')} value={section} onChange={setSection}
     options={[
-     ['places',<><MapPinned/>{t('点位与门锁','Locations & locks')}<b>{num(points)}</b></>],
+     ['places',<><MapPinned/>{t('点位与门锁','Locations & locks')}<b>{sources.length}</b></>],
      ...total>0?[['recipes',<><Wrench/>{t('制作与交换','Crafts & barters')}<b>{total}</b></>] as const]:[]
     ]}>
    {section==='recipes'?recipes:<>
@@ -287,9 +288,9 @@ function Decision({market,data,options,item:i,b,lang,t,showTask,showMap,names,ad
      <span>{mapName(map)}</span><b>×{n}</b><small>{t('定位 3D','3D map')}<ArrowUpRight/></small>
     </Button>)}</div>
    </>}
-   <h3 className="sourceTitle">{t('物资点位','Loot locations')}<small>{t('散落 / 容器','Loose / Containers')}</small></h3>
+   <h3 className="sourceTitle">{t('物资点位','Loot locations')}</h3>
    {sources.length?<div className="sourceGrid">{(all?sources:top).map(([map,n,c])=><Button variant="ghost" key={map} data-item-map={map} onClick={()=>showMap(map,i.id)}>
-    <span>{mapName(map)}</span><b className="sourceCounts" title={t('散落 / 容器','Loose / Containers')}>{n} <em>/ {c}</em></b><small><ArrowUpRight/></small></Button>)}</div>:<p className="noSpots">{t('暂无已知点位','No known locations')}</p>}
+    <span>{mapName(map)}</span><b className="sourceCounts" >{t('散落','Loose')} {n}　<em>{t('候选容器','Possible containers')} {c}</em></b><small><ArrowUpRight/></small></Button>)}</div>:<p className="noSpots">{t('暂无已知点位','No known locations')}</p>}
    {sources.length>top.length&&<Button variant="ghost" className="moreMaps" aria-expanded={all} onClick={()=>expand(!all)}>
     {all?t('收起地图','Show fewer maps'):t('展开其余 '+(sources.length-top.length)+' 张地图','Show '+(sources.length-top.length)+' more maps')}<ChevronRight size={14}/>
    </Button>}
@@ -315,7 +316,7 @@ function RecipeCard({id,options,data,byId,inspect,levels,ll,get,showTask,lang,t}
    <span>{name}
     {a?.tool&&<small>{t('工具','Tool')}</small>}
     {a?.functional&&<small>{t('功能完好','Functional')}</small>}
-    {a?.foundInRaid&&<small>FIR</small>}
+    {a?.foundInRaid&&<FirBadge/>}
     {a?.minLevel!=null&&<small>Lv ≥ {a.minLevel}</small>}
     {!item&&<small>{t('任务专属','Quest item')}</small>}
    </span>

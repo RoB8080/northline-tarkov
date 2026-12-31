@@ -144,7 +144,7 @@ export function QuestTree({projection,progress,broad,onBroad,levels,history,isol
  <div className="treeTools">
   <Button title={uiText("缩小")} id="zoom-out" onClick={()=>zoom(.82)}><ZoomOut/></Button><output ref={percent}/>
   <Button title={uiText("放大")} id="zoom-in" onClick={()=>zoom(1.22)}><ZoomIn/></Button>
-  <Button onClick={()=>locate(true)} id="fit"><Expand/>{uiText("全部任务")}</Button>
+  <Button onClick={()=>locate(true)} id="fit"><Expand/>{uiText("适应画布")}</Button>
   <Button id="locate" onClick={()=>locate()}><LocateFixed/>{uiText("定位选中")}</Button>
   {front&&!projection?.filtered?<><Button id="tree-broad" aria-pressed={broad} onClick={onBroad}>{uiText(broad?'聚焦前沿':'全部前沿')} {!broad&&!!projection?.hidden?'+'+projection.hidden:''}</Button>
    <Button id="tree-history" aria-pressed={history} onClick={onHistory}>{uiText(history?'折叠历史':'展开已完成历史')}</Button>

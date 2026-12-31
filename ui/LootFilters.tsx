@@ -49,7 +49,7 @@ export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status,
   const notes=new Map<string,string[]>()
   for(const task of tasks)if(get(task.id)==='active')for(const goal of task.goals){
    if(goalDone(log,task.id,goal.id))continue
-   for(const id of goal.itemIds??[])notes.set(id,[...notes.get(id)??[],taskName(task.id,task.name)+(goal.count?' ×'+goal.count:'')+(goal.fir?' (FiR)':'')])
+   for(const id of goal.itemIds??[])notes.set(id,[...notes.get(id)??[],taskName(task.id,task.name)+(goal.count?' ×'+goal.count:'')])
   }
   return notes
  },[tasks,active,log.objectives,language])

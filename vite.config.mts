@@ -1,6 +1,5 @@
 import {catalogue} from './scripts/map-distribution.mjs'
 import {mapHmr} from './scripts/map-hmr.ts'
-import {stashDev} from './scripts/stash-dev.ts'
 import {qaServer} from './scripts/qa-server.ts'
 import {defineConfig,type Connect} from 'vite'
 import {readFile} from 'node:fs/promises'
@@ -92,7 +91,6 @@ export default defineConfig({define:{__ISSUES__:JSON.stringify(app.plugins.updat
      res.end(body)
     }catch{res.statusCode=502;res.end()}
    })
-   server.middlewares.use('/__dev/stash',stashDev)
    const ids=JSON.parse(readFileSync('maps/manifest.json','utf8')).maps.map((m:{key:string})=>m.key)
    server.middlewares.use('/__dev/qa-annotations',qaServer(server.config.root,new Set(ids)))
    const readClock=raidReader(minutes),readPvp=raidReader(minutes,undefined,"PvP"),readRegular=raidReader(minutes,undefined,"regular"),readSeason=raidReader(minutes,undefined,"pvp-season")

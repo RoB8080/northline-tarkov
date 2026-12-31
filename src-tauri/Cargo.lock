@@ -1849,11 +1849,8 @@ name = "northline"
 version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
- "cc",
- "crc32fast",
  "flate2",
  "minisign-verify",
- "png",
  "reqwest",
  "rfd",
  "ring",

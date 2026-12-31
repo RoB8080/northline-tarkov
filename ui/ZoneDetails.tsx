@@ -1,3 +1,4 @@
+import {layerActive} from './components/ui/layers'
 import {placeCard} from './overlay-kit/position'
 import {useLayoutEffect,useEffect,useMemo,useRef,useState} from 'react'
 import type {Bundle,Goal,Task} from './types'
@@ -24,7 +25,7 @@ export function useZoneSelection(bundle:Bundle,on:string[],enabled:boolean,en:bo
  useEffect(()=>{reset();return cancel},[bundle,enabled])
  useEffect(()=>{
   if(!active)return
-  const close=(e:KeyboardEvent)=>{if(e.key==='Escape')reset()}
+  const close=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!layerActive(e))reset()}
   document.addEventListener('keydown',close)
   return ()=>document.removeEventListener('keydown',close)
  },[active])
@@ -59,6 +60,8 @@ export function useZoneSelection(bundle:Bundle,on:string[],enabled:boolean,en:bo
   const at=hits.find(h=>h.anchor?.exit===exit)
   panel.hidden=!at
   if(!at)return
+  const level=at.ghost?at.tag:undefined
+  if(level!==panel.dataset.level){if(level)panel.dataset.level=level;else delete panel.dataset.level}
   const left=at.sx+panel.offsetWidth+28>width?at.sx-panel.offsetWidth-22:at.sx+22
   placeCard(panel,left,at.sy-24)
  }

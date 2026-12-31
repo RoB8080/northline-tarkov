@@ -1,3 +1,4 @@
+import {usePopup} from './layers'
 import type {RefObject} from 'react'
 import {Select as Base} from '@base-ui/react/select'
 import {Check,ChevronDown} from 'lucide-react'
@@ -14,7 +15,7 @@ type Props<T extends string>={
 export function Select<T extends string>({id,label,value,options,onChange,className,align='start',container}:Props<T>){
  const current=options.find(o=>o.value===value)
  const details=options.some(o=>o.detail)
- return <Base.Root<T> value={value} items={options} modal={false}
+ return <Base.Root<T> {...usePopup()} value={value} items={options} modal={false}
   onValueChange={next=>{if(next!==null)onChange(next)}}>
   <Base.Trigger id={id} data-slot="select-trigger" className={cn('nlSelect',className)} aria-label={label} title={current?.label||label}>
    <Base.Value className="nlValue">{current?.label??label}</Base.Value>

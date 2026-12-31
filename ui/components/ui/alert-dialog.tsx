@@ -1,3 +1,4 @@
+import {usePopup} from './layers'
 import {AlertDialog as Base} from '@base-ui/react/alert-dialog'
 import {useRef, type ReactElement, type ReactNode} from 'react'
 import {Button} from './button'
@@ -14,7 +15,7 @@ type Props = {
 
 export function AlertDialog({trigger,title,description,cancelLabel,confirmLabel,onConfirm,onOpenChange}: Props) {
  const cancel=useRef<HTMLButtonElement>(null)
- return <Base.Root onOpenChange={onOpenChange}>
+ return <Base.Root {...usePopup(onOpenChange)}>
   <Base.Trigger render={trigger}/>
   <Base.Portal>
    <Base.Backdrop className="nlBackdrop"/>

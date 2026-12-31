@@ -1,6 +1,7 @@
+import {Checkbox} from './components/ui/checkbox'
 import {SearchField} from './components/ui/search-field'
 import {useRef,useState} from 'react'
-import {ChevronDown,LocateFixed,Check} from 'lucide-react'
+import {ChevronDown,LocateFixed} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {LegendIcon} from './LegendIcon'
 import {type Door,type DoorGroup,type Selection,chosen,matchesKey,toggleKey} from './door-keys'
@@ -31,14 +32,13 @@ export function DoorFilter({groups,keys,en,on,toggle,expanded,expand,select}:Pro
      const checked=chosen(keys,g.id),n=g.doors.length
      const locate=n>1?(en?'Cycle doors':'依次定位'):(en?'Locate door':'定位锁门')
      return <div key={g.id} data-key={g.id}>
-      <button aria-pressed={checked} title={[g.title,g.alias].filter(Boolean).join(' / ')} onClick={()=>select(toggleKey(groups,keys,g.id))}>
-       <i>{checked&&<Check size={11}/>}</i><span>{g.title}</span>{n>1&&<b>×{n}</b>}
-      </button>
-      <button title={locate} aria-label={locate+' '+g.title} onClick={()=>{
+      <label title={[g.title,g.alias].filter(Boolean).join(' / ')}><Checkbox checked={checked} label={g.title} onChange={()=>select(toggleKey(groups,keys,g.id))}/><span className="keyName">{g.title}</span>{n>1&&<b>×{n}</b>}
+      </label>
+      <Button variant="ghost" title={locate} aria-label={locate+' '+g.title} onClick={()=>{
        const index=cursor.current.get(g.id)??0
        cursor.current.set(g.id,(index+1)%n)
-       select(checked?keys:toggleKey(groups,keys,g.id),g.doors[index])
-      }}><LocateFixed size={15}/></button>
+       select(keys,g.doors[index])
+      }}><LocateFixed size={15}/></Button>
      </div>
     })}
     {!found.length&&<p>{en?'No matches':'无匹配钥匙'}</p>}

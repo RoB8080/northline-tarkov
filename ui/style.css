@@ -6,7 +6,7 @@
 @import "./tokens.css";
 @source "./";
 :root{--mono:Consolas,monospace;font:14px "Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:var(--foreground);background:var(--background)}
-*{scrollbar-width:thin;scrollbar-color:#51493a #141412}
+*{scrollbar-width:thin;scrollbar-color:var(--input) var(--sidebar)}
 /* Keep drag and repeated clicks selection-free, including dialogs portaled to body. */
 body,button,select,[role="button"],[role="slider"],[contenteditable="false"],
 input:is([type="range"],[type="checkbox"],[type="radio"],[type="file"],[type="button"],[type="submit"],[type="reset"]){
@@ -266,7 +266,7 @@ section{padding-block:15px}
 .levelFields input,.levelFields select{color:#ecd2a2;background:#101210;border:1px solid #494638;width:87px;margin-left:auto;padding:6px}
 .gateDialog footer{justify-content:flex-end}.gateDialog footer button{padding:7px 14px}
 .gateDialog footer button.primary{background:#e0c28e;color:#161510}
-.focusBar,.advanceHead{background:#161815;border-bottom:1px solid #39392f;min-height:43px;overflow:hidden;position:relative}
+.focusBar,.advanceHead{background:#161815;border-bottom:1px solid var(--border);min-height:43px;overflow:hidden;position:relative}
 .advanceHead{display:flex;align-items:center;gap:clamp(14px,2vw,36px);padding:0 20px;overflow-x:auto}
 .advanceHead span{white-space:nowrap;color:#c3bda8;font-size:13px}
 .advanceHead span:before{content:"";height:12px;width:3px;background:var(--stage)}

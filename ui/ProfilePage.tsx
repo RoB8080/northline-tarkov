@@ -1,6 +1,6 @@
 import {AlertDialog} from './components/ui/alert-dialog'
 import {SegmentedControl} from './components/ui/tabs'
-import {Select} from './components/ui/select'
+import {Field} from './components/ui/field'
 import {LogSync} from './LogSync'
 import type {Sync} from './log-sync'
 import {uiText} from './i18n'
@@ -21,15 +21,13 @@ export function ProfilePage({game,choose,reset,value:v,save,identity:i,inferred,
  <label>{uiText("游戏模式")}</label><SegmentedControl className="profileModes" label={uiText("游戏模式")} value={game} onChange={choose} options={modes.map(g=>[g,modeName(g,en)])}/>
  <label>{uiText("PMC 阵营")}</label>
  <div className="factionRow">
-  <SegmentedControl className="sides" label={uiText("PMC 阵营")} value={v.side==='BEAR'||v.side==='USEC'?v.side:null} onChange={side=>save({...v,side})} options={[['BEAR','BEAR'],['USEC','USEC']]}/>
-  <Select label={en?'Faction scope':'阵营范围'} value={v.side==='BEAR'||v.side==='USEC'?'':v.side}
-   onChange={side=>{if(side)save({...v,side})}}
-   options={[{value:'',label:en?'Manual':'手动指定',disabled:true},
-    ...(['自动探测','全部'] as const).map(value=>({value,label:uiText(value)}))]}/>
+  <SegmentedControl className="sides" label={uiText('PMC 阵营')} value={v.side==='全部'?null:v.side} onChange={side=>save({...v,side})} options={[["自动探测",en?'Auto':'自动'],['BEAR','BEAR'],['USEC','USEC']]}/>
+  {v.side!=='自动探测'&&<Button variant="ghost" onClick={()=>save({...v,side:'自动探测'})}>{en?'Restore auto':'恢复自动'}</Button>}
  </div>
+ <div className="sideSource">{v.side==='自动探测'?(en?'Detected from faction quests':'由阵营专属任务自动探测'):v.side==='全部'?(en?'All factions (saved setting)':'原设置保留全部阵营'):(en?'Manual selection':'手动指定')}　{uiText(i.side)}</div>
  <div className="evidence">{uiText("专属任务")} <b>BEAR {i.bear}</b><b>USEC {i.usec}</b>{uiText(!!i.bear&&!!i.usec&&'记录冲突')}</div>
- <div className="numbers"><label>{uiText("PMC 等级")}<input aria-label={uiText("PMC 等级")} type="number" min="1" max="100" placeholder={uiText("未设")} value={v.pmc??''} onChange={e=>save({...v,pmc:e.target.value?Math.min(100,Math.max(1,Math.trunc(e.target.valueAsNumber))):undefined})}/></label>
- <label>{uiText("Fence 声望")}<input aria-label={uiText("Fence 声望")} type="number" step="any" placeholder={uiText("未设")} ref={standing} defaultValue={v.standing} onChange={e=>save({...v,standing:e.target.value?e.target.valueAsNumber:undefined})}/></label></div>
+ <div className="numbers"><label>{uiText("PMC 等级")}<Field aria-label={uiText("PMC 等级")} type="number" min="1" max="100" placeholder={uiText("未设")} value={v.pmc??''} onChange={e=>save({...v,pmc:e.target.value?Math.min(100,Math.max(1,Math.trunc(e.target.valueAsNumber))):undefined})}/></label>
+ <label>{uiText("Fence 声望")}<Field aria-label={uiText("Fence 声望")} type="number" step="any" placeholder={uiText("未设")} ref={standing} defaultValue={v.standing} onChange={e=>save({...v,standing:e.target.value?e.target.valueAsNumber:undefined})}/></label></div>
  </section>
  <section><h2><Radio/>{uiText("日志进度")} <small>{mode}</small></h2>
  {!!log.at&&<time>{en?'Latest event':'最近事件'}　{new Date(log.at).toLocaleString(en?'en-US':'zh-CN',{hour12:false})}</time>}

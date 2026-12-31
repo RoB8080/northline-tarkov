@@ -1,3 +1,4 @@
+import {layerActive} from './components/ui/layers'
 import {useEffect,useRef} from 'react'
 import {Crosshair,Flag,Trash2,MessageSquarePlus,MapPin,KeyRound,Package,LogIn,LogOut,Layers,Ruler,Pencil,Slash} from 'lucide-react'
 import {colors,setTemporary,type TempPin} from './temp-pins'
@@ -11,7 +12,7 @@ export function SpotMenu({s,tools,en,close,calibrate,update,cut}:{s:Spot;tools:R
  const ref=useRef<HTMLDivElement>(null)
  useEffect(()=>{
   const outside=(e:Event)=>{if(!ref.current?.contains(e.target as Node))close()}
-  const key=(e:KeyboardEvent)=>{if(e.key==='Escape')close()}
+  const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!layerActive(e))close()}
   window.addEventListener('pointerdown',outside,true)
   window.addEventListener('wheel',outside,true)
   window.addEventListener('keydown',key)

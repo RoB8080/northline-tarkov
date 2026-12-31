@@ -7,7 +7,7 @@ import {ordinaryLoot} from '../ui/seasonal.ts'
 import {lootRank,matchesDemand,canSelectResults,toggleResults} from '../ui/loot-index.ts'
 import {looseCatalog,filterLoot,off,needs} from '../ui/loot.ts'
 import {parseFlea,marketFeed,refreshMs} from '../ui/live-prices.ts'
-import {stackRanks,reference,compareValues,balance,compactCost,materialFit,itemSubtitle,materialLabel,shopping,levelKey,readLevels,listSlice,perSlot,photo,normalize,terms} from '../ui/item-index.ts'
+import {reference,compareValues,balance,compactCost,materialFit,itemSubtitle,materialLabel,shopping,levelKey,readLevels,listSlice,perSlot,photo,normalize,terms} from '../ui/item-index.ts'
 
 const load=k=>JSON.parse(gunzipSync(readFileSync('public/catalog/'+k+'.pack')))
 const base=load('shared'),data={...base,...load('pve')}
@@ -120,7 +120,8 @@ test('shared candidate sets, paired objectives, optional and find-only jobs do n
  assert.equal(b.get('i').fir,4)
  assert.equal(b.get('i').possible,3)
  assert.equal(b.get('j').total,0)
- assert.equal(b.get('i').tasks.length,3)
+ assert.equal(b.get('i').tasks.length,4)
+ assert.equal(b.get('i').tasks.filter(r=>r.optional).length,1)
  assert.equal(compute({med:1},['give']).get('i').total,1)
  assert.equal(compute({med:2},[],()=> 'done').get('i').total,0)
  assert.equal(compute({med:2},[],()=> 'done').get('i').built,5)
@@ -304,7 +305,6 @@ test('value and slot sort keep missing quotes last and refresh without comparing
  const sorted=data=>ids.slice().sort((a,b)=>compareValues(data,a,b,reference(data,a)??-1,reference(data,b)??-1))
  assert.deepEqual(sorted({}),ids)
  assert.deepEqual(sorted(book),[rub,eur,'missing'])
- assert.deepEqual(stackRanks(book,[{id:eur},{id:rub},{id:rub,stack:2},{id:null},{id:rub}]),[1,3,4,0,3])
  assert.equal(perSlot(book,{id:eur,w:3,h:2}),30)
  assert.equal(perSlot(book,{id:'missing',w:1,h:1}),null)
 })

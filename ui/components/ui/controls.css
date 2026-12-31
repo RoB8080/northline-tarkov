@@ -100,3 +100,8 @@
 .nlPopover{background:var(--popover);color:var(--popover-foreground);border:1px solid var(--border);
  border-radius:var(--radius-popover);box-shadow:0 12px 30px color-mix(in srgb,var(--background) 65%,transparent);
  padding:6px;outline:0;max-width:var(--available-width);max-height:var(--available-height);overflow:auto;overscroll-behavior:contain}
+
+.nlDialog{position:fixed;inset:0;z-index:10001;margin:auto;width:fit-content;height:fit-content;max-width:94vw;max-height:92vh;overflow:auto;overscroll-behavior:contain;background:var(--popover);color:var(--foreground);border:1px solid var(--border);border-radius:var(--radius-panel)}
+.nlDialogBar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 10px;position:sticky;top:0;background:var(--popover);z-index:1}.nlDialogBar h2{font-size:14px;color:var(--primary)}
+.nlField{min-width:0;border-radius:var(--radius);background:var(--muted);color:var(--foreground);padding:6px 9px;box-shadow:inset 0 -1px var(--border)}.nlField:focus-visible{outline:1px solid var(--ring);outline-offset:1px}
+i.firBadge{width:auto;height:auto;transform:none;background:transparent;display:inline-flex;align-items:center;justify-content:center;gap:3px;vertical-align:middle;flex:none;color:var(--fir);font:600 12px var(--mono)}i.firBadge svg{width:16px;height:16px;color:inherit;flex:none}

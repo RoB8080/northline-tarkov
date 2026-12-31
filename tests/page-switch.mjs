@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 export async function checkPageSwitches({click,run,waitFor,settled}){
  const pages={
   map:'.atlas:not([hidden]) #dock',profile:'#reset-progress',settings:'#paths',
-  raids:'.raidsPage:not([hidden])',tasks:'.journal',stash:'.stash:not([hidden])',
+  raids:'.raidsPage:not([hidden])',tasks:'.journal',
   items:'.itemsPage:not([hidden]) .itemSplit:not([hidden])',hideout:'.itemsPage:not([hidden]) .homeSplit'
  }
  const visible=selector=>'!!document.querySelector('+JSON.stringify(selector)+')?.getClientRects().length'
@@ -26,8 +26,8 @@ export async function checkPageSwitches({click,run,waitFor,settled}){
    profiles:document.querySelectorAll('#reset-progress').length,
    dialogs:document.querySelectorAll('[role=alertdialog]').length,
    settings:document.querySelectorAll('#paths').length,
-   shown:document.querySelectorAll('#root > main:not([hidden]), #root > section.stash:not([hidden])').length,
-   copies:['.atlas','.raidsPage','.itemsPage','.journal','.stash','#dock'].map(s=>document.querySelectorAll(s).length)
+   shown:document.querySelectorAll('#root > main:not([hidden])').length,
+   copies:['.atlas','.raidsPage','.itemsPage','.journal','#dock'].map(s=>document.querySelectorAll(s).length)
   })`)
   assert.equal(state.profiles,Number(page==='profile'),page+' profile nodes')
   assert.equal(state.dialogs,0)
@@ -60,7 +60,7 @@ export async function checkPageSwitches({click,run,waitFor,settled}){
   await click(option)
   await waitFor('localStorage.getItem("northline.game")==='+JSON.stringify(game))
   await check('profile')
-  for(const page of ['map','profile','settings','profile','raids','tasks','stash','items','hideout','map'])await visit(page)
+  for(const page of ['map','profile','settings','profile','raids','tasks','items','hideout','map'])await visit(page)
  }
  return {checks,initial}
 }

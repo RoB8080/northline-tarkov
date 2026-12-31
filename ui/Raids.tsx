@@ -1,3 +1,4 @@
+import {Textarea} from './components/ui/field'
 import {SegmentedControl} from './components/ui/tabs'
 import {Button} from './components/ui/button'
 import {Select} from './components/ui/select'
@@ -21,7 +22,7 @@ function Notes({row,book,label}:{row:Raid;book:Records;label:string}){
  }
  useEffect(()=>{const timer=setTimeout(flush,450);return ()=>clearTimeout(timer)},[value])
  useEffect(()=>{window.addEventListener('pagehide',flush);return ()=>{window.removeEventListener('pagehide',flush);flush()}},[])
- return <textarea maxLength={1200} aria-label={label} placeholder={label} value={value} onBlur={flush} onChange={e=>{dirty.current=e.target.value;set(e.target.value)}}/>
+ return <Textarea maxLength={1200} aria-label={label} placeholder={label} value={value} onBlur={flush} onChange={e=>{dirty.current=e.target.value;set(e.target.value)}}/>
 }
 
 export function Raids({book,tasks,visible,enter}:{book:Records;tasks:Task[];visible:boolean;enter:(r:Raid,point?:RecordPin['world'])=>void}){
@@ -39,7 +40,7 @@ export function Raids({book,tasks,visible,enter}:{book:Records;tasks:Task[];visi
  const hosts:Record<string,string>={online:t('联网','Online'),local:t('本地','Local')}
  const all=t('全部','All')
  const segment=(label:string,items:Record<string,string>,current:string,set:(v:string)=>void)=>
-  <SegmentedControl className="raidSeg" label={label} options={Object.entries(items)} value={current} onChange={set}/>
+  <div className="raidChoice"><span>{label}</span><SegmentedControl className="raidSeg" label={label} options={Object.entries(items)} value={current} onChange={set}/></div>
  const total=(g:Raid[])=>g.reduce((n,x)=>n+x.duration,0)
  const span=(g:Raid[])=>(g.every(x=>x.complete)?'':'~')+duration(total(g))
  const blank=t('暂无记录','No entries')
@@ -49,21 +50,21 @@ export function Raids({book,tasks,visible,enter}:{book:Records;tasks:Task[];visi
    <h2><History/>{heading}</h2>
    <Select label={t('地图','Map')} value={map} onChange={pick}
     options={[{value:'',label:t('全部地图','All maps')},...Object.keys(names).map(value=>({value,label:name(value)}))]}/>
-   {segment(t('角色','Character'),{'':all,...hosts},host,setHost)}
-   {segment(t('战果筛选','Outcome filter'),{'':all,...outcomes},result,setResult)}
+   {segment(t('连接方式','Connection'),{'':all,...hosts},host,setHost)}
+   {segment(t('战果筛选','Raid outcome'),{'':all,...outcomes},result,setResult)}
    {book.clock&&<Button variant="primary" className="saveNow" onClick={book.archive}>{book.saved===book.clock.id?t('更新存档','Update raid'):t('存档本局','Save raid')}</Button>}
    <small>{t('总局数','Raids')} <b>{shown.length}</b>　{t('平均时长','Avg time')} <b>{shown.length?duration(shown.reduce((n,g)=>n+total(g),0)/shown.length):'—'}</b></small>
   </div>
   {book.error&&<p role="alert">{t('保存失败，请检查存储空间','Storage unavailable')}</p>}
-  {!r?<div className="raidBlank"><History size={30}/><h2>{rows.length?t('没有符合条件的战局','No matching raids'):t('暂无战局记录','No raids yet')}</h2>{rows.length?t('试试其他筛选条件','Try different filters'):t('战局结束后自动存档，也可在战局中手动保存。','Raids are archived when they end. You can also save during a raid.')}</div>:
+  {!r?<div className="raidBlank"><History size={30}/><h2>{rows.length?t('没有符合条件的战局','No matching raids'):t('暂无战局记录','No raids yet')}</h2>{(map||host||result)&&<Button variant="secondary" onClick={()=>{pick('');setHost('');setResult('');ask('')}}>{t('清空筛选','Clear filters')}</Button>}{rows.length?t('试试其他筛选条件','Try different filters'):t('战局结束后自动存档，也可在战局中手动保存。','Raids are archived when they end. You can also save during a raid.')}</div>:
   <div className="raidColumns">
    <div className="raidTimeline scroll">{shown.map(g=>{
     const a=group===g?r:g.find(matches)!
-    return <button key={g[0].id} aria-pressed={group===g} data-result={a.result} onClick={()=>{select(a.id);ask('')}}>
+    return <Button variant="ghost" key={g[0].id} aria-pressed={group===g} data-result={a.result} onClick={()=>{select(a.id);ask('')}}>
      <span><strong>{g.map(v=>name(v.map)).join(' → ')}</strong><b>{span(g)}</b></span>
      <span>{time(g[0].start)}<em>{hosts[a.host??'']??'—'}</em></span>
      <span><em>{outcomes[a.result??'unset']}</em><MapPin/>{g.flatMap(x=>x.pins).length}<NotebookPen/>{g.flatMap(x=>x.tasks).length}</span>
-    </button>
+    </Button>
    })}</div>
    <div className="raidReport scroll" key={r.id}>
     <div className="raidHead"><div><small>{time(r.start).slice(0,10)}</small><h1>{name(r.map)}</h1></div>
@@ -76,10 +77,10 @@ export function Raids({book,tasks,visible,enter}:{book:Records;tasks:Task[];visi
      {!r.complete&&<p className="raidWarn">{t('缺少完整结束记录，时长为估算值。','End record incomplete. Duration is approximate.')}</p>}
     </section>
     <section className="raidTransit"><h2><Waypoints/>{t('托管与转移','Hosting & transit')}</h2><span>{r.host==='local'?t('本地托管','Local hosting'):r.host==='online'?t('联网托管','Online hosting'):'—'}</span>
-     {group.length>1?group.map((a,i)=><span key={a.id}>{i>0?' → ':''}<button aria-pressed={a.id===r.id} onClick={()=>{select(a.id);if(!matches(a)){pick('');setHost('');setResult('')}enter(a)}}>{name(a.map)}</button></span>):<small>{t('无转移记录','No transit recorded')}</small>}
+     {group.length>1?group.map((a,i)=><span key={a.id}>{i>0?' → ':''}<Button variant="ghost" aria-pressed={a.id===r.id} onClick={()=>{select(a.id);if(!matches(a)){pick('');setHost('');setResult('')}enter(a)}}>{name(a.map)}</Button></span>):<small>{t('无转移记录','No transit recorded')}</small>}
     </section>
     <div className="raidLists"><section><h2><MapPin/>{t('当局标点','Pins')}<small>{r.pins.length}</small></h2>
-     {!r.pins.length&&blank}{r.pins.map(p=><button key={p.id} onClick={()=>enter(r,p.world)}><b style={{color:p.color}}>#{p.id}</b> {p.note||t('战术点','Tactical point')}</button>)}
+     {!r.pins.length&&blank}{r.pins.map(p=><Button variant="ghost" key={p.id} onClick={()=>enter(r,p.world)}><b style={{color:p.color}}>#{p.id}</b> {p.note||t('战术点','Tactical point')}</Button>)}
     </section><section><h2><NotebookPen/>{t('任务变动','Task activity')}<small>{r.tasks.length}</small></h2>
      {!r.tasks.length&&blank}{r.tasks.map(id=>{const task=tasks.find(a=>a.id===id);return <div key={id}><small>{task?.trader}</small> {task?taskName(id,task.name):t('历史任务','Archived task')} {r.done.includes(id)&&<b>✓</b>}</div>})}
     </section></div>

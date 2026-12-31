@@ -1,3 +1,4 @@
+import {layerActive} from './components/ui/layers'
 import {FloorPill} from './FloorPill'
 import {placeCard} from './overlay-kit/position'
 import {LootCard,type LootSelection} from './LootCard'
@@ -292,7 +293,7 @@ export function MapCanvas(props:Props){
    Object.assign(gesture.current,advance(base,keys,dt))
   }
   function press(e:KeyboardEvent){
-   if(frame.current.hidden||frame.current.mini||drag.current||document.querySelector('dialog[open],[data-slot=select-popup][data-open]')||
+   if(frame.current.hidden||frame.current.mini||drag.current||layerActive(e)||
     (e.target as HTMLElement)?.closest?.('[role=combobox]'))return
    if(e.code==='KeyV'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.repeat&&prepared(binary)?.plants.length&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]'))){
     const {view,update}=frame.current
@@ -522,7 +523,7 @@ export function MapCanvas(props:Props){
     const {clusterMs,points,clusters,level,revision}=layout
     const {splits,merges,pulses}=result
     window.northlineProbe.frames.push({calls,triangles,duration:performance.now()-start,clusterMs,points,clusters,level,revision,splits,merges,pulses})
-    window.northlineProbe.exits=result.hits.flatMap(h=>h.anchor?.badge?[{x:h.sx,y:h.sy,badge:h.anchor.badge,title:h.anchor.title}]:[])
+    window.northlineProbe.exits=result.hits.flatMap(h=>h.anchor?.badge?[{x:h.sx,y:h.sy,level:h.ghost?h.tag:undefined,badge:h.anchor.badge,title:h.anchor.title}]:[])
     const example=result.hits.find(h=>h.group&&h.group.count>1&&(h.alpha??1)>.9)
     const pinned=result.hits.find(h=>h.group?.pinned&&(h.alpha??1)>.75)
     top.dataset.stations=JSON.stringify(result.hits.filter(h=>h.anchor?.station).map(h=>[h.sx,h.sy,h.anchor?.station]))
@@ -701,7 +702,7 @@ export function MapCanvas(props:Props){
  }
  useEffect(()=>{
   if(!measure||props.replay)return
-  const cancel=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!document.querySelector('dialog[open],[data-slot=select-popup][data-open]')){e.preventDefault();e.stopImmediatePropagation();tools.patch({measure:undefined})}}
+  const cancel=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!layerActive(e)){e.preventDefault();e.stopImmediatePropagation();tools.patch({measure:undefined})}}
   window.addEventListener('keydown',cancel,true)
   return()=>window.removeEventListener('keydown',cancel,true)
  },[measure,props.replay])
@@ -854,7 +855,7 @@ export function MapCanvas(props:Props){
    update({x:p.x,z:p.z,range:Math.min(peek.points.length>1?24:54,view.range),follow:false,door:undefined,
     replayCuts:target.bid?[[target.bid,target.floor]]:undefined})
   }}/>}</Presence>
- {lootCard&&<LootCard selection={lootCard} entries={props.lootEntries} notes={props.taskNotes} en={en} close={()=>setLootCard(undefined)}/>}
+ {lootCard&&<LootCard selection={lootCard} entries={props.lootEntries} notes={props.taskNotes} required={props.required} en={en} close={()=>setLootCard(undefined)}/>}
  {zones.details}
  {reactStart!==undefined&&<Commit start={reactStart}/>}
  <div className="lootTip" ref={tip} role="tooltip" hidden/>

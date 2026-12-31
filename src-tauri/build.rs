@@ -38,9 +38,5 @@ fn main() {
         println!("cargo:rustc-env=TAURI_CONFIG={cfg}");
         println!("cargo:rerun-if-changed={}", root.display());
     }
-    cc::Build::new()
-        .file("src/stash/ortbridge.c")
-        .warnings(false)
-        .compile("stash_ort");
     tauri_build::build()
 }

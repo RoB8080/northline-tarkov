@@ -1,3 +1,4 @@
+import {Button} from './components/ui/button'
 import {useEffect,useState,useSyncExternalStore} from 'react'
 import {Map as MapIcon,RefreshCw,TriangleAlert} from 'lucide-react'
 import {packMessage,telemetry,phase,type MapCore} from './packs'
@@ -40,15 +41,15 @@ export function MapLoading({load,title,en,retry,core}:{core?:MapCore;load:MapLoa
    <div className="loadHeading">{error?<TriangleAlert/>:<MapIcon/>}<strong>{title}</strong>
     {!error&&<b>{percent}<small>%</small></b>}
    </div>
-   {paused?<><span>{en?'Paused':'已暂停'}　{download&&telemetry({...download,speed:0},en)}</span><div className="loadTools"><button onClick={retry}>{en?'Resume':'继续'}</button><button onClick={()=>pause(false)}>{en?'Cancel':'取消'}</button></div></>:error?<><strong>{label}</strong><p>{state.issue?packMessage(state.issue,en):issue[stage][lang]}</p>
-    <button type="button" onClick={retry}><RefreshCw/>{en?'Retry':'重新加载'}</button>{link&&<button className="recoveryLink" onClick={()=>void core?.invoke('open_credit',{id:'recovery'}).catch(()=>offer(false))}>{en?'Recovery page':'故障恢复页'} ↗</button>}</>:
+   {paused?<><span>{en?'Paused':'已暂停'}　{download&&telemetry({...download,speed:0},en)}</span><div className="loadTools"><Button variant="secondary" onClick={retry}>{en?'Resume':'继续'}</Button><Button variant="secondary" onClick={()=>pause(false)}>{en?'Cancel':'取消'}</Button></div></>:error?<><strong>{label}</strong><p>{state.issue?packMessage(state.issue,en):issue[stage][lang]}</p>
+    <Button variant="secondary" type="button" onClick={retry}><RefreshCw/>{en?'Retry':'重新加载'}</Button>{link&&<Button variant="secondary" className="recoveryLink" onClick={()=>void core?.invoke('open_credit',{id:'recovery'}).catch(()=>offer(false))}>{en?'Recovery page':'故障恢复页'} ↗</Button>}</>:
     <><div className="loadTrack" role="progressbar" aria-label={title} aria-valuetext={label+' '+percent+'%'} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
      <i style={{transform:'scaleX('+percent/100+')'}}/>
     </div><span>{label} {download?.resumed&&<em>{en?'Resumed':'续传'}</em>}</span>
      {download&&<div className="loadTelemetry">{telemetry(download,en)}</div>}
      {cancel&&!['installing','verifying','ready'].includes(download?.state??'')&&<div className="loadTools">
-      {download?.state==='retrying'?<button onClick={()=>{cancel();retry()}}>{en?'Retry now':'立即重试'}</button>:<button onClick={()=>{pause(true);cancel()}}>{en?'Pause':'暂停'}</button>}
-      <button onClick={cancel}>{en?'Cancel':'取消'}</button></div>}</>}
+      {download?.state==='retrying'?<Button variant="secondary" onClick={()=>{cancel();retry()}}>{en?'Retry now':'立即重试'}</Button>:<Button variant="secondary" onClick={()=>{pause(true);cancel()}}>{en?'Pause':'暂停'}</Button>}
+      <Button variant="secondary" onClick={cancel}>{en?'Cancel':'取消'}</Button></div>}</>}
   </section>
  </div>
 }

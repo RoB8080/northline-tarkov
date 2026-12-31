@@ -1,3 +1,4 @@
+import {layerActive} from '../components/ui/layers'
 import {createContext,useContext,useLayoutEffect,useRef,useState,type ReactNode,type PointerEvent} from 'react'
 import {GripVertical} from 'lucide-react'
 import {clampBox,cleanKey,drop,magnet,restore,safeArea,type Placement} from './layout'
@@ -35,7 +36,7 @@ export function OverlayLayoutManager({storageKey,defaults,en,active,className,ch
  useLayoutEffect(()=>{
   if(!active)return
   const keys=(e:KeyboardEvent)=>{
-   if(!cleanKey(e,e.target instanceof HTMLElement?e.target:null)||document.querySelector('dialog[open],[data-slot=select-popup][data-open]'))return
+   if(!cleanKey(e,e.target instanceof HTMLElement?e.target:null)||layerActive(e))return
    e.preventDefault();hide(v=>!v)
   }
   const dispose=observeLayout(root.current!)

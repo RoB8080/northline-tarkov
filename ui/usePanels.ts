@@ -6,11 +6,9 @@ import {modes,type Game} from './profile'
 import {catalog} from './item-index'
 
 // Keep visited pages mounted as before (including their scroll/selection state).
-// Loading the stash module never invokes the desktop stash reader.
 const modules={
  tasks:()=>import('./Tasks').then(m=>m.Tasks),
  items:()=>import('./Items').then(m=>m.Items),
- stash:()=>import('./Stash').then(m=>m.Stash),
  profile:()=>import('./ProfilePage').then(m=>m.ProfilePage)
 }
 type Key=keyof typeof modules

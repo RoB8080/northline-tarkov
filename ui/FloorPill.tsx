@@ -17,7 +17,7 @@ export function FloorPill({ctrl,scene,en,follow,replay,indoors,toggle,choose,ref
  const resumeLabel=en?'Resume auto':'恢复自动'
  const shown=replay||indoors
  return <div className="localFloors" data-strip={replay?undefined:''} data-exterior={!shown?'':undefined} data-count={shown?ctrl.cuts.size:0}>
-  {!replay&&<button className="indoorSwitch" title={toggleLabel} aria-label={toggleLabel} aria-pressed={indoors} onClick={()=>toggle(!indoors)}><Building2 size={17}/></button>}
+  {!replay&&<button className="indoorSwitch" title={toggleLabel} aria-label={toggleLabel} aria-pressed={indoors} onClick={()=>toggle(!indoors)}><Building2 size={15}/><span>{indoors?(en?'Inside':'室内'):(en?'Exterior':'外观')}</span></button>}
   {site&&<>
    {follow&&ctrl.auto.size>1?<Select className="buildingPicker" label={en?'Building':'建筑'} value={String(site.id)}
     options={ctrl.sites.filter(s=>ctrl.auto.has(s.id)).map(s=>({value:String(s.id),label:title(s)}))}

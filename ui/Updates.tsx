@@ -73,7 +73,7 @@ export function AppUpdate({updates:u}:{updates:Updates}){
   <SettingActionRow label={en?'App update':'应用更新'} badge={<span className="settingBadge">{edition} v{info.version}{(ready||downloading)&&' → v'+latest}</span>}
    value={status?<span role="status">{uiText(status)}</span>:null}
    id="check-update" disabled={!info.configured||downloading||phase==='checking'||phase==='finished'}
-   run={ready?u.install:u.check} action={<>{ready||downloading?<Download/>:<RefreshCw/>}{uiText(ready?'立即更新':downloading?'更新中':'检查更新')}</>}/>
+   run={ready?u.install:u.check} action={<>{ready||downloading?<Download/>:<RefreshCw/>}{ready?(en?'Update app':'更新应用'):downloading?(en?'Updating app':'正在更新应用'):(en?'Check for app updates':'检查应用更新')}</>}/>
   {downloading&&<progress aria-label={uiText("更新下载进度")} max={100} value={percent}/>}
  </>
 }
