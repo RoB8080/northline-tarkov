@@ -53,7 +53,7 @@ header .brand{padding-right:24px}
 body :is(button,input,select):focus-visible{outline:2px solid #f4d699;outline-offset:-2px}
 body button:disabled{cursor:not-allowed}
 .multiList label:has(input:checked){background:#372f21;color:#ffe2af}
-.stageGrid .checkBox{display:grid;place-items:center;width:13px;height:13px;border:1px solid #777466;border-radius:2px}
+.stageGrid .checkBox{display:grid;place-items:center;width:13px;height:13px;border:1px solid #777466;border-radius:var(--radius)}
 .stageGrid button[aria-pressed=true] .checkBox{border-color:#d5b57c;background:#d5b57c;color:#171613}
 .stageGrid .checkBox svg{width:11px;height:11px;stroke-width:3}
 .treeTools #profile-link{margin-left:auto;color:#e4c99b}
@@ -79,14 +79,14 @@ body button:disabled{cursor:not-allowed}
 
 /* Independent minimap and persistent global identity */
 header .right{gap:9px}
-header .right .pve,header .right .status{display:inline-flex;justify-content:center;align-items:center;border:1px solid #645840;background:#221f19;color:#ddc596;font:600 12px var(--mono);height:27px;letter-spacing:.06em;padding:0 10px;border-radius:4px;min-width:55px}
+header .right .pve,header .right .status{display:inline-flex;justify-content:center;align-items:center;border:1px solid #645840;background:#221f19;color:#ddc596;font:600 12px var(--mono);height:27px;letter-spacing:.06em;padding:0 10px;border-radius:var(--radius-panel);min-width:55px}
 header .mapNotice{position:absolute;top:70px;left:50%;transform:translateX(-50%);background:#111e;padding:5px 10px;color:#e6d6ba;font-size:12px;pointer-events:none}
 .rail .hudOptions h2{margin:0}
 .rail #radar-switch{border:none;background:none;display:inline-flex;align-items:center;gap:10px;color:#bab5a8}
-.trailtools .switch[role=switch],#radar-switch i{content:"";display:block;width:34px;height:18px;background:radial-gradient(circle at 9px 50%,#d0cbbc 5px,transparent 6px),#363733;box-shadow:inset 0 0 0 1px #676357;border-radius:10px}
+.trailtools .switch[role=switch],#radar-switch i{content:"";display:block;width:34px;height:18px;background:radial-gradient(circle at 9px 50%,#d0cbbc 5px,transparent 6px),#363733;box-shadow:inset 0 0 0 1px #676357;border-radius:var(--radius)}
 .trailtools .switch[role=switch][data-checked],#radar-switch[aria-pressed=true] i{background:radial-gradient(circle at 25px 50%,#171610 5px,transparent 6px),#dbbc82}
 .trailtools #clear-trail{border-left:1px solid #504d43;padding:2px 9px 2px 16px}
-.navbox.summary{min-width:0;width:max-content;padding:8px 14px;border-radius:22px;background:#131513e8;border:1px solid #554c3b}
+.navbox.summary{min-width:0;width:max-content;padding:8px 14px;border-radius:var(--radius-panel);background:#131513e8;border:1px solid #554c3b}
 .navbox.summary h2{color:#e2ca9d;margin:0;font-size:13px;line-height:20px}
 .catalog .scroll{padding-bottom:28px;scroll-padding-block:12px}
 .moreViews{position:relative}

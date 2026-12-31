@@ -1,11 +1,11 @@
 #filter-panel .poi .keySummary{flex:none;min-width:108px;color:#dfc797;justify-content:space-between;padding:0 9px;border:1px solid #ffffff20;background:#ffffff06}
 .keySummary[aria-expanded=true] svg{transform:rotate(180deg)}
 .keyPanel{margin-top:7px;font-size:12px}
-.keyPanel label{display:flex;align-items:center;gap:7px;padding:0 8px;border:1px solid #ffffff25;border-radius:2px;color:#afa896;background:#10121499}
+.keyPanel label{display:flex;align-items:center;gap:7px;padding:0 8px;border:1px solid #ffffff25;border-radius:var(--radius);color:#afa896;background:#10121499}
 .keyPanel label:focus-within{border-color:#d4af6a99}
 .keyPanel input[type=search]{padding:0;height:29px;min-width:0;flex:1;outline:none;background:none;border:0;color:#f2ead8;font:inherit}
 .keyActions,.keyRows>div,.keyRows button{display:flex;align-items:center;gap:4px}
-.keyPanel button{border-radius:2px;font:inherit;cursor:pointer}
+.keyPanel button{border-radius:var(--radius);font:inherit;cursor:pointer}
 .keyActions span{margin-right:auto;color:#aaa79d;font:11px var(--mono)}
 .keyActions button{height:29px;padding:0 6px;color:#dcc297}
 .keyRows{max-height:184px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
@@ -13,10 +13,10 @@
 .keyRows button{height:31px;justify-content:center;border:1px solid #ffffff1f;background:#ffffff05;color:#b9bab6;min-width:31px}
 .keyRows button:first-child{flex:1;min-width:0;padding:0 7px;gap:7px}
 .keyRows span{flex:1;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.keyRows i{transform:none;background:transparent;display:grid;place-items:center;flex:none;width:14px;height:14px;border:1px solid #ffffff40;border-radius:3px}
+.keyRows i{transform:none;background:transparent;display:grid;place-items:center;flex:none;width:14px;height:14px;border:1px solid #ffffff40;border-radius:var(--radius-popover)}
 .keyRows b{font:11px var(--mono)}
 .keyRows [aria-pressed=true],.keyPanel button:hover{color:#ebcb8c;background:#d4af6a18;border-color:#d4af6a77}
-.keyRows [aria-pressed=true] i{background:#d4af6a;color:#16181a}
+.keyRows [aria-pressed=true] i{background:var(--primary);color:#16181a}
 .keyRows p{text-align:center;color:#afa896;padding:8px}
 .doorSources{margin-bottom:18px}
 .itemScroll h2 .legendIcon{width:20px;height:20px}

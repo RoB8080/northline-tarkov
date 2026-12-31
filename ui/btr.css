@@ -5,14 +5,14 @@
 .btrHeading button{min-height:24px;gap:4px;color:#cdc5b5}
 .btrHeading #btr-all svg{width:13px}
 #btr-toggle{width:100%;padding:8px 0;margin:6px 0;border-block:1px solid #ffffff18}
-#btr-toggle span{width:32px;height:17px;background:radial-gradient(circle at 9px 50%,#d0cbbc 5px,transparent 6px),#363733;border-radius:10px}
+#btr-toggle span{width:32px;height:17px;background:radial-gradient(circle at 9px 50%,#d0cbbc 5px,transparent 6px),#363733;border-radius:var(--radius-panel)}
 #btr-toggle[aria-pressed=true] span{background:radial-gradient(circle at 23px 50%,#171610 5px,transparent 6px),#dbbc82}
 .btrMenu,.btrRoutes,.btrStops,.btrTimes{display:grid;gap:5px}
-.btrMenu h3{color:#c7b289;margin-top:5px}
+.btrMenu h3{color:var(--primary);margin-top:5px}
 .btrStatus small{font-size:11px}
 .btrStops{grid-template-columns:1fr 1fr}
-.btrMenu button{background:#ffffff06;border:1px solid #ffffff17;border-radius:4px;padding:4px;min-height:27px;white-space:normal;line-height:1.35}
-.btrStops button{border-radius:14px;font-size:11px}
+.btrMenu button{background:#ffffff06;border:1px solid #ffffff17;border-radius:var(--radius);padding:4px;min-height:27px;white-space:normal;line-height:1.35}
+.btrStops button{border-radius:var(--radius);font-size:11px}
 .btrMenu button:hover:not(:disabled),.btrMenu [aria-pressed=true]{color:#efdaa8;border-color:var(--lit);background:#d4af6a16}
 .btrActions button{flex:1}
 .btrActions button:disabled{opacity:.48}
@@ -27,7 +27,7 @@
 .btrRoutes .btrRoute:before{content:"";flex:none;width:6px;height:6px;margin-right:6px;background:#74dbec;border-radius:50%}
 .btrRoutes .btrRoute[aria-pressed=false]:before{background:#797976}
 .btrRoutes .btrRoute[aria-pressed=false] b{color:#a7aaa6}
-.btrRoutes .btrRoute:hover{border-color:#c7b289}
+.btrRoutes .btrRoute:hover{border-color:var(--primary)}
 .btrMenu .btrActions:has(#btr-arrive){padding-top:9px;border-top:1px solid #424039}
 
 #btr-panel{overflow:auto}

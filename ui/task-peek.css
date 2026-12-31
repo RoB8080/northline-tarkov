@@ -1,7 +1,7 @@
 .taskPeek{
  position:absolute;z-index:8;display:flex;flex-direction:column;width:320px;max-height:min(492px,calc(100% - 148px));
  color:#e4e5e0;background:#151819fa;border:1px solid #595341;border-top:2px solid #bc9c5f;
- box-shadow:0 10px 32px #0009;border-radius:3px;font-size:13px;line-height:1.55;overflow-wrap:anywhere
+ box-shadow:0 10px 32px #0009;border-radius:var(--radius-popover);font-size:13px;line-height:1.55;overflow-wrap:anywhere
 }
 .peekHeading,.peekActions,.peekLocate,.peekKeys,.peekMore,.peekRow label,.peekOpen,.peekClose,.catalog #back-map{
  display:flex;align-items:center;gap:9px
@@ -12,7 +12,7 @@
 .peekHeading small,.peekChoice small{display:block;color:#b5b8b4;font-size:12px;margin-top:3px}
 .peekHeading b{color:#a7c88f;font-weight:500}
 .peekClose{margin-left:auto;flex:none;color:#b8b9ad;justify-content:center;width:26px;height:26px}
-.peekClose:hover,.peekChoice:hover,.peekLocate:hover,.peekMore:hover{color:white;background:#2c302f}
+.peekClose:hover,.peekChoice:hover,.peekLocate:hover,.peekMore:hover{color:var(--foreground);background:#2c302f}
 .peekBody{min-height:0;padding:5px 14px 10px}
 .peekLocate,.peekMore,.peekChoice{width:100%;padding:8px 0;text-align:left;color:#d6c296}
 .peekChoice{display:block;border-bottom:1px solid #353935}
@@ -28,30 +28,30 @@ input.objectiveCheck:disabled{cursor:default}
 .peekMore{border-top:1px solid #414238;padding-bottom:4px;color:#c0c3bf}
 .peekMore[aria-expanded=true] svg{transform:rotate(180deg)}
 .peekActions{padding:10px 14px;border-top:1px solid #404138;color:#c9c5b8}
-.peekOpen,.catalog #back-map{background:#302b20;border:1px solid #776643;color:#edd39c;border-radius:2px;justify-content:center;height:34px;flex:1}
+.peekOpen,.catalog #back-map{background:#302b20;border:1px solid #776643;color:#edd39c;border-radius:var(--radius);justify-content:center;height:34px;flex:1}
 .catalog #back-map{margin:14px 20px 0;flex:none;font-weight:600;padding:0 12px;justify-content:flex-start}
 .catalog #back-map kbd{font-size:11px;color:#c0ae8e;margin-left:auto}
 .peekOpen:hover,.catalog #back-map:hover{background:#473d28;border-color:#bd9d60}
 
-input.objectiveCheck{appearance:none;width:16px;height:16px;border:1.5px solid #525a65;border-radius:3px;display:grid;place-items:center;transition:opacity 120ms}
-input.objectiveCheck:hover{border-color:#d4af6a}
-input.objectiveCheck:checked{background:#6fa876;border-color:#6fa876}
-input.objectiveCheck:checked:after{content:"";width:4px;height:8px;border:solid #0e1012;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+input.objectiveCheck{appearance:none;width:16px;height:16px;border:1.5px solid #525a65;border-radius:var(--radius);display:grid;place-items:center;transition:opacity 120ms}
+input.objectiveCheck:hover{border-color:var(--primary)}
+input.objectiveCheck:checked{background:var(--success);border-color:var(--success)}
+input.objectiveCheck:checked:after{content:"";width:4px;height:8px;border:solid var(--background);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
 .objective:has(.objectiveCheck:checked)>div,.peekRow input:checked+span{opacity:.5;text-decoration:line-through}
 .goalMenu,.goalUndo{position:fixed;z-index:88;line-height:1.4;color:#e1e4e6;font-size:12px}
-.goalChoice,.goalAction,.goalUndo{background:rgba(20,22,24,.96);border:1px solid #2d333b;box-shadow:0 8px 24px #0008;border-radius:6px;padding:4px;animation:goalIn 110ms cubic-bezier(.22,1,.36,1)}
+.goalChoice,.goalAction,.goalUndo{background:rgba(20,22,24,.96);border:1px solid #2d333b;box-shadow:0 8px 24px #0008;border-radius:var(--radius-panel);padding:4px;animation:goalIn 110ms cubic-bezier(.22,1,.36,1)}
 .goalAction{width:214px}
 .goalChoice{width:272px;max-height:296px;overflow:auto}
 .goalMenu small,.goalMenu span,.goalMenu b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
-.goalMenu small{padding:5px 12px 5px 8px;color:#9ca3af;font-size:11px}
-.goalMenu b{max-width:82px;flex:none;color:#d4af6a}
+.goalMenu small{padding:5px 12px 5px 8px;color:var(--muted-foreground);font-size:11px}
+.goalMenu b{max-width:82px;flex:none;color:var(--primary)}
 .goalMenu span{flex:1}
 .goalMenu button{display:flex;align-items:center;justify-content:flex-start;gap:7px;height:30px;width:100%;font-size:12px;background:transparent;border:0}
 .goalChoice button{height:32px}
-.goalMenu button:hover,.goalMenu button[aria-expanded=true]{background:#d4af6a1f;color:#d4af6a}
-.goalAction button:first-of-type svg,.goalUndo svg{color:#6fa876}
+.goalMenu button:hover,.goalMenu button[aria-expanded=true]{background:#d4af6a1f;color:var(--primary)}
+.goalAction button:first-of-type svg,.goalUndo svg{color:var(--success)}
 .goalAction button:first-of-type:hover{background:#6fa87624;color:#8ed196}
-.goalUndo{bottom:20px;left:50%;translate:-50% 0;min-width:260px;padding:9px 12px;display:flex;gap:8px;align-items:center;border-left:3px solid #6fa876}
-.goalUndo button{margin-left:auto;padding:0 8px;border-radius:4px;color:#8ed196;border:1px solid #6fa87688;height:24px;min-height:24px;font-size:12px}
+.goalUndo{bottom:20px;left:50%;translate:-50% 0;min-width:260px;padding:9px 12px;display:flex;gap:8px;align-items:center;border-left:3px solid var(--success)}
+.goalUndo button{margin-left:auto;padding:0 8px;border-radius:var(--radius);color:#8ed196;border:1px solid #6fa87688;height:24px;min-height:24px;font-size:12px}
 @keyframes goalIn{from{opacity:0;transform:scale(.96)}}
 @media(prefers-reduced-motion:reduce){.goalChoice,.goalAction,.goalUndo{animation:none}}

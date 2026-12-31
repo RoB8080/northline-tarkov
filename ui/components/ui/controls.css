@@ -1,41 +1,50 @@
 @layer theme, base, components, utilities;
-/* Keep the new defaults in Tailwind's component layer. Legacy page rules retain
-   precedence. Tokens are scoped to these primitives, including portaled nodes. */
 @layer components {
- :where(.nlSelect,.nlPosition,.nlSwitch){
-  --popover:#1b1d1e;--popover-foreground:#ebe8df;--border:#484a47;
-  --accent:#363127;--accent-foreground:#f6d598;--ring:var(--color-sand);
-  --primary:#dbbd83;--muted-foreground:#b3b7b6;--radius:6px
- }
  .nlSelect{display:inline-flex;align-items:center;justify-content:space-between;min-width:0;max-width:100%;gap:10px;
-  min-height:32px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius);background:#222526;
-  color:var(--popover-foreground);font:inherit;line-height:1.3}
+  min-height:32px;padding:0 10px;border:1px solid transparent;border-radius:var(--radius);background:var(--secondary);
+  color:var(--secondary-foreground);font:inherit;line-height:1.3}
  .nlValue{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;text-align:left}
  .nlChevron,.nlTick,.nlTick>span{display:grid;place-items:center;flex:none}
  .nlChevron svg{width:14px;height:14px}
  .nlSelect[data-popup-open] .nlChevron{transform:rotate(180deg)}
  .nlPosition{z-index:1200;isolation:isolate;max-width:calc(100vw - 20px)}
- .nlPopup,.nlTip{color:var(--popover-foreground);background:var(--popover);border:1px solid var(--border);border-radius:8px;
-  box-shadow:0 10px 30px #0007;outline:none;font-size:14px;line-height:1.4}
+ .nlPopup,.nlTip{color:var(--popover-foreground);background:var(--popover);border:1px solid var(--border);border-radius:var(--radius-popover);
+  box-shadow:0 10px 30px color-mix(in srgb, var(--background) 65%, transparent);outline:none;font-size:14px;line-height:1.4}
  .nlPopup{width:max-content;min-width:min(max(150px,var(--anchor-width)),var(--available-width));max-width:var(--available-width);padding:4px}
  .nlList{max-height:min(360px,calc(var(--available-height) - 10px));overflow:auto;overscroll-behavior:contain;outline:none}
  .nlOption{display:grid;grid-template-columns:minmax(0,1fr) 18px;align-items:center;column-gap:12px;min-height:36px;
-  padding:6px 10px;cursor:pointer;outline:none;border-radius:4px;user-select:none}
+  padding:6px 10px;cursor:pointer;outline:none;border-radius:var(--radius);user-select:none}
  .nlOptionTitle{overflow-wrap:anywhere}
  .nlPopup[data-details]{min-width:min(210px,var(--available-width))}
  .nlPopup[data-details] .nlOption{grid-template-columns:minmax(0,1fr) 78px 18px}
  .nlDetail{color:var(--muted-foreground);font-size:12px;text-align:left;line-height:18px}
  .nlTick{height:18px;width:18px;color:var(--primary)}
- .nlOption[data-selected]{color:var(--accent-foreground);background:#28261f}
- .nlOption[data-highlighted]{color:#fff2d4;background:var(--accent);box-shadow:inset 0 0 0 1px #8f754d}
+ .nlOption[data-highlighted]{background:var(--secondary-hover)}
+ .nlOption[data-selected]{color:var(--accent-foreground);background:var(--accent);box-shadow:inset 2px 0 var(--primary)}
+ .nlOption[data-selected][data-highlighted]{background:color-mix(in srgb, var(--primary) 8%, var(--accent))}
  .nlOption[data-disabled]{opacity:.54;cursor:default}
  .nlTip{width:max-content;max-width:min(316px,var(--available-width),calc(100vw - 20px));font-size:13px;line-height:1.6;
-  background:#2a2b29;border-color:#645b48;padding:9px 12px;overflow-wrap:anywhere;text-wrap:balance}
- .nlSwitch{display:inline-flex;align-items:center;width:42px;height:24px;border:1px solid #5e615e;border-radius:13px;
-  padding:3px;background:#393c3b;cursor:pointer}
+  background:var(--muted);border-color:color-mix(in srgb, var(--primary) 36%, var(--popover));padding:9px 12px;overflow-wrap:anywhere;text-wrap:balance}
+ .nlSwitch{display:inline-flex;align-items:center;width:42px;height:24px;border:1px solid transparent;border-radius:var(--radius-popover);
+  padding:3px;background:color-mix(in srgb, var(--input) 55%, var(--muted));cursor:pointer}
  .nlSwitch:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
  .nlSwitch[data-disabled]{opacity:.5;cursor:default}
- .nlThumb{width:16px;height:16px;background:#d1d1cb;border-radius:50%}
- .nlSwitch[data-checked]{background:var(--primary);border-color:#e5c684}
- .nlSwitch[data-checked] .nlThumb{background:#27251e;margin-left:auto}
+ .nlThumb{width:16px;height:16px;background:var(--foreground);border-radius:var(--radius)}
+ .nlSwitch[data-checked]{background:var(--primary);border-color:transparent}
+ .nlSwitch[data-checked] .nlThumb{background:var(--primary-foreground);margin-left:auto}
 }
+
+/* Keep unstyled legacy Button call sites under page control. Explicit variants
+   and the settings action rows share the same semantic interaction states. */
+[data-slot="button"]:is([data-variant="secondary"],[data-variant="default"],[data-variant="ghost"],[data-variant="destructive"]){
+ border:1px solid transparent;border-radius:var(--radius);background:var(--secondary);color:var(--secondary-foreground)
+}
+[data-slot="button"]:is([data-variant="secondary"],[data-variant="ghost"]):enabled:hover{background:var(--secondary-hover);color:var(--secondary-foreground)}
+[data-slot="button"][data-variant="default"]{background:var(--primary);color:var(--primary-foreground)}
+[data-slot="button"][data-variant="default"]:enabled:hover{background:var(--primary-hover);color:var(--primary-foreground)}
+[data-slot="button"][data-variant="ghost"]{background:transparent;color:var(--muted-foreground)}
+[data-slot="button"][data-variant="destructive"]{background:var(--destructive);color:var(--destructive-foreground)}
+[data-slot="button"]:is([data-danger],[data-variant="destructive"]):enabled:hover{
+ background:var(--destructive-hover);color:var(--destructive-hover-foreground)
+}
+[data-slot="button"][data-variant]:focus-visible,.nlSelect:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}

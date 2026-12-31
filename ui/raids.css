@@ -1,18 +1,18 @@
 
-.raidsPage{flex-direction:column;background:#0e1012;color:#dddeda;line-height:1.45;font-size:13px;font-variant-numeric:tabular-nums;padding:16px 20px;gap:14px}
+.raidsPage{flex-direction:column;background:var(--background);color:#dddeda;line-height:1.45;font-size:13px;font-variant-numeric:tabular-nums;padding:16px 20px;gap:14px}
 .raidsPage[hidden]{display:none}
 .raidsPage small,.raidReport section,.raidBlank,.raidTimeline span{color:#9da3a6;font-size:12px}
 .raidsPage :is(h1,h2,strong,b){color:#ebeae4;letter-spacing:0}
 .raidsPage h2{font-size:14px;display:flex;align-items:center;margin:0;gap:8px}
-.raidsPage h2 svg{color:#d4af6a;width:16px}
-.raidsPage button{border-radius:5px;font-size:13px;white-space:nowrap}
-.raidFilters,.raidReport section,.raidHead,.raidTimeline button{background:#16191c;border:1px solid #2a2e33;border-radius:7px}
+.raidsPage h2 svg{color:var(--primary);width:16px}
+.raidsPage button{border-radius:var(--radius);font-size:13px;white-space:nowrap}
+.raidFilters,.raidReport section,.raidHead,.raidTimeline button{background:#16191c;border:1px solid #2a2e33;border-radius:var(--radius)}
 .raidFilters,.raidHead,.raidOutcome,.raidTransit,.raidSeg,.raidTimeline span,.raidPlay,.raidDelete{display:flex;align-items:center;gap:12px}
 .raidFilters{padding:8px 14px;height:52px;gap:16px}
-.raidFilters .nlSelect{width:160px;height:32px;background:#101214;border-radius:4px;border-color:#373c40}
+.raidFilters .nlSelect{width:160px;height:32px;background:var(--secondary);border-radius:var(--radius);border-color:transparent}
 .raidFilters small,.raidOutcome .raidSeg,.raidDelete{margin-left:auto}
 .raidFilters b{font-size:15px;margin-left:5px}
-.raidSeg{padding:2px;gap:2px;border:1px solid #32363a;background:#101214;border-radius:6px}
+.raidSeg{padding:2px;gap:2px;border:1px solid #32363a;background:var(--background);border-radius:var(--radius-panel)}
 .raidSeg button,.saveNow,.raidDelete{height:26px;padding:0 11px;color:#aeb3b6;border:1px solid transparent}
 .raidSeg button[aria-pressed=true],.raidsPage .saveNow{border-color:#78613d;color:#e3c68b;background:#332b1e}
 .raidSeg [data-result=alive][aria-pressed=true]{color:#9ccfa5;background:#203426;border-color:#496a51}
@@ -20,7 +20,7 @@
 .raidColumns{display:grid;grid-template-columns:360px minmax(0,1fr);gap:16px;min-height:0;flex:1}
 .raidBlank{margin:auto;text-align:center;display:grid;justify-items:center;gap:12px}
 .raidTimeline button{width:100%;padding:12px 16px;margin-bottom:8px;border-left:3px solid #3a4047;display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}
-.raidTimeline [data-result=alive]{border-left-color:#6fa876}
+.raidTimeline [data-result=alive]{border-left-color:var(--success)}
 .raidTimeline [data-result=dead]{border-left-color:#d4625a}
 .raidTimeline button[aria-pressed=true]{background:#24231f;box-shadow:inset 0 0 0 1px #897046}
 .raidTimeline button:hover{background:#212427}
@@ -36,7 +36,7 @@
 .raidReport section,.raidHead{padding:14px 20px}
 .raidReport h1{font-size:22px;font-weight:600;line-height:1.4}
 .raidHead{padding-block:16px;background:linear-gradient(105deg,#202326,#16191c)}
-.raidReport .raidPlay{background:#d4af6a;color:#17191b;padding:0 17px;height:36px;font-weight:600;gap:8px}
+.raidReport .raidPlay{background:var(--primary);color:#17191b;padding:0 17px;height:36px;font-weight:600;gap:8px}
 .raidTimes{display:grid;grid-template-columns:repeat(4,1fr);margin-top:14px}
 .raidTimes div+div{border-left:1px solid #32363a;padding-left:22px}
 .raidTimes strong{display:block;font:500 19px var(--mono);margin-top:4px}
@@ -49,7 +49,7 @@
 .raidLists :is(div,button){display:block;text-align:left;font-size:13px;color:#e0e1da;padding:3px 0;white-space:normal;overflow-wrap:anywhere}
 .raidLists button:hover,.raidTransit button:hover{color:#efcb86}
 .raidLists h2,.raidReport section:has(textarea) h2{margin-bottom:10px}
-.raidReport textarea{display:block;padding:10px 12px;background:#101214;color:#e3e4df;border:1px solid #363b40;width:100%;border-radius:4px;height:68px;resize:vertical;font-size:13px}
+.raidReport textarea{display:block;padding:10px 12px;background:var(--background);color:#e3e4df;border:1px solid #363b40;width:100%;border-radius:var(--radius-panel);height:68px;resize:vertical;font-size:13px}
 @keyframes raidIn{from{opacity:0;transform:translateY(4px)}}
 @media(max-width:1330px){.raidFilters{gap:10px}.raidSeg button{padding:0 9px}header.flex:has(.raidClock) nav button{padding-inline:6px;min-width:60px;gap:4px}}
 @media(prefers-reduced-motion:reduce){.raidReport{animation:none}}

@@ -1,3 +1,4 @@
+import {Button} from './components/ui/button'
 import {useEffect,useRef,useState} from 'react'
 import {SettingActionRow} from './settings/primitives'
 import {Download,FolderOpen,RefreshCw,X,Pause,Play,Archive,FolderInput,FileArchive,ExternalLink,LoaderCircle} from 'lucide-react'
@@ -110,14 +111,14 @@ export function MapPackages({core,entries,updated,visible,onAvailable}:ManagerPr
    <div className="packActions">
    {confirm?<div className="packConfirm"><span>{confirm.name}　{mb(confirm.size)}{tr('？','?')}</span>
     <button onClick={()=>ask(undefined)}>{tr('取消','Cancel')}</button>
-    <button className="danger" disabled={blocked} onClick={()=>void command(confirm.cmd,{key:confirm.key||null})}>{tr('确认删除','Confirm deletion')}</button></div>:
+    <Button variant="destructive" className="danger" disabled={blocked} onClick={()=>void command(confirm.cmd,{key:confirm.key||null})}>{tr('确认删除','Confirm deletion')}</Button></div>:
     picker?<><button onClick={()=>void command('pack_import',{folder:false})}><FileArchive/>ZIP</button><button onClick={()=>void command('pack_import',{folder:true})}><FolderInput/>{tr('地图目录','Maps folder')}</button><button onClick={()=>pick(false)}>{tr('取消','Cancel')}</button></>:
     busy==='pack_import'?<span>{tr('导入本地包','Importing')}　{input&&telemetry(input,en)}</span>:
     running||paused.length?<><span role="status">{running?tr('下载中','Downloading'):tr('已暂停','Paused')}　{total>0&&telemetry({bytes:done,total},en)}　{total>0&&Math.floor(100*done/total)+'%'}</span>
-    {paused.length>0&&<button className="packAll" onClick={()=>paused.forEach(start)}>{tr('全部继续','Resume all')}</button>}
+    {paused.length>0&&<Button variant="default" className="packAll" onClick={()=>paused.forEach(start)}>{tr('全部继续','Resume all')}</Button>}
     {running&&<button onClick={()=>controls.current.forEach((_,k)=>stop(k,'pause'))}>{tr('全部暂停','Pause all')}</button>}
     <button onClick={()=>{for(const k of Object.keys(model.current)){stop(k,'cancel');change(k)}group([]);void refresh()}}>{tr('全部取消','Cancel all')}</button></>:
-    <><button className="packAll" disabled={blocked||!info?.configured||!missing.length} onClick={()=>{group(missing.map(r=>r.key));missing.forEach(start)}}><Download/>{missing.some(r=>r.update)?tr('全部更新','Update all'):tr('全部下载','Download all')}</button>
+    <><Button variant="default" className="packAll" disabled={blocked||!info?.configured||!missing.length} onClick={()=>{group(missing.map(r=>r.key));missing.forEach(start)}}><Download/>{missing.some(r=>r.update)?tr('全部更新','Update all'):tr('全部下载','Download all')}</Button>
      {!info?.pool&&!info?.external&&<button disabled={blocked} onClick={()=>pick(true)}><Archive/>{tr('导入本地包','Import')}</button>}
      <button onClick={()=>void command('pack_folder')}><FolderOpen/>{tr('打开目录','Open folder')}</button>
      {!!info?.cleanupBytes&&<button disabled={blocked} onClick={()=>ask({cmd:'pack_clean',name:tr('清理历史与残留','Clear old files and partials'),size:info!.cleanupBytes,key:''})}>{tr('清理历史','Clean up')} {mb(info.cleanupBytes)}</button>}</>}
@@ -138,8 +139,8 @@ export function MapPackages({core,entries,updated,visible,onAvailable}:ManagerPr
      {active(p)?<>
      <button disabled={!['downloading','retrying'].includes(state)} aria-label={state==='retrying'?tr('立即重试','Retry now'):tr('暂停','Pause')} onClick={()=>stop(k,state==='retrying'?'restart':'pause')}>{state==='retrying'?<RefreshCw/>:<Pause/>}</button>
      <button disabled={['verifying','installing','importing'].includes(state)} aria-label={tr('取消','Cancel')} onClick={()=>stop(k,'cancel')}><X/></button></>:
-     <><button title={action} aria-label={action+' '+name} disabled={!!busy||!info?.configured||r.local} onClick={()=>{group(a=>running?[...new Set([...a,k])]:[k]);start(r)}}>{state==='paused'?<Play/>:action}</button>
-     <button title={remove} aria-label={remove+' '+name} disabled={blocked||(!removable(r)&&!p?.bytes)||r.local} onClick={()=>ask({key:k,name:remove+' '+name,size:state==='paused'?p!.bytes:(r.stored??r.size)+(r.partial||0),cmd:state==='paused'?'pack_clean':'pack_delete'})}>{remove}</button></>}
+     <><Button variant="ghost" title={action} aria-label={action+' '+name} disabled={!!busy||!info?.configured||r.local} onClick={()=>{group(a=>running?[...new Set([...a,k])]:[k]);start(r)}}>{state==='paused'?<Play/>:action}</Button>
+     <Button variant="ghost" data-danger="" title={remove} aria-label={remove+' '+name} disabled={blocked||(!removable(r)&&!p?.bytes)||r.local} onClick={()=>ask({key:k,name:remove+' '+name,size:state==='paused'?p!.bytes:(r.stored??r.size)+(r.partial||0),cmd:state==='paused'?'pack_clean':'pack_delete'})}>{remove}</Button></>}
      {p&&state!=='ready'&&<i className="packTrack" style={{transform:'scaleX('+Math.max(state==='error' ? .025 : 0,fraction(p))+')'}}/>}
     </div>
    })}</div>

@@ -1,9 +1,9 @@
 .perfHead,.perfGrip,.perfRead,.perfActions{display:flex;align-items:center;gap:10px}
-.perfHud button{border:1px solid #46453c;background:#242624;color:#e2dccd;font:inherit;display:inline-flex;gap:6px;align-items:center;justify-content:center;border-radius:5px;margin:0;padding:6px 10px;cursor:pointer;white-space:nowrap}
-.perfHud{color:#efe8da;background:#151919f7;border:1px solid #645844;box-shadow:0 8px 28px #0006;border-radius:9px;font:13px/1.4 "Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.perfHud button{border:1px solid #46453c;background:#242624;color:#e2dccd;font:inherit;display:inline-flex;gap:6px;align-items:center;justify-content:center;border-radius:var(--radius);margin:0;padding:6px 10px;cursor:pointer;white-space:nowrap}
+.perfHud{color:#efe8da;background:#151919f7;border:1px solid #645844;box-shadow:0 8px 28px #0006;border-radius:var(--radius-panel);font:13px/1.4 "Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .perfHud{position:fixed;top:116px;left:calc(100% - 318px);width:302px;padding:9px 12px 11px;z-index:58;pointer-events:none;user-select:none}
 body:has(.atlas:not([hidden]) [data-clean=true]) .perfHud{display:none}
-.perfHud.pill{width:max-content;max-width:97vw;padding:5px 9px;border-radius:22px}
+.perfHud.pill{width:max-content;max-width:97vw;padding:5px 9px;border-radius:var(--radius)}
 .perfHud button,.perfGrip,.perfHud b,.perfNumber,.perfLocation span,.perfGrid span{pointer-events:auto}
 .perfHud b,.perfNumber,.perfLocation span,.perfGrid span{user-select:text}
 .perfHud button svg,.perfGrip svg,.perfFolder svg{width:15px;height:15px}
@@ -30,7 +30,7 @@ body:has(.atlas:not([hidden]) [data-clean=true]) .perfHud{display:none}
 .perfRecent input{min-width:0;flex:1;color:inherit;background:#101414;pointer-events:auto;user-select:text}
 .perfRecent[data-error=true],.perfError{color:#efab96}
 .perfError{flex-basis:100%;font-size:12px;white-space:normal;overflow-wrap:anywhere}
-.perfHud.pill:has(.perfError){width:302px;border-radius:9px}
+.perfHud.pill:has(.perfError){width:302px;border-radius:var(--radius)}
 .perfActions button{flex:1;padding:6px}
 .perfHud .perfRec{color:#efc2a7}
 .perfHud .perfRec svg{color:#ef876c}

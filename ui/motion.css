@@ -8,7 +8,7 @@ header nav{position:relative}
 header nav button[aria-pressed=true]{box-shadow:none}
 header nav::after{
  content:"";pointer-events:none;position:absolute;bottom:0;left:0;width:1px;height:2px;
- background:var(--color-sand,#c7b289);transform-origin:left center;
+ background:var(--color-sand);transform-origin:left center;
  transform:var(--nl-tab,scaleX(0));opacity:var(--nl-line,0);
  transition:transform var(--nl-base) var(--nl-ease-out),opacity var(--nl-fast) var(--nl-ease-out)
 }
@@ -76,9 +76,9 @@ dialog:not([open])::backdrop{opacity:0;transition-duration:var(--nl-exit);transi
  #root:has(>.atlas:not([hidden])>.viewport>:is(.mapDock,#map-guide)) ~ #nl-toasts{bottom:14px}
 }
 .nl-toast{
- --stripe:#c7b289;max-width:100%;overflow-wrap:anywhere;padding:11px 16px;
+ --stripe:var(--primary);max-width:100%;overflow-wrap:anywhere;padding:11px 16px;
  background:#171a1df7;color:#f1eee5;border:1px solid #ffffff24;border-left:2px solid var(--stripe);
- border-radius:3px;box-shadow:0 6px 22px #0006;font:500 13px/1.45 system-ui
+ border-radius:var(--radius-popover);box-shadow:0 6px 22px #0006;font:500 13px/1.45 system-ui
 }
 .nl-toast[data-tone=success]{--stripe:#83cca4}
 .nl-toast[data-tone=warning]{--stripe:#ecac56}

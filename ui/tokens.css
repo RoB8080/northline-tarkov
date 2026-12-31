@@ -1,0 +1,131 @@
+/* Northline dark theme. Place shared values on the document so portals and
+   the main window inherit the same palette. Map data colors stay independent. */
+:root {
+  color-scheme: dark;
+  --background: #0b0c0e;
+  --foreground: #e6e1d7;
+  --card: #181a1b;
+  --card-foreground: var(--foreground);
+  --popover: #1b1d1e;
+  --popover-foreground: var(--foreground);
+
+  --primary: #d6bd8b;
+  --primary-foreground: #211e17;
+  --secondary: #2a2d2c;
+  --secondary-foreground: var(--foreground);
+  --muted: #222524;
+  --muted-foreground: #adb0a9;
+  --accent: #353025;
+  --accent-foreground: #f3d49f;
+  --border: #353632;
+  --input: #4b4c47;
+  --ring: var(--primary);
+  --radius: 2px;
+  --radius-popover: 3px;
+  --radius-panel: 4px;
+
+  --destructive: #df806b;
+  --destructive-foreground: var(--background);
+  --success: #a6bc83;
+  --success-foreground: var(--background);
+  --warning: #e6b854;
+  --warning-foreground: var(--background);
+  --info: #78b4bd;
+  --info-foreground: var(--background);
+  --fir: #f2c14e;
+  --fir-foreground: var(--background);
+
+  --primary-hover: #e6cd9b;
+  --secondary-hover: #383b38;
+  --destructive-hover: #522c25;
+  --destructive-hover-foreground: #f3b19d;
+
+  --sidebar: #131416;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  --chart-1: var(--primary);
+  --chart-2: var(--info);
+  --chart-3: var(--success);
+  --chart-4: var(--warning);
+  --chart-5: var(--destructive);
+
+  /* Legacy foreground aliases. Use --muted only for surfaces. */
+  --line: var(--border);
+  --edge: var(--border);
+  --paper: var(--foreground);
+  --ink: var(--card);
+  --sec: var(--muted-foreground);
+  --gold: var(--primary);
+}
+
+/* Drop the stock Tailwind color scale. Keep preflight, spacing and typography. */
+@theme inline {
+  --color-*: initial;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-fir: var(--fir);
+  --color-fir-foreground: var(--fir-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-hover-foreground: var(--destructive-hover-foreground);
+  --radius-*: initial;
+  --radius-xs: var(--radius);
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius-popover);
+  --radius-xl: var(--radius-panel);
+}
+
+/* These variables are also read directly by legacy CSS, outside utilities. */
+@theme static {
+  --color-base: var(--background);
+  --color-panel: var(--sidebar);
+  --color-sand: var(--primary);
+  --color-brass: color-mix(in srgb, var(--primary) 70%, var(--background));
+  --color-task: var(--warning);
+  --color-clear: var(--success);
+  --color-risk: var(--destructive);
+}

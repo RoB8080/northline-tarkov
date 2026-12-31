@@ -1,46 +1,47 @@
-.settingsShell{--gold:#e5c58c;--rule:#343531;font-size:clamp(14px,.82vw,16px);display:grid;grid-template-columns:clamp(232px,21vw,292px) minmax(0,1fr);background:#181a1b}
+.settingsShell{font-size:clamp(14px,.82vw,16px);display:grid;grid-template-columns:clamp(232px,21vw,292px) minmax(0,1fr);background:var(--card)}
 .settingsForm{max-width:1040px;margin-inline:auto}
 .settingsShell nav,.settingsPane{overflow:auto;overscroll-behavior:contain;min-height:0}
-.settingsShell nav{display:block;background:#141617;border:0;border-right:1px solid var(--rule);padding:clamp(24px,3.5vh,44px) 14px}
+.settingsShell nav{display:block;background:var(--sidebar);border:0;border-right:1px solid var(--sidebar-border);padding:clamp(24px,3.5vh,44px) 14px}
 .settingsShell nav div+div{margin-top:clamp(22px,4vh,50px)}
-.settingsShell nav h2{font-size:.86em;color:#aaaead;font-weight:500;letter-spacing:.06em;margin:0 14px 10px}
-.settingsShell nav button{display:flex;align-items:center;padding:0 14px;width:100%;min-width:0;gap:12px;height:clamp(44px,5.2vh,54px);font:inherit;margin-top:3px;color:#d1d2ce;border:0;border-radius:5px;text-align:left}
-.settingsShell nav svg{width:18px;height:18px;color:#a5a9a8}
-.settingsShell nav button:hover{background:#252726}
-.settingsShell nav button[aria-current]{color:#f3d49f;background:#342f25;box-shadow:inset 3px 0 #d4b277;font-weight:600}
-.settingsShell nav button[aria-current] svg{color:var(--gold)}
-.settingsDot{margin-left:auto;flex:none;width:7px;height:7px;background:#f0bd64;border-radius:50%;box-shadow:0 0 8px #e4ab4d42}
+.settingsShell nav h2{font-size:.86em;color:var(--muted-foreground);font-weight:500;letter-spacing:.06em;margin:0 14px 10px}
+.settingsShell nav button{display:flex;align-items:center;padding:0 14px;width:100%;min-width:0;gap:12px;height:clamp(44px,5.2vh,54px);font:inherit;margin-top:3px;color:var(--sidebar-foreground);border:0;border-radius:var(--radius);text-align:left}
+.settingsShell nav svg{width:18px;height:18px;color:var(--muted-foreground)}
+.settingsShell nav button:hover{background:var(--secondary)}
+.settingsShell nav button[aria-current]{color:var(--sidebar-accent-foreground);background:var(--sidebar-accent);box-shadow:inset 2px 0 var(--sidebar-primary);font-weight:600}
+.settingsShell nav button[aria-current] svg{color:var(--sidebar-primary)}
+.settingsDot{margin-left:auto;flex:none;width:7px;height:7px;background:var(--warning);border-radius:50%;box-shadow:0 0 8px color-mix(in srgb, var(--warning) 26%, transparent)}
 .settingsPane{padding:clamp(24px,3.5vh,44px) clamp(26px,3.2vw,58px);scrollbar-gutter:stable}
-.settingsPane:focus-visible{outline:1px solid #736544;outline-offset:-1px}
-.settingsPane h1{font-size:1.55em;font-weight:600;line-height:1.4;color:#f4e6cc}
-.settingsSubtitle{color:#acb0b0;font-size:.94em;margin:7px 0 0;padding-bottom:clamp(18px,3vh,32px);border-bottom:1px solid #49463e}
-.settingsPane h3{color:var(--gold);font-size:.94em;margin:22px 0 3px;font-weight:500}
+.settingsPane:focus-visible{outline:1px solid var(--ring);outline-offset:-1px}
+.settingsPane h1{font-size:1.55em;font-weight:600;line-height:1.4;color:var(--card-foreground)}
+.settingsSubtitle{color:var(--muted-foreground);font-size:.94em;margin:7px 0 0;padding-bottom:clamp(18px,3vh,32px);border-bottom:1px solid var(--input)}
+.settingsPane h3{color:var(--primary);font-size:.94em;margin:22px 0 3px;font-weight:500}
 .settingRow,.settingLabel,.settingControls,.settingSegments,.settingControls a,.settingsPane button{display:flex;align-items:center}
-.settingRow{min-height:clamp(70px,8.4vh,90px);border-bottom:1px solid var(--rule);padding:14px 0;justify-content:space-between;gap:16px}
+.settingRow{min-height:clamp(70px,8.4vh,90px);border-bottom:1px solid var(--border);padding:14px 0;justify-content:space-between;gap:16px}
 .settingsPane:has([data-record]) .settingRow{min-height:clamp(52px,6vh,70px);padding:8px 0}
 .settingText{min-width:0}
-.settingLabel{font-weight:500;flex-wrap:wrap;gap:6px;color:#e3e3dd}
-.settingBadge,.settingsPane kbd{display:inline-flex;align-items:center;font:500 13px var(--mono);color:#dfd4bc;border:1px solid #4a473d;background:#242420;padding:4px 8px;border-radius:4px}
+.settingLabel{font-weight:500;flex-wrap:wrap;gap:6px;color:var(--card-foreground)}
+.settingBadge,.settingsPane kbd{display:inline-flex;align-items:center;font:500 13px var(--mono);color:var(--secondary-foreground);border:1px solid var(--input);background:var(--secondary);padding:4px 8px;border-radius:var(--radius)}
 .settingBadge,.settingLabel kbd{margin-left:6px}
 .settingBadge{font-family:inherit;font-size:12px}
-.settingBadge[data-ready=true]{color:#a9cea7;background:#202d24;border-color:#354c38}
-.settingBadge[data-ready=false],.settingsPane [role=alert]{color:#f3ac8e}
-.settingValue{margin-top:8px;font:13px/1.6 var(--mono);word-break:break-word;white-space:pre-line;color:#bcbdb8;user-select:text}
+.settingBadge[data-ready=true]{color:var(--success);background:color-mix(in srgb, var(--success) 10%, var(--card));border-color:color-mix(in srgb, var(--success) 32%, var(--card))}
+.settingBadge[data-ready=false],.settingsPane [role=alert]{color:var(--destructive)}
+.settingValue{margin-top:8px;font:13px/1.6 var(--mono);word-break:break-word;white-space:pre-line;color:var(--muted-foreground);user-select:text}
 .settingControls,.settingControls a{gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .settingControls{flex:none;max-width:66%}
-.settingsPane button,.settingControls a{border:1px solid #484a47;background:#232626;color:#e3e1d9;border-radius:5px;min-height:34px;padding:5px 12px;justify-content:center;font-size:14px;white-space:normal}
-.settingsPane button:enabled:hover,.settingControls a:hover{background:#343128;border-color:#9c875e;color:#f9dfb4}
+.settingsPane button,.settingControls a{border:1px solid transparent;background:var(--secondary);color:var(--secondary-foreground);border-radius:var(--radius);min-height:34px;padding:5px 12px;justify-content:center;font-size:14px;white-space:normal}
+.settingsPane button:enabled:hover,.settingControls a:hover{background:var(--secondary-hover);color:var(--secondary-foreground)}
 .settingsPane :disabled{opacity:.5}
 .settingsPane .nlSelect{justify-content:space-between;min-width:238px;max-width:100%}
-.settingsPane button.settingInfo{min-height:22px;width:22px;padding:0;border:0;background:transparent;color:#a6a9a8}
-.settingSegments{background:#101213;border:1px solid #3a3c39;border-radius:6px;padding:3px;gap:3px}
-.settingSegments button{border-color:transparent;background:none;color:#bcbfbc;min-width:64px;min-height:30px}
-.settingSegments button[aria-pressed=true],.settingsPane button[data-record][aria-pressed=true],.settingsPane button#check-update,.settingControls a{background:#332e23;border-color:#756343;color:var(--gold)}
+.settingsPane button.settingInfo{min-height:22px;width:22px;padding:0;border:0;background:transparent;color:var(--muted-foreground)}
+.settingSegments{background:var(--background);border:1px solid transparent;border-radius:var(--radius);padding:3px;gap:3px}
+.settingSegments button{border-color:transparent;background:none;color:var(--muted-foreground);min-width:64px;min-height:30px}
+.settingSegments button[aria-pressed=true],.settingsPane button[data-record][aria-pressed=true]{background:var(--accent);box-shadow:inset 2px 0 var(--primary);color:var(--primary)}
 .settingsPane [data-record]{min-width:136px;font-family:var(--mono)}
-.settingsPane [data-record][aria-invalid=true]{border-color:#e89470}
+.settingsPane [data-record][aria-invalid=true]{border-color:var(--destructive)}
 .settingsPane [data-clear]{padding:6px 9px}
-.settingsPane progress{width:100%;height:6px;accent-color:var(--gold)}
-.settingsPane :is([role=alert],#developer-settings>small){display:block;margin-top:16px;font-size:13px;line-height:1.6;font-family:inherit;color:#e4bc89}
+.settingsPane progress{width:100%;height:6px;accent-color:var(--primary)}
+.settingsPane :is([role=alert],#developer-settings>small){display:block;margin-top:16px;font-size:13px;line-height:1.6;font-family:inherit}
+.settingsPane #developer-settings>small{color:var(--warning)}
 @media(max-width:920px){
  .settingsShell{grid-template-columns:210px minmax(0,1fr)}
  .settingsShell nav{padding-inline:6px}

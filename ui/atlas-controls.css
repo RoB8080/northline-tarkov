@@ -1,12 +1,13 @@
 header.flex .right:has(#save-mode){gap:8px}
-header.flex .right #save-mode{display:inline-flex;align-items:center;justify-content:center;min-width:72px;height:32px;background:#24221e;border:1px solid #78643f;color:#e1c180;border-radius:7px;padding:0 10px}
+header.flex .right #save-mode{display:inline-flex;align-items:center;justify-content:center;min-width:72px;height:32px;background:var(--secondary);border:1px solid transparent;color:var(--secondary-foreground);border-radius:var(--radius);padding:0 10px}
+header.flex .right #save-mode:is(:hover,[data-popup-open]),header.flex .right #feedback-open:hover,header #settings-tab:hover{background:var(--secondary-hover)}
 #save-mode svg,.viewport .tool button svg,.cameraControls button svg{width:14px;height:14px}
 .viewport .tool[role=group]{height:36px;gap:4px}
 .viewport .tool[role=group] button{width:auto;height:28px;padding:0 10px;gap:6px;font-size:13px;white-space:nowrap}
 .viewport .tool .pinSlot{width:auto;height:auto}
 .viewport .mapBearing{gap:8px}
 .cameraControls{display:flex;align-items:center;gap:2px;border-right:1px solid #ffffff29;padding-right:6px}
-.cameraControls button{height:30px;width:30px;padding:0;background:none;border:0;color:#deddd4;border-radius:4px}
+.cameraControls button{height:30px;width:30px;padding:0;background:none;border:0;color:#deddd4;border-radius:var(--radius)}
 .cameraControls button:disabled{opacity:.45}
 .cameraControls #map-help{font:600 16px var(--mono)}
 .atlas .viewport #map-guide{top:auto;bottom:64px;right:max(clamp(16px,20vw,300px),var(--guide-clearance,0px));transform-origin:bottom right;--nl-from:translateY(6px) scale(.98)}
@@ -29,11 +30,11 @@ header.flex .right #save-mode{display:inline-flex;align-items:center;justify-con
 #filter-panel .mapExtras button svg{width:14px;height:14px}
 #filter-panel .mapExtras #map-radar{flex:1.6}
 .viewport .routeSlot #plan{width:100%;height:30px;margin:6px 0}
-.viewport .routeSlot #plan[aria-pressed=true]{border-color:#c7b289;color:#d4af6a}
+.viewport .routeSlot #plan[aria-pressed=true]{border-color:var(--primary);color:var(--primary)}
 .factionRow{display:flex;gap:8px;align-items:center;margin:9px 0 18px}
 .accountGrid .factionRow .seg{display:grid;grid-template-columns:1fr 1fr;flex:1;margin:0}
-.accountGrid .factionRow .nlSelect{width:120px;flex:none;background:#1b1e21;border:1px solid #45433e;border-radius:5px;height:36px;padding:0 8px;font-size:12px}
+.accountGrid .factionRow .nlSelect{width:120px;flex:none;background:var(--secondary);border:1px solid transparent;border-radius:var(--radius);height:36px;padding:0 8px;font-size:12px}
 #radar-panel .backLayers{margin:10px 12px 0;height:28px;gap:5px}
 .backLayers svg{transform:rotate(180deg)}
-#filter-panel .mapExtras :is(#map-radar,#map-btr){border:1px solid #484944;border-radius:4px;background:#1b1e21}
+#filter-panel .mapExtras :is(#map-radar,#map-btr){border:1px solid #484944;border-radius:var(--radius-panel);background:var(--popover)}
 #filter-panel .mapExtras :is(#map-radar,#map-btr):is(:hover,[data-active=true],[aria-expanded=true]){color:#f0d398;border-color:#806a46;background:#d4af6a21}

@@ -23,10 +23,10 @@ main.atlas{position:relative;background:#11171b}
 .mapLoading[data-state=error] section{pointer-events:auto}
 .mapLoading[data-state=error] svg{color:#db967a}
 .mapLoading p{margin:5px 0 16px}
-.mapLoading button{display:inline-flex;gap:8px;align-items:center;padding:7px 14px;color:#e4c792;background:#29261e;border:1px solid #92764c;border-radius:2px}
+.mapLoading button{display:inline-flex;gap:8px;align-items:center;padding:7px 14px;color:#e4c792;background:#29261e;border:1px solid #92764c;border-radius:var(--radius)}
 .mapLoading button:hover{background:#403728}
 .mapLoading[data-state=busy] button{color:#c3c7ca;border-color:#555a5c;background:#242728}
-.mapLoading[data-state=busy] button:hover{background:#363b3e;color:#fff}
+.mapLoading[data-state=busy] button:hover{background:#363b3e;color:var(--foreground)}
 .mapLoading button svg{width:14px;height:14px;color:inherit!important}
 @media(prefers-reduced-motion:reduce){.mapLoading{transition:none}}
 

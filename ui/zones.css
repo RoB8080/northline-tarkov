@@ -1,10 +1,10 @@
-#exit-zones{background:transparent;border:1px solid #545b56;border-radius:5px;font:inherit;font-size:11px;letter-spacing:0;color:#c4ccc4;cursor:pointer;padding:3px 7px;margin-inline:6px}
-#exit-zones::before{display:inline-block;content:"";width:7px;height:7px;margin-right:5px;border:1px solid currentColor;border-radius:2px}
+#exit-zones{background:transparent;border:1px solid #545b56;border-radius:var(--radius-panel);font:inherit;font-size:11px;letter-spacing:0;color:#c4ccc4;cursor:pointer;padding:3px 7px;margin-inline:6px}
+#exit-zones::before{display:inline-block;content:"";width:7px;height:7px;margin-right:5px;border:1px solid currentColor;border-radius:var(--radius)}
 #exit-zones[aria-pressed=true]{color:#a6e9bc;background:#253d31;border-color:#507e61}
 #exit-zones[aria-pressed=true]::before{background:currentColor}
 #exit-zones:hover,#exit-zones:focus-visible{border-color:#e6ce90}
 .lootTip.areaCard{pointer-events:auto;padding:4px;max-width:min(280px,90%);overflow:auto}
-.areaCard button{display:block;text-align:left;padding:7px 10px;border:0;background:transparent;width:100%;color:inherit;font:inherit;white-space:normal;cursor:default;border-radius:3px}
+.areaCard button{display:block;text-align:left;padding:7px 10px;border:0;background:transparent;width:100%;color:inherit;font:inherit;white-space:normal;cursor:default;border-radius:var(--radius)}
 .areaCard button+button{border-top:1px solid #3c413c}
 .areaCard button:hover,.areaCard button:focus-visible{background:#ffffff12}
 .areaCard button:focus-visible{outline:1px solid #dec687}

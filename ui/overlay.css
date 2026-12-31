@@ -3,8 +3,8 @@
 .hudOptions label,.hudOptions>div{display:grid;grid-template-columns:1fr 128px 55px;align-items:center;gap:10px;margin:8px 0;font-size:13px}
 .hudOptions h2{margin:12px 0 8px}
 .hudOptions b,.miniTools small{font:12px var(--mono);color:#ddc596}
-.hudOptions .nlSelect{padding:4px;background:#202121;border:1px solid #534b3d}
-.miniTools input,.hudOptions input{accent-color:#c7b289;min-width:0}
+.hudOptions .nlSelect{padding:4px;background:var(--secondary);border:1px solid transparent}
+.miniTools input,.hudOptions input{accent-color:var(--primary);min-width:0}
 .miniGoal{display:none}
 .grip{cursor:move}
 body:is([data-hud=mini],[data-hud=edit]) header{position:fixed;inset:9px auto auto 9px;background:none;border:0;height:auto;pointer-events:none;z-index:9}
@@ -36,10 +36,10 @@ body:is([data-hud=mini],[data-hud=edit]) .miniGoal{position:absolute;bottom:10px
 .edge-e,.edge-se,.edge-ne{right:0}
 
 
-.freshness,.idleTimer{font:11px var(--mono);background:#0a0b0ed9;color:#d5c7a5;border-radius:3px;padding:5px 7px}
+.freshness,.idleTimer{font:11px var(--mono);background:#0a0b0ed9;color:#d5c7a5;border-radius:var(--radius-popover);padding:5px 7px}
 .freshness{position:fixed;z-index:11;right:9px;top:12px;pointer-events:none;transition:opacity .5s}
 .freshness.fresh{color:#a5e1a3}.freshness.old,.freshness.waiting{opacity:.65}
 body[data-hud=edit] .freshness{top:54px}
 body:is([data-hud=mini],[data-hud=edit]) #raid-toggle{padding:3px 6px;gap:5px}
 @media(max-width:310px){.miniTools{gap:1px;padding:2px}.miniTools small{display:none}.miniTools .grip{width:28px}.miniTools button{width:23px}.freshness{font-size:10px;right:6px;padding:5px 3px}}
-.hudOptions .nlSelect{color:#e2d5b6}
+.hudOptions .nlSelect{color:var(--secondary-foreground)}

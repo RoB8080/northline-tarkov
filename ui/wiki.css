@@ -1,5 +1,5 @@
 .wikiGuide{margin-top:14px;border-block:1px solid #c7b28930;padding:10px 0;font-size:13px;line-height:1.55;color:#d6d4cd;min-width:0;overflow-wrap:anywhere}
-.wikiGuide button,.inspect .wikiGuide button{display:flex;align-items:center;float:none;gap:8px;width:100%;font:inherit;color:#c7b289;cursor:pointer;text-align:left}
+.wikiGuide button,.inspect .wikiGuide button{display:flex;align-items:center;float:none;gap:8px;width:100%;font:inherit;color:var(--primary);cursor:pointer;text-align:left}
 .wikiGuide button[hidden]{display:none!important}
 .wikiGuide svg{width:15px;height:15px}
 .wikiGuide button>svg:last-child{margin-left:auto}
@@ -8,14 +8,14 @@
 .wikiPoint{margin:8px 0;padding-left:10px;border-left:2px solid #927c51}
 .wikiStrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px;margin:12px 0}
 .wikiGuide .wikiStrip button,.inspect .wikiGuide .wikiStrip button{display:block;align-self:start;max-width:360px;cursor:zoom-in;font-size:12px}
-.wikiStrip img{width:100%;aspect-ratio:16/9;object-fit:contain;background:#0c0e0f;border-radius:4px;border:1px solid #ffffff26;margin-bottom:4px}
-.wikiStrip button:hover img{border-color:#c7b289}
+.wikiStrip img{width:100%;aspect-ratio:16/9;object-fit:contain;background:#0c0e0f;border-radius:var(--radius-panel);border:1px solid #ffffff26;margin-bottom:4px}
+.wikiStrip button:hover img{border-color:var(--primary)}
 .wikiGuide+.cols{margin-top:16px}
 .wikiSource{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;color:#acaeaa;font-size:12px}
-.wikiSource a{display:inline-flex;gap:5px;align-items:center;color:#c7b289}
+.wikiSource a{display:inline-flex;gap:5px;align-items:center;color:var(--primary)}
 .inspect:has(.wikiGuide){max-height:65vh;overflow:auto}
 .inspect .wikiGuide{border-bottom:none;padding-bottom:0}
-.wikiZoom{margin:auto;background:#141618;color:#eee;border:1px solid #c7b28966;border-radius:6px;padding:10px;text-align:center;max-width:94vw}
+.wikiZoom{margin:auto;background:var(--sidebar);color:#eee;border:1px solid #c7b28966;border-radius:var(--radius-panel);padding:10px;text-align:center;max-width:94vw}
 .wikiZoom::backdrop{background:#07090ce6}
 .wikiZoom img{max-width:90vw;max-height:82vh;object-fit:contain}
 .wikiZoom button{position:absolute;top:14px;right:14px;background:#141618dd;padding:6px;cursor:pointer}
@@ -27,8 +27,8 @@
 .inspect:has(.wikiGuide)::-webkit-scrollbar{width:5px}
 .inspect:has(.wikiGuide)::-webkit-scrollbar-button{display:none;height:0;width:0}
 .inspect:has(.wikiGuide)::-webkit-scrollbar-track{background:transparent}
-.inspect:has(.wikiGuide)::-webkit-scrollbar-thumb{background:#534f45;border-radius:8px}
+.inspect:has(.wikiGuide)::-webkit-scrollbar-thumb{background:#534f45;border-radius:var(--radius-panel)}
 .inspect .wikiSource{
- position:sticky;bottom:0;background:#141618;border-top:1px solid #c7b28938;
- padding:9px 0 2px;box-shadow:0 14px #141618;
+ position:sticky;bottom:0;background:var(--sidebar);border-top:1px solid #c7b28938;
+ padding:9px 0 2px;box-shadow:0 14px var(--sidebar);
 }

@@ -21,6 +21,12 @@ test('settings use a flush sidebar, an inner form and accessible Base UI control
  t.after(()=>server.close())
  const {SettingsShell,SettingToggle,SettingSelect}=await server.ssrLoadModule('/ui/settings/primitives.tsx')
  const render=(component,props)=>renderToStaticMarkup(h(component,props))
+ const {Button}=await server.ssrLoadModule('/ui/components/ui/button.tsx')
+ // Older map and tab buttons own their styles until they explicitly opt in.
+ assert.doesNotMatch(render(Button,{}),/data-variant=/)
+ for(const variant of ['default','secondary','ghost','destructive']){
+  assert.ok(render(Button,{variant}).includes('data-variant="'+variant+'"'))
+ }
  const shell=render(SettingsShell,{en:true,active:'window',updates:{}})
  assert.match(shell,/<main id="paths" class="settingsShell"><nav/)
  assert.match(shell,/<div class="settingsPane"[^>]*><div class="settingsForm">/)
@@ -56,4 +62,48 @@ test('the map manager stays mounted inline and protects external sources',()=>{
  assert.match(source,/!info\?\.pool&&!info\?\.external/)
  assert.match(source,/!info\?\.configured\|\|r\.local/)
  assert.match(source,/!removable\(r\)/)
+})
+
+test('Northline provides one dark palette for Tailwind, portals and legacy pages',()=>{
+ const tokens=readFileSync('ui/tokens.css','utf8')
+ const css=readFileSync('ui/style.css','utf8')
+ assert.match(css,/@import "\.\/tokens\.css"/)
+ assert.match(tokens,/@theme inline\s*\{\s*--color-\*: initial;/)
+ const values=new Map([...tokens.matchAll(/^\s*--([\w-]+): ([^;]+);/gm)].map(([,name,value])=>[name,value]))
+ const roles='background foreground card card-foreground popover popover-foreground primary primary-foreground secondary secondary-foreground muted muted-foreground accent accent-foreground destructive destructive-foreground border input ring success warning fir'.split(' ')
+ for(const role of roles){
+  assert.ok(values.has(role),role)
+  assert.equal(values.get('color-'+role),'var(--'+role+')')
+ }
+ for(const [name,target] of Object.entries({paper:'foreground',line:'border',gold:'primary',sec:'muted-foreground','color-sand':'primary','color-risk':'destructive'})){
+  assert.equal(values.get(name),'var(--'+target+')')
+ }
+ assert.doesNotMatch(css,/color:var\(--muted\)(?!-)/)
+ for(const [name,size] of Object.entries({radius:'2px','radius-popover':'3px','radius-panel':'4px'}))assert.equal(values.get(name),size)
+ const body=['ui/components/ui/controls.css','ui/settings/settings.css','ui/packages.css'].map(f=>readFileSync(f,'utf8')).join('\n')
+ assert.doesNotMatch(body,/#(?:[a-f0-9]{3,4}|[a-f0-9]{6,8})\b|\b(?:rgb|hsl|oklch)a?\(|:\s*(?:white|black)\b/i)
+ for(const role of roles)assert.ok(!body.includes('--'+role+':'),role)
+ assert.match(body,/inset 2px 0 var\(--sidebar-primary\)/)
+ assert.match(body,/inset 2px 0 var\(--primary\)/)
+})
+
+test('button surfaces keep text contrast in resting and hover states',()=>{
+ const tokens=readFileSync('ui/tokens.css','utf8')
+ const values=new Map([...tokens.matchAll(/^\s*--([\w-]+): ([^;]+);/gm)].map(([,name,value])=>[name,value]))
+ function luminance(key){
+  const value=values.get(key)
+  if(value.startsWith('var('))return luminance(value.slice(6,-1))
+  const [r,g,b]=value.slice(1).match(/../g).map(hex=>parseInt(hex,16)/255).map(v=>v<=0.04045?v/12.92:((v+.055)/1.055)**2.4)
+  return .2126*r+.7152*g+.0722*b
+ }
+ for(const [text,surfaces] of Object.entries({
+  'primary-foreground':['primary','primary-hover'],'secondary-foreground':['secondary','secondary-hover'],
+  'destructive-hover-foreground':['destructive-hover'],'muted-foreground':['card','popover','accent'],
+  'accent-foreground':['accent'],success:['card'],warning:['card'],destructive:['card'],fir:['card']
+ })){
+  for(const surface of surfaces){
+   const [a,b]=[luminance(text),luminance(surface)].sort((x,y)=>x-y)
+   assert.ok((b+.05)/(a+.05)>=4.5,text+' on '+surface)
+  }
+ }
 })

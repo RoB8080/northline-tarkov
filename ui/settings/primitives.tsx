@@ -1,3 +1,4 @@
+import {Button} from '../components/ui/button'
 import {useLayoutEffect,useRef,type ReactNode} from 'react'
 import {Select,type SelectOption} from '../components/ui/select'
 import {Switch} from '../components/ui/switch'
@@ -60,7 +61,7 @@ export function SettingSelect({selected,change,options,...row}:Row&{selected:str
  return <SettingRow {...row}><Select label={row.label} value={selected} onChange={change} options={options}/></SettingRow>
 }
 export function SettingActionRow({action,run,id,disabled,children,...row}:Row&{action?:ReactNode;run?:()=>void;id?:string;disabled?:boolean}){
- return <SettingRow {...row}>{action&&<button type="button" id={id} disabled={disabled} onClick={run}>{action}</button>}{children}</SettingRow>
+ return <SettingRow {...row}>{action&&<Button variant="secondary" type="button" id={id} disabled={disabled} onClick={run}>{action}</Button>}{children}</SettingRow>
 }
 
 export function SettingDirectoryRow({field,label,path,manual,ready,busy,change}:{
