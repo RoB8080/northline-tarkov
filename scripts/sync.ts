@@ -12,10 +12,20 @@ import {pathToFileURL} from 'node:url'
 import {spawnSync} from 'node:child_process'
 import {model,markers,box} from '../ui/model.ts'
 import type {Anchor} from '../ui/model.ts'
-import type {Goal,World,Task,Position,Feature,Vec,NavConfig,MapEntry,Log} from '../ui/types.ts'
+import type {QuestLogic,QuestRule,QuestOutcome,TaskCondition,Goal,World,Task,Position,Feature,Vec,NavConfig,MapEntry,Log} from '../ui/types.ts'
 interface Region extends LootSource{btrStops?:Station[];normalizedName:string;id:string;scenePath:string;spawns:{sides:string[];categories:string[];position:Position}[];extracts:ExitRecord[];locks:{key:string;position:Position}[]}
 type Zone=import('../ui/types.ts').TaskZone
-interface Catalog{itemNames:Record<string,string>;tasks:{id:string;wikiLink?:string;factionName:Task['factionName'];name:string;trader:string;minPlayerLevel:number;traderRequirements?:{requirementType:'level'|'reputation';value:number;compareMethod:string;trader:string}[];experience:number;taskRequirements:{task:string;status:Task['parents'][number]['status']}[];restartable?:boolean;failConditions?:{type:string;task?:string;status?:Task['parents'][number]['status']}[];map?:string;neededKeys?:{map:string;keys:string[]}[];objectives:{id:string;type:string;count?:number;items?:string[];questItem?:string;foundInRaid?:boolean;optional?:boolean;targetNames?:string[];requiredKeys?:(string|string[])[];zones?:Zone[];possibleLocations?:{map:string;positions:Position[];position?:never}[];maps?:string[]}[]}[]}
+type SourceObjective=QuestRule & {
+ count?:number;items?:string[];questItem?:string;foundInRaid?:boolean;optional?:boolean
+ targetNames?:string[];requiredKeys?:(string|string[])[];zones?:Zone[]
+ possibleLocations?:{map:string;positions:Position[];position?:never}[];maps?:string[]
+}
+type SourceTask=QuestLogic & {
+ id:string;wikiLink?:string;factionName:Task['factionName'];name:string;trader:string;minPlayerLevel:number
+ experience:number;taskRequirements:(Omit<TaskCondition,'id'>&{task:string})[]
+ restartable?:boolean;map?:string;objectives:SourceObjective[]
+}
+interface Catalog{itemNames:Record<string,string>;tasks:SourceTask[]}
 type Input={features:Feature[];viewbox:Vec;meta:{btrWet?:Vec[][][];raster?:World['raster'];layers:{name:string;extents?:{bounds:[Vec,Vec,string][];height:Vec}[]}[];bounds:Vec[];svgBounds?:Vec[];labels:World['labels'];coordinateRotation:number;author:string}}
 type Override=Partial<NavConfig>&{spawn?:number}
 
@@ -93,6 +103,17 @@ export function compileRecipes(crafts:Craft[],barters:Barter[],questName:(id:str
    questItems:ids?.length?ids:undefined,editions:c.gameEditions?.length?c.gameEditions:undefined}
  }),barters:barters.map(b=>({...base(b,traders[b.trader.slice(0,8)],b.minTraderLevel,b.offeredItem),limit:b.buyLimit??undefined})),questNames}
 }
+// Empty reward lists mean no effect. Preserve every populated list, including
+// unlocks, trader standing, item attributes and any future effect categories.
+function outcome(raw?:QuestOutcome){
+ if(!raw)return
+ const entries=Object.entries(raw).filter(([,v])=>!Array.isArray(v)||v.length)
+ return entries.length?Object.fromEntries(entries):undefined
+}
+function taskReference(rule:QuestRule){
+ if(!rule.task||!rule.status?.length)throw Error('Invalid taskStatus condition '+rule.id)
+ return {id:rule.task,status:rule.status}
+}
 export function tasksFrom(cat:Catalog,worlds:Region[]){
  const maps=new Map(worlds.map(w=>[w.id,w.normalizedName]))
  const tasks:Task[]=[],byMap:Record<string,Anchor[]>={}
@@ -101,10 +122,14 @@ export function tasksFrom(cat:Catalog,worlds:Region[]){
   const ids=new Set<string>(t.map?[t.map]:[]),goals:Task['goals']=[]
   for(const o of t.objectives){
    for(const id of o.maps||[])ids.add(id)
-   const items=o.items??(o.questItem?[o.questItem]:[])
-   goals.push({id:o.id,type:o.type,count:o.count,items:items.map(item),itemIds:items,fir:o.foundInRaid,optional:o.optional,
-    zones:o.zones,possibleLocations:o.possibleLocations,
-    targets:o.targetNames||[],keys:[...new Set((o.requiredKeys||[]).flat().map(item))],
+   if(o.type==='taskStatus')taskReference(o)
+   // Keep the original predicates alongside display labels. Never flatten the
+   // source key alternatives or overwrite the source map IDs with UI aliases.
+   const {items:rawItems,maps:mapIds,foundInRaid:fir,targetNames:targets,description,...conditions}=o
+   const items=rawItems??(o.questItem?[o.questItem]:[])
+   goals.push({...conditions,...(description&&description!==o.id?{description}:{}),
+    items:items.map(item),itemIds:items,fir,mapIds:mapIds?.length?mapIds:undefined,
+    targets:targets??[],keys:[...new Set((o.requiredKeys||[]).flat().map(item))],
     maps:[...new Set([...(o.maps||[]),...(o.zones||[]).map(z=>z.map),...(o.possibleLocations||[]).map(z=>z.map)])].map(m=>maps.get(m)||m)})
    for(const field of ['zones','possibleLocations'] as const)for(const zone of o[field]||[]){
     ids.add(zone.map)
@@ -116,14 +141,20 @@ export function tasksFrom(cat:Catalog,worlds:Region[]){
     }
    }
   }
-  const failsOn=(t.failConditions??[]).filter(c=>c.type==='taskStatus').map(c=>{
-   if(!c.task||!c.status?.length)throw Error('Invalid failure condition '+t.id)
-   return {id:c.task,status:c.status}
-  })
-  tasks.push({id:t.id,failsOn,...(t.restartable?{restartable:true}:{}),
+  const failsOn=(t.failConditions??[]).filter(c=>c.type==='taskStatus').map(taskReference)
+  const {availableDelaySecondsMin,availableDelaySecondsMax,gameMode,requiredPrestige}=t
+  tasks.push({id:t.id,traderId:t.trader,mapId:t.map,gameMode,requiredPrestige,
+   availableDelaySecondsMin,availableDelaySecondsMax,
+   kappaRequired:t.kappaRequired||undefined,lightkeeperRequired:t.lightkeeperRequired||undefined,
+   neededKeys:t.neededKeys?.length?t.neededKeys:undefined,
+   traderRequirements:t.traderRequirements?.length?t.traderRequirements:undefined,
+   otherRequirements:t.otherRequirements?.length?t.otherRequirements:undefined,
+   failConditions:t.failConditions?.length?t.failConditions:undefined,
+   startRewards:outcome(t.startRewards),finishRewards:outcome(t.finishRewards),failureOutcome:outcome(t.failureOutcome),
+   failsOn,...(t.restartable?{restartable:true}:{}),
    ...(t.failConditions?.some(c=>c.type!=='taskStatus')?{hasOtherFail:true}:{}),factionName:t.factionName,name:t.name,trader:traders[t.trader.slice(0,8)]||t.trader,level:t.minPlayerLevel,
    gates:(t.traderRequirements||[]).map(r=>({trader:traders[r.trader.slice(0,8)]||r.trader,type:r.requirementType,op:r.compareMethod,value:r.value})),ll:Math.max(0,...(t.traderRequirements||[]).filter(r=>r.requirementType==='level').map(r=>r.value)),xp:t.experience,
-   keys:(t.neededKeys||[]).map(k=>({map:maps.get(k.map)||k.map,items:k.keys.flat().map(item)})),parents:t.taskRequirements.map(r=>({id:r.task,status:r.status})),goals,maps:[...ids].map(i=>maps.get(i)).filter(k=>k!==undefined),wikiLink:t.wikiLink})
+   keys:(t.neededKeys||[]).map(k=>({map:maps.get(k.map)||k.map,items:k.keys.flat().map(item)})),parents:t.taskRequirements.map(({task,...rule})=>({id:task,...rule})),goals,maps:[...ids].map(i=>maps.get(i)).filter(k=>k!==undefined),wikiLink:t.wikiLink})
  }
  applyIndoorLinks(tasks)
  return {tasks,byMap}

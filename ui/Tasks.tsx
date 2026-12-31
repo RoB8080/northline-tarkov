@@ -15,7 +15,7 @@ import type {Levels} from './advance'
 import {useEffect,useMemo,useState} from 'react'
 import {Search,ChevronRight,Check,MapPin,GitFork,FolderOpen,ClipboardList,KeyRound,Crosshair,PackageOpen,ArrowRight} from 'lucide-react'
 import {Button} from './components/ui/button'
-import {completed,type Progress} from './relations'
+import {completed,unlockDelay,type Progress} from './relations'
 import type {ManualStatus} from './types'
 import {stageNames as stages,indexTasks,clean,condition,layout,matches,stage,type Stage,type Mode,type Filter} from './questGraph'
 import {TraderAvatar} from './TraderAvatar'
@@ -180,6 +180,7 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  },[t.id,props.game])
  const {progress}=props
  const state=stage(t,get),winner=progress.winner.get(t.id)
+ const delay=unlockDelay(t,locale()==='en')
  const sources=progress.sources.get(t.id)??[],conflicts=progress.conflicts.get(t.id)??[]
  const keys=[...new Set([...t.keys.flatMap(k=>k.items),...t.goals.flatMap(g=>g.keys)])]
  const label=(m:string)=>names[m]||m
@@ -189,7 +190,7 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
    {rows.map(u=>{
     const rule=(before?t:u).parents.find(p=>p.id===(before?u.id:t.id))
     return <Button key={u.id} className={'chip '+get(u.id)} onClick={()=>go(u.id)}><i/>{uiText(u.name)}
-     {rule&&condition(rule.status)!=='完成'&&<small>{uiText("需")}{uiText(condition(rule.status))}</small>}<ArrowRight/></Button>
+     {rule&&(rule.status.length!==1||rule.status[0]!=='complete')&&<small>{uiText('需')}{locale()==='en'?' ':''}{condition(rule.status,locale()==='en')}</small>}<ArrowRight/></Button>
    })}</div>
  }
  return <div className="brief scroll">
@@ -201,6 +202,7 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  {log.done.includes(t.id)&&<p>{uiText("日志已完成")}</p>}</div></div>
  <div className={'relationSummary '+state}>
   <strong>{uiText(state==='inferredDone'?'已完成，来自后续推导':stages[state])}</strong>
+  {delay&&<small className="unlockDelay">{delay}</small>}
   {winner&&<span>{uiText('已完成')} <Button variant="ghost" onClick={()=>go(winner.id)}>{winner.name}</Button></span>}
   {state==='failed'&&t.restartable&&<span>{uiText('可重接')}</span>}
   {sources.map(u=><Button variant="ghost" key={u.id} onClick={()=>go(u.id)}>{u.name} <ArrowRight/></Button>)}

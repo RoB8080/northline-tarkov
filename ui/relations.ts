@@ -3,6 +3,17 @@ import type {Log,State,Status,Task,TaskCondition} from './types.ts'
 export type Stage=Exclude<Status,'pending'>|'available'|'locked'
 export const stageNames:Record<Stage,string>={active:'进行中',available:'可接取',locked:'未解锁',done:'已完成',inferredDone:'推导完成',branchSettled:'分支已结算',failed:'已失败',impossible:'已失效分支'}
 
+// One task-level window, not a countdown. No timestamp is inferred from progress.
+export function unlockDelay(t:Pick<Task,'availableDelaySecondsMin'|'availableDelaySecondsMax'>,en:boolean){
+ const min=t.availableDelaySecondsMin??t.availableDelaySecondsMax??0
+ const max=t.availableDelaySecondsMax??min
+ if(!Number.isFinite(max)||!Number.isFinite(min)||min<0||max<min||max===0)return ''
+ const unit=[3600,60,1].find(n=>min%n===0&&max%n===0)??1
+ const suffix=unit===3600?(en?' h':' 小时'):unit===60?(en?' min':' 分钟'):(en?' s':' 秒')
+ const time=(min===max?String(min/unit):[min/unit,max/unit].join('–'))+suffix
+ return en?'Unlocks '+time+' after requirements are met':'满足前置条件后 '+time+'解锁'
+}
+
 export const completed=(s:Status)=>s==='done'||s==='inferredDone'
 export const excluded=(s:Status)=>s==='branchSettled'||s==='impossible'
 export function accepts(rule:TaskCondition,s:Status){

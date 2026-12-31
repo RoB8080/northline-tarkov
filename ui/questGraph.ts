@@ -281,6 +281,7 @@ export function layout(tasks:Task[],mode:Mode="all",expanded=false,includeEdge?:
  }
  return {cells,edges,frames,children,parents,index,width:width*DX,height:height*DY,lanes,singles,chain,mode,sections,matrix}
 }
-export function condition(states:string[]){
+export function condition(states:string[],en=false){
+ if(en)return states.map(k=>({complete:'completed',active:'active',failed:'failed'}[k]||k)).join(' or ')+' quest'
  return states.map(k=>({complete:'完成',active:'进行中',failed:'失败'}[k]||k)).join(' 或 ')
 }

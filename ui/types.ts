@@ -28,10 +28,22 @@ export type Log={active:string[];done:string[];objectives:string[];at:string|num
  status?:'ok'|'error'|'empty'|'missing'|'noMode'|'noEvents'|'unreadable'}
 export type ManualStatus='active'|'pending'|'done'
 export type Status=ManualStatus|'failed'|'inferredDone'|'branchSettled'|'impossible'
-export type TaskCondition={id:string;status:('complete'|'active'|'failed')[]}
+export type TaskCondition={id:string;status:('complete'|'active'|'failed')[];delaySec?:number;delay?:number}
+// Raw condition IDs and referenced task IDs are distinct. Unknown condition-specific
+// payloads stay intact even when the renderer doesn't interpret them yet.
+export type QuestRule={id:string;type:string;task?:string;status?:TaskCondition['status'];[field:string]:unknown}
+export type QuestOutcome=Record<string,unknown[]>
+export type QuestLogic={
+ availableDelaySecondsMin?:number;availableDelaySecondsMax?:number
+ failConditions?:QuestRule[];otherRequirements?:QuestRule[]
+ traderRequirements?:{id?:string;requirementType:'level'|'reputation';value:number;compareMethod:string;trader:string}[]
+ neededKeys?:{map:string;keys:string[]}[];requiredPrestige?:string;gameMode?:string[]
+ kappaRequired?:boolean;lightkeeperRequired?:boolean
+ startRewards?:QuestOutcome;finishRewards?:QuestOutcome;failureOutcome?:QuestOutcome
+}
 export type State={tasks:Record<string,ManualStatus>;skip:string[];checked?:string[]}
 export type TraderGate={trader:string;type:'level'|'reputation';value:number;op:string}
 export type TaskZone={id:string;map:string;position:Position;outline:Position[];top:number;bottom:number;name?:string;size?:unknown;terrainElevation?:number}
-export type Task={wikiLink?:string;factionName:'BEAR'|'USEC'|'Any';gates?:TraderGate[];ll?:number;id:string;name:string;level:number;xp:number;trader:string;parents:TaskCondition[];failsOn?:TaskCondition[];restartable?:true;hasOtherFail?:true;keys:{map:string;items:string[]}[];goals:{id:string;type:string;zones?:TaskZone[];possibleLocations?:{map:string;positions:Position[]}[];count?:number;items:string[];itemIds:string[];fir?:boolean;optional?:boolean;targets:string[];keys:string[];maps:string[]}[];maps:string[]}
+export type Task=QuestLogic & {traderId?:string;mapId?:string;wikiLink?:string;factionName:'BEAR'|'USEC'|'Any';gates?:TraderGate[];ll?:number;id:string;name:string;level:number;xp:number;trader:string;parents:TaskCondition[];failsOn?:TaskCondition[];restartable?:true;hasOtherFail?:true;keys:{map:string;items:string[]}[];goals:(QuestRule & {mapIds?:string[];requiredKeys?:(string|string[])[];questItem?:string;zones?:TaskZone[];possibleLocations?:{map:string;positions:Position[]}[];count?:number;items:string[];itemIds:string[];fir?:boolean;optional?:boolean;targets:string[];keys:string[];maps:string[]})[];maps:string[]}
 export type Message={bundle?:Bundle;position:Position;goals:Goal[];seq:number}
 export type Reply={seq:number;result?:Result;error?:string}

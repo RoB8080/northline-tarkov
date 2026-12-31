@@ -2,8 +2,9 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {resolveProgress,relationships,accepts} from '../ui/relations.ts'
-import {layout,indexTasks,stage} from '../ui/questGraph.ts'
+import {tasksFrom} from '../scripts/sync.ts'
+import {resolveProgress,relationships,accepts,unlockDelay} from '../ui/relations.ts'
+import {layout,indexTasks,stage,condition} from '../ui/questGraph.ts'
 import {project} from '../ui/advance.ts'
 import {balance,recipeGate} from '../ui/item-index.ts'
 
@@ -127,4 +128,63 @@ test('focus ranks active components first, filters by gate and collapses unrelat
  assert.ok(project(base,()=> 'pending',false,false,undefined,{levels:{pmc:40,ll:{Skier:3}}}).graph.cells.has('merchant'))
  assert.deepEqual([...render({match:new Set(['late'])}).cells.keys()].sort(),['late','merchant'])
  assert.equal(render({match:new Set()}).cells.size,0)
+})
+
+test('all mode packs retain logical conditions independently from graph edges',()=>{
+ for(const [mode,failCount,failedTasks,other,targets,delayed] of [
+  ['pve',61,43,180,10,13],['regular',48,36,180,9,10],['pvp-season',53,38,181,7,13]
+ ]){
+  const tasks=read(mode),ids=new Set(tasks.map(t=>t.id))
+  assert.equal(tasks.flatMap(t=>t.failConditions??[]).length,failCount)
+  assert.equal(tasks.filter(t=>t.failConditions?.length).length,failedTasks)
+  assert.equal(tasks.flatMap(t=>t.otherRequirements??[]).length,other)
+  assert.equal(tasks.filter(t=>unlockDelay(t,false)).length,delayed)
+  const goals=tasks.flatMap(t=>t.goals).filter(g=>g.type==='taskStatus')
+  assert.equal(goals.length,targets)
+  assert.ok(goals.every(g=>ids.has(g.task)&&g.status.length))
+  for(const t of tasks){
+   const rules=t.failConditions??[]
+   assert.deepEqual(t.failsOn,rules.filter(r=>r.type==='taskStatus').map(r=>({id:r.task,status:r.status})))
+   assert.equal(!!t.hasOtherFail,rules.some(r=>r.type!=='taskStatus'))
+   assert.ok(rules.every(r=>r.id&&r.type))
+  }
+  assert.ok(tasks.some(t=>t.finishRewards?.craftUnlock?.length))
+  assert.ok(tasks.some(t=>t.finishRewards?.traderStanding?.length))
+ }
+})
+
+test('sync preserves rule IDs, parent delay, objective predicates and nested unlock outcomes',()=>{
+ const cond={id:'trigger',type:'taskStatus',task:'q',status:['failed','active']}
+ const objective={...cond,optional:false,maps:['m'],requiredKeys:[['key1','key2']],value:0}
+ const extra={type:'globalVariable',id:'g',compareMethod:'>=',value:0}
+ const effects={locationUnlock:['location'],traderStanding:[{trader:'owner',standing:-0.12}]}
+ const row={id:'demo',trader:'owner',taskRequirements:[{task:'q',status:['complete'],delaySec:30}],
+  objectives:[objective],otherRequirements:[extra],requiredPrestige:'prestige',restartable:true,
+  failConditions:[cond,{id:'condition',type:'shoot',bodyParts:['head'],wearing:[['armor']]}],
+  startRewards:{traderUnlock:['t']},finishRewards:{offerUnlock:[{item:'i'}]},failureOutcome:effects}
+ const sync=()=>tasksFrom({tasks:[row],itemNames:{}},[{id:'m',normalizedName:'alias'}]).tasks[0]
+ const result=sync()
+ assert.deepEqual(result.parents,[{id:'q',status:['complete'],delaySec:30}])
+ for(const k of ['failConditions','restartable','otherRequirements','requiredPrestige','startRewards','finishRewards','failureOutcome'])assert.deepEqual(result[k],row[k])
+ assert.deepEqual(result.failsOn,[{id:'q',status:cond.status}])
+ const goal=result.goals[0]
+ assert.equal(goal.id,'trigger')
+ assert.equal(goal.task,'q')
+ assert.deepEqual(goal.status,cond.status)
+ assert.deepEqual(goal.mapIds,['m'])
+ assert.deepEqual(goal.maps,['alias'])
+ assert.deepEqual(goal.requiredKeys,objective.requiredKeys)
+ assert.equal(goal.value,0)
+ assert.equal(goal.optional,false)
+ row.objectives=[{...objective,status:[]}]
+ assert.throws(sync,/taskStatus/)
+})
+
+test('delay hints retain seconds and ranges without inventing elapsed time',()=>{
+ assert.equal(condition(['active'],true),'active quest')
+ assert.equal(condition(['complete','failed'],true),'completed or failed quest')
+ assert.equal(unlockDelay({},true),'')
+ assert.equal(unlockDelay({availableDelaySecondsMin:5,availableDelaySecondsMax:5},false),'满足前置条件后 5 秒解锁')
+ assert.equal(unlockDelay({availableDelaySecondsMin:1800,availableDelaySecondsMax:2100},true),'Unlocks 30–35 min after requirements are met')
+ assert.equal(unlockDelay({availableDelaySecondsMin:36000},false),'满足前置条件后 10 小时解锁')
 })
