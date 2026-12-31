@@ -1,25 +1,21 @@
-import {Dialog} from './components/ui/dialog'
-import {layerActive} from './components/ui/layers'
-import {FirBadge,firLabel} from './FirBadge'
-import {AlertDialog} from './components/ui/alert-dialog'
-import {Tabs,SegmentedControl} from './components/ui/tabs'
-import {SearchField} from './components/ui/search-field'
+import {FirBadge} from './FirBadge'
+import {Hideout,type HomePage} from './Hideout'
+import {Art} from './ItemArt'
+import {Tabs} from './components/ui/tabs'
 import {Button} from './components/ui/button'
 import {useMarket} from './use-market'
-import {WindowRows} from './WindowRows'
 import {browseLabels} from './loot-taxonomy'
 import {LootCommandExplorer} from './LootCommandExplorer'
 import {needs} from './loot'
 import {LegendIcon} from './LegendIcon'
-import {memo,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
-import {Flame,Power,Fan,ShieldCheck,ShowerHead,Droplets,HeartPulse,Armchair,Radio,BookOpen,Lightbulb,Trophy,Wind,Sun,Beer,Bitcoin,TreePine,Dumbbell,BrickWall,Shirt,CircleDot} from 'lucide-react'
-import {ArrowUpRight,ArrowRight,Box,Boxes,Check,ChevronRight,ClipboardList,Coins,Component,Crosshair,FileText,KeyRound,Layers3,MapPinned,Minus,Plus,Package,PackageOpen,Pill,RotateCcw,ShoppingBasket,Utensils,Wrench,X} from 'lucide-react'
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
+import {ArrowUpRight,ArrowRight,Check,ChevronRight,ClipboardList,MapPinned,Package,PackageOpen,RotateCcw,Wrench} from 'lucide-react'
 import {useLocale} from './Language'
 import {uiText} from './i18n'
 import type {Log,Status,Task} from './types'
-import {modeName,type Game} from './profile'
+import type {Game} from './profile'
 import {locations} from './loot-index'
-import {detailOptions,recipeGate,recipeIndex,type Recipe,type Ingredient,balance,compactCost,materialFit,itemSubtitle,materialLabel,normalize,perSlot,photo,shopping,terms,type Balance,type Catalog,type Demand,type Entry} from './item-index'
+import {detailOptions,recipeGate,recipeIndex,type Recipe,type Ingredient,balance,itemSubtitle,perSlot,type Balance,type Catalog,type Demand,type Entry} from './item-index'
 import './items.css'
 
 type Props={ll:Record<string,number>;map:string;home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(apply:(levels:Record<string,number>)=>Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string,door?:boolean)=>void}
@@ -48,138 +44,36 @@ function PriceStatus({market,t}:{market:ReturnType<typeof useMarket>;t:Tr}){
   <Button variant="secondary" disabled={loading} onClick={()=>void refresh(true)}><RotateCcw size={12}/>{t('刷新价格','Refresh prices')}</Button>
  </div>
 }
-const stationIcons:Record<string,typeof Layers3>={
- stash:Boxes,heating:Flame,generator:Power,vents:Fan,security:ShieldCheck,lavatory:ShowerHead,
- 'water-collector':Droplets,medstation:HeartPulse,'nutrition-unit':Utensils,'rest-space':Armchair,workbench:Wrench,
- 'intelligence-center':Radio,'shooting-range':Crosshair,library:BookOpen,'scav-case':PackageOpen,illumination:Lightbulb,
- 'hall-of-fame':Trophy,'air-filtering-unit':Wind,'solar-power':Sun,'booze-generator':Beer,'bitcoin-farm':Bitcoin,
- 'christmas-tree':TreePine,gym:Dumbbell,'defective-wall':BrickWall,'weapon-rack':Crosshair,'gear-rack':Shirt,'cultist-circle':CircleDot
-}
-function Art({item}:{item:Pick<Entry,'id'|'icon'> & Partial<Pick<Entry,'category'|'group'>>}){
- const [missing,fail]=useState(false)
- const kind=item.category?item.category[1]+' '+item.group?.[1]:'documents'
- const Icon=/medic|pill|injector|trauma/i.test(kind)?Pill:/key/i.test(kind)?KeyRound:/ammo|weapon|magazine/i.test(kind)?Crosshair:/electronic|energy/i.test(kind)?Component:/food|drink/i.test(kind)?Utensils:/tool|material/i.test(kind)?Wrench:/cash|money|valuable/i.test(kind)?Coins:/documents|notes/i.test(kind)?FileText:Box
- return <span className="itemArt" aria-hidden="true"><Icon/>{!missing&&<img alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" src={photo(item)} onError={()=>fail(true)} onLoad={e=>e.currentTarget.classList.add('loaded')}/>}</span>
-}
-type Material={item:Entry;count:number;fir:boolean}
-const Materials=memo(function Materials({rows,name,lang,inspect}:{rows:Material[];name:string;lang:0|1;inspect:(id:string)=>void}){
- const box=useRef<HTMLDivElement>(null)
- const [fit,setFit]=useState(rows.length)
- const [opened,open]=useState(false)
- const en=lang===1
- useLayoutEffect(()=>{
-  const el=box.current!
-  const measure=()=>{
-   const space=el.getBoundingClientRect().width
-   if(!space)return
-   const widths=Array.from(el.children,c=>c.getBoundingClientRect().width)
-   const more=widths.pop()!
-   setFit(materialFit(widths,space,parseFloat(getComputedStyle(el).columnGap),more))
-  }
-  measure()
-  const observer=new ResizeObserver(measure)
-  observer.observe(el)
-  return ()=>observer.disconnect()
- },[rows,lang])
- const extra=rows.length-fit
- function chip({item,count,fir}:Material,index:number,full=false){
-  const cost=compactCost(item.short[1],count)
-  const title=item.name[lang]+' ×'+num(count)+(fir?' '+firLabel(en):'')
-  return <button key={item.id} className={!full&&index>=fit?'unplaced':''} title={title} aria-label={title}
-   onClick={()=>{open(false);inspect(item.id)}}>
-   {cost&&!full?<b>{cost}</b>:<><span>{full?item.name[lang]:materialLabel(item,lang)}</span><b>×{num(count)}</b></>}{fir&&<FirBadge/>}
-  </button>
- }
- return <>
-  <div className="materials" ref={box}>
-   {rows.map((row,i)=>chip(row,i))}
-   <button className={'moreMaterials'+(extra>0?'':' unplaced')} aria-haspopup="dialog"
-    aria-label={en?'Show all materials for '+name:'查看'+name+'全部物料'}
-    title={rows.slice(fit).map(({item,count})=>item.name[lang]+' ×'+num(count)).join('\n')}
-    onClick={()=>open(true)}>+{extra}</button>
-  </div>
-  {opened&&<Dialog className="materialSheet" title={name} closeLabel={en?'Close':'关闭'} onClose={()=>open(false)}>
-   <div className="materials">{rows.map((row,i)=>chip(row,i,true))}</div>
-  </Dialog>}
- </>
-})
-function useSearch(hidden:boolean){
- const ref=useRef<HTMLInputElement>(null)
- useEffect(()=>{
-  if(hidden)return
-  const focus=(e:KeyboardEvent)=>{
-   if(layerActive(e)||e.isComposing||e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||(e.target as HTMLElement)?.closest?.('input,textarea,[role=combobox],[role=listbox],[contenteditable]'))return
-   e.preventDefault();ref.current?.focus();ref.current?.select()
-  }
-  window.addEventListener('keydown',focus)
-  return ()=>window.removeEventListener('keydown',focus)
- },[hidden])
- return ref
-}
 export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,get,names,showTask,showMap}:Props){
  const lang=useLocale()==='en'?1:0
  const t:Tr=(zh,en)=>lang?en:zh
- const market=useMarket(game,!hidden&&!home)
- const [drawer,expand]=useState(false)
- const [reset,confirm]=useState(false)
- const [hq,search]=useState(''),[state,choose]=useState(0),[station,jump]=useState('')
- const modules=useSearch(hidden||!home||reset)
+ const [page,setPage]=useState<HomePage>('crafts')
+ const market=useMarket(game,!hidden&&(!home||page==='crafts'))
+ const [station,jump]=useState('')
+ const [checked,check]=useState(new Set<string>())
  const detail=useRef<HTMLDivElement>(null)
- const {items,stations}=data
+ const {items}=data
  const spots=useMemo(()=>locations(data.spots),[data.spots])
  const byId=useMemo(()=>new Map(items.map(i=>[i.id,i])),[items])
- const materials=useMemo(()=>{
-  const groups=new Map<string,Material[]>()
-  for(const [,station,level,id,count,fir] of data.rows){
-   const key=station+'/'+level
-   if(!groups.has(key))groups.set(key,[])
-   groups.get(key)!.push({item:byId.get(id)!,count,fir})
-  }
-  return groups
- },[data.rows,byId])
- const termsById=useMemo(()=>new Map(items.map(i=>[i.id,terms(i)])),[items])
  const available=useMemo(()=>new Set(tasks.map(i=>i.id)),[tasks])
  const status=tasks.map(i=>get(i.id)).join(',')
  const totals=useMemo(()=>balance(data,levels,get,log.objectives,available),[levels,data,status,log.objectives,available])
- const shoppingList=useMemo(()=>shopping(totals),[totals])
  const [id,select]=useState(()=>items.find(i=>spots[i.id]&&totals.get(i.id)?.homeFir&&totals.get(i.id)?.tasks.length)?.id??items[0].id)
  const current=byId.get(id),special=data.recipes?.questNames[id]
  const index=useMemo(()=>recipeIndex(data.recipes),[data.recipes])
  const [revision,resetList]=useState(0)
  const required=useMemo(()=>needs(tasks,get,log.objectives),[tasks,status,log.objectives])
- const stationList=Object.entries(stations)
- const achieved=stationList.reduce((n,[key,m])=>n+(m.levels.includes(levels[key])?levels[key]:0),0)
- const maximum=stationList.reduce((s,[,m])=>s+m.levels.length,0)
- const full=stationList.filter(([key,m])=>levels[key]===m.levels.at(-1)).length
- useEffect(()=>{
-  if(hidden)return
-  function close(e:KeyboardEvent){if(e.key==='Escape'&&!reset&&!layerActive(e))expand(false)}
-  window.addEventListener('keydown',close)
-  return ()=>window.removeEventListener('keydown',close)
- },[hidden,reset])
  useEffect(()=>{if(detail.current)detail.current.scrollTop=0},[id])
- useEffect(()=>{
-  if(home&&station)document.getElementById('station-'+station)?.scrollIntoView({block:'center'})
- },[home,station])
  const inspect=useCallback((item:string)=>{
-  tab(false);expand(false);resetList(n=>n+1);select(item)
+  tab(false);resetList(n=>n+1);select(item)
  },[tab])
  function adjust(key:string){
-  search('');choose(0);jump(key);tab(true)
+  jump(key);setPage('stations');tab(true)
  }
  const options=detailOptions(index,id,spots[id]??[],data.doors?.[id]?.length??0)
  const recipes=<RecipeCard key={id} {...{id,options,data,byId,inspect,levels,ll,get,lang,t,showTask}}/>
  return <main hidden={hidden} className="itemsPage">
-  {home&&<div className="itemBar">
-   <strong>{t('藏身处进度','Hideout progress')}</strong>
-   <span className="itemMetric">{t('已建','Built')} <b>{achieved}</b> / {maximum} {t('级','levels')}</span>
-   <Button variant="secondary" className="itemTool" id="shopping" aria-expanded={drawer} onClick={()=>expand(!drawer)}><ShoppingBasket/>{t('待筹总清单','Shopping list')} <b>{shoppingList.length}</b></Button>
-   <AlertDialog trigger={<Button variant="secondary" className="itemTool" id="reset-hideout"><RotateCcw/>{t('重置','Reset')}</Button>}
-     title={t('重置藏身处等级？','Reset hideout levels?')}
-     description={<>{modeName(game,!!lang)} / {t('全部模块将回到 0 级，任务进度保留。','All stations return to level 0. Task progress is kept.')}</>}
-     cancelLabel={t('取消','Cancel')} confirmLabel={t('确认重置','Reset levels')}
-     onOpenChange={confirm} onConfirm={()=>save(()=>({}))}/>
-  </div>}
+  {home&&<Hideout {...{page,setPage,station,jump,checked,check,market,hidden,data,levels,save,totals,byId,spots,get,game,names,showTask,showMap,inspect,lang,t}}/>}
   <div className="itemSplit" hidden={home}>
    <LootCommandExplorer key={revision} mode="items-tab" {...{map,data,spots,required,totals,names,showMap}} hidden={hidden||home} selected={id} select={select}/>
    <div className="itemScroll" ref={detail}>{current?<Decision key={id} {...{market,data,options,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust,recipes}}/>:special?<div className="decision">
@@ -187,46 +81,6 @@ export function Items({ll,map,data,game,home,tab,levels,save,hidden,tasks,log,ge
     <div className="detailBody">{recipes}</div>
    </div>:<div className="itemEmpty"><PackageOpen/>{t('没有符合条件的物品','No matches')}</div>}</div>
   </div>
-  {home&&<div className="homeSplit">
-   <div className="stations">
-    <div className="stationBar">
-     <SegmentedControl label={t('模块等级','Station level')} value={state} onChange={choose}
-      options={[t('全部','All'),t('未满级','In progress'),t('已满级','Maxed')].map((label,n)=>[n,<>{label} <b>{[stationList.length,stationList.length-full,full][n]}</b></>])}/>
-     <SearchField ref={modules} value={hq} onChange={search} placeholder={t('搜索模块或所需物品','Station or material')}><kbd>/</kbd></SearchField></div>
-    <div className="stationScroll"><div className="stationGrid">
-     {stationList.map(([key,m])=>{
-      const rows=data.rows.filter(r=>r[1]===key)
-      const Icon=stationIcons[m.normalizedName]??Layers3
-      const level=levels[key]||0,max=m.levels.at(-1)!,done=level===max
-      const step=(delta:number)=>save(prev=>({...prev,[key]:Math.max(0,Math.min(max,(prev[key]||0)+delta))}))
-      const term=normalize(hq)
-      if((state===1&&done)||(state===2&&!done)||term&&!normalize(m.names.join(' ')).includes(term)&&!rows.some(r=>termsById.get(r[3])!.includes(term)))return null
-      const next=materials.get(key+'/'+(level+1))
-      return <article id={'station-'+key} key={key} className={'station'+(done?' complete':'')+(key===station?' targeted':'')}>
-       <div className="stationHead">
-        <h3 title={m.names[lang]}><Icon/><span>{m.names[lang]}</span></h3>
-        <div className="levelStepper" role="group" aria-label={m.names[lang]}>
-         <Button variant="secondary" aria-label={t('降低','Decrease ')+m.names[lang]+t('等级',' level')} disabled={level===0} onClick={()=>step(-1)}><Minus/></Button>
-         <b aria-live="polite" className={level?'built':''}>{level}/{max}</b>
-         <Button variant="secondary" aria-label={t('提升','Increase ')+m.names[lang]+t('等级',' level')} disabled={done} onClick={()=>step(1)}><Plus/></Button>
-        </div>
-       </div>
-       {done||!next?<div className="materials"><span>{done?<><Check/>{t('已满级','Max level')}</>:t('下一级无物料需求','No materials required')}</span></div>:
-        <Materials name={m.names[lang]} lang={lang} inspect={inspect} rows={next}/>}
-      </article>
-     })}
-    </div></div>
-   </div>
-   <aside className="buyList" data-open={drawer}><h2><ShoppingBasket/>{t('待筹总清单','Shopping list')}<button aria-label={t('关闭','Close')} onClick={()=>expand(false)}><X/></button></h2>
-    <div className="buySummary">{t('全部未建等级','Unbuilt levels')}<b>{shoppingList.length} {t('种','items')}</b></div>
-    <WindowRows rows={shoppingList} height={50} empty={<p>{t('已全部建成','All built')}</p>} render={([key,b])=>{
-     const i=byId.get(key)!
-     const best=spots[key]?.[0]
-     return <div key={key} className="buyRow"><button title={i.name[lang]} onClick={()=>inspect(key)}><Art item={i}/><span>{i.name[lang]}</span>{!!b.homeFir&&<FirBadge count={b.homeFir}/>}<b>×{num(b.needed)}</b><ChevronRight/></button>
-     {best&&<Button variant="ghost" className="buyMap" title={uiText(names[best[0]])+' / '+t('散落','Loose')+' '+best[1]+' / '+t('容器','Containers')+' '+best[2]} aria-label={t('前往地图','Show on map')} onClick={()=>showMap(best[0],key)}><MapPinned/></Button>}</div>
-    }}/>
-   </aside>
-  </div>}
  </main>
 }
 

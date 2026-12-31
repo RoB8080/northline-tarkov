@@ -5,7 +5,7 @@ export async function checkPageSwitches({click,run,waitFor,settled}){
  const pages={
   map:'.atlas:not([hidden]) #dock',profile:'#reset-progress',settings:'#paths',
   raids:'.raidsPage:not([hidden])',tasks:'.journal',
-  items:'.itemsPage:not([hidden]) .itemSplit:not([hidden])',hideout:'.itemsPage:not([hidden]) .homeSplit'
+  items:'.itemsPage:not([hidden]) .itemSplit:not([hidden])',hideout:'.itemsPage:not([hidden]) .hideoutPage'
  }
  const visible=selector=>'!!document.querySelector('+JSON.stringify(selector)+')?.getClientRects().length'
  const geometry=`(()=>{
