@@ -1,3 +1,4 @@
+import {PageShell,PageBody,PageMain} from './PageShell'
 import {Popover} from './components/ui/popover'
 import {AlertDialog} from './components/ui/alert-dialog'
 import {SegmentedControl} from './components/ui/tabs'
@@ -20,7 +21,8 @@ export function ProfilePage({game,choose,reset,value:v,save,identity:i,inferred,
  const clear=en?'Clear trader levels':'清空商人等级'
  const {roots,...summary}=log
  const standing=useRef<HTMLInputElement>(null)
- return <main className="consolePage scroll"><div className="accountGrid">
+ return <PageShell className="consolePage">
+ <PageBody><PageMain><div className="accountGrid">
  <div className="profileStack"><section>
  <div className="accountHead"><h2><Shield/>{uiText("基础档案")}</h2>
  <Popover align="end" label={more} className="recordMenu" trigger={<Button variant="ghost" id="profile-more" aria-label={more}><Ellipsis size={18}/></Button>}>
@@ -65,5 +67,6 @@ export function ProfilePage({game,choose,reset,value:v,save,identity:i,inferred,
  </div></div>
  <div className="merchantGrid">
  {traders.map(name=><div className="traderRow" key={name}><TraderAvatar name={name}/><strong>{uiText(name)}</strong><div className="loyaltyLevels">{[1,2,3,4].map(n=><Button key={n} aria-label={uiText(name+' LL'+n)} aria-pressed={v.ll[name]===n} onClick={()=>{const ll={...v.ll};if(ll[name]===n)delete ll[name];else ll[name]=n;save({...v,ll})}}>LL{uiText(n)}</Button>)}</div></div>)}
- </div></section></div></main>
+ </div></section></div></PageMain></PageBody>
+ </PageShell>
 }

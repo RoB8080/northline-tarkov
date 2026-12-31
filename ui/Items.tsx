@@ -1,3 +1,4 @@
+import {PageShell,PageBody,PageSidebar,PageMain} from './PageShell'
 import {FirBadge} from './FirBadge'
 import {Hideout,type HomePage} from './Hideout'
 import {ItemSlot} from './ItemSlot'
@@ -84,7 +85,7 @@ export function Items({itemJump,ll,map,data,game,home,tab,levels,save,hidden,tas
  }
  const options=detailOptions(index,id,spots[id]??[],data.doors?.[id]?.length??0)
  const recipes=<RecipeCard key={id} {...{id,options,data,byId,inspect,levels,ll,get,lang,t,showTask}}/>
- return <main hidden={hidden} className="itemsPage">
+ return <PageShell hidden={hidden} className="itemsPage" width={home&&page==='crafts'?'full':'contained'}>
   {home&&<Hideout {...{page,setPage,station,jump,checked,check,market,hidden,data,levels,save,totals,byId,spots,get,game,names,showMap,inspect,lang,t}}/>}
   <ItemHoverCard hidden={hidden||home} details={({id:key,name,kind})=>{
    const item=byId.get(key),need=totals.get(key),places=spots[key]
@@ -94,7 +95,8 @@ export function Items({itemJump,ll,map,data,game,home,tab,levels,save,hidden,tas
     price:prices.reference(key),unit:prices.buy(key),
     inspect:()=>inspect(key),map:target&&kind!=='quest'?()=>showMap(target[0],key):undefined}
   }}>
-  <div className="itemSplit" hidden={home}>
+  <PageBody className="itemSplit" hidden={home}>
+   <PageSidebar size="wide" scroll="nested">
    <LootCommandExplorer key={revision} mode="items-tab" {...{map,data,spots,required,totals,names,showMap}}
     hidden={hidden||home} selected={id} externalSelection={!!special&&!current} select={select}
     renderRow={({item,local,loose,containers})=>{
@@ -114,13 +116,14 @@ export function Items({itemJump,ll,map,data,game,home,tab,levels,save,hidden,tas
       </div>
      </>
     }}/>
-   <div className="itemScroll" ref={detail}>{current?<Decision key={id} {...{market,data,options,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust,recipes}}/>:special?<div className="decision">
+   </PageSidebar>
+   <PageMain className="itemScroll" ref={detail}>{current?<Decision key={id} {...{market,data,options,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust,recipes}}/>:special?<div className="decision">
     <article className="summaryCard"><div className="briefItem"><h1><ItemSlot id={id} name={special} kind="quest" detail onClick={()=>detail.current?.querySelector<HTMLElement>('.recipeItem button')?.focus()}/></h1></div></article>
     <div className="detailBody">{recipes}</div>
-   </div>:<div className="itemEmpty"><PackageOpen/>{t('没有符合条件的物品','No matches')}</div>}</div>
-  </div>
+   </div>:<div className="itemEmpty"><PackageOpen/>{t('没有符合条件的物品','No matches')}</div>}</PageMain>
+  </PageBody>
   </ItemHoverCard>
- </main>
+ </PageShell>
 }
 
 type Details={recipes:ReactNode;market:ReturnType<typeof useMarket>}&Pick<Props,'data'|'names'|'showTask'|'showMap'>&{options:ReturnType<typeof detailOptions>;item:Entry;b?:Balance;lang:0|1;t:Tr;adjust:(key:string)=>void}

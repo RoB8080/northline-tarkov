@@ -306,7 +306,7 @@ test('raid report limits transit to linked sessions and opens pin and task targe
  assert.match(view,/onConfirm=\{\(\)=>book.remove\(r\)\}/)
  const css=readFileSync('ui/raids.css','utf8')
  assert.match(css,/\.raidLists button\[data-slot\]\{[^}]*padding:6px 8px/)
- assert.match(css,/\.raidReport\{[^}]*max-width:1360px/)
+ assert.doesNotMatch(css,/\.raidReport\{[^}]*max-width:/)
 })
 
 test('profile log totals remain separate and destructive shortcuts require confirmation',()=>{

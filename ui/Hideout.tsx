@@ -1,3 +1,4 @@
+import {PageHeader,PageBody,PageFooter,PageSidebar,PageMain} from './PageShell'
 import {ItemSlot} from './ItemSlot'
 import {ItemHoverCard} from './ItemHoverCard'
 import {FirBadge} from './FirBadge'
@@ -96,7 +97,7 @@ export function Hideout(p:Props){
  const needs=useMemo(()=>currentNeeds(totals,plan.materials,get),[totals,plan,get])
  return <div className={'hideoutPage '+(page==='crafts'?'crafting':'')}>
   <div className="hoTop"><More p={p}/></div>
-  <Tabs<HomePage> value={page} onChange={setPage} className="stationBar" panelClassName="hoBody" label={t('藏身处','Hideout')}
+  <Tabs<HomePage> listElement={<PageHeader/>} value={page} onChange={setPage} className="stationBar" panelClassName="hoBody" label={t('藏身处','Hideout')}
     options={[[ 'crafts',<><Wrench/>{t('制作','Crafts')}</>],['stations',<><Layers3/>{t('设施升级','Stations')}</>]]}>
    <ItemHoverCard hidden={hidden} details={({id,output})=>{
     const item=p.byId.get(id),map=p.spots[id]?.[0]?.[0],need=needs.get(id)
@@ -168,7 +169,7 @@ function Board({p,prices,needs}:{p:Props;prices:Quotes;needs:Map<string,Need>}){
    <SegmentedControl<Sort> label={t('配方排序','Sort crafts')} value={sort} onChange={order}
     options={[[ 'need',t('需求优先','Needed')],['hour',t('小时利润','Profit/hr')],['batch',t('单次利润','Profit')]]}/>
   </div>
-  <div className="craftBoard">
+  <PageBody className="craftBoard">
    {first&&guide&&<div className="hoNotice"><Info/>{t('当前为配方预览，填写已建设施等级后显示可制作的配方。','Previewing recipes. Set station levels to see unlocked crafts.')}
     <Button variant="secondary" onClick={()=>{p.jump('');p.setPage('stations')}}>{t('去设施升级填写等级','Set station levels')}</Button>
     <Button variant="ghost" aria-label={t('关闭','Dismiss')} onClick={()=>hint(false)}><X/></Button>
@@ -177,14 +178,14 @@ function Board({p,prices,needs}:{p:Props;prices:Quotes;needs:Map<string,Need>}){
     {visible.map(l=><StationLane key={l.id} {...l} sort={sort} p={p}/>)}
     {!visible.length&&<p className="hoEmpty">{t('没有符合条件的配方','No matching recipes')}</p>}
    </div>
-  </div>
-  <div className="craftLegend">
+  </PageBody>
+  <PageFooter className="craftLegend">
    <span><CircleCheck/>{t('任务所需','Quest needs')}</span>
    <span><House/>{t('藏身处升级所需','Hideout upgrades')}</span>
    <span><Wrench/>{t('工具不消耗','Tools kept')}</span>
    {!prices.flea&&!p.market.loading&&<Button variant="ghost" size="xs" onClick={()=>void p.market.refresh(true)}>{t('刷新价格','Refresh prices')}</Button>}
    <span>{t('按实时价估算（未计燃料与手续费）','Live estimates exclude fuel and fees')}</span>
-  </div>
+  </PageFooter>
  </>
 }
 
@@ -291,8 +292,8 @@ function Stations({p,plan}:{p:Props;plan:Plan}){
   (!term||itemMatch(id)||[...n.stations.keys()].some(stationMatch))&&
   (filter==='all'||(filter==='fir'?n.fir>0:n.stations.size>1))
  ).sort((a,b)=>Number(!!b[1].fir)-Number(!!a[1].fir)||b[1].stations.size-a[1].stations.size||b[1].count-a[1].count)
- return <div className="hoStations">
-  <aside>
+ return <PageBody className="hoStations">
+  <PageSidebar scroll="nested">
    <SearchField value={query} onChange={find} placeholder={t('搜索设施或升级材料','Search stations or materials')}/>
    <Button className="hoSummary" variant="ghost" aria-pressed={!current} onClick={()=>jump('')}><ShoppingBasket/>{title} ({counts.length})</Button>
    <div className="hoStationList" ref={list}>
@@ -301,8 +302,8 @@ function Stations({p,plan}:{p:Props;plan:Plan}){
     {(show||term)&&complete.filter(matches).map(row)}
     {term&&!stations.some(matches)&&<p className="hoEmpty">{t('未找到设施','No matching stations')}</p>}
    </div>
-  </aside>
-  <section className="hoShopping" key={station} data-detail={!!current}>
+  </PageSidebar>
+  <PageMain scroll="nested" className="hoShopping" key={station} data-detail={!!current}>
    <div className="hoShoppingHead">
     <h2><Icon/>{current?name(current.id):title}
      {current?<b>Lv.{current.level}{current.level<current.max?' → Lv.'+(current.level+1):''}</b>
@@ -331,6 +332,6 @@ function Stations({p,plan}:{p:Props;plan:Plan}){
      <Button variant="ghost" onClick={()=>{search('');setFilter('all')}}>{t('清除筛选','Clear filters')}</Button>
     </>:t('当前没有待筹材料','No outstanding materials')}
    </div>}
-  </section>
- </div>
+  </PageMain>
+ </PageBody>
 }

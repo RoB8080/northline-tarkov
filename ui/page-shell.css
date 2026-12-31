@@ -1,0 +1,20 @@
+.pageShell{
+ --page-inset:clamp(12px,1.25vw,20px);
+ --page-gap:16px;
+ display:flex;flex:1;flex-direction:column;min-width:0;min-height:0;
+ height:calc(100dvh - var(--header-height));width:100%;margin-inline:auto;
+ background:var(--surface-track);color:var(--foreground);
+}
+.pageShell[data-page-shell="contained"]{max-width:1600px;padding:var(--page-inset);gap:var(--page-gap)}
+.pageHeader,.pageFooter{display:flex;align-items:center;flex:none;min-width:0}
+.pageBody,.pageSidebar,.pageMain{display:flex;min-height:0;min-width:0}
+.pageBody,.pageMain{flex:1}
+[data-page-shell="contained"] .pageBody{gap:var(--page-gap)}
+.pageSidebar,.pageMain{flex-direction:column;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+.pageSidebar{flex:0 0 clamp(304px,25vw,352px);border-inline-end:1px solid var(--border)}
+.pageSidebar[data-size="wide"]{flex-basis:55%}
+:is(.pageMain,.pageSidebar)[data-scroll="nested"]{overflow:hidden}
+@media(max-width:1000px){
+ .pageShell{--page-gap:8px}
+ .pageSidebar{flex-basis:260px}
+}

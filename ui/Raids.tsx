@@ -1,3 +1,4 @@
+import {PageShell,PageHeader,PageBody,PageSidebar,PageMain} from './PageShell'
 import {Popover} from './components/ui/popover'
 import {AlertDialog} from './components/ui/alert-dialog'
 import {Textarea} from './components/ui/field'
@@ -50,8 +51,8 @@ export function Raids({book,tasks,visible,enter,showTask}:{book:Records;tasks:Ta
  const remove=group?.length>1?t('删除本段','Delete segment'):t('删除战局','Delete raid')
  const blank=t('暂无记录','No entries')
  const heading=t('战局','Raids')
- return <main className="raidsPage" hidden={!visible}>
-  <div className="raidFilters">
+ return <PageShell className="raidsPage" hidden={!visible}>
+  <PageHeader className="raidFilters">
    <h2><History/>{heading}</h2>
    <Select label={t('地图','Map')} value={map} onChange={pick}
     options={[{value:'',label:t('全部地图','All maps')},...Object.keys(names).map(value=>({value,label:name(value)}))]}/>
@@ -59,19 +60,19 @@ export function Raids({book,tasks,visible,enter,showTask}:{book:Records;tasks:Ta
    {segment(t('战果筛选','Raid outcome'),{'':all,...outcomes},result,setResult)}
    {book.clock&&<Button variant="primary" className="saveNow" onClick={book.archive}>{book.saved===book.clock.id?t('更新存档','Update raid'):t('存档本局','Save raid')}</Button>}
    <small>{t('总局数','Raids')} <b>{shown.length}</b>　{t('平均时长','Avg time')} <b>{shown.length?duration(shown.reduce((n,g)=>n+total(g),0)/shown.length):'—'}</b></small>
-  </div>
+  </PageHeader>
   {book.error&&<p role="alert">{t('保存失败，请检查存储空间','Storage unavailable')}</p>}
   {!r?<div className="raidBlank"><History size={30}/><h2>{rows.length?t('没有符合条件的战局','No matching raids'):t('暂无战局记录','No raids yet')}</h2>{(map||host||result)&&<Button variant="secondary" onClick={()=>{pick('');setHost('');setResult('')}}>{t('清空筛选','Clear filters')}</Button>}{rows.length?t('试试其他筛选条件','Try different filters'):t('战局结束后自动存档，也可在战局中手动保存。','Raids are archived when they end. You can also save during a raid.')}</div>:
-  <div className="raidColumns">
-   <div className="raidTimeline scroll">{shown.map(g=>{
+  <PageBody>
+   <PageSidebar className="raidTimeline">{shown.map(g=>{
     const a=group===g?r:g.find(matches)!
     return <Button variant="ghost" key={g[0].id} aria-pressed={group===g} data-result={a.result} onClick={()=>select(a.id)}>
      <span><strong>{g.map(v=>name(v.map)).join(' → ')}</strong><b>{span(g)}</b></span>
      <span>{time(g[0].start)}<em>{hosts[a.host??'']??'—'}</em></span>
      <span><em>{outcomes[a.result??'unset']}</em><MapPin/>{g.flatMap(x=>x.pins).length}<NotebookPen/>{g.flatMap(x=>x.tasks).length}</span>
     </Button>
-   })}</div>
-   <div className="raidReport scroll" key={r.id}>
+   })}</PageSidebar>
+   <PageMain className="raidReport" key={r.id}>
     <div className="raidHead">
      <div><h1>{name(r.map)}</h1><div className="raidMeta">
       <time>{time(r.start).slice(0,10)}</time>
@@ -114,7 +115,7 @@ export function Raids({book,tasks,visible,enter,showTask}:{book:Records;tasks:Ta
      })}
     </section></div>
     <section><h2>{t('战局备注','Raid notes')}<small>{t('自动保存','Autosave')}</small></h2><Notes key={r.id} row={r} book={book} label={t('记录路线、物资或下次计划','Routes, loot or plans for next time')}/></section>
-   </div>
-  </div>}
- </main>
+   </PageMain>
+  </PageBody>}
+ </PageShell>
 }

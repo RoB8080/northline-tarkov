@@ -1,3 +1,4 @@
+import {PageShell,PageBody,PageSidebar,PageMain} from './PageShell'
 import {WikiGuide} from './WikiGuide'
 import {ItemSlot,ItemIndex} from './ItemSlot'
 import {ItemHoverCard} from './ItemHoverCard'
@@ -161,8 +162,9 @@ export function Tasks(props:Props){
  const set=(s:ManualStatus)=>{if(current&&!locked)change(current.id,s)}
  const treeButton=<Button variant="ghost" id="tree-tab" onClick={()=>{toggle(true);pinTask(current?.id??'')}}><GitFork/>{uiText('全景任务树')}</Button>
  const brief=!tree&&!selection.id&&active?.brief
- return <main className="journal">
- <aside className="catalog">
+ return <PageShell className="journal">
+ <PageBody>
+ <PageSidebar className="catalog" scroll="nested">
  {props.back&&<Button variant="secondary" id="back-map" title="Alt + ←" onClick={props.back}>← {locale()==='en'?'Back to map':'返回地图'}<kbd>Alt + ←</kbd></Button>}
  <div className="pad planHead">
   <SearchField id="task-search" placeholder={uiText("搜索任务、商人或 ID")} value={filter.term} onChange={term=>apply({term})}>
@@ -184,8 +186,8 @@ export function Tasks(props:Props){
  </div>
  <TaskRail {...{groups,selection,review,choose,get,revision:focus}}/>
  <LogSync log={log} sync={sync} place="tasks"/>
- </aside>
- <article className="workspace">
+ </PageSidebar>
+ <PageMain className="workspace" scroll="nested">
  {!brief&&<div className="viewbar">
  {!tree&&<div className="planNav">
   <strong>{uiText('任务详情')}</strong>
@@ -209,8 +211,9 @@ export function Tasks(props:Props){
  </div>:
  <Detail key={current.id} {...{props,current,locked,set,go,parents:base.parents(current),children:base.children.get(current.id)!}}/>}
  </TaskItems>
- </article>
- </main>
+ </PageMain>
+ </PageBody>
+ </PageShell>
 }
 function GoalText({goal,title,show,task,pending}:{task:Task;pending:Task['goals'];title:string;goal:Task['goals'][number];show:Props['showItem']}){
  const en=locale()==='en'

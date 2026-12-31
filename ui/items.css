@@ -3,12 +3,11 @@ header nav button{min-width:105px;padding-inline:15px}
 @media(max-width:1280px){header nav button{min-width:83px;padding-inline:9px}header .right .status{display:none}}
 @media(max-width:1100px){header nav button svg,header .right .pve{display:none}header nav button{font-size:13px;min-width:70px;padding-inline:8px}}
 @media(max-width:940px){header nav{overflow-x:auto}header nav button{min-width:max-content}}
-.itemsPage{flex-direction:column;background:var(--surface-track);color:var(--foreground);line-height:1.45;font-size:13px}
+.itemsPage{line-height:1.45;font-size:13px}
 .itemsPage :is(button,h2,h3,h4,.itemMeta,.market,footer,.keepMark,.briefItem){display:flex;align-items:center}
 .itemsPage :is(b,em,small){font:600 13px var(--mono);letter-spacing:0;font-variant-numeric:tabular-nums}
 .itemsPage small{font-size:12px;font-weight:400;color:var(--sec)}
 .itemSplit button:enabled:hover{background-color:var(--secondary-hover);color:var(--foreground-heading)}
-.itemsPage .itemSplit{display:flex;min-height:0;flex:1;max-width:1800px;width:100%;margin-inline:auto}
 .itemSplit .cmdRow{position:relative;isolation:isolate;padding:0 10px;gap:10px;border-bottom-color:var(--border)}
 .itemSplit .cmdRow:hover{background:var(--secondary)}
 .itemSplit .cmdRow:is([data-selected=true],[data-focus=true]){background:var(--accent);border-left-color:var(--primary)}
@@ -32,8 +31,8 @@ header nav button{min-width:105px;padding-inline:15px}
 }
 .itemSplit .cmdRow .cmdMap{padding-inline:clamp(7px,.6vw,9px);height:28px;flex:none;justify-content:center;gap:5px;font-size:12px;color:var(--primary)}
 .itemSplit .cmdRow .cmdMap:enabled:hover{background:var(--accent);color:var(--accent-foreground)}
-.itemScroll{flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;overscroll-behavior:contain;display:flex;flex-direction:column;background:var(--surface-track)}
-.decision{max-width:960px;width:calc(100% - 48px);margin:18px auto;display:flex;flex-direction:column;gap:14px;min-height:0;flex:1}
+.itemScroll{overflow-anchor:none}
+.decision{display:flex;flex-direction:column;gap:14px;min-height:0;flex:1}
 .decision article{min-width:0;background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-panel);overflow:hidden;box-shadow:var(--shadow-card)}
 .briefItem{--thumb:64px;--indent:calc(var(--thumb) + 14px);padding:18px 20px;gap:16px;background:var(--surface-card-head)}
 .itemIdentity{position:relative;min-height:var(--thumb);flex:1;align-content:center}
@@ -76,7 +75,7 @@ header nav button{min-width:105px;padding-inline:15px}
 .itemEmpty{display:flex;align-items:center;gap:12px}
 .decision footer{padding:11px 20px;gap:9px;border-top:1px solid var(--border);font-size:12px;color:var(--muted-foreground);background:var(--surface-card-foot)}
 .decision footer svg{flex:none;width:16px;height:16px}
-@media(max-width:1240px){.decision{width:calc(100% - 28px)}.briefItem{flex-wrap:wrap}}
+@media(max-width:1240px){.briefItem{flex-wrap:wrap}}
 @media(max-width:990px){.uses{grid-template-columns:1fr}.market{flex-wrap:wrap}}
 .decision>.summaryCard,.decision>.requirements{flex:none}
 .itemSections{display:flex;flex-direction:column;min-height:190px;max-height:100%}

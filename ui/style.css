@@ -67,7 +67,7 @@ select,.search{height:37px;background:var(--background);border:1px solid var(--i
 .navbox{left:23px;width:310px;border-left:3px solid var(--color-sand)}.navbox svg,.navbox strong{color:var(--color-task)}.navbox strong{margin-left:auto;font:bold 19px var(--mono)}.navbox h2{font-size:18px;margin:4px 0 2px}.metrics{display:flex;justify-content:space-between;border-top:1px solid var(--input);margin-top:11px;padding-top:10px;color:var(--primary)}.readout{right:22px;line-height:1.8;font-size:14px;color:var(--accent-foreground)}.readout span{gap:7px;color:var(--muted-foreground);font-size:12px}.mapfoot{right:22px;bottom:10px;font-size:11px;color:var(--text-dim)}
 
 p{font-size:13px;color:var(--muted-foreground);line-height:1.6}.warning{color:var(--color-risk)}
-.catalog,.tree{display:flex;flex-direction:column}.catalog{width:25%;min-width:285px}.catalog .seg button{font-size:12px}.catalog .row select{font-size:13px}.record{width:100%;gap:14px;justify-content:start;text-align:left;white-space:normal;padding:12px 22px;border-bottom:1px solid var(--border-subtle)}.record small{display:block;margin-top:5px}.record svg{margin-left:auto;color:var(--text-disabled)}.record[aria-pressed=true]{background:var(--muted);box-shadow:inset 3px 0 var(--color-sand)}
+.tree{display:flex;flex-direction:column}.catalog .seg button{font-size:12px}.catalog .row select{font-size:13px}.record{width:100%;gap:14px;justify-content:start;text-align:left;white-space:normal;padding:12px 22px;border-bottom:1px solid var(--border-subtle)}.record small{display:block;margin-top:5px}.record svg{margin-left:auto;color:var(--text-disabled)}.record[aria-pressed=true]{background:var(--muted);box-shadow:inset 3px 0 var(--color-sand)}
 @media(max-height:840px){section{padding:12px 16px}section h2{margin-bottom:9px}.mission{height:34px}}
 
 
@@ -84,10 +84,10 @@ section{padding-block:15px}
 .trailtools>span:first-child{display:flex;align-items:center;gap:6px}
 .trailtools small{margin-left:4px}.trailtools #clear-trail{margin-left:auto;font-size:12px;color:var(--color-sand)}
 
-.rail section{padding-block:12px}.catalog{width:clamp(268px,22vw,356px)}.catalog .scroll{flex:1}.catalog .record{padding-block:9px}
+.rail section{padding-block:12px}.catalog .scroll{flex:1}.catalog .record{padding-block:9px}
 .sync,.viewbar,.treeTools,.actionbar,.dossier,.brief p,.links,.keyitem{display:flex;align-items:center;gap:10px}
 .sync{padding:12px 18px;justify-content:space-between;border-top:1px solid var(--line);color:var(--color-sand);font-size:13px}
-.sync small{font-size:11px}.workspace,.treeView{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
+.sync small{font-size:11px}.treeView{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
 .viewbar{border-bottom:1px solid var(--line);background:var(--surface-card-foot);min-height:56px;gap:0}
 .viewbar button{height:100%;padding:0 26px;border-right:1px solid var(--line);color:var(--muted-foreground);font-size:15px}
 .viewbar .nlSegments{margin-inline:8px}
@@ -110,8 +110,8 @@ section{padding-block:15px}
 .actionbar>div{margin-right:auto}.actionbar strong{font-size:16px;display:block;margin-top:4px}
 .actionbar button{height:36px;padding:0 18px}
 .actionbar button[aria-pressed=true]{border-color:var(--border-accent);color:var(--primary);background:var(--accent)}
-.brief{flex:1;min-height:0;padding:16px clamp(16px,2vw,42px) 0;background:var(--background)}
-.sheet{margin:auto;max-width:1560px;height:100%;display:flex;flex-direction:column;min-height:0;overflow:auto}
+.brief{flex:1;min-height:0;padding-top:var(--page-gap);background:var(--background)}
+.sheet{height:100%;display:flex;flex-direction:column;min-height:0;overflow:auto}
 .dossier{justify-content:space-between;flex-wrap:wrap}.dossier>div:first-child{min-width:0;flex:1;overflow-wrap:anywhere}.dossier p{flex-wrap:wrap;font-size:13px}
 .brow{letter-spacing:.13em}.dossier h1{font-size:clamp(21px,1.6vw,28px);line-height:1.2;letter-spacing:.015em;margin:4px 0;font-weight:600}
 .dossier p span{font:14px var(--mono);color:var(--color-task);margin-left:12px}.dossier .taskStatus{width:290px}.dossier .taskStatus+p{justify-content:flex-end;margin-top:8px;font-size:12px}
