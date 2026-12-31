@@ -357,6 +357,7 @@ function touchesPassage(r,field){
 }
 export function spatialIndex(uniforms,solid){
  const cells=new Map(),batches=[]
+ let buckets
  // Light and eye can select different subsets even when neither moves.
  // Share immutable vertices, never the compacted indices or instance streams.
  const casters=new T.Scene()
@@ -388,10 +389,16 @@ export function spatialIndex(uniforms,solid){
   casters.add(node)
   return {mesh:node,records,streams,inst,prev:new Uint8Array(records.length).fill(1)}
  }
+ function markChanged(r,shown){
+  r.shown=shown
+  r.batch.dirty=true
+  if(r.block)r.block.dirty=true
+ }
  const frustum=new T.Frustum(),matrix=new T.Matrix4()
  const lastMatrix=new T.Matrix4(),owners=new Set()
  let stamp=0,generation=0,lastFocus,lastFocal,lastSection,lastCover
  function add(mesh,items,originalIndex){
+  buckets=null
   const inst=mesh.isInstancedMesh
   const g=mesh.geometry
   const attrs=inst?[mesh.instanceMatrix,...Object.values(g.attributes).filter(v=>v.isInstancedBufferAttribute)]:[g.index]
@@ -422,12 +429,42 @@ export function spatialIndex(uniforms,solid){
   if(first!==(inst?mesh.count:g.index.count))throw Error('区块几何范围不一致')
   mesh.frustumCulled=false
   batch.records=records
+  // Bound the dirty prefix scan to small groups. The light has an
+  // independent ordering and never consumes the camera's block cache.
+  if(bounds&&records.length>=96){
+   batch.blocks=[]
+   for(let i=0;i<records.length;i+=48){
+    const block={begin:i,end:Math.min(i+48,records.length),dirty:true,box:new T.Box3(),count:0,offset:-1}
+    batch.blocks.push(block)
+    for(let j=i;j<block.end;j++)records[j].block=block
+   }
+  }
   if(mesh.userData.facade){
    batch.towers=[...new Set(records.map(r=>r.tower).filter(Boolean))]
    batch.blending=new Uint8Array(batch.towers.length)
   }
   batch.prev=new Uint8Array(records.length).fill(1)
   batches.push(batch)
+ }
+ // Subdivide only congested cells. A single large shell must not pin the
+ // whole bucket to the frustum edge. This changes neither draw order nor
+ // ownership: small records keep their exact bounds and LOD thresholds.
+ function split(){
+  const result=[]
+  for(const cell of cells.values()){
+   if(cell.entries.length<48){result.push(cell);continue}
+   const parts=new Map()
+   for(const r of cell.entries){
+    const {min,max}=r.box
+    const key=max.x-min.x>16||max.z-min.z>16?'large':
+     cellKey((min.x+max.x)*.5,(min.z+max.z)*.5,12)
+    let part=parts.get(key)
+    if(!part)parts.set(key,part={box:new T.Box3(),entries:[],generation:-1})
+    part.box.union(r.box);part.entries.push(r)
+   }
+   result.push(...parts.values())
+  }
+  return result
  }
  function update(cam,eye,focus,shadow=false,lod=0,height=900,linked,exterior=true){
   const focal=cam.isPerspectiveCamera?detailHeight(height)*cam.projectionMatrix.elements[5]*.5:0
@@ -469,11 +506,12 @@ export function spatialIndex(uniforms,solid){
    stationary=lastMatrix.equals(matrix)
    lastMatrix.copy(matrix)
   }
-  for(const cell of cells.values()){
+  buckets??=split()
+  for(const cell of buckets){
    const {box,entries}=cell
    if(!frustum.intersectsBox(box)){
     if(!shadow&&!cell.outside){
-     for(const r of entries)if(r.shown){r.shown=false;r.batch.dirty=true}
+     for(const r of entries)if(r.shown)markChanged(r,false)
      cell.outside=true;cell.generation=-1
     }
     continue
@@ -525,7 +563,7 @@ export function spatialIndex(uniforms,solid){
     cell.visible=visible-before;cell.small=culledSmall-small;cell.level=culledLevel-level
     cell.indoor=culledIndoor-indoor;cell.travel=travel
     if(travel!==Infinity&&!reuse)(cell.eye??=new T.Vector3()).copy(eye)
-    for(const r of entries)if(r.shown!==(r.stamp===stamp)){r.shown=!r.shown;r.batch.dirty=true}
+    for(const r of entries)if(r.shown!==(r.stamp===stamp))markChanged(r,!r.shown)
    }
   }
   let changed=false
@@ -547,7 +585,19 @@ export function spatialIndex(uniforms,solid){
    }
    const {records,inst}=batch
    let count=0,firstFade=Infinity,lastFade=0
-   for(const r of records)if(shadow?r.stamp===stamp:r.shown){
+   const blocks=!shadow&&batch.blocks
+   if(blocks)for(const b of blocks){
+    if(b.dirty){
+     b.count=0;b.box.makeEmpty()
+     for(let j=b.begin;j<b.end;j++){
+      const r=records[j]
+      if(r.shown){b.count+=r.count;b.box.union(r.box)}
+     }
+    }
+    if(b.count)bounds.union(b.box)
+    count+=b.count
+   }
+   else for(const r of records)if(shadow?r.stamp===stamp:r.shown){
     if(bounds)bounds.union(r.box)
     if(r.tower&&r.tower.alpha>0&&r.tower.alpha<1){
      firstFade=Math.min(firstFade,count)
@@ -573,8 +623,16 @@ export function spatialIndex(uniforms,solid){
    mesh.visible=count>0
    if(!count)continue
    if(bounds)orderOpaque(mesh,depth(bounds))
-   let offset=0,start=Infinity,end=0,old=0
+   let offset=0,start=Infinity,end=0,old=0,blockIndex=0
    for(let j=0;j<records.length;j++){
+    if(blocks&&blockIndex<blocks.length&&j===blocks[blockIndex].begin){
+     const b=blocks[blockIndex++]
+     if(!b.dirty&&b.offset===offset){
+      j=b.end-1;old+=b.count;offset+=b.count
+      continue
+     }
+     b.dirty=false;b.offset=offset
+    }
     const r=records[j],hit=shadow?r.stamp===stamp:r.shown,was=prev[j]
     if(hit){
      if(!was||old!==offset){
@@ -599,7 +657,7 @@ export function spatialIndex(uniforms,solid){
     attr.needsUpdate=true
    }
   }
-  return {active,scanned,total:cells.size,visible,culledSmall,culledLevel,culledIndoor,changed}
+  return {active,scanned,total:buckets.length,visible,culledSmall,culledLevel,culledIndoor,changed}
  }
  function setBoundary(reject){
   const mist=uniforms?.boardMist?.value
@@ -643,6 +701,26 @@ export function spatialIndex(uniforms,solid){
 // leave the shadow scene, terrain bias, stencil sequence and glass untouched.
 function orderOpaque(mesh,near){
  mesh.renderOrder=-1/(1+Math.floor(Math.max(0,near)/32))
+}
+
+// Preserve row order and split at whole-object boundaries. Each page has
+// an independent compacted index, so toggling an early detail cannot move
+// the rest of a large cell. Pages fitting 16 bits also halve index traffic.
+export function indexPages(chunks){
+ const pages=[]
+ for(const rows of chunks.values()){
+  let start=0,vertices=0
+  for(let i=0;i<rows.length;i++){
+   const size=rows[i].g.attributes.position.count
+   if(i>start&&vertices+size>65535){
+    pages.push(rows.slice(start,i))
+    start=i;vertices=0
+   }
+   vertices+=size
+  }
+  pages.push(start?rows.slice(start):rows)
+ }
+ return pages
 }
 
 export function planModel(meta,bin,sites=[]){
@@ -734,9 +812,10 @@ export function planModel(meta,bin,sites=[]){
  // Keep the frequently culled tail behind stable structural indices so a
  // detail transition cannot force an upload of the whole building.
  for(const rows of chunks.values())rows.sort((a,b)=>a.detail-b.detail)
+ const pages=indexPages(chunks)
  let slot=0
- for(const groups of [chunks,facades])for(const rows of groups.values())for(const row of rows)row.slot=slot++
- return {walls,repeated:batches,chunks:[...chunks.values()],facades:[...facades.values()],faces,mirrored,instanced,paintFaces}
+ for(const groups of [pages,facades])for(const rows of groups.values())for(const row of rows)row.slot=slot++
+ return {walls,repeated:batches,chunks:pages,facades:[...facades.values()],faces,mirrored,instanced,paintFaces}
 }
 
 // Copy only the prototype slices used by this job, once per prototype.

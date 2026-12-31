@@ -1,3 +1,4 @@
+import {prelinkDepth,pollLinks} from './prelink.mjs'
 import {waterline} from './rim.mjs'
 import {sandTable} from './diorama.mjs'
 import {outerSection,writeWindows,writeOwnerLimits,writeStoreys,selectDecks,selectShells,writeShells} from './co-cut.mjs'
@@ -422,7 +423,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  // Poll links on the existing frame loop, so switching scenes also cancels
  // the wait. Do not reparent, render or upload any geometry during warm-up.
  function warmup(camera){
-  if(!renderer.extensions?.has('KHR_parallel_shader_compile'))return
+  const parallel=renderer.extensions?.has('KHR_parallel_shader_compile')
   const subset=new T.Scene(),seen=new Set()
   for(const o of scene.children){
    // Include the initially invisible stencil variants. Their first compile
@@ -433,11 +434,10 @@ export function nativeScene(bin,renderer,overlay,invalidate){
    seen.add(key)
    subset.children.push(o)
   }
-  renderer.compile(subset,camera,scene)
-  const pending=renderer.info.programs.filter(p=>p.isReady&&!p.isReady())
-  if(!pending.length)return
-  const deadline=performance.now()+8000
-  return ()=>performance.now()>=deadline||pending.every(p=>!p.program||p.isReady())
+  if(parallel)renderer.compile(subset,camera,scene)
+  const depthStart=renderer.info.programs.length
+  prelinkDepth(renderer,camera,scene,plants.length?fx.depthPlants:null)
+  if(parallel)return pollLinks(renderer.info.programs,depthStart,performance.now()+8000)
  }
  return {warmup,preheat,hintFocus,setZones(pieces){patches=pieces},get doors(){return doors.active},get sectionPending(){return pending},get navStatus(){return nav.status},sites,roomTarget,visible,surfaceY,height,pick,draw,paint,dispose,setWinter,
   groundCut:(x,z)=>openings.some(row=>inOpening(row,x,z)),

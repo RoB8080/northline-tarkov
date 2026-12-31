@@ -1815,3 +1815,114 @@ test('fractional survey datums cannot round a vertical permission down to a diff
  assert.ok(l.vertical.at(.3,.4,7.4,2))
  tex.dispose()
 })
+
+test('prelink covers offscreen depth permutations before light batches exist and releases the scratch target',async()=>{
+ const {prelinkDepth}=await import('../ui/v3/prelink.mjs')
+ const scene=new T.Scene(),fx=shaders(),g=new T.BufferGeometry()
+ for(const [mat,inst] of [[fx.depth,true],[fx.depth,false],[fx.depth,false],[fx.depthGround,false]]){
+  const mesh=inst?new T.InstancedMesh(g,fx.solid,2):new T.Mesh(g,fx.solid)
+  mesh.layers.enable(1);mesh.customDepthMaterial=mat
+  scene.add(mesh)
+ }
+ const prior={},calls=[]
+ let current=prior,disposed=0,fail=false
+ const renderer={
+  getRenderTarget:()=>current,setRenderTarget:t=>{current=t},
+  compile(subset,cam,root){
+   assert.equal(root,scene);assert.notEqual(current,prior)
+   assert.equal(current.width,1)
+   current.addEventListener('dispose',()=>disposed++)
+   if(fail)throw Error('compile')
+   for(const o of subset.children)calls.push([o.material,!!o.isInstancedMesh])
+  }
+ }
+ prelinkDepth(renderer,new T.PerspectiveCamera(),scene,fx.depthPlants)
+ assert.deepEqual(calls,[[fx.depth,true],[fx.depth,false],[fx.depthGround,false],[fx.depthPlants,true]])
+ assert.equal(current,prior);assert.equal(disposed,1)
+ fail=true
+ assert.throws(()=>prelinkDepth(renderer,null,scene,null),/compile/)
+ assert.equal(current,prior);assert.equal(disposed,2)
+ assert.ok(scene.children.every(o=>o.parent===scene&&o.material===fx.solid&&o.geometry===g))
+ fx.dispose();g.dispose()
+})
+
+test('dense cells reuse interior buckets and compact dirty pages without changing index or instance order',()=>{
+ for(const instanced of [false,true]){
+  const g=new T.BufferGeometry(),material=new T.MeshBasicMaterial()
+  const items=Array.from({length:384},(_,i)=>{
+   const x=i%32+1,z=(i>>5)*3+1
+   return {aabb_min:[x,0,z],aabb_max:[x+.5,1,z+.5],indices:3}
+  })
+  const n=items.length
+  g.setIndex(Array.from({length:n*3},(_,i)=>i))
+  const mesh=instanced?new T.InstancedMesh(g,material,n):new T.Mesh(g,material)
+  if(instanced)g.setAttribute('tag',new T.InstancedBufferAttribute(Float32Array.from(items,(_,i)=>i),1))
+  mesh.layers.enable(1)
+  const s=spatialIndex(undefined,material),cam=new T.OrthographicCamera(-14,14,40,-40,.01,150)
+  s.add(mesh,items)
+  const attr=instanced?g.attributes.tag:g.index
+  function draw(x){
+   cam.position.set(-x,45,80);cam.updateMatrixWorld()
+   const result=s.update(cam,cam.position,0)
+   const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+   const expected=[]
+   items.forEach(({aabb_min:a,aabb_max:b},i)=>{
+    if(frustum.intersectsBox(new T.Box3(new T.Vector3(-b[0],a[1],a[2]),new T.Vector3(-a[0],b[1],b[2]))))
+     expected.push(...(instanced?[i]:[3*i,3*i+1,3*i+2]))
+   })
+   assert.equal(result.visible,expected.length/(instanced?1:3))
+   assert.equal(mesh.visible,!!expected.length)
+   if(mesh.visible){
+    const count=instanced?mesh.count:g.drawRange.count
+    assert.deepEqual(Array.from(attr.array.subarray(0,count)),expected)
+   }
+   return result
+  }
+  draw(17)
+  assert.ok(draw(17.2).scanned<n)
+  for(const x of [7,9,11,80,6,17,27,31,15,0,17]){
+   draw(x);const version=attr.version
+   s.update(cam,cam.position,0,true)
+   const idle=draw(x)
+   assert.equal(idle.scanned,0)
+   assert.equal(idle.changed,false)
+   assert.equal(attr.version,version)
+  }
+ }
+})
+
+test('prelink waits for all programs before reflecting depth and tolerates cancelled loads',async()=>{
+ const {pollLinks}=await import('../ui/v3/prelink.mjs')
+ const reflected=[]
+ let ready=false
+ const p=id=>({program:{},isReady:()=>ready,getUniforms:()=>reflected.push(id)})
+ const list=[p(0),p(1),p(2)]
+ const poll=pollLinks(list,1,Infinity)
+ assert.equal(poll(),false)
+ assert.deepEqual(reflected,[])
+ list[1].program=undefined
+ ready=true
+ assert.equal(poll(),true)
+ assert.deepEqual(reflected,[2])
+ assert.equal(pollLinks(list,1,0),undefined)
+ assert.deepEqual(reflected,[2])
+})
+
+test('opaque pages retain order, 16-bit limit, indivisible oversized rows and cell boundaries',async()=>{
+ const {indexPages}=await import('../ui/v3/model.mjs')
+ const group=counts=>counts.map(count=>({g:{attributes:{position:{count}}}}))
+ const chunks=[group([100,65435,1,90000,2]),group([3])]
+ const pages=indexPages(chunks)
+ assert.deepEqual(pages.map(p=>p.length),[2,1,1,1,1])
+ pages.flat().forEach((r,i)=>assert.equal(r,chunks.flat()[i]))
+})
+
+test('map replay rejects idle draws, cold links, unreleased geometry and unbounded buffers',async()=>{
+ const {checkMapFrames}=await import('./map3d-gate.mjs')
+ const row={id:'scene',width:2560,idle:0,zoom:[{link:0,shadow:50}],frames:Array(20).fill({link:0}),
+  stats:{buffer:50000000,texture:3000,rbo:0,gl:0},old:{geometries:0,textures:0}}
+ const run=patch=>checkMapFrames({report:[row,{...row,...patch}],errors:[]})
+ assert.deepEqual(run({}),{maps:1,disposed:2,shadows:2})
+ for(const bad of [{idle:1},{zoom:[{link:800}]},{old:{geometries:1,textures:0}},{stats:{...row.stats,buffer:90000000}}])
+  assert.throws(()=>run(bad))
+})
