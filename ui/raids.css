@@ -64,11 +64,3 @@
 @media(max-width:1330px){.raidFilters{gap:10px}.raidFilters .raidSeg button[role=tab]{padding-inline:8px}header.flex:has(.raidClock) nav button{padding-inline:6px;min-width:60px;gap:4px}}
 @media(max-width:980px){.raidColumns{grid-template-columns:240px minmax(0,1fr)}.raidLists{grid-template-columns:1fr}.raidHead,.raidOutcome{flex-wrap:wrap}.raidTimes{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){.raidReport{animation:none}}
-
-.nlDialog.raidTaskDetail{width:min(760px,92vw);padding:0 16px 16px}
-.raidTaskDetail .nlDialogBar{margin-inline:-16px;padding-inline:16px}
-.raidChecklist{padding:12px 16px;background:var(--surface-card);border-radius:var(--radius-popover);margin-bottom:12px}
-.raidChecklist h3{font-size:14px;color:var(--foreground-heading);margin:0 0 6px}
-.raidChecklist>div{display:flex;align-items:center;gap:8px;font-size:13px;padding-block:5px}
-.raidChecklist span:first-child{flex:1}
-.raidChecklist small{color:var(--muted-foreground)}

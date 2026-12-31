@@ -1,13 +1,10 @@
-import {Dialog} from './components/ui/dialog'
-import {FirBadge} from './FirBadge'
-import {description,goalMapHint} from './objectives'
 import {Popover} from './components/ui/popover'
 import {AlertDialog} from './components/ui/alert-dialog'
 import {Textarea} from './components/ui/field'
 import {SegmentedControl} from './components/ui/tabs'
 import {Button} from './components/ui/button'
 import {Select} from './components/ui/select'
-import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import {Check,ChevronRight,Clock3,Ellipsis,History,MapPin,NotebookPen,Play,Trash2,Waypoints} from 'lucide-react'
 import {useLocale} from './Language'
 import {names} from './map-names'
@@ -17,7 +14,6 @@ import type {Records} from './RaidHistory'
 import type {Task} from './types'
 import './raids.css'
 
-const WikiGuide=lazy(()=>import('./WikiGuide').then(m=>({default:m.WikiGuide})))
 const duration=(ms?:number)=>ms==null?'—':[Math.floor(ms/60000),Math.floor(ms/1000)%60].map(x=>String(x).padStart(2,'0')).join(':')
 const time=(ms:number)=>new Date(ms).toLocaleString('sv-SE').slice(0,19)
 function Notes({row,book,label}:{row:Raid;book:Records;label:string}){
@@ -31,15 +27,12 @@ function Notes({row,book,label}:{row:Raid;book:Records;label:string}){
  return <Textarea maxLength={1200} aria-label={label} placeholder={label} value={value} onBlur={flush} onChange={e=>{dirty.current=e.target.value;set(e.target.value)}}/>
 }
 
-export function Raids({book,tasks,visible,enter}:{book:Records;tasks:Task[];visible:boolean;enter:(r:Raid,point?:RecordPin['world'])=>void}){
+export function Raids({book,tasks,visible,enter,showTask}:{book:Records;tasks:Task[];visible:boolean;showTask:(id:string)=>void;enter:(r:Raid,point?:RecordPin['world'])=>void}){
  const en=useLocale()==='en',t=(zh:string,eng:string)=>en?eng:zh
  const [map,pick]=useState(''),[host,setHost]=useState(''),[result,setResult]=useState('')
  const [selected,select]=useState('')
  const rows=useMemo(()=>readRaids(localStorage,book.mode),[book.mode,book.revision])
  const taskIndex=useMemo(()=>new Map(tasks.map(task=>[task.id,task])),[tasks])
- const [detail,showTask]=useState('')
- const current=taskIndex.get(detail)
- useEffect(()=>{if(!visible)showTask('')},[visible])
  const groups=chains(rows)
  const matches=(r:Raid)=>(!map||r.map===map)&&(!host||host===r.host)&&(!result||result===(r.result||'unset'))
  const shown=groups.filter(g=>g.some(matches))
@@ -123,20 +116,5 @@ export function Raids({book,tasks,visible,enter}:{book:Records;tasks:Task[];visi
     <section><h2>{t('战局备注','Raid notes')}<small>{t('自动保存','Autosave')}</small></h2><Notes key={r.id} row={r} book={book} label={t('记录路线、物资或下次计划','Routes, loot or plans for next time')}/></section>
    </div>
   </div>}
-  {visible&&current&&<Dialog title={current.name} className="raidTaskDetail" closeLabel={t('关闭','Close')} onClose={()=>showTask('')}>
-   <div className="raidChecklist">
-    <h3>{current.trader} / {t('任务目标','Objectives')}</h3>
-    {current.goals.map(g=>{
-     const text=description(g.id,en)??uiText(g.type)
-     const hint=goalMapHint(current.maps,g.maps,text,en)
-     return <div key={g.id}><span>{text}{g.optional&&t('（可选）',' (Optional)')}</span>
-      {hint&&<small>{hint}</small>}{g.fir&&<FirBadge/>}{!!g.count&&<b>×{g.count}</b>}
-     </div>
-    })}
-   </div>
-   <Suspense fallback={<p role="status">{t('加载中…','Loading…')}</p>}>
-    <WikiGuide expanded taskId={current.id} taskName={current.name} link={current.wikiLink}/>
-   </Suspense>
-  </Dialog>}
  </main>
 }
