@@ -129,8 +129,18 @@ checks:try{
  }
  if(pageSwitch){
   await waitFor('!!document.querySelector("#dock")')
-  console.log('PASS page switching',await checkPageSwitches({click,run,waitFor}))
-  await checkControls({click,run,waitFor,call})
+  // Wait for React effects and portal layout before measuring or sending a shortcut.
+  const settled=async()=>{
+   const dock='JSON.stringify(document.querySelector("#dock")?.getBoundingClientRect())'
+   for(let i=0;i<25;i++){
+    const first=await run(dock)
+    await delay(120)
+    if(first&&first===await run(dock))return
+   }
+   throw Error('Unstable dock layout')
+  }
+  console.log('PASS page switching',await checkPageSwitches({click,run,waitFor,settled}))
+  await checkControls({click,run,waitFor,call,settled})
   assert.deepEqual(await run('glErrors'),[])
   assert.equal(await run('document.querySelector("canvas[aria-label]").getContext("webgl2").isContextLost()'),false)
   assert.deepEqual(errors,[])

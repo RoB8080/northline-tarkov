@@ -8,7 +8,7 @@ import type {Section} from './settings/sections'
 import {RotateCcw} from 'lucide-react'
 import {MapPackages,type ManagerProps} from './MapPackages'
 import {locale,uiText,setLocale} from './i18n'
-import {VersionPanel,type Updates} from './Updates'
+import {AppUpdate,About,type Updates} from './Updates'
 import {OverlaySettings,type Hud} from './WindowHud'
 import {useEffect,useState} from 'react'
 
@@ -44,7 +44,7 @@ export function Paths({invoke,reset,hud,updates,...manager}:ManagerProps&{update
   }catch(e){fail(String(e))}
   finally{wait(false)}
  }
- return <SettingsShell en={en} active={page} select={select} updates={{maps:available,about:updates.phase==='available'}}>
+ return <SettingsShell en={en} active={page} select={select} hasUpdates={available||updates.phase==='available'}>
   {page==='window'&&<>
    <SettingSegmented label={en?'Display language':'显示语言'} selected={language} options={[['zh-CN','简体中文'],['en','English']] as const} change={setLocale}/>
    <SettingToggle label={en?'Minimize to tray on close':'关闭主窗时最小化到托盘'} id="close-tray" on={!!tray} disabled={busy||tray===undefined}
@@ -65,9 +65,10 @@ export function Paths({invoke,reset,hud,updates,...manager}:ManagerProps&{update
   })}
   {page==='minimap'&&<OverlaySettings hud={hud} section="minimap" monitors={screens}/>}
   {(error||busy)&&['paths','window','minimap'].includes(page)&&<p role="status">{uiText(error||'读取中…')}</p>}
+  {page==='maps'&&<AppUpdate updates={updates}/>}
   {/* Keep transfer channels alive across section changes. */}
   <MapPackages {...manager} visible={page==='maps'} onAvailable={setAvailable}/>
-  {page==='about'&&<VersionPanel updates={updates}/>}
+  {page==='about'&&<About updates={updates}/>}
   {page==='developer'&&<DeveloperSettings en={en} invoke={invoke}/>}
  </SettingsShell>
 }

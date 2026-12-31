@@ -3,8 +3,8 @@ export const sections={
  keys:['快捷键','Hotkeys','点击键位后按下新组合，按 Esc 取消录制。','Select a shortcut and press a new combination. Press Esc to cancel.'],
  paths:['游戏目录','Game directories','通过战局日志和截图文件名识别战局与位置。','Northline reads raid logs and screenshot filenames to identify raids and positions.'],
  minimap:['小地图窗口','Minimap window','设置小地图的显示位置和战局中的显隐方式。','Choose where the minimap appears and when it stays visible.'],
- maps:['地图包与数据','Map packages & data','管理本机地图资源，查看下载状态与空间占用。','Manage local maps, downloads and disk space.'],
- about:['更新与关于','Updates & about','检查 Northline 新版本，查看支持与数据来源。','Check for new versions of Northline, get support and view credits.'],
+ maps:['更新与数据','Updates & Data','检查应用更新，管理游戏数据与地图包。','Check for app updates and manage game data and map packages.'],
+ about:['关于','About','查看版本信息、反馈渠道与数据来源。','Version, feedback, support and credits.'],
  developer:['开发者','Developer','监视实时性能，录制 Trace 以排查卡顿。','Monitor performance and record traces to investigate slow frames.']
 } as const
 export type Section=keyof typeof sections

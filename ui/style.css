@@ -192,16 +192,21 @@ section{padding-block:15px}
 
 /* Journal filters and switchable layouts */
 .multirow,.stageGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
-.multirow{position:relative}.multi>button,.stageGrid button,.treeTools .nlSelect,.laneNav button{background:var(--secondary);border:1px solid transparent;font-size:13px;color:var(--secondary-foreground);padding:5px 10px}
+.multi>button,.stageGrid button,.treeTools .nlSelect,.laneNav button{background:var(--secondary);border:1px solid transparent;font-size:13px;color:var(--secondary-foreground);padding:5px 10px}
 .multi>button,.stageGrid button{width:100%;justify-content:start}
 .stageGrid button small{margin-left:auto;color:inherit;letter-spacing:0}
 .stageGrid i{width:9px;height:9px;border:1px solid #827862;background:none;border-radius:1px}
-.stageGrid button[aria-pressed=true],.multi>button[aria-expanded=true],.laneNav button[aria-pressed=true]{border-color:#988059;color:#f0d397;background:#30291e}
+.stageGrid button[aria-pressed=true],.laneNav button[aria-pressed=true]{border-color:#988059;color:#f0d397;background:#30291e}
 .stageGrid button[aria-pressed=true] i{background:#dcba77;border-color:#dcba77;box-shadow:inset 0 0 0 1px #30291e}
 
-.multiList{position:absolute;inset:100% 0 auto;max-height:46vh;overflow:auto;z-index:10;background:#171917;border:1px solid #645b46;box-shadow:0 10px 24px #0009;padding:7px}
-.multiList label{display:flex;gap:10px;align-items:center;padding:6px;cursor:pointer;font-size:13px}
-.multiList label:hover{background:#302b22}.multiList input{accent-color:#dfbe7b}.multiList small{margin-left:auto}.multiList button{color:#dfbe7b;font-size:12px;width:100%}
+.multi>button[aria-expanded=true][data-slot]{background:var(--accent);color:var(--accent-foreground)}
+.nlPopover.multiList{width:260px;max-height:min(55vh,var(--available-height))}
+.multiList label{display:flex;gap:10px;align-items:center;min-height:34px;padding:5px 9px;cursor:pointer;
+ font-size:13px;line-height:1.4;border-radius:var(--radius);overflow-wrap:anywhere}
+.multiList label:hover{background:var(--secondary-hover)}
+.multiList label:has([aria-checked=true]){background:var(--accent);color:var(--accent-foreground)}
+.multiList small{margin-left:auto;color:var(--muted-foreground);font:12px var(--mono)}
+.multiList button{width:100%;height:30px;font-size:12px;justify-content:start;padding-inline:9px}
 .compare,.laneNav{display:flex;align-items:center;gap:4px}
 .compare{margin:0 14px 0 auto}.compare button,.laneNav button{height:32px;font-size:13px;padding:0 12px;border:1px solid transparent}
 .compare button[aria-pressed=true]{border:1px solid #8e764c;box-shadow:none}

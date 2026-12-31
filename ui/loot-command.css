@@ -24,13 +24,12 @@
 .cmdTree [aria-expanded=true] svg{transform:rotate(90deg)}
 .cmdTree .cmdSub{padding-left:29px;color:#aaaeb3;font-size:12px}
 .cmdTree small{margin-left:auto;color:#959ba2}
-.cmdTree span,.cmdRow span,.pinTray span,.cmdRow small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmdTree span,.cmdRow button[data-item] span,.pinTray span,.cmdRow small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cmdTree svg,.cmdRow svg,.cmdRow small,.cmdRow em,.cmdRow i,.pinTray svg{flex:none}
 .cmdRow{height:46px;border-left:2px solid transparent;border-bottom:1px solid #ffffff09;padding:0 12px}
 .cmdRow[data-focus=true],.cmdRow:has(button[aria-pressed=true]){background:#c7b28910;border-left-color:var(--primary)}
-.cmdRow input{appearance:auto;width:16px;height:16px;accent-color:var(--primary);cursor:pointer;flex:none}
 .cmdRow button[data-item]{flex:1;height:100%;gap:10px;padding:0}
-.cmdRow span{flex:1;color:var(--foreground);font-size:13px}
+.cmdRow button[data-item] span{flex:1;color:var(--foreground);font-size:13px}
 .cmdRow small{display:block;color:#939ba5;font-size:11px}
 .cmdRow em{font:11px system-ui;color:#9bb5a8}
 .cmdRow .cmdGold{color:var(--primary)}
@@ -89,7 +88,7 @@
 .cmdTree small{white-space:nowrap}
 .cmdRow button[data-item]{border-radius:0}
 .cmdRow button[data-item]:hover{background:transparent}
-.cmdRow span{display:block}
+.cmdRow button[data-item] span{display:block}
 .cmdRow .lootArt{border-radius:var(--radius);background:#1e2228;border:1px solid #ffffff14}
 #display-panel .switch[role=switch]{position:relative;border:1px solid #605f59;width:34px;height:18px;padding:0;background:#363733;border-radius:var(--radius);cursor:pointer}
 #display-panel .switch[role=switch]>span{position:absolute;left:3px;top:2px;width:12px;height:12px;border-radius:50%;background:#d0cbbc;transition:transform 140ms var(--nl-ease-out)}

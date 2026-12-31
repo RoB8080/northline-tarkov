@@ -14,11 +14,11 @@
 .stPanel{padding:20px}
 .stPanel h3{color:var(--primary);justify-content:space-between;font-size:13px;letter-spacing:.06em;font-weight:600;margin:22px 0 12px;border-top:1px solid #33342e;padding-top:20px}
 .stPanel h3:first-child{border:0;margin-top:0;padding-top:0}
-.stPanel button:is(.stTab,.stQueue,.stChoice,.stFlag){width:100%;justify-content:space-between;min-height:42px;text-align:left;margin-bottom:6px}
+.stPanel button:is(.stTab,.stQueue,.stChoice){width:100%;justify-content:space-between;min-height:42px;text-align:left;margin-bottom:6px}
 .stPanel button.stTab{justify-content:start;gap:14px;font-size:14px}
 .stTab svg{margin-left:auto}
 .stPanel button.stQueue{font:13px var(--mono);color:#ddba73;min-height:34px}
-.stPair,.stPanel button.stFlag{justify-content:space-between;color:#b2b2a9;font-size:13px;min-height:36px}
+.stPair{justify-content:space-between;color:#b2b2a9;font-size:13px;min-height:36px}
 .stPair b,.stMove{color:#e5e2d9;font:15px var(--mono);display:flex;gap:8px}
 .stGreen,.stPair b.stGreen{color:#8ac3a0}
 .stAmber,.stPair b.stAmber{color:#eac071}
@@ -38,11 +38,9 @@
 .stStage{position:absolute;left:0;right:0;border-top:2px dashed #dfc091;pointer-events:none}
 .stTwo>*{flex:1;min-width:0}
 .stTwo{margin-bottom:14px;gap:6px}
-.stRight button.stFlag{border:0;padding:0;background:none}
-.stFlag i{width:32px;height:17px;background:#41423f;border-radius:var(--radius);padding:3px}
-.stFlag i:before{content:'';display:block;background:#ddd;width:11px;height:11px;border-radius:50%}
-.stFlag[aria-checked=true] i{background:#b79f74}
-.stFlag[aria-checked=true] i:before{transform:translateX(15px);background:#1a1a16}
+.stFlag{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;cursor:pointer;font-size:13px;color:var(--foreground)}
+.stFlag .nlSwitch{flex:none}
+.stFlag:has([data-disabled]){cursor:default;color:var(--muted-foreground)}
 .stash input{background:#101113;width:100%}
 .stash input[type=number]{width:72px;margin-bottom:6px}
 .stSearch{margin-bottom:12px}

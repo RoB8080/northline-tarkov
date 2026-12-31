@@ -1,3 +1,5 @@
+import {Popover} from './components/ui/popover'
+import {Checkbox} from './components/ui/checkbox'
 import {SearchField} from './components/ui/search-field'
 import {SegmentedControl} from './components/ui/tabs'
 import {WindowRows} from './WindowRows'
@@ -26,11 +28,15 @@ type JournalMode=Mode|'frontier'
 const modes={frontier:'推进前沿',all:'全图',ll:'好感 × 深度',trader:'商人 × 深度',matrix:'商人 × 好感',clusters:'依赖链簇'}
 function flip<T,>(values:T[],v:T){return values.includes(v)?values.filter(x=>x!==v):[...values,v]}
 function Multi({label,options,chosen,change}:{label:string;options:[string,string,number][];chosen:string[];change:(v:string[])=>void}){
- const [open,set]=useState(false)
- return <div className="multi" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))set(false)}} onKeyDown={e=>{if(e.key==='Escape'){set(false);e.currentTarget.querySelector('button')?.focus()}}}>
- <Button aria-label={uiText(label+'筛选')} aria-expanded={open} onClick={()=>set(!open)}>{uiText(label)}　{uiText(chosen.length||'全部')} ▾</Button>
- {open&&<div className="multiList"><Button variant="ghost" onClick={()=>change([])}>{uiText("清空")} {uiText(label)} {uiText("选择")}</Button>
- {options.map(([k,n,count])=><label key={k}><input type="checkbox" checked={chosen.includes(k)} onChange={()=>change(flip(chosen,k))}/>{label==='商人'&&<TraderAvatar name={n}/>}{uiText(n)}<small>{count}</small></label>)}</div>}</div>
+ const name=uiText(label+'筛选')
+ return <div className="multi"><Popover label={name} className="multiList"
+  trigger={<Button variant="secondary" aria-label={name}>{uiText(label)}　{uiText(chosen.length||'全部')} ▾</Button>}>
+  <Button variant="ghost" onClick={()=>change([])}>{locale()==='en'?'Clear selection':'清空选择'}</Button>
+  {options.map(([k,n,count])=><label key={k}>
+   <Checkbox label={uiText(n)} checked={chosen.includes(k)} onChange={()=>change(flip(chosen,k))}/>
+   {label==='商人'&&<TraderAvatar name={n}/>}<span>{uiText(n)}</span><small>{count}</small>
+  </label>)}
+ </Popover></div>
 }
 export function Tasks(props:Props){
  const {tasks,names,get,change,log,hidden,sync}=props
@@ -186,7 +192,7 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  <div className="cols">
  <div><h2><Crosshair/>{uiText("任务目标")} <small>{t.goals.length}</small></h2>
  {t.goals.map(g=><div className="objective" key={g.id}>
- <input className="objectiveCheck" type="checkbox" aria-label={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} checked={goalDone(log,t.id,g.id)||locked&&!g.optional} disabled={locked||props.verified.objectives.includes(g.id)} onChange={()=>props.toggleGoal(g.id,t.id)}/><div>
+ <Checkbox className="objectiveCheck" label={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} checked={goalDone(log,t.id,g.id)||locked&&!g.optional} disabled={locked||props.verified.objectives.includes(g.id)} onChange={()=>props.toggleGoal(g.id,t.id)}/><div>
  <strong>{description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} {uiText(g.optional?'（可选）':'')}</strong>
  {g.maps.length>0&&<p>{uiText(g.maps.map(label).join('、'))}</p>}
  {g.items.length>0&&<p>{uiText(g.items.length===1?materials(g,locale()==='en',uiText)[0]:'可用 '+g.items.length+' 种物品')}</p>}

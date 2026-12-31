@@ -86,3 +86,17 @@
 .nlSearch input::placeholder{color:var(--muted-foreground)}
 .nlSearch button[data-slot=button]{padding:0 4px;min-width:24px;height:24px;font-size:12px}
 .nlSearch kbd{font:12px var(--mono);color:var(--muted-foreground)}
+
+.nlCheckbox[data-slot=checkbox]{display:inline-grid;place-items:center;flex:none;vertical-align:middle;
+ width:16px;height:16px;border:1px solid var(--input);border-radius:var(--radius);background:var(--background);
+ color:var(--primary-foreground);cursor:pointer;user-select:none}
+.nlCheckbox:hover:not([data-disabled]){border-color:var(--primary)}
+.nlCheckbox[data-checked]{background:var(--primary);border-color:var(--primary)}
+.nlCheckbox[data-disabled]{cursor:default;opacity:.58}
+.nlCheckbox:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.nlCheckbox>.nlCheckMark{display:grid;place-items:center;pointer-events:none}
+.nlCheckbox>.nlCheckMark>svg{width:13px;height:13px;color:inherit;stroke-width:3}
+.nlPopoverPositioner{z-index:1200;isolation:isolate}
+.nlPopover{background:var(--popover);color:var(--popover-foreground);border:1px solid var(--border);
+ border-radius:var(--radius-popover);box-shadow:0 12px 30px color-mix(in srgb,var(--background) 65%,transparent);
+ padding:6px;outline:0;max-width:var(--available-width);max-height:var(--available-height);overflow:auto;overscroll-behavior:contain}

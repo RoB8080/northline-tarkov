@@ -4,16 +4,16 @@ import {useLayoutEffect,useRef,type ReactNode} from 'react'
 import {Select,type SelectOption} from '../components/ui/select'
 import {Switch} from '../components/ui/switch'
 import {Tooltip} from '../components/ui/tooltip'
-import {AppWindow,Keyboard,FolderOpen,Monitor,Map,Info,Activity,FolderSearch,RotateCcw} from 'lucide-react'
+import {AppWindow,Keyboard,FolderOpen,Monitor,Download,Info,Activity,FolderSearch,RotateCcw} from 'lucide-react'
 import {uiText} from '../i18n'
 import {sections,groups,type Section} from './sections'
 import './settings.css'
 
-const icons={window:AppWindow,keys:Keyboard,paths:FolderOpen,minimap:Monitor,maps:Map,about:Info,developer:Activity}
+const icons={window:AppWindow,keys:Keyboard,paths:FolderOpen,minimap:Monitor,maps:Download,about:Info,developer:Activity}
 type ShellProps={
- en:boolean;active:Section;select:(section:Section)=>void;updates:Partial<Record<Section,boolean>>;children:ReactNode
+ en:boolean;active:Section;select:(section:Section)=>void;hasUpdates:boolean;children:ReactNode
 }
-export function SettingsShell({en,active,select,updates,children}:ShellProps){
+export function SettingsShell({en,active,select,hasUpdates,children}:ShellProps){
  const pane=useRef<HTMLDivElement>(null)
  useLayoutEffect(()=>{pane.current?.scrollTo(0,0)},[active])
  const lang=Number(en)
@@ -24,7 +24,7 @@ export function SettingsShell({en,active,select,updates,children}:ShellProps){
      const Icon=icons[id]
      return <button key={id} data-section={id} aria-current={active===id?'page':undefined} onClick={()=>select(id)}>
       <Icon size={18}/>{sections[id][lang]}
-      {updates[id]&&<span className="settingsDot" role="img" aria-label={en?'Update available':'有更新'}/>}
+      {id==='maps'&&hasUpdates&&<span className="settingsDot" role="img" aria-label={en?'Update available':'有更新'}/>}
      </button>
     })}
    </div>)}</nav>

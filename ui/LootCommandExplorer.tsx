@@ -1,3 +1,4 @@
+import {Checkbox} from './components/ui/checkbox'
 import {SearchField} from './components/ui/search-field'
 import {Button} from './components/ui/button'
 import {Select} from './components/ui/select'
@@ -101,7 +102,7 @@ export function LootCommandExplorer(p:Props){
  function choose(id:string){if(modal)p.apply([id]);else p.select(id)}
  function resetTree(){category('');child('')}
  const body=<div className="lootExplorer" data-mode={p.mode} onKeyDown={e=>{
-  if((e.target as HTMLElement).closest('[role=listbox],button,input[type=checkbox]')||e.nativeEvent.isComposing||e.keyCode===229)return
+  if((e.target as HTMLElement).closest('[role=listbox],button,[role=checkbox],input[type=checkbox]')||e.nativeEvent.isComposing||e.keyCode===229)return
   const row=rows[cursor]
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
    e.preventDefault()
@@ -142,7 +143,7 @@ export function LootCommandExplorer(p:Props){
       const {i,n,m}=rows[j]
       const b=totals.get(i.id),best=spots[i.id]?.find(r=>r[0]===map)??spots[i.id]?.[0]
       return <div className="cmdRow" key={i.id} data-focus={cursor===j}>
-       {modal&&<input type="checkbox" aria-label={i.name[lang]} checked={selectedIds.has(i.id)} onChange={()=>{toggle(i.id);focus(j);input.current?.focus()}}/>}
+       {modal&&<Checkbox label={i.name[lang]} checked={selectedIds.has(i.id)} onChange={()=>{toggle(i.id);focus(j);input.current?.focus()}}/>}
        <button data-item={i.id} title={i.name[lang]} onClick={()=>choose(i.id)} aria-pressed={modal?selectedIds.has(i.id):selected===i.id}>
         <LootArt item={i}/><span title={i.name[lang]}>{i.name[lang]}<small>{i.category[lang]}</small></span>
         {required.get(i.id)&&<CheckCircle2 className="cmdFir" size={16}/>}

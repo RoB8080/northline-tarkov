@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 // Run only in an isolated browser profile. Never confirm the reset dialog.
-export async function checkPageSwitches({click,run,waitFor}){
+export async function checkPageSwitches({click,run,waitFor,settled}){
  const pages={
   map:'.atlas:not([hidden]) #dock',profile:'#reset-progress',settings:'#paths',
   raids:'.raidsPage:not([hidden])',tasks:'.journal',stash:'.stash:not([hidden])',
@@ -17,6 +17,7 @@ export async function checkPageSwitches({click,run,waitFor}){
  // The pins button mounts via an asynchronous portal and affects the dock position.
  await waitFor(visible(pages.map))
  await waitFor(visible('.pinSlot .qa-toggle'))
+ await settled()
  const initial=await run(geometry)
  let checks=0
  async function check(page){
@@ -35,6 +36,7 @@ export async function checkPageSwitches({click,run,waitFor}){
   assert.ok(state.copies.every(n=>n<=1),page+' duplicate panel')
   if(page==='map'){
    await waitFor(visible('.pinSlot .qa-toggle'))
+   await settled()
    await waitFor('JSON.stringify('+geometry+')==='+JSON.stringify(JSON.stringify(initial)))
    assert.deepEqual(await run(geometry),initial)
    assert.ok(await run('(()=>{const b=document.querySelector("#dock").getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth})()'))
@@ -49,6 +51,7 @@ export async function checkPageSwitches({click,run,waitFor}){
   await visit('profile')
   await click('#reset-progress')
   await waitFor(visible('[role=alertdialog]'))
+  await waitFor('document.querySelector("[role=alertdialog] button")===document.activeElement')
   await click('[role=alertdialog] button:first-of-type')
   await waitFor('!document.querySelector("[role=alertdialog]")')
   await click('#save-mode')

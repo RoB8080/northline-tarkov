@@ -20,9 +20,7 @@
 .peekLocate svg,.peekKeys svg{flex:none}
 .peekRow{padding:9px 0;border-top:1px solid #333733}
 .peekRow label{align-items:flex-start;cursor:pointer}
-input.objectiveCheck{display:block;flex:none;width:15px;height:15px;accent-color:#c8ad72;cursor:pointer;margin-top:3px}
-input.objectiveCheck:disabled{cursor:default}
-.peekRow input:checked+span{color:#9caa93;text-decoration:line-through}
+.nlCheckbox.objectiveCheck{margin-top:3px}
 .peekRow p{margin:4px 0 0 24px;color:#bfc5bf;font-size:12px}
 .peekKeys{color:#e0bd75;font-size:12px;padding:4px 0 8px}
 .peekMore{border-top:1px solid #414238;padding-bottom:4px;color:#c0c3bf}
@@ -33,11 +31,7 @@ input.objectiveCheck:disabled{cursor:default}
 .catalog #back-map kbd{font-size:11px;color:#c0ae8e;margin-left:auto}
 .peekOpen:hover,.catalog #back-map:hover{background:#473d28;border-color:#bd9d60}
 
-input.objectiveCheck{appearance:none;width:16px;height:16px;border:1.5px solid #525a65;border-radius:var(--radius);display:grid;place-items:center;transition:opacity 120ms}
-input.objectiveCheck:hover{border-color:var(--primary)}
-input.objectiveCheck:checked{background:var(--success);border-color:var(--success)}
-input.objectiveCheck:checked:after{content:"";width:4px;height:8px;border:solid var(--background);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
-.objective:has(.objectiveCheck:checked)>div,.peekRow input:checked+span{opacity:.5;text-decoration:line-through}
+.objective:has(.objectiveCheck[data-checked])>div,.peekRow label:has(.objectiveCheck[data-checked])>span:last-child{opacity:.5;text-decoration:line-through}
 .goalMenu,.goalUndo{position:fixed;z-index:88;line-height:1.4;color:#e1e4e6;font-size:12px}
 .goalChoice,.goalAction,.goalUndo{background:rgba(20,22,24,.96);border:1px solid #2d333b;box-shadow:0 8px 24px #0008;border-radius:var(--radius-panel);padding:4px;animation:goalIn 110ms cubic-bezier(.22,1,.36,1)}
 .goalAction{width:214px}

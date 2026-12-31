@@ -32,7 +32,8 @@ export function MapPackages({core,entries,updated,visible,onAvailable}:ManagerPr
   try{const data=await core?.invoke<List>('pack_list');if(n===seq.current)set(data)}catch{fail('disk')}
  }
  useEffect(()=>{if(core?.Channel)void refresh();return ()=>{resume.current.clear();for(const c of controls.current.values())c.abort()}},[core])
- const available=!!info?.rows.some(row=>row.update&&!row.local&&jobs[row.key]?.state!=='ready')
+ const [dataUpdate,setDataUpdate]=useState(false)
+ const available=(!!info?.pool&&dataUpdate)||!!info?.rows.some(row=>row.update&&!row.local&&jobs[row.key]?.state!=='ready')
  useEffect(()=>onAvailable(available),[available,onAvailable])
  useEffect(()=>{if(!visible){ask(undefined);pick(false)}},[visible])
  if(!core?.Channel)return visible?<p>{tr('请在桌面版管理地图包。','Use the desktop app to manage map packages.')}</p>:null
@@ -103,7 +104,7 @@ export function MapPackages({core,entries,updated,visible,onAvailable}:ManagerPr
  const blocked=!!busy||running
  const recovery=info?.recovery&&<button title={tr('下载与恢复','Recovery')} onClick={()=>void command('open_credit',{id:'recovery'})}><ExternalLink/>{tr('恢复页','Recovery')}</button>
  return <div className="packManager" hidden={!visible}>
-  {info?.pool&&<GameData core={core} en={en}/>}
+  {info?.pool&&<GameData core={core} en={en} onUpdate={setDataUpdate}/>}
   <div className="packHead"><strong>{title}</strong><span>{info?summary:'…'}</span></div>
   <div className="packMeta"><span>{source}</span>
     <span>{info?.checkedAt?tr('上次检查 ','Checked ')+new Date(info.checkedAt).toLocaleString(en?'en-GB':'zh-CN',{dateStyle:'short',timeStyle:'short'}):tr('尚未检查','Not checked')}</span>
@@ -147,14 +148,22 @@ export function MapPackages({core,entries,updated,visible,onAvailable}:ManagerPr
  </div>
 }
 
-function GameData({core,en}:{core:MapCore;en:boolean}){
+function GameData({core,en,onUpdate}:{core:MapCore;en:boolean;onUpdate:(flag:boolean)=>void}){
  type Status={generation:string;update:boolean;ready:boolean}
  const [data,set]=useState<Status>()
+ const generation=useRef(0)
  const [busy,mark]=useState(false)
  const [message,show]=useState('')
- useEffect(()=>{void core.invoke<Status>('data_status').then(set).catch(e=>show(packMessage(String(e),en)))},[core,en])
+ useEffect(()=>{
+  const id=++generation.current
+  void core.invoke<Status>('data_status').then(s=>{if(id===generation.current)set(s)})
+   .catch(e=>{if(id===generation.current)show(packMessage(String(e),locale()==='en'))})
+  return ()=>{generation.current++}
+ },[core])
+ useEffect(()=>onUpdate(!!data?.update),[data?.update,onUpdate])
  const install=data?.update||data?.ready===false
  async function run(){
+  generation.current++
   mark(true)
   try{
    await core.invoke(install?'data_get':'data_check')

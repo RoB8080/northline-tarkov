@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 
 // CDP smoke checks run on the empty progress page-switch fixture only.
-export async function checkControls({click,run,waitFor,call}){
+export async function checkControls({click,run,waitFor,call,settled}){
  const key=async(key,modifiers=0)=>{
-  for(const type of ['rawKeyDown','keyUp'])await call('Input.dispatchKeyEvent',{type,key,modifiers,windowsVirtualKeyCode:({ArrowLeft:37,ArrowRight:39,Escape:27,k:75})[key]})
+  for(const type of ['rawKeyDown','keyUp'])await call('Input.dispatchKeyEvent',{type,key,code:({k:'KeyK',' ':'Space'})[key]||key,modifiers,windowsVirtualKeyCode:({ArrowLeft:37,ArrowRight:39,Escape:27,k:75,' ':32})[key]})
  }
  const exists=selector=>'document.querySelector('+JSON.stringify(selector)+')'
  for(const page of ['profile','hideout']){
@@ -34,10 +34,42 @@ export async function checkControls({click,run,waitFor,call}){
  await click('.cmdSearch .nlClear')
  await waitFor(exists('#items-search')+'===document.activeElement && !document.activeElement.value')
  await click('#map-tab')
+ await waitFor(exists('#dock')+'?.getBoundingClientRect().width>0')
+ await settled()
  await key('k',2)
  await waitFor('!!'+exists('#loot-search'))
  const composing=await run(exists('#loot-search')+'.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true,isComposing:true}))')
  assert.equal(composing,true,'IME Enter should belong to the editor')
  await key('Escape')
  await waitFor('!'+exists('#loot-search'))
+ await click('#tasks-tab')
+ const toggle='.multi>button',chosen='.multiList [role=checkbox][aria-checked=true]'
+ await waitFor('!!'+exists(toggle))
+ const openFilter=async()=>{
+  const {x,y}=await run('(()=>{const r='+exists(toggle)+'.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()')
+  for(const type of ['mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1})
+  await waitFor('!!'+exists('.multiList[data-open]:not([data-starting-style])'))
+ }
+ const dismiss=async()=>{
+  await key('Escape')
+  await waitFor(exists(toggle)+'.getAttribute("aria-expanded")==="false"')
+  await waitFor(exists(toggle)+'===document.activeElement')
+ }
+ await openFilter()
+ const option=exists('.multiList [role=checkbox]')
+ await waitFor('!!'+option)
+ await run(option+'.focus()')
+ await waitFor(option+'===document.activeElement')
+ await key(' ')
+ await waitFor('!!'+exists(chosen))
+ await dismiss()
+ await openFilter()
+ await waitFor('!!'+exists(chosen))
+ await run(exists('.multiList button')+'.focus()')
+ await click('.multiList button')
+ await waitFor('!'+exists(chosen))
+ await dismiss()
+ await click('#map-tab')
+ await waitFor(exists('#dock')+'?.getBoundingClientRect().width>0')
+ await settled()
 }

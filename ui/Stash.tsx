@@ -1,3 +1,4 @@
+import {Switch} from './components/ui/switch'
 import {SearchField} from './components/ui/search-field'
 import {SegmentedControl} from './components/ui/tabs'
 import {Button} from './components/ui/button'
@@ -8,6 +9,10 @@ import {useState,useEffect,useRef} from 'react'
 import {FileUp,ArrowLeft,Ellipsis,ScanLine,PackageCheck,ChevronRight,Check,LockKeyhole,ArrowRight,RotateCw,ShieldCheck} from 'lucide-react'
 import {useLocale} from './Language'
 import './stash.css'
+function StashSwitch(props:Parameters<typeof Switch>[0]){
+ return <label className="stFlag">{props.label}<Switch {...props}/></label>
+}
+
 type Rect={x:number,y:number,w:number,h:number}
 type Entry={id:string,n:string,zh:string,en:string,category:string,preset:boolean}
 type Box=Rect&{id:string|null,fir:boolean|null,stack:number|null,candidates:[string,string,number][],sale?:boolean,locked?:boolean,parts?:string[],strip?:{body:number[],parts:number[][]}}
@@ -131,7 +136,7 @@ export function Stash({invoke,hidden,game}:{invoke?:Invoke,hidden:boolean,game:G
   if(paused)pause(false)
   else next(Math.max(0,step-1))
  }
- const flag=(key:'protect'|'strip'|'staging',label:string)=><button className="stFlag" role="switch" aria-checked={rules[key]} onClick={()=>{reset();rule({...rules,[key]:!rules[key]})}}>{label}<i/></button>
+ const flag=(key:'protect'|'strip'|'staging',label:string)=><StashSwitch label={label} checked={rules[key]} onChange={value=>{reset();rule({...rules,[key]:value})}}/>
  return <section hidden={hidden} className="stash">
  <input hidden ref={pack} type="file" accept=".zip" onChange={e=>{const f=e.target.files?.[0];if(f)void run(()=>load(f));e.target.value=''}}/>
  {[photo,detail].map((ref,i)=><input hidden key={i} ref={ref} type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0];if(f)read(f,i===1);e.target.value=''}}/>)}
@@ -183,8 +188,8 @@ export function Stash({invoke,hidden,game}:{invoke?:Invoke,hidden:boolean,game:G
  <h3>{t('物品详情','Item details')}<small>{loc(box)}</small></h3>
  {item(box)}
  <div className="stPair">{box.w} × {box.h}<b>{box.stack?'× '+box.stack:''} {box.fir===false?'':t('战局内找到','FIR')+(box.fir===null?' ?':'')}</b></div>
- <button className="stFlag" role="switch" aria-checked={!!box.locked} disabled={busy} onClick={()=>change({locked:!box.locked})}>{t('锁定位置','Lock position')}<i/></button>
- {box.id&&box.fir===false&&<button className="stFlag" role="switch" aria-checked={!!box.sale} onClick={()=>change({sale:!box.sale})}>{t('待售分区','Set aside for sale')}<i/></button>}
+ <StashSwitch label={t('锁定位置','Lock position')} checked={!!box.locked} disabled={busy} onChange={locked=>change({locked})}/>
+ {box.id&&box.fir===false&&<StashSwitch label={t('待售分区','Set aside for sale')} checked={!!box.sale} onChange={sale=>change({sale})}/>}
  <h3>{t('详情窗识别','Inspect item')}</h3>
  <div className="stTwo"><Button variant="secondary" disabled={busy} onClick={()=>read(undefined,true)}><ScanLine/>{t('捕获','Capture')} 3s</Button><Button variant="secondary" disabled={busy} onClick={()=>detail.current?.click()}>{t('导入详情','Import detail')}</Button></div>
  {detailText&&<div className="stText">{detailText}</div>}

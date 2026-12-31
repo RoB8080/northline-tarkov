@@ -27,7 +27,7 @@ test('settings use a flush sidebar, an inner form and accessible Base UI control
  for(const variant of ['default','primary','secondary','ghost','destructive','danger']){
   assert.ok(render(Button,{variant}).includes('data-variant="'+variant+'"'))
  }
- const shell=render(SettingsShell,{en:true,active:'window',updates:{}})
+ const shell=render(SettingsShell,{en:true,active:'window',hasUpdates:false})
  assert.match(shell,/<main id="paths" class="settingsShell"><nav/)
  assert.match(shell,/<div class="settingsPane"[^>]*><div class="settingsForm">/)
  assert.equal(shell.match(/data-section=/g).length,7)
@@ -136,4 +136,56 @@ test('shared selection, search and reset controls expose their state without nes
  assert.equal(reset.match(/<button/g).length,1)
  assert.match(reset,/aria-expanded="false"/)
  assert.doesNotMatch(reset,/role="alertdialog"/)
+})
+
+test('updates and credits are separate and only the shared updates entry can show a dot',async t=>{
+ const {createServer}=await import('vite')
+ const {createElement:h}=await import('react')
+ const {renderToStaticMarkup}=await import('react-dom/server')
+ const server=await createServer({configFile:false,server:{middlewareMode:true,hmr:false,watch:null},
+  esbuild:{jsx:'automatic'},optimizeDeps:{noDiscovery:true},appType:'custom'})
+ t.after(()=>server.close())
+ const {SettingsShell}=await server.ssrLoadModule('/ui/settings/primitives.tsx')
+ const {AppUpdate,About}=await server.ssrLoadModule('/ui/Updates.tsx')
+ const updates={info:{version:'1.0.0',configured:true,portable:true},phase:'installing',latest:'1.1.0',progress:{bytes:30,total:100}}
+ for(const en of [true,false]){
+  for(const hasUpdates of [true,false]){
+   const nav=renderToStaticMarkup(h(SettingsShell,{en,active:'about',hasUpdates}))
+   assert.equal(nav.match(/class="settingsDot"/g)?.length??0,Number(hasUpdates))
+   if(hasUpdates)assert.match(nav,/data-section="maps"[^>]*>.*?settingsDot/)
+   assert.doesNotMatch(nav,/data-section="about"[^>]*>[^]*settingsDot/)
+   assert.ok(nav.includes(en?'Updates &amp; Data':'更新与数据'))
+   assert.ok(nav.includes(en?'About':'关于'))
+  }
+ }
+ const app=renderToStaticMarkup(h(AppUpdate,{updates}))
+ assert.match(app,/id="check-update"/)
+ assert.match(app,/<progress[^>]+value="30"/)
+ assert.doesNotMatch(app,/tarkov\.dev|creativecommons/)
+ const about=renderToStaticMarkup(h(About,{updates}))
+ assert.match(about,/v1\.0\.0/)
+ assert.match(about,/tarkov\.dev/)
+ assert.match(about,/CC BY-NC-SA 4\.0/)
+ assert.doesNotMatch(about,/check-update|<progress|1\.1\.0/)
+})
+test('Base UI exposes controlled checkboxes, switches and a collapsed popover trigger',async t=>{
+ const {createServer}=await import('vite')
+ const {createElement:h}=await import('react')
+ const {renderToStaticMarkup}=await import('react-dom/server')
+ const server=await createServer({configFile:false,server:{middlewareMode:true,hmr:false,watch:null},
+  esbuild:{jsx:'automatic'},optimizeDeps:{noDiscovery:true},appType:'custom'})
+ t.after(()=>server.close())
+ const load=name=>server.ssrLoadModule('/ui/components/ui/'+name+'.tsx')
+ const {Checkbox}=await load('checkbox'),{Switch}=await load('switch'),{Popover}=await load('popover')
+ for(const [control,role] of [[Checkbox,'checkbox'],[Switch,'switch']]){
+  for(const checked of [false,true]){
+   const markup=renderToStaticMarkup(h(control,{label:'Test',checked,disabled:checked}))
+   assert.ok(markup.includes('role="'+role+'"'))
+   assert.ok(markup.includes('aria-checked="'+checked+'"'))
+   assert.equal(markup.includes('aria-disabled="true"'),checked)
+  }
+ }
+ const pop=renderToStaticMarkup(h(Popover,{label:'Maps',trigger:h('button',{},'Filter')},'Map options'))
+ assert.match(pop,/aria-expanded="false"/)
+ assert.doesNotMatch(pop,/Map options/)
 })

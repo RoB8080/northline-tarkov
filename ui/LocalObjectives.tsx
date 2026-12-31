@@ -1,3 +1,4 @@
+import {Checkbox} from './components/ui/checkbox'
 import {SearchField} from './components/ui/search-field'
 import {SegmentedControl} from './components/ui/tabs'
 import {useState} from 'react'
@@ -52,7 +53,7 @@ export function LocalObjectives({q,en,tools,marks,sites,jump}:{
      e.preventDefault()
      if(active&&!checked)tools.show({x:e.clientX,y:e.clientY,items:[{task:t.id,id:g.id,name:t.name,point:p}]})
     }}>
-     {active&&<input type="checkbox" aria-label={label} className="objectiveCheck" checked={checked} disabled={q.verified.objectives.includes(g.id)} onChange={()=>q.toggleGoal(g.id,t.id)}/>}
+     {active&&<Checkbox label={label} className="objectiveCheck" checked={checked} disabled={q.verified.objectives.includes(g.id)} onChange={()=>q.toggleGoal(g.id,t.id)}/>}
      <button className="goalJump" title={label} aria-disabled={!p} onClick={()=>{if(p){if(!active&&!viewing)tools.patch({preview:[...preview,t.id]});jump(p)}}}>
       {star&&<Star size={12} fill="currentColor"/>}<span>{label}</span><small>{!p?(en?'Any':'全图'):f?.bid?levelTag(f.floor):'↗'}</small>
      </button>

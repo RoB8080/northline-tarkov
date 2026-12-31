@@ -16,7 +16,7 @@
 #task-panel .localMission{margin:0;padding:0 2px 6px;border:0;border-top:1px solid #333638;background:transparent}
 #task-panel .mission{gap:5px;height:33px;border:0}
 #task-panel .taskname{display:flex;align-items:center;flex:1;min-width:0;gap:5px;padding:0;color:#ebe6db;font-size:12px}
-#task-panel .questTitle,.localGoal span,.hiddenGoals span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#task-panel .questTitle,.localGoal .goalJump span,.hiddenGoals span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 #task-panel .taskname small{color:var(--muted-foreground);font-size:10px;white-space:nowrap}
 #task-panel .taskname[aria-expanded=false] svg{rotate:-90deg}
 #task-panel button.previewTask,.atlas button.previewTask{font-size:11px;color:#76bfd8;flex:none;height:23px;min-height:0;display:flex;align-items:center;gap:4px;padding:0 5px;border:1px solid #5ec2e644;border-radius:var(--radius)}
@@ -25,7 +25,7 @@
 .localGoal{padding-left:5px;border-left:2px solid transparent}
 .localGoal[data-star=true]{border-left-color:var(--primary);color:var(--primary)}
 #task-panel .goalJump,.hiddenGoals>button{padding:0 4px;flex:1;font-size:12px;color:#c5c9cf;height:27px;min-height:0;background:transparent;border:none}
-.localGoal[data-checked=true] span{opacity:.5;text-decoration:line-through}
+.localGoal[data-checked=true] .goalJump span{opacity:.5;text-decoration:line-through}
 .localGoal small{background:#171a1e;border:1px solid #525a65;border-radius:var(--radius-popover);font:700 10px/14px system-ui;padding:0 3px}
 .localGoal:hover,.hiddenGoals button:hover{background:#d4af6a14}
 .hiddenGoals{font-size:12px;color:var(--muted-foreground);max-height:100px;overflow:auto;flex:none}

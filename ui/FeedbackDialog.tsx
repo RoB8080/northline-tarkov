@@ -1,3 +1,4 @@
+import {Checkbox} from './components/ui/checkbox'
 import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {Camera,CheckCircle2,ChevronDown,Copy,ExternalLink,LoaderCircle,MessageSquarePlus,X} from 'lucide-react'
@@ -131,13 +132,13 @@ export function Feedback({core,en,game,map,name,visible,issue}:Props){
      <label>{t('详细描述','Description')}<textarea required rows={3} maxLength={4096} value={d.description} onChange={e=>change({description:e.target.value})} placeholder={t('说明位置、现象或复现步骤','Describe the location, issue or steps to reproduce')}/></label>
      <label>{t('联系方式','Contact')} <small>{t('选填，填写后公开','Optional, public if provided')}</small><input maxLength={160} autoComplete="off" value={d.contact} onChange={e=>change({contact:e.target.value})}/></label>
      <div className="fbInfo">
-      <div><label><input type="checkbox" checked={d.withInfo} onChange={e=>change({withInfo:e.target.checked})}/>{t('附带环境上下文','Include context')}</label>
+      <div><label><Checkbox label={t('附带环境上下文','Include context')} checked={d.withInfo} onChange={withInfo=>change({withInfo})}/>{t('附带环境上下文','Include context')}</label>
       <button className="fbExpand" aria-expanded={expand} onClick={()=>toggle(!expand)}>v{d.ctx.version}　{place}　{d.ctx.floor}<ChevronDown/></button></div>
       {expand&&<div className="fbGrid">{Object.entries(d.ctx).filter(([k])=>k!=='point').map(([k,v])=><div key={k} className={'fb-'+k}><small>{details[k]}</small>{k==='mode'?modeName(v as Game,en):k==='map'?place:k==='cut'?cutLabels[v]:k==='xyz'?v.split(', ').map(x=>Number(x).toFixed(2)).join(', '):v}</div>)}
       <small>{t('不含本机路径、用户名或战局日志','Excludes local paths, usernames, and logs')}</small></div>}
      </div>
      {d.image?<div className="fbShot"><button className="fbThumb" aria-label={t('预览截图','Preview screenshot')} onClick={()=>zoom.current?.showModal()}><img src={d.image.url}/></button>
-     <div><label><input type="checkbox" checked={d.withShot} onChange={e=>change({withShot:e.target.checked})}/>{t('附带当前 3D 画面截图','Include 3D screenshot')}</label>
+     <div><label><Checkbox label={t('附带当前 3D 画面截图','Include 3D screenshot')} checked={d.withShot} onChange={withShot=>change({withShot})}/>{t('附带当前 3D 画面截图','Include 3D screenshot')}</label>
       <small>WebP　{d.image.w}×{d.image.h}　{Math.ceil(d.image.bytes/1000)} KB</small>
       <div>{(offline||error>0)&&<button onClick={()=>void copyImage()} data-ok={copied==='image'}>{copied==='image'?done:t('复制截图','Copy image')}</button>}<button disabled={!captureHere} onClick={shoot}>{t('重拍','Retake')}</button><button onClick={()=>change({image:undefined,withShot:false})}>{t('移除','Remove')}</button></div></div></div>:
       captureHere&&<button className="fbCapture" onClick={shoot}><Camera/>{t('截取当前 3D 画面','Capture 3D view')}</button>}
