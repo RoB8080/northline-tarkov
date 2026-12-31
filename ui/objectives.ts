@@ -11,6 +11,19 @@ export function materials(g:Objective,en:boolean,translate:(v:string)=>string){
  return g.items.map((name,i)=>description(g.itemIds[i]+' Name',en)??translate(name))
 }
 
+// Keep the action and qualifiers. Some translations add spaces inside an item name.
+export function inlineItemTitle(title:string,name:string){
+ if(!name.trim())return title
+ const compact=(s:string)=>s.replace(/\s/g,'').toLowerCase()
+ const suffix=compact(name)
+ if(!compact(title).endsWith(suffix))return title
+ let start=title.length
+ while(start>0&&compact(title.slice(start)).length<suffix.length)start--
+ // A suffix inside a word is not an item reference (e.g. "wire" in "tripwire").
+ if(/[a-z0-9]/i.test(title.charAt(start-1))&&/^[a-z0-9]/i.test(name))return title
+ return title.slice(0,start).trimEnd()
+}
+
 export function toggleObjective(state:State,verified:Log,id:string,task?:string){
  if(verified.objectives.includes(id))return state
  const checked=state.checked??[]

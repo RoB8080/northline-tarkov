@@ -59,3 +59,18 @@ for(const [mode,n,chains] of [['pve',20,13],['regular',21,14],['pvp-season',20,1
   assert.deepEqual(groups.map(g=>[g.key,g.rows.length,g.departures.length]),[['customs',0,1]])
  })
 }
+
+test('objective items navigate in place of the duplicate materials section',()=>{
+ const ui=readFileSync('ui/Tasks.tsx','utf8')
+ assert.doesNotMatch(ui,/物品需求|className="material"/)
+ assert.match(ui,/<GoalText goal=\{g\} .*show=\{props.showItem\}/)
+ assert.match(ui,/onClick=\{\(\)=>show\(\{id,name\}\)\}/)
+ assert.match(ui,/g\.fir&&<FirBadge/)
+ for(const mode of ['pve','regular','pvp-season']){
+  const {tasks}=JSON.parse(gunzipSync(readFileSync('public/catalog/'+mode+'.pack')))
+  for(const {goals} of tasks)for(const g of goals){
+   assert.equal(g.items.length,g.itemIds.length)
+   assert.ok(g.itemIds.every(Boolean))
+  }
+ }
+})

@@ -1,3 +1,4 @@
+import {Art} from './ItemArt'
 import {FirBadge} from './FirBadge'
 import {Nearby,PlanRail,place,RaidBrief,RouteNote} from './RaidBrief'
 import {raidPlan,type Briefing} from './raid-plan'
@@ -9,14 +10,14 @@ import {WindowRows} from './WindowRows'
 import {goalDone} from './objectives'
 import {taskPlace} from './places'
 import {locale as placeLocale} from './i18n'
-import {description,materials,type ObjectiveControls} from './objectives'
+import {description,inlineItemTitle,materials,type ObjectiveControls} from './objectives'
 import {LogSync} from './LogSync'
 import type {Sync} from './log-sync'
 import {locale,uiText} from './i18n'
 import {project} from './advance'
 import type {Levels} from './advance'
 import {useEffect,useMemo,useState} from 'react'
-import {Search,ChevronRight,Check,MapPin,GitFork,FolderOpen,ClipboardList,KeyRound,Crosshair,PackageOpen,ArrowRight} from 'lucide-react'
+import {Search,ChevronRight,Check,MapPin,GitFork,FolderOpen,ClipboardList,KeyRound,Crosshair,ArrowRight} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {completed,unlockDelay,type Progress} from './relations'
 import type {ManualStatus} from './types'
@@ -27,7 +28,7 @@ import {floorName} from './model'
 import type {Bundle,Task,Status,Log,Goal} from './types'
 const statusName={active:'进行中',done:'已完成',pending:'未接取'}
 const action:Record<string,string>={shoot:'消灭目标',visit:'到达指定地点',giveItem:'提交物品',findItem:'找到物品',findQuestItem:'搜寻任务物品',giveQuestItem:'上交任务物品',extract:'成功撤离',plantItem:'放置物品',mark:'放置信标',skill:'提升技能',taskStatus:'完成指定任务',useItem:'使用物品',traderLevel:'提升商人等级',playerLevel:'提升等级',experience:'获得经验',buildWeapon:'组装武器',plantQuestItem:'放置任务物品',globalVariable:'满足任务条件',sellItem:'出售物品',traderStanding:'提升商人声望',dialogue:'对话'}
-export type Props=ObjectiveControls&{game:import('./profile').Game;back?:()=>void;jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;progress:Progress;change:(id:string,s:ManualStatus)=>void;log:Log;open:(key:string,uid?:string,preview?:string)=>void;maps:string[];sync:Sync;hidden:boolean}
+export type Props=ObjectiveControls&{showItem:(item:{id:string;name:string})=>void;game:import('./profile').Game;back?:()=>void;jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;progress:Progress;change:(id:string,s:ManualStatus)=>void;log:Log;open:(key:string,uid?:string,preview?:string)=>void;maps:string[];sync:Sync;hidden:boolean}
 type JournalMode=Mode|'frontier'
 const modes={frontier:'聚焦前沿',all:'全图',ll:'好感 × 深度',trader:'商人 × 深度',matrix:'商人 × 好感',clusters:'依赖链簇'}
 function flip<T,>(values:T[],v:T){return values.includes(v)?values.filter(x=>x!==v):[...values,v]}
@@ -198,6 +199,25 @@ export function Tasks(props:Props){
  </main>
 }
 import {WikiGuide} from './WikiGuide'
+function GoalText({goal,title,show}:{title:string;goal:Task['goals'][number];show:Props['showItem']}){
+ const en=locale()==='en'
+ const names=useMemo(()=>materials(goal,en,uiText),[goal,en])
+ function chip(name:string,i:number){
+  const id=goal.itemIds[i]
+  if(!id)return <span key={i}>{name}</span>
+  return <Button key={id+':'+i} variant="ghost" className="goalItem" title={name} onClick={()=>show({id,name})}>
+   <Art item={{id}}/><span>{name}</span>
+  </Button>
+ }
+ const label=names.length===1?inlineItemTitle(title,names[0]):title
+ return <div className="goalLine">
+  {(label||goal.optional)&&<strong>{label}{goal.optional&&uiText('（可选）')}</strong>}
+  {names.length>0&&(names.length<=3?<div className="goalItems">{names.map(chip)}</div>:<details className="goalOptions">
+  <summary>{en?names.length+' eligible items':'可用 '+names.length+' 种物品'}</summary>
+  <WindowRows rows={names} className="goalScroll scroll" height={36} empty={null} render={chip}/>
+ </details>)}
+ </div>
+}
 function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;current:Task;locked:boolean;set:(s:ManualStatus)=>void;go:(id:string)=>void;parents:Task[];children:Task[]}){
  const {maps,open,names,get,log}=props
  const [spots,load]=useState<Record<string,Goal[]>>({})
@@ -255,16 +275,11 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  <div><h2><Crosshair/>{uiText("任务目标")} <small>{t.goals.length}</small></h2>
  {t.goals.map(g=><div className="objective" key={g.id}>
  <Checkbox className="objectiveCheck" label={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} checked={goalDone(log,t.id,g.id)||log.done.includes(t.id)&&!g.optional} disabled={locked||props.verified.objectives.includes(g.id)} onChange={()=>props.toggleGoal(g.id,t.id)}/><div>
- <strong>{description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} {uiText(g.optional?'（可选）':'')}</strong>
+ <GoalText goal={g} title={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} show={props.showItem}/>
  {g.maps.length>0&&<p>{uiText(g.maps.map(label).join('、'))}</p>}
- {g.items.length>0&&<p>{uiText(g.items.length===1?materials(g,locale()==='en',uiText)[0]:'可用 '+g.items.length+' 种物品')}</p>}
- {g.fir===true&&<FirBadge/>}
  {g.fir===false&&<small>{uiText("无需战局内找到")}</small>}
- </div><span>{g.count?'× '+g.count:''}</span>
+ </div><span>{g.fir&&<FirBadge/>}{g.count||g.items.length?'× '+(g.count||1):''}</span>
  </div>)}
- {t.goals.some(g=>g.items.length)&&<h2><PackageOpen/>{uiText("物品需求")}</h2>}
- {t.goals.filter(g=>g.items.length).map(g=><div key={g.id} className="material"><div><strong>{uiText(action[g.type])} {g.count||1} {uiText("件")}</strong>{g.fir&&<FirBadge/>}</div>
- <div>{materials(g,locale()==='en',uiText).map(k=><span key={k}>{k}</span>)}</div></div>)}
  </div>
  <div>{linked.length>0&&<h2><MapPin/>{uiText("地图位置")}</h2>}
  {failed&&<p className="warning">{uiText("暂时无法加载地图")}</p>}

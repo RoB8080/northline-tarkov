@@ -97,7 +97,7 @@ test('sync feedback distinguishes missing paths, empty sessions, modes and read 
  }
 })
 
-import {cardPosition,description,effectiveLog,materials,toggleObjective} from '../ui/objectives.ts'
+import {cardPosition,description,effectiveLog,inlineItemTitle,materials,toggleObjective} from '../ui/objectives.ts'
 import {clusterTasks,coversMarker,taskChoices,taskFootprint,taskPoints} from '../ui/task-clusters.ts'
 import {hitGrid} from '../ui/overlay-cache.ts'
 import {selected} from '../ui/atlas.ts'
@@ -219,4 +219,11 @@ test('strict right click threshold, shortened label, indoor floor selection and 
  assert.equal(across({floor:1},undefined),false)
  for(const keys of ['qe','ad','ws','qeadws',''])assert.equal(hasMotion(new Set(keys)),false)
  assert.equal(hasMotion(new Set('qew')),true)
+})
+
+test('inline objective links replace only matching item suffixes',()=>{
+ assert.equal(inlineItemTitle('在战局中找到物品：Salewa 急救包','Salewa急救包'),'在战局中找到物品：')
+ assert.equal(inlineItemTitle('Hand over the items','Salewa first aid kit'),'Hand over the items')
+ assert.equal(inlineItemTitle('Find tripwire','wire'),'Find tripwire')
+ assert.equal(inlineItemTitle('Find BANDAGE','Bandage'),'Find')
 })

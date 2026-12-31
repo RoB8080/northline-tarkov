@@ -14,7 +14,7 @@
 .relationSummary,.conflictLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}
 .dossier+.taskColumns{margin-top:12px}
 .relationSummary strong{color:var(--stage,var(--foreground))}
-.journal .conflictLinks small{color:var(--destructive)}
+.journal .conflictLinks>small{width:auto;flex:none;white-space:nowrap;color:var(--destructive)}
 .stageGrid label{display:flex;align-items:center;gap:6px;border-radius:var(--radius);padding:5px 7px;
  background:var(--muted);color:var(--muted-foreground);font-size:12px;cursor:pointer;user-select:none}
 .stageGrid label:has([data-checked]){background:var(--accent);color:var(--accent-foreground)}
