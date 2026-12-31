@@ -24,22 +24,24 @@
 .hoNotice{padding:3px 16px;color:var(--muted-foreground);background:var(--card);font-size:12px}
 .hoNotice button{height:25px;font-size:12px}
 .hoNotice button:first-of-type{margin-left:auto}
-.hoLanes{flex:1;min-height:0;display:flex;overflow:auto hidden;padding:10px 16px 6px;gap:12px}
+.hoLanes{flex:1;min-height:0;display:flex;overflow:auto hidden;padding:10px 16px 6px;gap:16px}
 .hoLanes,.craftList{scrollbar-color:var(--input) transparent;scrollbar-width:thin;overscroll-behavior:contain}
-.craftLane{display:flex;flex:0 0 344px;min-width:0;flex-direction:column;background:var(--sidebar);border-radius:var(--radius-popover)}
+/* Six 408px lanes, five 16px gaps and the canvas padding fit 2560px. */
+.craftLane{display:flex;flex:0 0 clamp(344px,calc(10vw + 152px),416px);min-width:0;flex-direction:column;background:var(--craft-track);border-radius:var(--radius-popover)}
 .craftLane[data-unbuilt=true]{opacity:.64;filter:saturate(.55)}
 .craftLane[data-unbuilt=true]:is(:hover,:focus-within){opacity:.88}
-.hoHead{height:38px;flex:none;padding:0 10px;background:var(--muted);border-radius:var(--radius-popover);gap:8px}
-.hoHead svg{color:var(--primary)}
-.hoHead h3{font-size:14px;margin:0}
-.hoHead b{color:var(--primary)}
+.hoHead{height:44px;flex:none;padding:0 12px;background:var(--craft-header);border-radius:var(--radius-popover) var(--radius-popover) 0 0;border-bottom:1px solid var(--input);gap:9px}
+.hoHead svg{width:19px;height:19px;stroke-width:2;color:var(--primary)}
+.hoHead h3{font-size:14px;font-weight:700;color:var(--foreground);margin:0}
+.hoHead b{padding:2px 6px;border-radius:var(--radius);background:var(--accent);color:var(--accent-foreground);font:700 12px/16px var(--mono)}
 .hoHead span{margin-left:auto;color:var(--muted-foreground);font:12px var(--mono)}
-.craftList{flex:1;min-height:0;overflow-y:auto;padding-top:6px}
+.craftList{flex:1;min-height:0;overflow-y:auto;padding-block:12px}
 .craftList:focus-visible{outline:1px solid var(--ring);outline-offset:-1px}
-.craftCard{background:var(--craft-surface);padding:9px 10px;display:grid;grid-template-rows:20px auto 18px;gap:5px;border-radius:var(--radius-popover);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--border) 42%,transparent)}
-.craftCard+.craftCard{margin-top:6px}
-.craftCard[data-priority]{box-shadow:inset 2px 0 var(--station-need)}
-.craftCard[data-priority=quest]{box-shadow:inset 2px 0 var(--fir)}
+.craftCard{background:var(--craft-surface);padding:11px 12px;display:grid;grid-template-rows:20px auto 18px;gap:5px;border-radius:var(--radius-popover);
+ box-shadow:inset 2px 0 var(--need-stripe,transparent),inset 0 0 0 1px var(--craft-edge),var(--craft-shadow)}
+.craftCard+.craftCard{margin-top:12px}
+.craftCard[data-priority=station]{--need-stripe:var(--station-need)}
+.craftCard[data-priority=quest]{--need-stripe:var(--fir)}
 .craftTitle,.craftStats,.craftLegend,.craftLegend span{display:flex;align-items:center}
 .craftTitle{min-width:0;gap:6px}
 .craftTitle span:focus-visible{outline:1px solid var(--ring)}

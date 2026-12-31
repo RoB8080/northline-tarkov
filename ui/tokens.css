@@ -5,7 +5,11 @@
   --background: #0b0c0e;
   --foreground: #e6e1d7;
   --card: #181a1b;
-  --craft-surface: #1a1e23;
+  --craft-track: #0e1013;
+  --craft-header: #24292e;
+  --craft-surface: #1b1f24;
+  --craft-edge: rgb(255 255 255 / 9%);
+  --craft-shadow: 0 2px 3px rgb(0 0 0 / 24%);
   --craft-slot: #282f35;
   --craft-legend: #101214;
   --station-need: #91b7d6;
