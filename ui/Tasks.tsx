@@ -9,7 +9,7 @@ import {useEffect,useMemo,useState,useContext,type ReactNode} from 'react'
 import './tasks.css'
 import {FirBadge} from './FirBadge'
 import {Nearby,TaskRail,place,RaidBrief,RouteNote} from './RaidBrief'
-import {taskJournal,resolveSelection,type GroupBy,type Selection} from './raid-plan'
+import {taskJournal,resolveSelection,itemKind,pendingPickup,type GroupBy,type Selection} from './raid-plan'
 import {Popover} from './components/ui/popover'
 import {Checkbox} from './components/ui/checkbox'
 import {SearchField} from './components/ui/search-field'
@@ -26,7 +26,7 @@ import type {Levels} from './advance'
 import {ChevronRight,MapPin,GitFork,ClipboardList,KeyRound,Crosshair,ArrowRight} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {conflictLabels,unlockDelay,type Progress} from './relations'
-import type {ManualStatus} from './types'
+import type {ManualStatus,TaskPin,ItemJump} from './types'
 import {stageNames as stages,indexTasks,clean,condition,layout,stage,stageFilters,filtered as isFiltered,type Mode,type Filter} from './questGraph'
 import {TraderAvatar} from './TraderAvatar'
 import {QuestTree} from './QuestTree'
@@ -34,7 +34,7 @@ import {floorName} from './model'
 import type {Bundle,Task,Status,Log,Goal} from './types'
 const statusName={active:'进行中',done:'已完成',pending:'未接取'}
 const action:Record<string,string>={shoot:'消灭目标',visit:'到达指定地点',giveItem:'提交物品',findItem:'找到物品',findQuestItem:'搜寻任务物品',giveQuestItem:'上交任务物品',extract:'成功撤离',plantItem:'放置物品',mark:'放置信标',skill:'提升技能',taskStatus:'完成指定任务',useItem:'使用物品',traderLevel:'提升商人等级',playerLevel:'提升等级',experience:'获得经验',buildWeapon:'组装武器',plantQuestItem:'放置任务物品',globalVariable:'满足任务条件',sellItem:'出售物品',traderStanding:'提升商人声望',dialogue:'对话'}
-export type Props=ObjectiveControls&{data?:Catalog;hideout:Record<string,number>;showMap:(map:string,item:string,door?:boolean)=>void;showItem:(item:{id:string;name:string})=>void;game:import('./profile').Game;back?:()=>void;jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;progress:Progress;change:(id:string,s:ManualStatus)=>void;log:Log;open:(key:string,uid?:string,preview?:string)=>void;maps:string[];sync:Sync;hidden:boolean}
+export type Props=ObjectiveControls&{data?:Catalog;hideout:Record<string,number>;showMap:(map:string,item:string,door?:boolean)=>void;showItem:(item:ItemJump)=>void;game:import('./profile').Game;back?:()=>void;jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;progress:Progress;change:(id:string,s:ManualStatus)=>void;log:Log;open:(key:string,destination?:string|TaskPin,preview?:string)=>void;maps:string[];sync:Sync;hidden:boolean}
 type JournalMode=Mode|'frontier'
 const modes={frontier:'聚焦前沿',all:'全图',ll:'好感 × 深度',trader:'商人 × 深度',matrix:'商人 × 好感',clusters:'依赖链簇'}
 function flip<T,>(values:T[],v:T){return values.includes(v)?values.filter(x=>x!==v):[...values,v]}
@@ -59,9 +59,15 @@ function TaskItems({props,children}:{props:Props;children:ReactNode}){
   return {needs,byId:new Map(data.items.map(i=>[i.id,i])),spots:locations(data.spots)}
  },[data,hideout,get,log.objectives,tasks])
  const lang=locale()==='en'?1:0
- return <ItemIndex.Provider value={index?.byId??new Map()}><ItemHoverCard details={({id,name:fallback})=>{
+ return <ItemIndex.Provider value={index?.byId??new Map()}><ItemHoverCard hidden={props.hidden} details={({id,name:fallback,kind,location})=>{
   const item=index?.byId.get(id),need=index?.needs.get(id)
   const name=item?.name[lang]??data?.recipes?.questNames[id]?.[lang]??fallback??id
+  if(kind==='quest'){
+   const inspect=()=>props.showItem({id,name,kind})
+   const map=location&&props.maps.includes(location.map)
+    ?()=>props.open(location.map,location,get(location.taskId)==='active'?undefined:location.taskId):undefined
+   return {name,inspect,map}
+  }
   const door=data?.doors?.[id]?.[0]?.[0],map=door??index?.spots[id]?.[0]?.[0]
   const prices=quotes(market,Date.now())
   const needs=need?[
@@ -69,7 +75,7 @@ function TaskItems({props,children}:{props:Props;children:ReactNode}){
    ...[...need.stations].map(([k,n])=>(data?.stations[k]?.names[lang]??k)+' Lv.'+((hideout[k]??0)+1)+' ×'+n)
   ]:[]
   return {item,name,price:prices.reference(id),unit:prices.buy(id),needs,fir:need?.fir,
-   inspect:()=>props.showItem({id,name}),map:map?()=>props.showMap(map,id,!!door):undefined}
+   inspect:()=>props.showItem({id,name,kind:'regular'}),map:map?()=>props.showMap(map,id,!!door):undefined}
  }}>{children}</ItemHoverCard></ItemIndex.Provider>
 }
 
@@ -207,11 +213,19 @@ export function Tasks(props:Props){
  </article>
  </main>
 }
-function GoalText({goal,title,show}:{title:string;goal:Task['goals'][number];show:Props['showItem']}){
+function GoalText({goal,title,show,task,pending}:{task:Task;pending:Task['goals'];title:string;goal:Task['goals'][number];show:Props['showItem']}){
  const en=locale()==='en'
  const items=useContext(ItemIndex)
  const names=materials(goal,en,uiText)
- const single=goal.item??goal.markerItem
+ const kind=itemKind(goal)
+ const map=goal.maps[0]
+ const pickup=map&&pendingPickup(pending,goal,map)
+ const target=goal.questItem&&(pickup|| (map?goal:task.goals.find(g=>g.questItem===goal.questItem&&g.maps.length)))
+ const context=target?{
+  sources:[{name:task.name,count:goal.count||1}],inMapPickup:!!pickup,
+  location:{map:target.maps[0],taskId:task.id,goalId:target.id}
+ }:{}
+ const single=goal.questItem??goal.item??goal.markerItem
  const ids=goal.itemIds.length?goal.itemIds:typeof single==='string'?[single]:[]
  if(!names.length&&ids.length){
   const name=items.get(ids[0])?.name[en?1:0]??description(ids[0]+' Name',en)
@@ -220,7 +234,7 @@ function GoalText({goal,title,show}:{title:string;goal:Task['goals'][number];sho
  function chip(name:string,i:number){
   const id=ids[i]
   if(!id)return <span key={i}>{name}</span>
-  return <ItemSlot key={id+':'+i} id={id} name={name} item={items.get(id)} count={goal.count||1} onClick={()=>show({id,name})}/>
+  return <ItemSlot key={id+':'+i} id={id} name={name} detail kind={kind} {...context} item={items.get(id)} count={goal.count||1} onClick={()=>show({id,name,kind})}/>
  }
  const label=names.length===1?inlineItemTitle(title,names[0]):title
  return <div className="goalLine">
@@ -251,6 +265,7 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  const state=stage(t,get),winner=progress.winner.get(t.id)
  const delay=state==='locked'?unlockDelay(t,locale()==='en'):''
  const sources=progress.sources.get(t.id)??[],conflicts=progress.conflicts.get(t.id)??[]
+ const pending=state==='active'?t.goals.filter(g=>!g.optional&&!goalDone(log,t.id,g.id)):[]
  const keys=[...new Set([...t.keys.flatMap(k=>k.items),...t.goals.flatMap(g=>g.keys)])]
  const label=(m:string)=>names[m]||m
  function chips(rows:Task[],before:boolean){
@@ -288,7 +303,7 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  <div><h2><Crosshair/>{uiText("任务目标")} <small>{t.goals.length}</small></h2>
  {t.goals.map(g=><div className="objective" key={g.id}>
  <Checkbox className="objectiveCheck" label={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} checked={goalDone(log,t.id,g.id)||log.done.includes(t.id)&&!g.optional} disabled={locked||props.verified.objectives.includes(g.id)} onChange={()=>props.toggleGoal(g.id,t.id)}/><div>
- <GoalText goal={g} title={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} show={props.showItem}/>
+ <GoalText goal={g} task={t} pending={pending} title={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} show={props.showItem}/>
  {g.maps.length>0&&<p>{uiText(g.maps.map(label).join('、'))}</p>}
  {g.fir===false&&<small>{uiText("无需战局内找到")}</small>}
  </div><span>{g.fir&&<FirBadge/>}{g.count||g.items.length?'× '+(g.count||1):''}</span>

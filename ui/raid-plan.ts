@@ -1,4 +1,4 @@
-import type {Task,Log,Status} from './types.ts'
+import type {Task,Log,Status,ItemKind,TaskPin} from './types.ts'
 import {goalDone,type Objective} from './objectives.ts'
 import {primaryMap} from './map-modes.ts'
 import {journalRows,type Filter} from './questGraph.ts'
@@ -84,7 +84,15 @@ export function resolveSelection(groups:Group[],wanted:Selection,search:boolean)
  return {key:group?.key??'',id:group?.tasks[0]?.id??''}
 }
 
-type Supply={ids:string[];labels:string[];count:number;sources:Map<string,{name:string;count:number}>}
+type SupplySource={taskId:string;name:string;count:number;goals:{goalId:string;count:number}[]}
+export type Supply={kind:ItemKind;ids:string[];labels:string[];count:number;sources:Map<string,SupplySource>;inMapPickup:boolean;pin?:TaskPin}
+export const itemKind=(goal:Objective):ItemKind=>goal.questItem?'quest':'regular'
+
+// Only search this task's outstanding objectives. Map variants share one journal group.
+export function pendingPickup(goals:Objective[],goal:Objective,map:string){
+ if(!goal.questItem)return
+ return goals.find(g=>g.type==='findQuestItem'&&g.questItem===goal.questItem&&g.maps.some(k=>primaryMap(k)===primaryMap(map)))
+}
 function idsOf(v:unknown):string[]{
  if(Array.isArray(v))return v.flatMap(idsOf)
  if(typeof v==='string')return [v]
@@ -94,13 +102,21 @@ function idsOf(v:unknown):string[]{
 
 export function supplies(group:Briefing){
  const keys=new Map<string,{id:string;label:string;sources:Set<string>}>(),items=new Map<string,Supply>(),gear:Assignment[]=[]
- function add(task:Task,ids:string[],labels:string[],count:number){
+ function add(task:Task,goal:Objective,goals:Objective[],ids:string[],labels:string[]){
+  const count=goal.count||1,kind=itemKind(goal)
+  if(goal.questItem)ids=[goal.questItem]
   // Alternative items form one requirement, never one purchase per variant.
   if(!ids.length)return
-  const key=[...new Set(ids)].sort().join('|')
-  const row:Supply=items.get(key)??{ids,labels,count:0,sources:new Map()}
+  const key=kind+':'+[...new Set(ids)].sort().join('|')
+  const row:Supply=items.get(key)??{kind,ids,labels,count:0,sources:new Map(),inMapPickup:false}
+  if(kind==='quest'){
+   const pickup=pendingPickup(goals,goal,group.key)
+   if(!row.pin||pickup)row.pin={taskId:task.id,goalId:pickup?.id??goal.id}
+   if(pickup)row.inMapPickup=true
+  }
   row.count+=count
-  const source=row.sources.get(task.id)??{name:task.name,count:0}
+  const source:SupplySource=row.sources.get(task.id)??{taskId:task.id,name:task.name,count:0,goals:[]}
+  source.goals.push({goalId:goal.id,count})
   source.count+=count
   row.sources.set(task.id,source)
   items.set(key,row)
@@ -121,13 +137,13 @@ export function supplies(group:Briefing){
    const keyIds=idsOf(g.requiredKeys)
    if(keyIds.length)keyIds.forEach((id,i)=>addKey(id,g.keys[i]??''))
    else g.keys.forEach(label=>addKey('',label))
-   if(g.type==='mark')add(task,idsOf(g.markerItem),[],g.count||1)
+   if(g.type==='mark')add(task,g,goals,idsOf(g.markerItem),[])
    // A handoff in a specific raid needs the quest item, unlike a trader turn-in.
    if(g.type==='plantItem'||g.type==='plantQuestItem'||(g.type==='giveQuestItem'&&g.maps.length))
-    add(task,g.itemIds,g.items,g.count||1)
+    add(task,g,goals,g.itemIds,g.items)
    if(g.type==='useItem'){
     const alternatives=idsOf(g.useAny)
-    add(task,alternatives.length?alternatives:g.itemIds,g.items,g.count||1)
+    add(task,g,goals,alternatives.length?alternatives:g.itemIds,g.items)
    }
    if([g.wearing,g.notWearing,g.usingWeapon,g.usingWeaponMods].some(v=>idsOf(v).length))restricted.push(g)
   }

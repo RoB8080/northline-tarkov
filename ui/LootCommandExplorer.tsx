@@ -18,7 +18,7 @@ import './loot-command.css'
 
 type Props={data:Catalog;map:string;names:Record<string,string>;totals:Map<string,Balance>;required:ReadonlyMap<string,boolean>;spots:ReturnType<typeof locations>} & (
  {mode:'map-modal';pins:string[];apply:(ids:string[])=>void;close:()=>void}|
- {mode:'items-tab';selected:string;select:(id:string)=>void;showMap:(key:string,id:string)=>void;hidden:boolean})
+ {mode:'items-tab';selected:string;externalSelection:boolean;select:(id:string)=>void;showMap:(key:string,id:string)=>void;hidden:boolean})
 const height=46
 export function LootCommandExplorer(p:Props){
  const {data,spots,totals,required,names}=p,modal=p.mode==='map-modal',en=useLocale()==='en',lang=en?1:0
@@ -90,15 +90,16 @@ export function LootCommandExplorer(p:Props){
  const virtual=useVirtualizer({count:rows.length,getScrollElement:()=>box.current,estimateSize:()=>height,overscan:5,enabled:!hidden})
  const visible=virtual.getVirtualItems()
  const selected=modal?'':p.selected
+ const externalSelection=!modal&&p.externalSelection
  useLayoutEffect(()=>{
   if(hidden)return
   const idx=rows.findIndex(r=>r.i.id===selected)
   const i=Math.max(0,idx)
-  if(idx<0&&!modal&&!data.recipes?.questNames[selected]&&selected!==(rows[0]?.i.id??''))p.select(rows[0]?.i.id??'')
+  if(idx<0&&!modal&&!externalSelection&&selected!==(rows[0]?.i.id??''))p.select(rows[0]?.i.id??'')
   focus(i)
   const el=box.current!
   if(!i||i*height<el.scrollTop||(i+1)*height>el.scrollTop+el.clientHeight)el.scrollTop=Math.max(0,(i-2)*height)
- },[rows,hidden,selected])
+ },[rows,hidden,selected,externalSelection])
  const selectedIds=useMemo(()=>new Set(draft),[draft])
  const batch=modal&&canSelectResults(rows.length,filter)?rows.map(r=>r.i.id):[]
  const allSelected=batch.every(id=>selectedIds.has(id))

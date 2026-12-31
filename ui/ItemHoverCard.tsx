@@ -5,11 +5,13 @@ import {Button} from './components/ui/button'
 import {useLocale} from './Language'
 import {FirBadge} from './FirBadge'
 import {Art} from './ItemArt'
+import type {ItemKind,TaskPin} from './types'
 import type {Entry} from './item-index'
 import './item-hover.css'
 
 export type ItemSource={name:string;count?:number}
-type Part={id:string;name?:string;count:number;tool?:boolean;output?:boolean;functional?:boolean;sources?:ItemSource[]}
+export type ItemContext={kind?:ItemKind;inMapPickup?:boolean;location?:TaskPin&{map:string};sources?:ItemSource[]}
+type Part=ItemContext&{id:string;name?:string;count:number;tool?:boolean;output?:boolean;functional?:boolean}
 type Details={
  name:string;item?:Entry;price?:{avg:number|null;low:number|null;sell:number|null}
  unit?:number|null;vendor?:boolean;needs?:string[];fir?:number;inspect:()=>void;map?:()=>void
@@ -35,17 +37,22 @@ function Summary({part,info}:{part:Part;info:Details}){
  const {name,price,unit,needs,fir,inspect,map}=info
  return <>
   <div className="ipHead"><Art key={part.id} item={info.item??{id:part.id}}/><strong>{name}</strong></div>
+  {part.kind==='quest'?<div className="ipQuest">
+   <strong>{en?'Task Inventory / Not tradable':'任务物品栏 / 不可交易'}</strong>
+   {part.inMapPickup&&<span>{en?'Found on map':'本图获取'}</span>}
+  </div>:<>
   <dl>{[[en?'Flea avg':'跳蚤均价',cash(price?.avg)],[en?'Low':'跳蚤低价',cash(price?.low)],[en?'Trader':'商人回收',cash(price?.sell)]].map(([label,v])=>
    <div key={label}><dt>{label}</dt><dd>{v}</dd></div>)}</dl>
   <div className="ipTotal">×{part.count}
    {part.functional&&<span>{en?'Functional':'需完好'}</span>}
    {part.tool?<><Wrench size={13}/>{en?'Tool kept':'工具不消耗'}</>:<b>{part.output?(info.vendor?(en?'Trader total':'回收小计'):(en?'Flea total':'跳蚤小计')):(en?'Subtotal':'小计')}　{cash(unit==null?null:unit*part.count)}</b>}
   </div>
+  </>}
   {!!part.sources?.length&&<section>
    <strong>{en?'Required by':'来源任务'}</strong>
    {part.sources.map(({name,count},i)=><div key={i}>{name}{count?' ×'+count:''}</div>)}
   </section>}
-  {!!needs?.length&&<section>
+  {part.kind!=='quest'&&!!needs?.length&&<section>
    <strong>{en?'Keep for':'需留'}{!!fir&&<FirBadge count={fir}/>}</strong>
    {needs.map((s,i)=><div key={i}>{s}</div>)}
   </section>}

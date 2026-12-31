@@ -12,13 +12,13 @@ import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type React
 import {ArrowUpRight,ArrowRight,Check,ChevronRight,ClipboardList,MapPinned,Package,PackageOpen,RotateCcw,Wrench} from 'lucide-react'
 import {useLocale} from './Language'
 import {uiText} from './i18n'
-import type {Log,Status,Task} from './types'
+import type {ItemJump,Log,Status,Task} from './types'
 import type {Game} from './profile'
 import {locations} from './loot-index'
 import {detailOptions,recipeGate,recipeIndex,type Recipe,type Ingredient,balance,itemSubtitle,perSlot,type Balance,type Catalog,type Demand,type Entry} from './item-index'
 import './items.css'
 
-type Props={itemJump?:{id:string;name:string};ll:Record<string,number>;map:string;home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(apply:(levels:Record<string,number>)=>Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string,door?:boolean)=>void}
+type Props={itemJump?:ItemJump;ll:Record<string,number>;map:string;home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(apply:(levels:Record<string,number>)=>Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string,door?:boolean)=>void}
 type Tr=(zh:string,en:string)=>string
 const num=(n:number)=>n.toLocaleString('en-US')
 const cash=(n?:number|null,currency='RUB')=>n!=null&&n>0?(currency==='EUR'?'€ ':currency==='USD'?'$ ':'₽ ')+num(n):'—'
@@ -59,7 +59,8 @@ export function Items({itemJump,ll,map,data,game,home,tab,levels,save,hidden,tas
  const status=tasks.map(i=>get(i.id)).join(',')
  const totals=useMemo(()=>balance(data,levels,get,log.objectives,available),[levels,data,status,log.objectives,available])
  const [id,select]=useState(()=>items.find(i=>spots[i.id]&&totals.get(i.id)?.homeFir&&totals.get(i.id)?.tasks.length)?.id??items[0].id)
- const current=byId.get(id),special=data.recipes?.questNames[id]?.[lang]??(itemJump?.id===id?itemJump.name:undefined)
+ const special=data.recipes?.questNames[id]?.[lang]??(itemJump?.kind==='quest'&&itemJump.id===id?itemJump.name:undefined)
+ const current=byId.get(id)
  const index=useMemo(()=>recipeIndex(data.recipes),[data.recipes])
  const [revision,resetList]=useState(0)
  useLayoutEffect(()=>{
@@ -78,7 +79,7 @@ export function Items({itemJump,ll,map,data,game,home,tab,levels,save,hidden,tas
  return <main hidden={hidden} className="itemsPage">
   {home&&<Hideout {...{page,setPage,station,jump,checked,check,market,hidden,data,levels,save,totals,byId,spots,get,game,names,showMap,inspect,lang,t}}/>}
   <div className="itemSplit" hidden={home}>
-   <LootCommandExplorer key={revision} mode="items-tab" {...{map,data,spots,required,totals,names,showMap}} hidden={hidden||home} selected={id} select={select}/>
+   <LootCommandExplorer key={revision} mode="items-tab" {...{map,data,spots,required,totals,names,showMap}} hidden={hidden||home} selected={id} externalSelection={!!special&&!current} select={select}/>
    <div className="itemScroll" ref={detail}>{current?<Decision key={id} {...{market,data,options,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust,recipes}}/>:special?<div className="decision">
     <article className="summaryCard"><div className="briefItem"><Art key={id} item={{id}}/><div><h1>{special}</h1><p>{t('任务专属物品','Quest item')}</p></div></div></article>
     <div className="detailBody">{recipes}</div>

@@ -1,8 +1,8 @@
 import {Dialog} from './components/ui/dialog'
 import {useContext,useEffect,useMemo,useState,type ReactNode} from 'react'
-import {ArrowRight,ChevronRight,Crosshair,KeyRound,MapPin,PackageOpen,Route,ShieldCheck} from 'lucide-react'
+import {ArrowRight,ChevronRight,Crosshair,KeyRound,MapPin,PackageOpen,Backpack,BriefcaseBusiness,Route,ShieldCheck} from 'lucide-react'
 import {ItemSlot,ItemIndex} from './ItemSlot'
-import type {ItemSource} from './ItemHoverCard'
+import type {ItemContext} from './ItemHoverCard'
 import {FirBadge} from './FirBadge'
 import {WindowRows} from './WindowRows'
 import {mapModes,modeLabel} from './map-modes'
@@ -12,7 +12,7 @@ import {Checkbox} from './components/ui/checkbox'
 import {goalDone,description,type Objective} from './objectives'
 import {locale,uiText} from './i18n'
 import {names} from './map-names'
-import {anywhere,supplies,transit,type Group,type Selection,type Briefing} from './raid-plan'
+import {anywhere,supplies,transit,type Group,type Selection,type Briefing,type Supply} from './raid-plan'
 import {indexTasks,stage,stageLabel} from './questGraph'
 import type {Props} from './Tasks'
 import type {Task} from './types'
@@ -90,13 +90,24 @@ function goalLabel(g:Objective){
 export function RaidBrief({props,group,go,tree}:{props:Props;group:Briefing;go:PickTask;tree:ReactNode}){
  const {log,verified,toggleGoal,game}=props
  const {keys,items,gear}=useMemo(()=>supplies(group),[group])
+ const regular=items.filter(row=>row.kind==='regular'),quest=items.filter(row=>row.kind==='quest')
  const labels=useContext(ItemIndex)
  const en=locale()==='en'
  const label=(id:string,fallback?:string)=>labels.get(id)?.name[en?1:0]??props.data?.recipes?.questNames[id]?.[en?1:0]??description(id+' Name',en)??uiText(fallback||id)
  const unlocks=useMemo(()=>new Set(props.tasks.flatMap(t=>t.parents.filter(p=>p.status.includes('complete')).map(p=>p.id))),[props.tasks])
- function supply(id:string,count:number,fallback:string|undefined,sources:ItemSource[]){
+ function supply(id:string,count:number,fallback:string|undefined,context:ItemContext){
   const name=label(id,fallback)
-  return id?<ItemSlot id={id} name={name} count={count} sources={sources} item={labels.get(id)} onClick={()=>props.showItem({id,name})}/>:<span>{name}</span>
+  return id?<ItemSlot id={id} name={name} count={count} {...context} item={labels.get(id)} onClick={()=>props.showItem({id,name,kind:context.kind??'regular'})}/>:<span>{name}</span>
+ }
+ function supplyRow({ids,labels,count,sources,kind,inMapPickup,pin}:Supply){
+  const context={kind,inMapPickup,sources:[...sources.values()],location:pin&&{...pin,map:group.key}}
+  return <div key={kind+':'+ids.join('|')} className="kitSupply">
+   <div>{ids.map((id,i)=><div key={id}>
+    {i>0&&<small>{tr('或','or')}</small>}
+    {supply(id,count,labels[i],context)}
+   </div>)}</div>
+   <b>×{count}</b>
+  </div>
  }
  const total=group.rows.reduce((n,row)=>n+row.goals.length,0)
  return <div className="raidBrief">
@@ -130,19 +141,13 @@ export function RaidBrief({props,group,go,tree}:{props:Props;group:Briefing;go:P
     <div className="scroll kitList">
      <h2><PackageOpen/>{tr('需携带物品','Items to Bring')}</h2>
      {!!keys.size&&<><h3><KeyRound/>{tr('钥匙','Keys')}</h3>
-     {[...keys].map(([key,{id,label:name,sources}])=><div className="kitKey" key={key}>{supply(id,1,name,[...sources].map(name=>({name})))}</div>)}</>}
-     {!!items.length&&<><h3><PackageOpen/>{tr('带入 / 埋藏物品','Items to Plant & Bring')}</h3>
-     {items.map(({ids,labels,count,sources})=>{
-      const tasks=[...sources.values()]
-      return <div key={ids.join('|')}>
-       <div>{ids.map((id,i)=><div key={id}>
-        {i>0&&<small>{tr('或','or')}</small>}
-        {supply(id,count,labels[i],tasks)}
-       </div>)}</div>
-       <b>×{count}</b>
-      </div>
-     })}</>}
-     {!!gear.length&&<><h3><ShieldCheck/>{tr('武器与穿戴限制','Weapon and gear restrictions')}</h3>
+     {[...keys].map(([key,{id,label:name,sources}])=><div className="kitKey" key={key}>{supply(id,1,name,{sources:[...sources].map(name=>({name}))})}</div>)}</>}
+     {!!regular.length&&<><h3><Backpack/>{tr('普通物品（背包）','Regular Items (Bag)')}</h3>
+      {regular.map(supplyRow)}</>}
+     {!!quest.length&&<><h3 className="kitInventory"><BriefcaseBusiness/>{tr('任务物品栏','Task Inventory')}</h3>
+      <p className="kitHint">{tr('若已转存任务仓库，出发前移回随身任务物品栏','Move from off-raid task stash to in-raid inventory before deploying')}</p>
+      {quest.map(supplyRow)}</>}
+     {!!gear.length&&<><h3><ShieldCheck/>{tr('武器与穿戴限制','Gear Restrictions')}</h3>
       {gear.flatMap(({task,goals})=>goals.map(g=><button type="button" className="kitRule" key={task.id+g.id} onClick={()=>go(task)}>{goalLabel(g)}</button>))}</>}
      {!keys.size&&!items.length&&!gear.length&&<p>{tr('未列出必带物品','No required gear listed')}</p>}
     </div>

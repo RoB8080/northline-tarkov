@@ -77,3 +77,6 @@
 .branch{margin:10px 0}
 .branch details{border-left:1px solid var(--border-card);padding-left:12px;margin-left:10px}
 .branch summary{cursor:pointer;font-size:12px;padding:7px 0}
+.kitList .kitInventory{color:var(--info)}
+.kitList .kitHint{font-size:12px;line-height:1.45;color:var(--muted-foreground);padding-block:0 6px}
+.kitSupply>div{min-width:0}

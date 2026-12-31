@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {clean} from '../ui/questGraph.ts'
-import {taskJournal,resolveSelection,supplies,anywhere,transit} from '../ui/raid-plan.ts'
+import {taskJournal,resolveSelection,supplies,anywhere,transit,itemKind,pendingPickup} from '../ui/raid-plan.ts'
 import {compileTransits,transitEdge,uniqueChain} from '../scripts/transits.ts'
 
 const raidPlan=(tasks,get,log)=>taskJournal(tasks,get,log,clean,'map')
@@ -66,7 +66,7 @@ test('objective items navigate in place of the duplicate materials section',()=>
  const ui=readFileSync('ui/Tasks.tsx','utf8')
  assert.doesNotMatch(ui,/物品需求|className="material"/)
  assert.match(ui,/<GoalText goal=\{g\} .*show=\{props.showItem\}/)
- assert.match(ui,/onClick=\{\(\)=>show\(\{id,name\}\)\}/)
+ assert.match(ui,/onClick=\{\(\)=>show\(\{id,name,kind\}\)\}/)
  assert.match(ui,/g\.fir&&<FirBadge/)
  for(const mode of ['pve','regular','pvp-season']){
   const {tasks}=JSON.parse(gunzipSync(readFileSync('public/catalog/'+mode+'.pack')))
@@ -141,7 +141,7 @@ test('map loadout merges per task and removes only checked supplies, including a
  const bag=objectives=>supplies(raidPlan([a,b],active,{objectives}).groups[0].brief).items
  const [markers,choice]=bag([])
  assert.equal(markers.count,7)
- assert.deepEqual([...markers.sources.values()],[{name:'First',count:3},{name:'Second',count:4}])
+ assert.deepEqual([...markers.sources.values()].map(({name,count})=>({name,count})),[{name:'First',count:3},{name:'Second',count:4}])
  assert.equal(choice.count,2)
  assert.equal(choice.sources.size,2)
  const remaining=bag(['a:1','a:2','b:3'])
@@ -168,7 +168,7 @@ test('every catalog maps mandatory markers, planted items, on-site handoffs, usa
   const customs=raidPlan([chain],active,{objectives:[]}).groups.find(g=>g.key==='customs')
   const [gold]=supplies(customs.brief).items
   assert.equal(gold.count,3)
-  assert.deepEqual([...gold.sources.values()],[{name:chain.name,count:3}])
+  assert.deepEqual([...gold.sources.values()],[{taskId:chain.id,name:chain.name,count:3,goals:[{goalId:customs.brief.rows[0].goals[0].id,count:3}]}])
  }
 })
 
@@ -176,7 +176,61 @@ test('map header uses only map name, kit labels and spaced hover actions are bil
  const brief=readFileSync('ui/RaidBrief.tsx','utf8')
  assert.match(brief,/<h1>\{place\(group.key\)\}<\/h1>/)
  assert.doesNotMatch(brief,/出征汇总|Raid brief|本局必带备品|Raid loadout/i)
- for(const text of ['需携带物品','Items to Bring','带入 / 埋藏物品','Items to Plant & Bring'])assert.ok(brief.includes(text))
+ for(const text of ['需携带物品','Items to Bring','普通物品（背包）','Regular Items (Bag)','任务物品栏','Task Inventory','若已转存任务仓库','Gear Restrictions'])assert.ok(brief.includes(text))
  assert.match(readFileSync('ui/components/ui/controls.css','utf8'),/cn-button-size-sm\{padding:5px 10px;gap:5px/)
  assert.match(readFileSync('ui/ItemHoverCard.tsx','utf8'),/part.sources.map/)
+})
+
+test('quest inventory identity is explicit across all three catalogs',()=>{
+ const pack=k=>JSON.parse(gunzipSync(readFileSync('public/catalog/'+k+'.pack')))
+ const regular=new Set(pack('shared').items.map(i=>i.id))
+ for(const mode of ['pve','regular','pvp-season']){
+  const {tasks}=pack(mode)
+  const all=tasks.flatMap(t=>t.goals)
+  const special=all.filter(g=>/^(find|plant|give)QuestItem$/.test(g.type))
+  assert.ok(special.length>200)
+  for(const g of special){
+   assert.equal(itemKind(g),'quest')
+   assert.deepEqual(g.itemIds,[g.questItem])
+   assert.ok(!regular.has(g.questItem))
+  }
+  for(const g of all.filter(g=>!g.questItem))assert.equal(itemKind(g),'regular')
+  const t=tasks.find(t=>t.name==='同好俱乐部')
+  const bag=objectives=>supplies(raidPlan([t],active,{objectives}).groups.find(g=>g.key==='customs').brief).items
+  const find=t.goals.find(g=>g.type==='findQuestItem'&&g.maps.includes('customs'))
+  const picked=bag([]).filter(r=>r.inMapPickup)
+  assert.deepEqual(picked.map(r=>r.ids),[[find.questItem]])
+  assert.deepEqual(picked[0].pin,{taskId:t.id,goalId:find.id})
+  assert.ok(bag([]).some(r=>r.kind==='regular'&&!r.inMapPickup))
+  const after=bag([t.id+':'+find.id]).find(r=>r.ids.includes(find.questItem))
+  assert.equal(after.inMapPickup,false)
+  assert.equal(after.pin.goalId,t.goals.find(g=>g.type==='plantQuestItem'&&g.questItem===find.questItem).id)
+  const courier=tasks.find(t=>t.name==='往事速递')
+  const factory=raidPlan([courier],active,{objectives:[]}).groups.find(g=>g.key==='factory')
+  const [folder]=supplies(factory.brief).items
+  assert.equal(folder.kind,'quest')
+  assert.equal(folder.inMapPickup,false)
+  assert.equal(folder.count,1)
+ }
+})
+test('same label, even reused ID, stays separate by inventory, pickups require same task, item and map',()=>{
+ const plant=(id,q)=>goal(id,['factory'],{type:q?'plantQuestItem':'plantItem',itemIds:['x'],items:['A'],fir:true,questItem:q})
+ const find=goal('find',['night-factory'],{type:'findQuestItem',questItem:'x'})
+ const t=task('a',[plant('p1','x'),plant('p2','x'),plant('r'),goal('r2',['factory'],{type:'plantItem',items:['A'],itemIds:['y']})])
+ const rows=supplies(raidPlan([t,task('b',[find])],active,{objectives:[]}).groups[0].brief).items
+ assert.deepEqual(rows.map(r=>[r.kind,r.count,r.inMapPickup]),[['quest',2,false],['regular',1,false],['regular',1,false]])
+ assert.deepEqual(rows[0].sources.get('a').goals,[{goalId:'p1',count:1},{goalId:'p2',count:1}])
+ assert.equal(pendingPickup([find],t.goals[0],'factory'),find)
+ assert.equal(pendingPickup([find],t.goals[0],'customs'),undefined)
+ assert.equal(pendingPickup([find],plant('test','z'),'factory'),undefined)
+ assert.equal(pendingPickup([find],plant('test'),'factory'),undefined)
+})
+test('task hover separates no-trade details from quotes and uses goal-specific map pins',()=>{
+ const popup=readFileSync('ui/ItemHoverCard.tsx','utf8')
+ assert.match(popup,/part.kind==='quest'\?<div className="ipQuest">/)
+ for(const v of ['Task Inventory / Not tradable','任务物品栏 / 不可交易','Found on map','本图获取'])assert.ok(popup.includes(v))
+ assert.match(readFileSync('ui/Items.tsx','utf8'),/externalSelection=\{!!special&&!current\}/)
+ assert.match(readFileSync('ui/LootCommandExplorer.tsx','utf8'),/idx<0&&!modal&&!externalSelection/)
+ assert.match(readFileSync('ui/main.tsx','utf8'),/g.task===pin.taskId&&g.objectives.includes\(pin.goalId\)/)
+ for(const f of ['item-slot','item-hover','tasks'])assert.doesNotMatch(readFileSync('ui/'+f+'.css','utf8'),/#[a-f0-9]{3,8}\b|·/i)
 })

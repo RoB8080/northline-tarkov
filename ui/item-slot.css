@@ -12,3 +12,7 @@
 .inlineSlot .itemArt{width:32px;height:32px;background:var(--surface-slot);border:1px solid var(--border-card-highlight);box-shadow:var(--shadow-slot)}
 .inlineSlot:is(:hover,:focus-visible,[data-popup-open]) .itemArt{border-color:var(--primary)}
 .inlineSlot small{display:block;color:var(--muted-foreground);margin-top:2px}
+.inlineSlot[data-kind=quest] .itemArt{border-color:color-mix(in srgb,var(--info) 56%,transparent)}
+.inlineSlot[data-kind=quest]{color:var(--foreground)}
+.inlineSlot :is(.questTag,.pickupTag){display:inline-block;vertical-align:middle;white-space:nowrap;margin-left:6px;padding:1px 4px;border-radius:var(--radius);font-size:11px;line-height:1.4;background:color-mix(in srgb,var(--info) 12%,transparent);color:var(--info)}
+.inlineSlot .pickupTag{background:color-mix(in srgb,var(--success) 11%,transparent);color:var(--success)}

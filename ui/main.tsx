@@ -68,7 +68,7 @@ import {raidGoals} from './atlas'
 import {appendTrail,observation} from './trail'
 import {goalLocation,model} from './model'
 import {resolveProgress} from './relations'
-import type {ManualStatus} from './types'
+import type {ManualStatus,TaskPin,ItemJump} from './types'
 import type {Actor,Bundle,MapEntry,Position,Reply,Result,State,Log,Status,Task,Goal,Fix,Message} from './types'
 import './style.css'
 import {identity,scope,activeMode,emptyProgress,loadProgress,modeName,modes,progressKey,updateSlot,type Progress,type Profile,type Game,type Side} from './profile'
@@ -137,7 +137,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const info=useMemo(()=>identity(modeTasks,log,profile.side),[modeTasks,log,profile.side])
  const side=mirror?.side??info.side
  const [unavailable,setUnavailable]=useState(false)
- const [itemJump,requestItem]=useState<{id:string;name:string}>()
+ const [itemJump,requestItem]=useState<ItemJump>()
  useEffect(()=>requestItem(undefined),[game])
  const [jump,journal]=useState<{id:string;fromMap?:boolean}>()
  useEffect(()=>{if(page!=='tasks')journal(undefined)},[page])
@@ -336,7 +336,12 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const progress=useMemo(()=>resolveProgress(tasks,log,state.tasks),[tasks,log.done,log.active,log.failed,state.tasks])
  const {get}=progress
  const change=(id:string,s:ManualStatus)=>setState(prev=>({...prev,tasks:{...prev.tasks,[id]:s},skip:prev.skip.filter(k=>!k.startsWith(id+'/'))}))
- function open(k:string,uid='',preview?:string){book.play(undefined);focus(uid?{map:k,uid,preview}:undefined);choose(k);setPage('map')}
+ function open(k:string,destination?:string|TaskPin,preview?:string){
+  book.play(undefined)
+  focus(destination?{map:k,preview,...(typeof destination==='string'?{uid:destination}:{pin:destination})}:undefined)
+  choose(k)
+  setPage('map')
+ }
  return <>
  {shell&&<FloatingControls key="shell:floating" hud={hud} capturedAt={fix?sample?.capturedAt:undefined}/>}
  <header key="shell:header" className="flex items-center">
@@ -395,7 +400,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  </>
 }
 
-type MapTarget={map:string;preview?:string;uid?:string;item?:string;door?:string}
+type MapTarget={map:string;pin?:TaskPin;preview?:string;uid?:string;item?:string;door?:string}
 type ReturnView={map:string;view:View;routing:boolean;pin?:Goal}
 type Props={levels:Record<string,number>;exit:()=>void;book:Records;back:{current:ReturnView|undefined};quests:Journal;items?:Catalog;side:Side;sync:Sync;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:ManualStatus)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;live:boolean;toggle:()=>void;fix?:Position}
 import {WikiGuide} from './WikiGuide'
@@ -559,7 +564,8 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
    update({...home,replayCuts:undefined})
    return
   }
-  const p=marks.find(g=>g.uid===target.uid)
+  const pin=target.pin
+  const p=pin?marks.find(g=>g.task===pin.taskId&&g.objectives.includes(pin.goalId)):marks.find(g=>g.uid===target.uid)
   if(p&&lastLookup.current!==target){
    lastLookup.current=target
    if(target.preview){

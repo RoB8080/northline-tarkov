@@ -11,3 +11,5 @@
 .itemPreview section,.ipActions{border-top:1px solid var(--border);padding-top:9px;margin-top:10px}
 .itemPreview section strong{color:var(--primary);margin-bottom:4px}
 .ipActions{justify-content:space-between;flex-wrap:wrap}
+.ipQuest{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:9px;color:var(--info)}
+.ipQuest span{color:var(--success);font-size:12px}
