@@ -10,9 +10,9 @@ export const ItemIndex=createContext<ReadonlyMap<string,Entry>>(new Map())
 
 type Props=ItemContext&{
  variant?:'inline'|'output'|'ingredient';item?:Entry;id:string;name:string;count?:number
- tool?:boolean;functional?:boolean;detail?:boolean;onClick:()=>void
+ tool?:boolean;functional?:boolean;detail?:boolean;showCount?:boolean;onClick:()=>void
 }
-export function ItemSlot({variant='inline',id,item,name,count=1,tool,functional,kind='regular',inMapPickup,location,detail,sources,onClick}:Props){
+export function ItemSlot({variant='inline',id,item,name,count=1,tool,functional,kind='regular',inMapPickup,location,detail,showCount,sources,onClick}:Props){
  const output=variant==='output',inline=variant==='inline'
  const en=locale()==='en'
  const badge=kind==='quest'&&detail?(en?'Task item':'任务栏'):''
@@ -24,7 +24,9 @@ export function ItemSlot({variant='inline',id,item,name,count=1,tool,functional,
   <button type="button" className={inline?'itemSlot inlineSlot':'itemSlot craftSlot'} data-tool={!!tool} data-output={output} data-kind={kind} aria-label={[label,badge,pickup,source].filter(Boolean).join(' / ')} onClick={onClick}>
    {inline?<>{icon}<span>{name}{badge&&<span className="questTag">{badge}</span>}
     {pickup&&<span className="pickupTag">{pickup}</span>}
-    {source&&<small>{source}</small>}</span></>:<>
+    {source&&<small>{source}</small>}</span>
+    {showCount&&<b aria-hidden="true">×{count}</b>}
+   </>:<>
     <span className="craftIcon">{icon}</span>
     <span className="craftQty" aria-hidden="true" data-single={!tool&&count===1}>{tool?<Wrench/>:'×'+Math.round(count).toLocaleString('en-US')}</span>
    </>}

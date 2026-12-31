@@ -282,3 +282,16 @@ test('checkpoint objectives and the two propane drops retain the missing locatio
  assert.match(ui,/!names\.length&&badge/)
  assert.match(ui,/className="goalAttachment"[\s\S]*?<\/details>}\{badge}/)
 })
+
+test('kit quantities share the full-width preview button, keys omit the quantity',()=>{
+ const ui=readFileSync('ui/RaidBrief.tsx','utf8')
+ const slot=readFileSync('ui/ItemSlot.tsx','utf8')
+ const css=readFileSync('ui/tasks.css','utf8')
+ assert.match(ui,/showCount=\{count!==undefined\}/)
+ assert.match(ui,/supply\(id,labels\[i\],context,count\)/)
+ assert.match(ui,/supply\(id,name,\{sources:/)
+ assert.doesNotMatch(ui,/<b>×\{count\}/)
+ assert.match(slot,/<ItemHoverTrigger [\s\S]*?<button [\s\S]*?showCount&&<b aria-hidden="true">×\{count\}<\/b>[\s\S]*?<\/button>/)
+ assert.match(css,/\.kitList \.inlineSlot\{display:flex;width:calc\(100% \+ 16px\)/)
+ assert.match(css,/\.kitList \.inlineSlot,[^{]+\{margin-inline:-8px/)
+})

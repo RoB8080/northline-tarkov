@@ -4,7 +4,7 @@
 .planHead .nlSegments{display:flex;width:100%}
 .planHead .nlSegments button{flex:1;padding-inline:4px;font-size:13px}
 .planHead .multi>button{font-size:12px;padding:4px 7px}
-.planNav,.planMap,.planMap button,.planEntry,.briefTask>button,.planGoal,.raidHeading,.kitList h3,.kitList>div,.departure,.openBriefMap{display:flex;align-items:center;gap:9px}
+.planNav,.planMap,.planMap button,.planEntry,.briefTask>button,.planGoal,.raidHeading,.kitList h3,.departure,.openBriefMap{display:flex;align-items:center;gap:9px}
 .planEntry,.briefTask>button,.departure,.kitRule{width:100%;text-align:left}
 .planRail svg,.raidBrief svg,.nearby svg{width:16px;height:16px;flex:none}
 .planMap,.planEntry{height:50px}
@@ -52,6 +52,8 @@
 .kitList>div,.kitRule,.kitList p{padding:4px 14px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
 .kitList>div{padding-block:1px}
 .kitList .inlineSlot,.goalItems .inlineSlot{margin-inline:-8px;max-width:calc(100% + 16px)}
+.kitList .inlineSlot{display:flex;width:calc(100% + 16px)}
+.kitList .inlineSlot:is(:focus-visible,[data-popup-open]){background:var(--accent)}
 .kitList h3:not(:first-of-type){margin-top:8px;border-top:1px solid var(--border)}
 .kitList b{color:var(--primary)}
 .kitRule{text-align:left;display:block}
@@ -88,4 +90,3 @@
 .branch summary{cursor:pointer;font-size:12px;padding:7px 0}
 .kitList .kitInventory{color:var(--info)}
 .kitList .kitHint{font-size:12px;line-height:1.45;color:var(--muted-foreground);padding-block:0 6px}
-.kitSupply>div{min-width:0}

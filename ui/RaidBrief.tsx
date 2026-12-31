@@ -93,18 +93,17 @@ export function RaidBrief({props,group,go,tree}:{props:Props;group:Briefing;go:P
  const en=locale()==='en'
  const label=(id:string,fallback?:string)=>labels.get(id)?.name[en?1:0]??props.data?.recipes?.questNames[id]?.[en?1:0]??description(id+' Name',en)??uiText(fallback||id)
  const unlocks=useMemo(()=>new Set(props.tasks.flatMap(t=>t.parents.filter(p=>p.status.includes('complete')).map(p=>p.id))),[props.tasks])
- function supply(id:string,count:number,fallback:string|undefined,context:ItemContext){
+ function supply(id:string,fallback:string|undefined,context:ItemContext,count?:number){
   const name=label(id,fallback)
-  return id?<ItemSlot id={id} name={name} count={count} {...context} item={labels.get(id)} onClick={()=>props.showItem({id,name,kind:context.kind??'regular'})}/>:<span>{name}</span>
+  return id?<ItemSlot id={id} name={name} count={count} showCount={count!==undefined} {...context} item={labels.get(id)} onClick={()=>props.showItem({id,name,kind:context.kind??'regular'})}/>:<span>{name}</span>
  }
  function supplyRow({ids,labels,count,sources,kind,inMapPickup,pin}:Supply){
   const context={kind,inMapPickup,sources:[...sources.values()],location:pin&&{...pin,map:group.key}}
   return <div key={kind+':'+ids.join('|')} className="kitSupply">
-   <div>{ids.map((id,i)=><div key={id}>
+   {ids.map((id,i)=><div key={id}>
     {i>0&&<small>{tr('或','or')}</small>}
-    {supply(id,count,labels[i],context)}
-   </div>)}</div>
-   <b>×{count}</b>
+    {supply(id,labels[i],context,count)}
+   </div>)}
   </div>
  }
  const total=group.rows.reduce((n,row)=>n+row.goals.length,0)
@@ -139,7 +138,7 @@ export function RaidBrief({props,group,go,tree}:{props:Props;group:Briefing;go:P
     <div className="scroll kitList">
      <h2><PackageOpen/>{tr('需携带物品','Items to Bring')}</h2>
      {!!keys.size&&<><h3><KeyRound/>{tr('钥匙','Keys')}</h3>
-     {[...keys].map(([key,{id,label:name,sources}])=><div className="kitKey" key={key}>{supply(id,1,name,{sources:[...sources].map(name=>({name}))})}</div>)}</>}
+     {[...keys].map(([key,{id,label:name,sources}])=><div className="kitKey" key={key}>{supply(id,name,{sources:[...sources].map(name=>({name}))})}</div>)}</>}
      {!!regular.length&&<><h3><Backpack/>{tr('普通物品（背包）','Regular Items (Bag)')}</h3>
       {regular.map(supplyRow)}</>}
      {!!quest.length&&<><h3 className="kitInventory"><BriefcaseBusiness/>{tr('任务物品栏','Task Inventory')}</h3>
