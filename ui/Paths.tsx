@@ -2,22 +2,25 @@ import {saveDock} from './map-preferences'
 import {resetLayout} from './overlay-kit'
 import {mapLayoutKey} from './map-layout'
 import {nlToast} from './motion'
-import {Language} from './Language'
+import {useLocale} from './Language'
+import {SettingsShell,SettingActionRow,SettingToggle,SettingSegmented,SettingDirectoryRow} from './settings/primitives'
+import type {Section} from './settings/sections'
+import {RotateCcw} from 'lucide-react'
 import {MapPackages,type ManagerProps} from './MapPackages'
-import {supportLinks,bolt} from './support-links'
-import {locale,uiText} from './i18n'
+import {locale,uiText,setLocale} from './i18n'
 import {VersionPanel,type Updates} from './Updates'
 import {OverlaySettings,type Hud} from './WindowHud'
 import {useEffect,useState} from 'react'
 
-import {Button} from './components/ui/button'
-import './paths.css'
 import {DeveloperSettings} from './perf/Panel'
 
 type Info={logs:string[];screens:string;manualLogs:boolean;manualScreens:boolean;logsReady:boolean;screensReady:boolean}
 type Invoke=<T>(command:string,args?:object)=>Promise<T>
 
 export function Paths({invoke,reset,hud,updates,...manager}:ManagerProps&{updates:Updates;hud:Hud;invoke?:Invoke;reset:()=>void}){
+ const language=useLocale(),en=language==='en'
+ const [page,select]=useState<Section>('window')
+ const [available,setAvailable]=useState(false)
  const [screens,monitors]=useState<{id:string;width:number;height:number}[]>([])
  const [tray,setTray]=useState<boolean>()
  useEffect(()=>{if(invoke)void invoke<boolean>('close_preference').then(setTray).catch(()=>fail(uiText('读取失败')))},[invoke])
@@ -41,36 +44,30 @@ export function Paths({invoke,reset,hud,updates,...manager}:ManagerProps&{update
   }catch(e){fail(String(e))}
   finally{wait(false)}
  }
- return <main className="consolePage scroll"><div className="accountGrid settingsPage" id="paths">
-   <div className="settingsLeft"><div className="directories"><h2>{uiText("游戏目录")}<Language/></h2>
-   {(['logs','screens'] as const).map(field=>{
-    const infoNow=info||empty
-    const logs=field==='logs',manual=logs?infoNow.manualLogs:infoNow.manualScreens,ready=logs?infoNow.logsReady:infoNow.screensReady
-    const value=logs?infoNow.logs.join('\n'):infoNow.screens
-    const example=logs?'D:\\Battlestate Games\\EFT\\Logs':'%USERPROFILE%\\Documents\\Escape from Tarkov\\Screenshots'
-    return <section key={field}>
-     <strong>{uiText(logs?'战局日志':'游戏截图')}</strong>
-     {invoke&&<span data-ready={ready}>{uiText(ready?(manual?'手动指定':'自动识别'):'目录不可用')}</span>}
-     <output className="pathValue">{value||((locale()==='en'?'Example':'路径示例')+' / '+example)}</output>
-     <Button id={'pick-'+field} disabled={busy||!invoke} onClick={()=>void refresh(field)}>{uiText("选择文件夹")}</Button>
-     <Button disabled={busy||!invoke} onClick={()=>void refresh(field,true)}>{uiText(manual?'恢复自动识别':'重新检测')}</Button>
-    </section>
-   })}
-   <p role="status">{uiText(error||(busy?'读取中…':''))}</p></div>
-   <OverlaySettings hud={hud} windowOnly monitors={screens} closeOption={invoke&&<div>{locale()==='en'?'Minimize to tray on close':'关闭主窗时最小化到托盘'}<Button id="close-tray" aria-label={locale()==='en'?'Minimize to tray on close':'关闭主窗时最小化到托盘'} disabled={busy||tray===undefined} aria-pressed={!!tray} onClick={toggleTray}>{uiText(tray?'已开启':'已关闭')}</Button></div>}/><MapPackages {...manager}/><VersionPanel updates={updates}/></div>
-   <aside className="settingsRight">
-    <div className="mapLayoutReset">
-     <h2>{locale()==='en'?'Map layout':'地图布局'}</h2>
-     <p>{locale()==='en'?'Drag the toolbar grip to dock left or right. Press H to hide or restore controls.':'拖动手柄可在左右两侧停靠。按 H 隐藏或恢复控件。'}</p>
-     <Button id="reset-map-layout" onClick={()=>{resetLayout(mapLayoutKey);saveDock(false);nlToast(locale()==='en'?'Layout restored':'已恢复默认布局','success')}}>{locale()==='en'?'Restore default layout':'恢复默认布局'}</Button>
-    </div><OverlaySettings hud={hud}/>
-    {supportLinks.length>0&&<div className="supportPanel">
-     <h2>{locale()==='en'?'Support Northline':'支持 Northline'}</h2>
-     <div>{supportLinks.map(({id,href,en,zh})=><a key={id} href={href} target="_blank" rel="noopener noreferrer" onClick={e=>{if(updates.openCredit){e.preventDefault();void updates.openCredit(id)}}}>
-      {id==='afdian'&&<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d={bolt}/></svg>}{locale()==='en'?en:zh}</a>)}</div>
-     <p>{locale()==='en'?'Northline stays free and open source. All features are free. Optional one-time donations help cover development and domain costs.':'Northline 永久免费开源，所有功能免费使用。赞助完全自愿，无自动续费，仅用于补贴开发与域名开销。'}</p>
-    </div>}
-   </aside>
-   <DeveloperSettings en={locale()==='en'} invoke={invoke}/>
-  </div></main>
+ return <SettingsShell en={en} active={page} select={select} updates={{maps:available,about:updates.phase==='available'}}>
+  {page==='window'&&<>
+   <SettingSegmented label={en?'Display language':'显示语言'} selected={language} options={[['zh-CN','简体中文'],['en','English']] as const} change={setLocale}/>
+   <SettingToggle label={en?'Minimize to tray on close':'关闭主窗时最小化到托盘'} id="close-tray" on={!!tray} disabled={busy||tray===undefined}
+    description={en?'Keep Northline running in the system tray when you close its window.':'关闭窗口后，应用会继续在系统托盘运行。'} change={toggleTray}/>
+   <SettingActionRow label={en?'Map toolbar layout':'地图工具栏布局'}
+    description={en?'Restore the toolbar to its default position. You can drag the grip to dock it on either side.':'恢复工具栏的默认位置。拖动手柄可在左右两侧停靠。'}
+    id="reset-map-layout" action={<><RotateCcw/>{en?'Restore default layout':'恢复默认布局'}</>}
+    run={()=>{resetLayout(mapLayoutKey);saveDock(false);nlToast(en?'Layout restored':'已恢复默认布局','success')}}/>
+  </>}
+  {page==='keys'&&<OverlaySettings hud={hud} section="keys"/>}
+  {page==='paths'&&(['logs','screens'] as const).map(field=>{
+   const current=info||empty,logs=field==='logs'
+   const path=logs?current.logs.join('\n'):current.screens
+   const example=logs?'D:\\Battlestate Games\\EFT\\Logs':'%USERPROFILE%\\Documents\\Escape from Tarkov\\Screenshots'
+   return <SettingDirectoryRow key={field} field={field} label={logs?(en?'Raid logs':'战局日志目录'):(en?'Game screenshots':'游戏截图目录')}
+    path={path||((en?'Example':'路径示例')+' / '+example)} manual={logs?current.manualLogs:current.manualScreens}
+    ready={info&&(logs?info.logsReady:info.screensReady)} busy={busy||!invoke} change={auto=>void refresh(field,auto)}/>
+  })}
+  {page==='minimap'&&<OverlaySettings hud={hud} section="minimap" monitors={screens}/>}
+  {(error||busy)&&['paths','window','minimap'].includes(page)&&<p role="status">{uiText(error||'读取中…')}</p>}
+  {/* Keep transfer channels alive across section changes. */}
+  <MapPackages {...manager} visible={page==='maps'} onAvailable={setAvailable}/>
+  {page==='about'&&<VersionPanel updates={updates}/>}
+  {page==='developer'&&<DeveloperSettings en={en} invoke={invoke}/>}
+ </SettingsShell>
 }

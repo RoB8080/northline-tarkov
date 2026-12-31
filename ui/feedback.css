@@ -1,8 +1,7 @@
-header.flex .right #feedback-open,.settingsFeedback{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:32px;background:#17191a;border:1px solid #45433e;border-radius:6px;color:#bcbab1}
+header.flex .right #feedback-open{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:32px;background:#17191a;border:1px solid #45433e;border-radius:6px;color:#bcbab1}
 header.flex .right #feedback-open{width:32px;padding:0;flex:none}
-#feedback-open svg,.settingsFeedback svg{width:18px;height:18px}
-.settingsFeedback{justify-self:end;padding-inline:16px;font-size:13px}
-header.flex .right #feedback-open:hover,.settingsFeedback:hover{border-color:#ac9469;color:#eed6a7}
+#feedback-open svg{width:18px;height:18px}
+header.flex .right #feedback-open:hover{border-color:#ac9469;color:#eed6a7}
 @media(max-width:1320px){header.flex .right:has(#feedback-open){gap:6px;padding-inline:6px 12px}header.flex:has(#feedback-open) nav button{padding-inline:9px;min-width:78px}}
 .qa-box .pinReportActions button{white-space:nowrap;padding-inline:4px}
 .qa-box .pinReportActions .reportSpot{flex:1.35;color:#c1c5c8}
@@ -66,5 +65,4 @@ header.flex .right #feedback-open:hover,.settingsFeedback:hover{border-color:#ac
 @media(prefers-reduced-motion:reduce){.feedback *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 .versionActions{display:flex;justify-content:flex-end;align-items:center;gap:8px}
-#paths .versionActions button{white-space:nowrap;padding-inline:9px;height:34px}
 .feedback input:lang(zh-CN)::placeholder{font-family:"Microsoft YaHei UI",sans-serif}

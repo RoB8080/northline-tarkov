@@ -655,7 +655,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  <Presence exit={130}>{display&&<div className="mapDock rail scroll" data-drawer="map-tools" id="display-panel">
  {display==='mini'?<div id="radar-panel">
  <Button className="backLayers" onClick={()=>setDisplay('main')}>← {english?'Minimap':'小地图'}</Button>
- <OverlaySettings hud={hud} controls/>
+ <OverlaySettings hud={hud} section="controls"/>
  <label className="cutRadius"><span>{english?'Cutaway radius':'透视圈半径'}</span><input type="range" min="18" max="25" value={view.cutRadius??20} onChange={e=>update({cutRadius:Number(e.target.value)})}/><output>{view.cutRadius??20} m</output></label>
  {shell&&<section><Button id="local-position" aria-pressed={live} onClick={toggle}><Radio/> {uiText("本地坐标")} / {uiText(live?'已开启':'已关闭')}</Button></section>}
  </div>:<div className="displayHome">

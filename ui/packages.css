@@ -1,42 +1,22 @@
-#manage-maps,.packDialog button{display:inline-flex;align-items:center;justify-content:center;gap:7px;color:#ddc79c;background:#242526;border:1px solid #4d4940;border-radius:4px;padding:7px 12px;cursor:pointer}
-.packDialog button:disabled{opacity:.32;cursor:default}
-#manage-maps:hover,.packDialog button:enabled:hover{background:#38332b;border-color:#a99570}
-#manage-maps svg,.packDialog svg{width:16px;height:16px}
-.packDialog{margin:auto;color:#e5e1d8;background:#17191b;border:1px solid #5e5442;border-top:2px solid #b69b65;width:min(680px,95vw);max-height:90vh;padding:18px 22px;border-radius:6px;box-shadow:0 22px 80px #0009;font-size:13px}
-.packDialog[open]{display:flex;flex-direction:column;gap:13px}
-.packDialog::backdrop{background:#06080ab3}
-.packHead,.packActions{display:flex;align-items:center;gap:16px}
-.packHead strong{font-size:18px}
-.packHead button,.packActions button:last-child{margin-left:auto}
-.packHead span,.packRow span{color:#aaaead;font-variant-numeric:tabular-nums}
-.packDialog progress{width:100%;height:6px;accent-color:#cfb47d}
-.packNote{color:#e9bf86}
-.packRows{overflow:auto;min-height:0;scrollbar-width:thin}
-.packRow{display:grid;grid-template-columns:1fr 126px 112px 40px 40px;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #323538;white-space:nowrap}
-.packRow span[data-ready=true]{color:#99bfab}
-.packRow button{width:100%;height:28px;padding:4px;font-size:12px}
-.packSize{text-align:right;margin-right:18px}
-.packHead strong:focus{outline:none}
-.packHead button{color:#b2b5bb;border-color:#434649}
-.packActions .packAll:enabled{background:#393328;color:#e7ce9d;border-color:#997c4e}
-.packRow button:last-child{color:#d8afa0}
-
-.packDialog{width:min(740px,96vw);max-height:96vh;padding:16px 20px;font-variant-numeric:tabular-nums;background:#141618}
-.packDialog[open]{gap:10px}
-.packMeta,.packConfirm{display:flex;align-items:center;gap:10px;color:#9ca3af;font-size:12px}
-.packMeta button{background:transparent;border:0;padding:3px;color:#c7b289}
-.packMeta button:first-of-type,.packActions button:nth-child(2),.packConfirm button:first-of-type{margin-left:auto}
-.packMeta{flex-wrap:wrap}.packMeta span:first-child{color:#c7b289}
-.packActions{flex-wrap:wrap;gap:8px;min-height:34px}
-.packActions button{padding:7px 10px;color:#c6c8ca;border-color:#383b40;background:#1b1e21}
-.packActions button:last-child{margin-left:0}
-.packActions button.packAll{color:#d4af6a}
-.packConfirm{width:100%;border-left:2px solid #d4625a;padding-left:10px;color:#e7c3ba}
+.packHead,.packActions,.packMeta,.packConfirm{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.packHead{justify-content:space-between;margin-top:22px;color:var(--gold)}
+.packHead span,.packMeta,.packNote,.packActions{font-size:13px;color:#bfc2bb}
+.packMeta{margin:8px 0 14px;gap:8px 14px}
+.packMeta button:first-of-type{margin-left:auto}
+.packActions,.packNote{padding-bottom:14px}
+.packActions button.packAll:enabled{border-color:#806841;color:var(--gold)}
+.packConfirm{width:100%}
+.packConfirm span{margin-right:auto}
+.packRows{border-top:1px solid #49463e}
+.packRow{display:grid;align-items:center;gap:8px;border-bottom:1px solid var(--rule);min-height:clamp(44px,4.2vh,51px)}
+.packRow strong{font-size:14px;font-weight:500}
+.packRow button{font-size:13px;min-height:30px;padding:4px 6px}
+.packRow .packSize{overflow-wrap:anywhere}
+@media(max-width:1000px){.packRow{grid-template-columns:1fr 1fr 1fr!important}.packRow button{grid-row:2}}
 .packConfirm .danger{color:#f4a396;border-color:#974d42;background:#361f1f}
 .packRow,.mapLoading{--tone:#d4af6a;font-variant-numeric:tabular-nums}
-.packRow{position:relative;overflow:hidden;grid-template-columns:minmax(110px,1.3fr) minmax(92px,1fr) minmax(72px,1fr) 94px 94px;padding:5px 0;border-color:#2a2e33}
+.packRow{position:relative;overflow:hidden;grid-template-columns:minmax(110px,1.3fr) minmax(92px,1fr) minmax(90px,1.4fr) 100px 98px;padding:5px 0;border-color:#2a2e33}
 .packRow span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--tone)}
-.packRow strong,.packRow .packSize{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .packRow .packSize{display:block;color:#afb4bb;margin-right:5px}
 .packRow small,.mapLoading em{font-style:normal;border:1px solid currentColor;padding:1px 4px;font-size:10px;border-radius:3px;opacity:.85}
 .packRow button{color:#c9ced3;background:#1b1e21;border-color:#33373c}
@@ -60,6 +40,6 @@
 @keyframes packScan{from{transform:translateX(-25%) scaleX(.25)}to{transform:translateX(100%) scaleX(.25)}}
 @keyframes packSweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 @keyframes packVerify{from{opacity:.55}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.packDialog *,.packDialog *:before,.packDialog *:after,.mapLoading *,.mapLoading *:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media(prefers-reduced-motion:reduce){.packManager *,.packManager *:before,.packManager *:after,.mapLoading *,.mapLoading *:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 .packRow .packSpin{width:12px;height:12px;margin:0}

@@ -18,7 +18,7 @@
     "typecheck": "tsc --noEmit",
     "build": "vite build",
     "test:cdn": "node scripts/test-cdn.mjs",
-    "test": "node --test --test-concurrency=1 tests/static-sync.mjs tests/distribution.mjs tests/r2.mjs tests/feedback.mjs tests/progress.mjs tests/door-keys.mjs tests/item-index.mjs tests/wiki.mjs tests/seasonal.mjs tests/map.mjs tests/nav.mjs tests/atlas.mjs tests/raid-clock.mjs tests/places.mjs tests/btr.mjs tests/terrain.mjs tests/lab.mjs tests/release.mjs tests/qa.mjs tests/pack.mjs tests/language-wall.mjs tests/sections.mjs tests/performance.mjs tests/frontend-perf.mjs tests/preheat.mjs tests/map-prefs.mjs tests/hazard-boundary.mjs tests/camera-plane.mjs tests/v3.mjs tests/navmesh.mjs tests/zones.mjs tests/devtools.mjs tests/overlay-kit.mjs",
+    "test": "node --test --test-concurrency=1 tests/static-sync.mjs tests/distribution.mjs tests/r2.mjs tests/feedback.mjs tests/progress.mjs tests/door-keys.mjs tests/item-index.mjs tests/wiki.mjs tests/seasonal.mjs tests/map.mjs tests/nav.mjs tests/atlas.mjs tests/raid-clock.mjs tests/places.mjs tests/btr.mjs tests/terrain.mjs tests/lab.mjs tests/release.mjs tests/qa.mjs tests/pack.mjs tests/language-wall.mjs tests/sections.mjs tests/performance.mjs tests/frontend-perf.mjs tests/preheat.mjs tests/map-prefs.mjs tests/hazard-boundary.mjs tests/camera-plane.mjs tests/v3.mjs tests/navmesh.mjs tests/zones.mjs tests/devtools.mjs tests/settings.mjs tests/overlay-kit.mjs",
     "dev": "vite --host 127.0.0.1"
   },
   "dependencies": {

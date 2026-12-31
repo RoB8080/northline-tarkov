@@ -1,3 +1,5 @@
+import {SettingRow,SettingActionRow,SettingToggle,SettingSelect} from './settings/primitives'
+import {keyConflict} from './settings/sections'
 import {useLocale} from './Language'
 import {uiText} from './i18n'
 import {floating} from './mirror'
@@ -102,7 +104,7 @@ function Freshness({capturedAt}:{capturedAt?:number}){
  return <span className={'freshness '+tone}>{uiText(label)}</span>
 }
 
-export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false,closeOption}:{closeOption?:React.ReactNode;hud:Hud;controls?:boolean;windowOnly?:boolean;monitors?:{id:string;width:number;height:number}[]}){
+export function OverlaySettings({hud,section,monitors=[]}:{hud:Hud;section:'controls'|'keys'|'minimap';monitors?:{id:string;width:number;height:number}[]}){
  const en=useLocale()==='en'
 
  const {state,save,record}=hud
@@ -119,14 +121,13 @@ export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false
   if(armed===null)return
   const index=armed
   let done=false
-  const dialog=document.querySelector('#paths')
   const stop=()=>{done=true;arm(null)}
   const take=(value:string)=>{
    if(!value||done)return
    stop()
-   if(!value.includes('+')){mark(index);show('请加上 Ctrl、Alt、Shift 或 Win，以免占用单键');return}
-   const other=draft.keys.findIndex((v,i)=>i!==index&&v.toLowerCase()===value.toLowerCase())
-   if(other!==-1){mark(index);show(keyLabel(value)+' 已绑定「'+keyActions[other]+'」');return}
+   if(!value.includes('+')){mark(index);show(en?'Include Ctrl, Alt, Shift or Win.':'请加上 Ctrl、Alt、Shift 或 Win，以免占用单键');return}
+   const other=keyConflict(draft.keys,index,value)
+   if(other!==-1){mark(index);show(keyLabel(value)+(en?' is assigned to '+uiText(keyActions[other]):' 已绑定「'+keyActions[other]+'」'));return}
    const keys:Config['keys']=[...draft.keys]
    keys[index]=value
    commit({...draft,keys})
@@ -144,14 +145,12 @@ export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false
   window.addEventListener('keyup',up,true)
   window.addEventListener('hud-capture',capture)
   window.addEventListener('blur',stop)
-  dialog?.addEventListener('close',stop)
   return ()=>{
    record(false);clearTimeout(id)
    window.removeEventListener('keydown',key,true)
    window.removeEventListener('keyup',up,true)
    window.removeEventListener('hud-capture',capture)
    window.removeEventListener('blur',stop)
-   dialog?.removeEventListener('close',stop)
   }
  },[armed,state])
  function clear(index:number){
@@ -160,8 +159,7 @@ export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false
   keys[index]=''
   commit({...draft,keys})
  }
- return <section className={'hudOptions '+(controls?'radarOptions':windowOnly?'windowRules':'keyBindings')}>
-  {controls?<><h2>{en?'Enable':'启用'} <Button id="radar-switch" aria-expanded={state.enabled} aria-label={uiText("小地图独立窗")} aria-pressed={state.enabled} onClick={()=>hud.mode(state.enabled?'off':'mini')}>{uiText(state.enabled?'已开启':'已关闭')}<i/></Button></h2>
+ if(section==='controls')return <section className="hudOptions radarOptions"><h2>{en?'Enable':'启用'} <Button id="radar-switch" aria-expanded={state.enabled} aria-label={uiText("小地图独立窗")} aria-pressed={state.enabled} onClick={()=>hud.mode(state.enabled?'off':'mini')}>{uiText(state.enabled?'已开启':'已关闭')}<i/></Button></h2>
   <div>{uiText("朝向")}<select aria-label={uiText("小地图朝向")} value={draft.camera} onChange={e=>commit({...draft,camera:e.target.value as Radar['camera']})}>
     <option value="north">{uiText("指北固定")}</option><option value="heading">{uiText("随视角")}</option>
   </select></div>
@@ -172,22 +170,33 @@ export function OverlaySettings({hud,controls=false,monitors=[],windowOnly=false
    <input type="range" min="45" max="100" value={draft.opacity[0]} onChange={e=>{
     const opacity:Config['opacity']=[...draft.opacity];opacity[0]=Number(e.target.value);set({...draft,opacity})
    }} onPointerUp={()=>commit(draft)} onKeyUp={()=>commit(draft)}/><b>{draft.opacity[0]}%</b></label>
-  {feedback&&<p role="status">{feedback}</p>}</>:windowOnly?<>
-  <h2>{uiText("小地图窗口")}</h2>
-  <div>{uiText("目标显示器")}<select aria-label={uiText("目标显示器")} value={state.monitor} onChange={e=>commit({...draft,monitor:e.target.value},true)}>
-   <option value="">{uiText("自动探测塔科夫所在屏幕")}</option>{state.monitor&&!monitors.some(m=>m.id===state.monitor)&&<option disabled value={state.monitor}>{uiText("显示器离线，自动定位")}</option>}{monitors.map((m,i)=><option key={m.id} value={m.id}>{uiText("显示器")} {i+1}　{m.width} × {m.height}</option>)}
-  </select></div>
-  <div>{uiText("战局前台自动显隐")}<Button aria-label={uiText("战局前台自动显隐")} id="auto-radar" aria-pressed={state.automatic} onClick={()=>commit({...draft,automatic:!state.automatic})}>{uiText(state.automatic?'已开启':'已关闭')}</Button></div>
-  {closeOption}
-  {feedback&&<p role="alert">{feedback}</p>}</>:<>
-  <h2>{uiText("快捷键")}</h2>
-  <article>{keyActions.map((label,i)=>{
+  {feedback&&<p role="status">{feedback}</p>}</section>
+ if(section==='minimap')return <>
+  <SettingSelect label={uiText("目标显示器")} selected={state.monitor} change={monitor=>commit({...draft,monitor},true)}>
+   <option value="">{uiText("自动探测塔科夫所在屏幕")}</option>
+   {state.monitor&&!monitors.some(m=>m.id===state.monitor)&&<option disabled value={state.monitor}>{uiText("显示器离线，自动定位")}</option>}
+   {monitors.map((m,i)=><option key={m.id} value={m.id}>{uiText("显示器")} {i+1}　{m.width} × {m.height}</option>)}
+  </SettingSelect>
+  <SettingToggle label={uiText("战局前台自动显隐")} id="auto-radar" on={state.automatic} change={()=>commit({...draft,automatic:!state.automatic})}/>
+  {feedback&&<p role="alert">{feedback}</p>}
+ </>
+ return <>
+  <h3>{uiText("小地图独立窗")}</h3>
+  {keyActions.map((label,i)=>{
    const value=draft.keys[i]
-   return <div className="binding" key={label}><span>{uiText(label)}</span>
-   <Button aria-label={uiText('录制'+label)} data-record={i} aria-invalid={conflict===i} aria-pressed={armed===i} onClick={()=>{mark(null);show('');arm(armed===i?null:i)}}>{uiText(armed===i?'请按键…':keyLabel(value)||'未绑定')}</Button>
-   <Button data-clear={i} disabled={!value} aria-label={uiText('清除'+label)} title={uiText("清除绑定")} onClick={()=>clear(i)}><X size={15}/></Button></div>
-  })}</article>
-  <footer><p role="alert">{feedback||state.error}</p>
-  <Button id="hud-reset" onClick={()=>{arm(null);commit({...draft,keys:defaults.keys})}}>{uiText("恢复默认键位")}</Button></footer></>}
- </section>
+   return <SettingRow key={label} label={uiText(label)}>
+    <button aria-label={uiText('录制'+label)} data-record={i} aria-invalid={conflict===i} aria-pressed={armed===i} onClick={()=>{mark(null);show('');arm(armed===i?null:i)}}>{uiText(armed===i?'请按键…':keyLabel(value)||'未绑定')}</button>
+    <button data-clear={i} disabled={!value} aria-label={uiText('清除'+label)} title={uiText("清除绑定")} onClick={()=>clear(i)}><X size={15}/></button>
+   </SettingRow>
+  })}
+  <SettingActionRow label={en?'Minimap shortcuts':'小地图快捷键'} id="hud-reset" action={uiText("恢复默认键位")} run={()=>{arm(null);commit({...draft,keys:defaults.keys})}}/>
+  {(feedback||state.error)&&<p role="alert">{feedback||state.error}</p>}
+  <h3>{en?'Built-in shortcuts':'内置快捷键'}</h3>
+  {[
+   [en?'Show or hide map controls':'显示或隐藏地图工具栏','H'],
+   [en?'Search map loot':'搜索地图物资','Ctrl + K'],
+   [en?'Performance HUD (Developer Mode)':'性能监视浮层（开发者模式）','Ctrl + Shift + P'],
+   [en?'Search the item list':'搜索物品列表','/']
+  ].map(([label,key])=><SettingRow key={key} label={label}><kbd>{key}</kbd></SettingRow>)}
+ </>
 }

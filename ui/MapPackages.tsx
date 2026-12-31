@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
-import {createPortal} from 'react-dom'
-import {Download,FolderOpen,RefreshCw,X,HardDrive,Pause,Play,Archive,FolderInput,FileArchive,ExternalLink,LoaderCircle} from 'lucide-react'
+import {SettingActionRow} from './settings/primitives'
+import {Download,FolderOpen,RefreshCw,X,Pause,Play,Archive,FolderInput,FileArchive,ExternalLink,LoaderCircle} from 'lucide-react'
 import {locale} from './i18n'
 import {regionName} from './Region'
 import type {MapEntry} from './types'
@@ -11,9 +11,8 @@ type List={pool?:boolean;configured:boolean;embedded:boolean;rows:Row[];external
 export type ManagerProps={core?:MapCore;entries:MapEntry[];updated:(key:string)=>void}
 type Action={key:string;cmd:string;size:number;name:string}
 const active=(t?:Transfer)=>!!t&&!['paused','ready','error'].includes(t.state??'')
-export function MapPackages({core,entries,updated}:ManagerProps){
+export function MapPackages({core,entries,updated,visible,onAvailable}:ManagerProps&{visible:boolean;onAvailable:(value:boolean)=>void}){
  const en=locale()==='en',tr=(z:string,e:string)=>en?e:z
- const dialog=useRef<HTMLDialogElement>(null)
  const [info,set]=useState<List>()
  const [failure,fail]=useState('')
  const [busy,mark]=useState('')
@@ -32,7 +31,10 @@ export function MapPackages({core,entries,updated}:ManagerProps){
   try{const data=await core?.invoke<List>('pack_list');if(n===seq.current)set(data)}catch{fail('disk')}
  }
  useEffect(()=>{if(core?.Channel)void refresh();return ()=>{resume.current.clear();for(const c of controls.current.values())c.abort()}},[core])
- if(!core?.Channel)return null
+ const available=!!info?.rows.some(row=>row.update&&!row.local&&jobs[row.key]?.state!=='ready')
+ useEffect(()=>onAvailable(available),[available,onAvailable])
+ useEffect(()=>{if(!visible){ask(undefined);pick(false)}},[visible])
+ if(!core?.Channel)return visible?<p>{tr('请在桌面版管理地图包。','Use the desktop app to manage map packages.')}</p>:null
  // IPC completion may precede the next inventory refresh by several downloads.
  const rows=(info?.rows??[]).map(r=>jobs[r.key]?.state==='ready'?{...r,ready:true,size:r.bytes,partial:0,update:false}:r)
  const {ready,used,missing}=mapSummary(rows)
@@ -99,14 +101,10 @@ export function MapPackages({core,entries,updated}:ManagerProps){
  }
  const blocked=!!busy||running
  const recovery=info?.recovery&&<button title={tr('下载与恢复','Recovery')} onClick={()=>void command('open_credit',{id:'recovery'})}><ExternalLink/>{tr('恢复页','Recovery')}</button>
- return <>
+ return <div className="packManager" hidden={!visible}>
   {info?.pool&&<GameData core={core} en={en}/>}
-  <div className="versionPanel"><div><h2>{title}</h2><div className="versionLine">{info?summary:failure?packMessage(failure,en):'…'}</div></div>
-   <button id="manage-maps" onClick={()=>{ask(undefined);fail('');pick(false);void refresh();dialog.current?.showModal();dialog.current?.querySelector<HTMLElement>("strong")?.focus()}}><HardDrive/>{tr('管理','Manage')}</button></div>
-  {createPortal(<dialog ref={dialog} className="packDialog" aria-label={title}>
-   <div className="packHead"><strong tabIndex={-1}>{title}</strong><span>{summary}</span>
-    <button aria-label={tr('关闭','Close')} onClick={()=>dialog.current?.close()}><X/></button></div>
-   <div className="packMeta"><span>{source}</span>
+  <div className="packHead"><strong>{title}</strong><span>{info?summary:'…'}</span></div>
+  <div className="packMeta"><span>{source}</span>
     <span>{info?.checkedAt?tr('上次检查 ','Checked ')+new Date(info.checkedAt).toLocaleString(en?'en-GB':'zh-CN',{dateStyle:'short',timeStyle:'short'}):tr('尚未检查','Not checked')}</span>
     <button disabled={blocked||!info?.configured} onClick={()=>void command('pack_check')}><RefreshCw className={busy==='pack_check'?'packSpin':''}/>{tr('检查更新','Check for updates')}</button>{recovery}</div>
    <div className="packActions">
@@ -145,8 +143,7 @@ export function MapPackages({core,entries,updated}:ManagerProps){
      {p&&state!=='ready'&&<i className="packTrack" style={{transform:'scaleX('+Math.max(state==='error' ? .025 : 0,fraction(p))+')'}}/>}
     </div>
    })}</div>
-  </dialog>,document.body)}
- </>
+ </div>
 }
 
 function GameData({core,en}:{core:MapCore;en:boolean}){
@@ -171,7 +168,7 @@ function GameData({core,en}:{core:MapCore;en:boolean}){
   }catch(e){show(packMessage(String(e),en))}
   finally{mark(false)}
  }
- return <div className="versionPanel"><div><h2>{en?'Game data':'游戏数据'}</h2>
-  <div className="versionLine">{message||(en?'Tasks, items and spawns':'任务、物品与刷新点')}</div></div>
-  <button disabled={busy} onClick={()=>void run()}><RefreshCw className={busy?'packSpin':''}/>{install?(en?'Update and reload':'更新并刷新'):(en?'Check':'检查更新')}</button></div>
+ return <SettingActionRow label={en?'Game data':'游戏数据'}
+  description={en?'Tasks, items and spawns':'任务、物品与刷新点'} value={message||null}
+  disabled={busy} run={()=>void run()} action={<><RefreshCw className={busy?'packSpin':''}/>{install?(en?'Update and reload':'更新并刷新'):(en?'Check':'检查更新')}</>}/>
 }

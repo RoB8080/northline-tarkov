@@ -1,0 +1,57 @@
+.settingsShell{--gold:#e5c58c;--rule:#343531;background:radial-gradient(ellipse at top,#21221f,#101113 82%);padding:clamp(18px,4vh,56px) clamp(20px,5vw,96px);font-size:clamp(14px,.82vw,16px);display:block}
+.settingsFrame{display:grid;grid-template-columns:clamp(232px,21vw,292px) minmax(0,1fr);margin:auto;width:100%;max-width:1380px;height:100%;max-height:1080px;background:#181a1b;border:1px solid #3a3b37;border-radius:10px;overflow:hidden;box-shadow:0 16px 60px #0003}
+.settingsShell nav,.settingsPane{overflow:auto;overscroll-behavior:contain;min-height:0}
+.settingsShell nav{display:block;background:#141617;border:0;border-right:1px solid var(--rule);padding:clamp(24px,3.5vh,44px) 14px}
+.settingsShell nav div+div{margin-top:clamp(22px,4vh,50px)}
+.settingsShell nav h2{font-size:.86em;color:#aaaead;font-weight:500;letter-spacing:.06em;margin:0 14px 10px}
+.settingsShell nav button{display:flex;align-items:center;padding:0 14px;width:100%;min-width:0;gap:12px;height:clamp(44px,5.2vh,54px);font:inherit;margin-top:3px;color:#d1d2ce;border:0;border-radius:5px;text-align:left}
+.settingsShell nav svg{width:18px;height:18px;color:#a5a9a8}
+.settingsShell nav button:hover{background:#252726}
+.settingsShell nav button[aria-current]{color:#f3d49f;background:#342f25;box-shadow:inset 3px 0 #d4b277;font-weight:600}
+.settingsShell nav button[aria-current] svg{color:var(--gold)}
+.settingsDot{margin-left:auto;flex:none;width:7px;height:7px;background:#f0bd64;border-radius:50%;box-shadow:0 0 8px #e4ab4d42}
+.settingsPane{padding:clamp(24px,3.5vh,44px) clamp(26px,3.2vw,58px);scrollbar-gutter:stable}
+.settingsPane:focus-visible{outline:1px solid #736544;outline-offset:-1px}
+.settingsPane h1{font-size:1.55em;font-weight:600;line-height:1.4;color:#f4e6cc}
+.settingsSubtitle{color:#acb0b0;font-size:.94em;margin:7px 0 0;padding-bottom:clamp(18px,3vh,32px);border-bottom:1px solid #49463e}
+.settingsPane h3{color:var(--gold);font-size:.94em;margin:22px 0 3px;font-weight:500}
+.settingRow,.settingLabel,.settingControls,.settingSegments,.settingControls a,.settingsPane button{display:flex;align-items:center}
+.settingRow{min-height:clamp(70px,8.4vh,90px);border-bottom:1px solid var(--rule);padding:14px 0;justify-content:space-between;gap:16px}
+.settingsPane:has([data-record]) .settingRow{min-height:clamp(52px,6vh,70px);padding:8px 0}
+.settingText{min-width:0}
+.settingLabel{font-weight:500;flex-wrap:wrap;gap:6px;color:#e3e3dd}
+.settingBadge,.settingsPane kbd{display:inline-flex;align-items:center;font:500 13px var(--mono);color:#dfd4bc;border:1px solid #4a473d;background:#242420;padding:4px 8px;border-radius:4px}
+.settingBadge,.settingLabel kbd{margin-left:6px}
+.settingBadge{font-family:inherit;font-size:12px}
+.settingBadge[data-ready=true]{color:#a9cea7;background:#202d24;border-color:#354c38}
+.settingBadge[data-ready=false],.settingsPane [role=alert]{color:#f3ac8e}
+.settingValue{margin-top:8px;font:13px/1.6 var(--mono);word-break:break-word;white-space:pre-line;color:#bcbdb8;user-select:text}
+.settingControls,.settingControls a{gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.settingControls{flex:none;max-width:66%}
+.settingsPane :is(button,select),.settingControls a{border:1px solid #484a47;background:#232626;color:#e3e1d9;border-radius:5px;min-height:34px;padding:5px 12px;justify-content:center;font-size:14px;white-space:normal}
+.settingsPane :is(button:enabled,select):hover,.settingControls a:hover{background:#343128;border-color:#9c875e;color:#f9dfb4}
+.settingsPane :disabled{opacity:.5}
+.settingsPane select{min-width:238px;max-width:100%}
+.settingsPane button.settingInfo{min-height:22px;width:22px;padding:0;border:0;background:transparent;color:#a6a9a8}
+.settingTip{position:fixed;z-index:9999;width:max-content;max-width:min(316px,calc(100vw - 20px));pointer-events:none;text-wrap:balance;font-size:13px;line-height:1.6;color:#eee9dc;background:#2a2b29;border:1px solid #645b48;border-radius:6px;box-shadow:0 5px 16px #0006;padding:9px 12px;overflow-wrap:anywhere}
+.settingsPane button.settingSwitch{justify-content:flex-start;width:42px;height:24px;min-height:24px;border-radius:13px;padding:3px;background:#393c3b;border-color:#5e615e}
+.settingSwitch span{width:16px;height:16px;background:#d1d1cb;border-radius:50%}
+.settingsPane button.settingSwitch[aria-checked=true]{background:#d7b97e;border-color:#e5c684}
+.settingSwitch[aria-checked=true] span{background:#27251e;margin-left:auto}
+.settingSegments{background:#101213;border:1px solid #3a3c39;border-radius:6px;padding:3px;gap:3px}
+.settingSegments button{border-color:transparent;background:none;color:#bcbfbc;min-width:64px;min-height:30px}
+.settingSegments button[aria-pressed=true],.settingsPane button[data-record][aria-pressed=true],.settingsPane button#check-update,.settingControls a{background:#332e23;border-color:#756343;color:var(--gold)}
+.settingsPane [data-record]{min-width:136px;font-family:var(--mono)}
+.settingsPane [data-record][aria-invalid=true]{border-color:#e89470}
+.settingsPane [data-clear]{padding:6px 9px}
+.settingsPane progress{width:100%;height:6px;accent-color:var(--gold)}
+.settingsPane :is([role=alert],#developer-settings>small){display:block;margin-top:16px;font-size:13px;line-height:1.6;font-family:inherit;color:#e4bc89}
+@media(max-width:920px){
+ .settingsShell{padding:12px}
+ .settingsFrame{grid-template-columns:210px minmax(0,1fr)}
+ .settingsShell nav{padding-inline:6px}
+ .settingsShell nav button{white-space:normal;gap:6px;padding-inline:8px}
+ .settingsPane{padding:18px}
+ .settingRow{flex-wrap:wrap;gap:10px}
+ .settingControls{max-width:100%}
+}

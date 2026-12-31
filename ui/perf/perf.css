@@ -1,20 +1,5 @@
-#paths #developer-settings{grid-column:1/-1;background:#171819;border:1px solid #403d34;border-top:2px solid #907d5b;padding:17px 24px;margin-bottom:8px;min-width:0}
-.perfTitle,.perfOptions>div,.perfHead,.perfGrip,.perfRead,.perfActions{display:flex;align-items:center;gap:10px}
-#paths #developer-settings h2{margin:0 auto 0 0;font-size:17px}
-.perfTitle svg{color:#d3b986;width:20px}
-.perfOptions{display:grid;grid-template-columns:1fr 1fr;gap:0 40px;margin-top:12px}
-.perfOptions>div{min-height:54px;border-top:1px solid #363730;gap:6px;flex-wrap:wrap}
-.perfOptions b{font-size:14px;font-weight:500;margin-right:auto}
-.perfOptions code,.perfOptions kbd{font:12px var(--mono);color:#c8bda5}
-.perfOptions kbd{padding:4px 7px;border:1px solid #48463e;border-radius:4px;margin-right:8px}
-.perfOptions small{color:#a29e93;font-size:12px;grid-column:1/-1}
-#developer-settings button,.perfHud button{border:1px solid #46453c;background:#242624;color:#e2dccd;font:inherit;display:inline-flex;gap:6px;align-items:center;justify-content:center;border-radius:5px;margin:0;padding:6px 10px;cursor:pointer;white-space:nowrap}
-#paths #developer-settings button{margin:0;font-size:13px}
-#paths #developer-settings button[aria-pressed=true]{background:#c7ad7e;color:#161815;border-color:#c7ad7e}
-#paths #developer-settings .perfSwitch{width:42px;height:23px;padding:3px;border-radius:14px;justify-content:flex-start;min-height:0;border-color:#626258}
-.perfSwitch i{transform:none;width:15px;height:15px;border-radius:50%;background:#afab9d}
-#paths #developer-settings .perfSwitch[aria-checked=true]{background:#ccb487;border-color:#ccb487;justify-content:flex-end}
-.perfSwitch[aria-checked=true] i{background:#1e211f}
+.perfHead,.perfGrip,.perfRead,.perfActions{display:flex;align-items:center;gap:10px}
+.perfHud button{border:1px solid #46453c;background:#242624;color:#e2dccd;font:inherit;display:inline-flex;gap:6px;align-items:center;justify-content:center;border-radius:5px;margin:0;padding:6px 10px;cursor:pointer;white-space:nowrap}
 .perfHud{color:#efe8da;background:#151919f7;border:1px solid #645844;box-shadow:0 8px 28px #0006;border-radius:9px;font:13px/1.4 "Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .perfHud{position:fixed;top:116px;left:calc(100% - 318px);width:302px;padding:9px 12px 11px;z-index:58;pointer-events:none;user-select:none}
 body:has(.atlas:not([hidden]) [data-clean=true]) .perfHud{display:none}
@@ -51,5 +36,4 @@ body:has(.atlas:not([hidden]) [data-clean=true]) .perfHud{display:none}
 .perfHud .perfRec svg{color:#ef876c}
 .perfHud .perfRec[data-recording=true]{background:#532d26;color:#ffdbcd;border-color:#9e5840}
 .perfHud button:disabled{opacity:.48;cursor:default}
-.perfHud button:not(:disabled):hover,#developer-settings button:hover{background:#494337;color:#fff6df}
-@media(max-width:1050px){.perfOptions{grid-template-columns:1fr}}
+.perfHud button:not(:disabled):hover{background:#494337;color:#fff6df}

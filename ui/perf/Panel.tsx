@@ -1,7 +1,8 @@
+import {SettingActionRow,SettingToggle,SettingSegmented} from '../settings/primitives'
 import {obstacles} from '../overlay-kit/position'
 import {fit,safeArea} from '../overlay-kit/layout'
 import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react'
-import {Activity,Check,Copy,Download,ChevronDown,ChevronUp,FolderOpen,GripVertical,Radio,Square,X} from 'lucide-react'
+import {Check,Copy,Download,ChevronDown,ChevronUp,FolderOpen,GripVertical,Radio,Square,X} from 'lucide-react'
 import {attach,Monitor,defaults,preferences,type Preferences} from './monitor'
 import {encode,fileName,traceIssue,traceHint} from './trace'
 import {Wave} from './Wave'
@@ -20,9 +21,6 @@ function patch(p:Partial<Preferences>){
  try{localStorage.setItem(key,JSON.stringify(prefs))}catch{/* Keep this session usable. */}
  listeners.forEach(fn=>fn())
 }
-function Switch({name,on,change}:{name:string;on:boolean;change:()=>void}){
- return <button type="button" className="perfSwitch" role="switch" aria-label={name} aria-checked={on} onClick={change}><i/></button>
-}
 function Folder({invoke,en,compact}:Platform&{compact?:boolean}){
  const [issue,fail]=useState<ReturnType<typeof traceIssue>>()
  const label=en?'Open folder':'打开目录'
@@ -35,14 +33,17 @@ export function DeveloperSettings({en,invoke}:Platform){
  const {enabled,hud,pill,limit}=useSyncExternalStore(subscribe,get)
  const name=en?'Developer Mode':'开发者模式',label=en?'Performance HUD':'性能监视浮层'
  return <article id="developer-settings">
-  <div className="perfTitle"><Activity/><h2>{name}</h2><Switch name={name} on={enabled} change={()=>patch({enabled:!enabled})}/></div>
-  {enabled&&<div className="perfOptions">
-   <div><b>{label}</b><kbd>Ctrl+Shift+P</kbd><Switch name={label} on={hud} change={()=>patch({hud:!hud})}/></div>
-   <div><b>{en?'Layout':'浮层形态'}</b>{[en?'Compact':'紧凑浮层',en?'Pill':'折叠胶囊'].map((v,i)=><button key={i} aria-pressed={pill===!!i} onClick={()=>patch({pill:!!i})}>{v}</button>)}</div>
-   <div><b>{en?'Auto-stop':'自动停止录制'}</b>{[15,30,60].map(n=><button key={n} aria-pressed={limit===n} onClick={()=>patch({limit:n})}>{n} s</button>)}</div>
-   <div><b>{en?'Trace output':'录制输出'}</b>{invoke?<><code>NorthlineData/traces/</code><Folder invoke={invoke} en={en}/></>:<span>{en?'Automatic download':'停止后自动下载'} <code>.trace.json</code></span>}</div>
+  <SettingToggle label={name} on={enabled} change={()=>patch({enabled:!enabled})}
+   description={en?'Enable the performance HUD and trace recording.':'启用性能监视浮层与 Trace 录制功能。'}/>
+  {enabled&&<>
+   <SettingToggle label={label} badge={<kbd>Ctrl + Shift + P</kbd>} on={hud} change={()=>patch({hud:!hud})}/>
+   <SettingSegmented label={en?'HUD layout':'浮层形态'} selected={Number(pill)} options={[[0,en?'Compact':'紧凑浮层'],[1,en?'Pill':'折叠胶囊']]} change={v=>patch({pill:!!v})}/>
+   <SettingSegmented label={en?'Auto-stop recording':'自动停止录制'} selected={limit} options={[[15,'15 s'],[30,'30 s'],[60,'60 s']] as const} change={limit=>patch({limit})}/>
+   <SettingActionRow label={en?'Trace output':'录制输出'} value={invoke?<code>NorthlineData/traces/</code>:null}>
+    {invoke?<Folder invoke={invoke} en={en}/>:<span>{en?'Automatic download':'停止后自动下载'} <code>.trace.json</code></span>}
+   </SettingActionRow>
    <small>{en?'Traces include map and camera coordinates. Share only with people you trust.':'Trace 包含地图和相机坐标，请仅分享给可信任的人员。'}</small>
-  </div>}
+  </>}
  </article>
 }
 type HostProps=Platform&{map:string;page:string}

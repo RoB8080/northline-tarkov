@@ -2,10 +2,10 @@ header.flex{white-space:nowrap}
 header.flex .brand{padding:0 clamp(12px,1.45vw,28px)}
 header.flex nav button{min-width:clamp(80px,7.15vw,128px);gap:8px;padding:0 clamp(10px,1.25vw,24px);font-size:14px}
 header.flex .right{gap:10px;padding:0 16px 0 10px}
-header.flex .langToggle,header #settings-tab,.headerGroup{display:inline-flex;align-items:center;justify-content:center;height:32px;background:#17191a;border:1px solid #45433e;border-radius:6px}
+header #settings-tab,.headerGroup{display:inline-flex;align-items:center;justify-content:center;height:32px;background:#17191a;border:1px solid #45433e;border-radius:6px}
 header #settings-tab{width:32px;padding:0;color:#bcbab1}
 header #settings-tab svg{width:18px;height:18px}
-header #settings-tab:hover,header.flex .langToggle:hover{border-color:#ac9469;color:#eed6a7}
+header #settings-tab:hover{border-color:#ac9469;color:#eed6a7}
 .headerGroup{padding:2px;gap:2px}
 header .headerGroup button{font:600 12px var(--mono);min-height:26px;min-width:40px;border:1px solid transparent;border-radius:4px;padding:0 8px;color:#b3b4ae}
 header .headerGroup button[aria-pressed=true],header #settings-tab[aria-pressed=true],.itemsPage #global-needs[aria-pressed=true]{background:#383023;color:#f3d7a3;border-color:#806942}

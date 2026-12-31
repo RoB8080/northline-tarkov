@@ -27,10 +27,6 @@
 .atlas .viewport[data-overlay-root] #task-panel{height:min(540px,var(--ok-height))}
 .viewport[data-clean=true] :is(.mapBearing,.inspect,.taskPeek,.lootCard,.lootTip,.navbox,.qa-host,.goalUndo){display:none!important}
 .viewport[data-overlay-root] :is(.taskPeek,.lootCard,.areaCard,.inspect){max-height:var(--ok-height);max-width:calc(100% - 32px);overscroll-behavior:contain;overflow:auto}
-#paths .mapLayoutReset{padding:16px 20px;margin-bottom:12px;background:#191b1c;border:1px solid #413f38;border-radius:7px}
-#paths .mapLayoutReset h2{font-size:16px}
-#paths .mapLayoutReset p{font-size:13px;color:#bcb7aa;margin:8px 0 12px}
-#paths .mapLayoutReset button{font-size:13px;color:#e1c696;border:1px solid #755f41;background:#29251d;padding:6px 12px;border-radius:5px}
 .viewport[data-overlay-root] [data-corner]{bottom:auto;max-width:min(310px,calc(100% - 32px))}
 .viewport[data-overlay-root] .lootTip{max-height:var(--ok-height);overflow:auto}
 .viewport[data-clean=true] [data-corner]{display:none}
