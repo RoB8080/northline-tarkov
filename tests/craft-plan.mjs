@@ -37,7 +37,10 @@ test('only one next level per station, shared items sum and preserve partial che
  assert.deepEqual([...materials],[['x',{tasks:new Map(),stations:new Map([['a',2],['b',4]]),count:6,fir:2}]])
  assert.equal(stations.at(-1).id,'c')
  const checked=upgrades(data,levels,new Set(['b1']))
- assert.equal(checked.materials.get('x').count,2)
+ assert.deepEqual(checked.materials.get('x'),{tasks:new Map(),stations:new Map([['a',2]]),count:2,fir:2})
+ const regular=upgrades(data,levels,new Set(['a2'])).materials.get('x')
+ assert.deepEqual(regular,{tasks:new Map(),stations:new Map([['b',4]]),count:4,fir:0})
+ assert.equal(upgrades(data,levels,new Set(['a2','b1'])).materials.size,0)
  assert.equal(checked.stations[0].id,'b')
 })
 test('active mandatory hand-ins only, avoid counting find objectives, alternatives and completed hand-ins',()=>{
@@ -115,7 +118,10 @@ test('hover demand reports separate counts for each quest and each next upgrade'
 test('one shared item preview serves all slots and station materials, no collapsed recipe list',()=>{
  const ui=readFileSync('ui/Hideout.tsx','utf8')
  assert.match(ui,/ItemHoverCard/)
- assert.equal(ui.match(/<ItemHoverTrigger/g).length,1)
+ assert.doesNotMatch(ui,/ItemHoverTrigger|<Art /)
+ const material=ui.slice(ui.indexOf('function Material('),ui.indexOf('function Board('))
+ assert.match(material,/<ItemSlot .*count=\{count\}/)
+ assert.match(readFileSync('ui/ItemSlot.tsx','utf8'),/<ItemHoverTrigger/)
  assert.doesNotMatch(ui,/hoExpand|hoGrid|刚需|rows\.slice\(/)
  assert.match(ui,/gain\.batch.*gain\.hour.*:'—'/)
  assert.match(ui,/data-hour=\{sort==='hour'\}/)

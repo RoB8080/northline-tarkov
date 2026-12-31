@@ -1,5 +1,5 @@
 import {ItemSlot} from './ItemSlot'
-import {ItemHoverCard,ItemHoverTrigger} from './ItemHoverCard'
+import {ItemHoverCard} from './ItemHoverCard'
 import {FirBadge} from './FirBadge'
 import {usePopup,layerActive} from './components/ui/layers'
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
@@ -13,7 +13,6 @@ import {SearchField} from './components/ui/search-field'
 import {Switch} from './components/ui/switch'
 import {Tabs,SegmentedControl} from './components/ui/tabs'
 import {Tooltip} from './components/ui/tooltip'
-import {Art} from './ItemArt'
 import {normalize,terms,type Balance,type Catalog,type Entry,type Ingredient,type Levels} from './item-index'
 import {craftDuration,currentNeeds,groupCrafts,lanes,craftProfit,orderedInputs,quotes,upgrades,type Need,type Craft,type Quotes,type Sort,type Upgrade} from './craft-plan'
 import {modeName,type Game} from './profile'
@@ -113,19 +112,19 @@ export function Hideout(p:Props){
  </div>
 }
 
-function Material({p,id,count,fir=0,children,extra}:{p:Context;id:string;count?:number;fir?:number;children?:ReactNode;extra?:ReactNode}){
+function Material({p,id,count,fir=0,children,extra}:{p:Context;id:string;count:number;fir?:number;children?:ReactNode;extra?:ReactNode}){
  const {byId,data,t,lang}=p
  const item=byId.get(id),name=item?.name[lang]??data.recipes?.questNames[id]?.[lang]??id
  const best=p.spots[id]?.[0],map=best&&uiText(p.names[best[0]]??best[0])
  const locate=map&&t('去地图查看 ','Show on map ')+map+' / '+name
  return <div className="hoMaterial">
   {children}
-  <ItemHoverTrigger id={id} count={count??1}><Button className="hoProduct" variant="ghost" onClick={()=>p.inspect(id)}>
-   <Art key={id} item={item??{id}}/><span>{name}</span>
-  </Button></ItemHoverTrigger>
-  {fir>0&&<FirBadge count={fir!==count?fir:undefined}/>}
-  {count!=null&&<b>×{num(count)}</b>}
+  <ItemSlot id={id} item={item} name={name} count={count} onClick={()=>p.inspect(id)}/>
   {extra}
+  <span className="hoQty">
+   <b>{fir===count&&<FirBadge/>}×{num(count)}</b>
+   {fir>0&&fir<count&&<span>{t('含','incl.')}<FirBadge/>{num(fir)}</span>}
+  </span>
   {best?<Button variant="ghost" className="hoMap" title={locate} aria-label={locate} onClick={()=>p.showMap(best[0],id)}><MapPinned/></Button>:<span className="hoMap"/>}
  </div>
 }
@@ -238,6 +237,7 @@ function CraftCard({p,c,sort,preview}:{p:Props;c:Craft;sort:Sort;preview:boolean
  </div>
 }
 
+type MaterialFilter='all'|'fir'|'shared'
 function Stations({p,plan}:{p:Props;plan:Plan}){
  const {t,lang,data,station,jump,checked,check}=p
  const {stations,materials}=plan
@@ -245,11 +245,21 @@ function Stations({p,plan}:{p:Props;plan:Plan}){
  const complete=stations.filter(s=>s.level===s.max)
  const [show,expand]=useState(()=>complete.some(s=>s.id===station))
  const [query,search]=useState('')
+ const [filter,setFilter]=useState<MaterialFilter>('all')
  const term=normalize(query)
  const list=useRef<HTMLDivElement>(null)
  const name=(id:string)=>data.stations[id].names[lang]
  const ready=t('本级材料已齐，请核对其他升级条件','Materials ready. Check other requirements.')
- const matches=(s:Upgrade)=>!term||normalize(data.stations[s.id].names.join(' ')).includes(term)||s.rows.some(r=>terms(p.byId.get(r[3])!).includes(term))
+ const stationMatch=(id:string)=>normalize(data.stations[id].names.join(' ')).includes(term)
+ const itemMatch=(id:string)=>{
+  const item=p.byId.get(id)
+  return item&&terms(item).includes(term)
+ }
+ const matches=(s:Upgrade)=>!term||stationMatch(s.id)||s.rows.some(r=>itemMatch(r[3]))
+ function find(value:string){
+  search(value)
+  if(current&&normalize(value))jump('')
+ }
  useEffect(()=>{
   if(!station)return
   const row=list.current?.querySelector<HTMLElement>('[data-selected=true]')
@@ -276,11 +286,15 @@ function Stations({p,plan}:{p:Props;plan:Plan}){
   </div>
  }
  const title=t('下一级待筹汇总','Next upgrade materials')
- const counts=[...materials].sort((a,b)=>Number(!!b[1].fir)-Number(!!a[1].fir)||b[1].stations.size-a[1].stations.size||b[1].count-a[1].count)
+ const Icon=current?stationIcons[data.stations[current.id].normalizedName]??Layers3:ShoppingBasket
+ const counts=[...materials].filter(([id,n])=>
+  (!term||itemMatch(id)||[...n.stations.keys()].some(stationMatch))&&
+  (filter==='all'||(filter==='fir'?n.fir>0:n.stations.size>1))
+ ).sort((a,b)=>Number(!!b[1].fir)-Number(!!a[1].fir)||b[1].stations.size-a[1].stations.size||b[1].count-a[1].count)
  return <div className="hoStations">
   <aside>
-   <SearchField value={query} onChange={search} placeholder={t('搜索设施或升级材料','Search stations or materials')}/>
-   <Button className="hoSummary" variant="ghost" aria-pressed={!current} onClick={()=>jump('')}><ShoppingBasket/>{title} ({materials.size})</Button>
+   <SearchField value={query} onChange={find} placeholder={t('搜索设施或升级材料','Search stations or materials')}/>
+   <Button className="hoSummary" variant="ghost" aria-pressed={!current} onClick={()=>jump('')}><ShoppingBasket/>{title} ({counts.length})</Button>
    <div className="hoStationList" ref={list}>
     {stations.filter(s=>s.level<s.max&&matches(s)).map(row)}
     {!term&&!!complete.length&&<Button className="hoMore" variant="ghost" aria-expanded={show} onClick={()=>expand(!show)}>{t('已满级','Max level')} ({complete.length})<ChevronDown/></Button>}
@@ -288,27 +302,35 @@ function Stations({p,plan}:{p:Props;plan:Plan}){
     {term&&!stations.some(matches)&&<p className="hoEmpty">{t('未找到设施','No matching stations')}</p>}
    </div>
   </aside>
-  <section className="hoShopping" key={station}>
-   <h2>{current?name(current.id):title}
-    {current&&<b>Lv.{current.level}{current.level<current.max?' → Lv.'+(current.level+1):''}</b>}
-   </h2>
+  <section className="hoShopping" key={station} data-detail={!!current}>
+   <div className="hoShoppingHead">
+    <h2><Icon/>{current?name(current.id):title}
+     {current?<b>Lv.{current.level}{current.level<current.max?' → Lv.'+(current.level+1):''}</b>
+      :<b aria-live="polite">{t(counts.length+' 项',counts.length===1?'1 item':counts.length+' items')}</b>}
+    </h2>
+    {current?!!current.rows.length&&<span className="hoProgress" aria-live="polite">
+     {t('已备齐 ','Ready ')}<b>{current.rows.length-current.missing} / {current.rows.length}</b>{t(' 项','')}
+    </span>:<SegmentedControl<MaterialFilter> label={t('待筹筛选','Filter materials')} value={filter} onChange={setFilter}
+     options={[['all',t('全部','All')],['fir',t('仅需战局内找到','Found in Raid')],['shared',t('多设施共用','Shared')]]}/>}
+   </div>
    {current?<>{current.level===current.max?<p>{t('已满级','Max level')}</p>:<>
-    <p>{current.missing?t('勾选已备齐的材料，自动从待筹汇总中扣除。本次使用期间有效。','Check materials you have for this upgrade to remove them from this session’s list.'):ready}</p>
+    <p>{current.missing?t('勾选已备齐的材料，本次使用期间从待筹汇总中扣除。','Checked materials are removed from the list for this session.'):ready}</p>
     <div className="hoNeeds">{current.rows.map(([key,,,id,count,fir])=>
      <Material key={key} p={p} id={id} count={count} fir={fir?count:0}>
-      <Checkbox label={t('已备齐 ','Have enough ')+p.byId.get(id)!.name[lang]} checked={checked.has(key)} onChange={on=>{
+      <Checkbox label={t('已备齐 ','Have enough ')+(p.byId.get(id)?.name[lang]??id)} checked={checked.has(key)} onChange={on=>{
        const keys=new Set(checked)
        if(on)keys.add(key);else keys.delete(key)
        check(keys)
       }}/>
      </Material>)}</div>
-   </>}</>:<>
-    <p>{materials.size?t('按各设施的下一等级合并。点击物品查看来源，点击地图图标查看点位。','Combined for each station’s next upgrade. Select an item for sources or the map icon for locations.'):t('当前没有待筹材料','No outstanding materials')}
-     {!!materials.size&&<span className="hoFir"><FirBadge/>{t('需在战局中找到','Found in raid required')}</span>}
-    </p>
-    <div className="hoNeeds">{counts.map(([id,n])=><Material key={id} p={p} id={id} count={n.count} fir={n.fir}
-     extra={<small title={[...n.stations.keys()].map(name).join(', ')}>{n.stations.size>1?t(n.stations.size+' 处设施',n.stations.size+' stations'):name([...n.stations.keys()][0])}</small>}/>)}</div>
-   </>}
+   </>}</>:counts.length?<div className="hoNeeds" key={term+':'+filter}>{counts.map(([id,n])=>
+    <Material key={id} p={p} id={id} count={n.count} fir={n.fir}
+     extra={<small>{n.stations.size>1?t(n.stations.size+' 处设施',n.stations.size+' stations'):name([...n.stations.keys()][0])}</small>}/>
+   )}</div>:<div className="hoEmpty">
+    {materials.size?<>{t('没有匹配的待筹材料','No matching materials')}
+     <Button variant="ghost" onClick={()=>{search('');setFilter('all')}}>{t('清除筛选','Clear filters')}</Button>
+    </>:t('当前没有待筹材料','No outstanding materials')}
+   </div>}
   </section>
  </div>
 }
