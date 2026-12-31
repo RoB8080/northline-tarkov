@@ -15,17 +15,19 @@ import type {Levels} from './advance'
 import {useEffect,useMemo,useState} from 'react'
 import {Search,ChevronRight,Check,MapPin,GitFork,FolderOpen,ClipboardList,KeyRound,Crosshair,PackageOpen,ArrowRight} from 'lucide-react'
 import {Button} from './components/ui/button'
-import {clean,condition,layout,matches,stage,type Stage,type Mode,type Filter} from './questGraph'
+import {completed,type Progress} from './relations'
+import type {ManualStatus} from './types'
+import {stageNames as stages,indexTasks,clean,condition,layout,matches,stage,type Stage,type Mode,type Filter} from './questGraph'
 import {TraderAvatar} from './TraderAvatar'
 import {QuestTree} from './QuestTree'
 import {floorName} from './model'
 import type {Bundle,Task,Status,Log,Goal} from './types'
 const statusName={active:'进行中',done:'已完成',pending:'未接取'}
 const action:Record<string,string>={shoot:'消灭目标',visit:'到达指定地点',giveItem:'提交物品',findItem:'找到物品',findQuestItem:'搜寻任务物品',giveQuestItem:'上交任务物品',extract:'成功撤离',plantItem:'放置物品',mark:'放置信标',skill:'提升技能',taskStatus:'完成指定任务',useItem:'使用物品',traderLevel:'提升商人等级',playerLevel:'提升等级',experience:'获得经验',buildWeapon:'组装武器',plantQuestItem:'放置任务物品',globalVariable:'满足任务条件',sellItem:'出售物品',traderStanding:'提升商人声望',dialogue:'对话'}
-type Props=ObjectiveControls&{game:import('./profile').Game;back?:()=>void;jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;open:(key:string,uid?:string,preview?:string)=>void;maps:string[];sync:Sync;hidden:boolean}
-const stages={active:'进行中',available:'可接取',locked:'未解锁',done:'已完成'}
+type Props=ObjectiveControls&{game:import('./profile').Game;back?:()=>void;jump?:{id:string};levels:Levels;side:string;tasks:Task[];names:Record<string,string>;get:(id:string)=>Status;progress:Progress;change:(id:string,s:ManualStatus)=>void;log:Log;open:(key:string,uid?:string,preview?:string)=>void;maps:string[];sync:Sync;hidden:boolean}
+const allStages=Object.keys(stages) as Stage[]
 type JournalMode=Mode|'frontier'
-const modes={frontier:'推进前沿',all:'全图',ll:'好感 × 深度',trader:'商人 × 深度',matrix:'商人 × 好感',clusters:'依赖链簇'}
+const modes={frontier:'聚焦前沿',all:'全图',ll:'好感 × 深度',trader:'商人 × 深度',matrix:'商人 × 好感',clusters:'依赖链簇'}
 function flip<T,>(values:T[],v:T){return values.includes(v)?values.filter(x=>x!==v):[...values,v]}
 function Multi({label,options,chosen,change}:{label:string;options:[string,string,number][];chosen:string[];change:(v:string[])=>void}){
  const name=uiText(label+'筛选')
@@ -44,25 +46,19 @@ export function Tasks(props:Props){
  const [mode,switchMode]=useState<JournalMode>('frontier'),[expanded,expand]=useState(false)
  const [history,showHistory]=useState(false),[isolates,showIsolates]=useState(false)
  const [target,aim]=useState('')
- const base=useMemo(()=>layout(tasks),[tasks])
- const statuses=tasks.map(t=>get(t.id)).join(',')
- const projection=useMemo(()=>target||mode==='frontier'?project(base,get,history,isolates,target):undefined,[base,target,mode,history,isolates,statuses])
- const graph=useMemo(()=>projection?.graph??(mode==='frontier'||mode==='all'?base:layout(tasks,mode,expanded)),[projection,base,mode,tasks,expanded])
- const [id,select]=useState(()=>{
-  const active=Array.from(graph.cells.values(),c=>c.task).filter(t=>get(t.id)==='active')
-  return (active.find(t=>graph.parents(t).length&&graph.children.get(t.id)?.length)
-   ??active.find(t=>graph.parents(t).length||graph.children.get(t.id)?.length)??active[0]??tasks[0]).id
- })
+ const [broad,showAll]=useState(false),[pin,pinTask]=useState('')
+ const base=useMemo(()=>indexTasks(tasks),[tasks])
+ const [id,select]=useState('')
  const [focus,recenter]=useState(0)
  const [more,openMore]=useState(false)
  useEffect(()=>{
-  if(!props.jump||!base.cells.has(props.jump.id))return
-  update({...clean,stages:['active','available','locked','done']})
+  if(!props.jump||!base.table.has(props.jump.id))return
+  update(clean)
   aim('');select(props.jump.id);toggle(false);recenter(n=>n+1)
  },[props.jump])
- const stagesById=useMemo(()=>new Map(tasks.map(t=>[t.id,stage(t,get)])),[tasks,statuses])
+ const stagesById=useMemo(()=>new Map(tasks.map(t=>[t.id,stage(t,get)])),[tasks,get])
  const {list,counts}=useMemo(()=>{
-  const counts={active:0,available:0,locked:0,done:0}
+  const counts=Object.fromEntries(allStages.map(s=>[s,0])) as Record<Stage,number>
   const all={...filter,stages:Object.keys(counts) as Stage[]}
   const list=tasks.filter(t=>{
    if(!matches(t,all,get))return false
@@ -73,13 +69,20 @@ export function Tasks(props:Props){
   return {list,counts}
  },[tasks,filter,stagesById])
  const match=useMemo(()=>new Set(list.map(t=>t.id)),[list])
+ const filtered=!!(filter.term.trim()||filter.maps.length||filter.traders.length||filter.stages!==clean.stages)
+ const projection=useMemo(()=>target||mode==='frontier'?project(base,get,history,isolates,target,{
+  levels:props.levels,all:broad,match:filtered?match:undefined,pin
+ }):undefined,[base,get,history,isolates,target,props.levels,broad,filtered,match,pin,mode])
+ const graph=useMemo(()=>projection?.graph??layout(tasks,mode==='frontier'?'all':mode,expanded),[projection,mode,tasks,expanded])
  const facets=useMemo(()=>({
   maps:[...new Set(tasks.flatMap(t=>t.maps))].map(k=>[k,names[k]||k,tasks.filter(t=>t.maps.includes(k)).length] as [string,string,number]),
   traders:[...new Set(tasks.map(t=>t.trader))].sort().map(k=>[k,k,tasks.filter(t=>t.trader===k).length] as [string,string,number])
  }),[tasks,names])
- const current=tree&&!graph.cells.has(id)&&graph.cells.size
-  ?(Array.from(graph.cells.values()).find(c=>match.has(c.task.id))||graph.cells.values().next().value!).task
-  :base.cells.get(id)!.task
+ const current=useMemo(()=>{
+  if(!tree||graph.cells.has(id)||!graph.cells.size)return base.table.get(id)??list[0]??tasks[0]
+  const visible=Array.from(graph.cells.values(),c=>c.task)
+  return visible.find(t=>get(t.id)==='active'&&match.has(t.id))??visible.find(t=>match.has(t.id))??visible[0]
+ },[tree,graph,id,base,list,tasks,get,match])
  useEffect(()=>{
   if(hidden){openMore(false);return}
  },[hidden])
@@ -102,25 +105,30 @@ export function Tasks(props:Props){
   if(target)aim(next)
   else if(!graph.cells.has(next)){
    if(mode==='clusters')expand(true)
-   else if(base.singles.includes(base.cells.get(next)!.task))showIsolates(true)
-   else if(get(next)==='done')showHistory(true)
+   else if(mode==='frontier')pinTask(next)
    else aim(next)
   }
   select(next);recenter(n=>n+1)
  }
  function apply(delta:Partial<Filter>){
-  const f={...filter,...delta};update(f)
+  const f={...filter,...delta}
+  const hasTerm=(v:Filter)=>!!(v.maps.length||v.traders.length||v.term.trim())
+  if(hasTerm(f)&&filter.stages===clean.stages&&!delta.stages)f.stages=allStages
+  if(!hasTerm(f)&&f.stages===allStages)f.stages=clean.stages
+  if(hasTerm(f))switchMode('frontier')
+  pinTask('');aim('');update(f)
   if(!matches(current,f,get)){
    const first=tasks.find(t=>matches(t,f,get))
-   if(first)go(first.id)
+   if(!hasTerm(f)&&f.stages===clean.stages)select('')
+   else if(first){select(first.id);recenter(n=>n+1)}
   }
  }
  function viewButton(k:JournalMode){return <Button key={k} data-mode={k} aria-pressed={!target&&mode===k} onClick={()=>{
   if(k==='clusters'&&!current.parents.length&&!base.children.get(current.id)?.length)expand(true)
-  openMore(false);aim('');select(current.id);switchMode(k);recenter(n=>n+1)
- }}>{uiText(modes[k])}</Button>}
- const locked=log.done.includes(current.id)
- const set=(s:Status)=>{if(!locked)change(current.id,s)}
+  openMore(false);aim('');pinTask('');select(current.id);switchMode(k);recenter(n=>n+1)
+ }}>{uiText(k==='frontier'&&broad?'全部前沿':modes[k])}</Button>}
+ const locked=log.done.includes(current.id)||!!log.failed?.includes(current.id)
+ const set=(s:ManualStatus)=>{if(!locked)change(current.id,s)}
  return <main className="journal">
  <aside className="catalog">
  {props.back&&<Button variant="secondary" id="back-map" title="Alt + ←" onClick={props.back}>← {locale()==='en'?'Back to map':'返回地图'}<kbd>Alt + ←</kbd></Button>}
@@ -134,7 +142,7 @@ export function Tasks(props:Props){
  <div className="stageGrid">{(Object.keys(stages) as Stage[]).map(k=><Button key={k} data-stage={k} aria-pressed={filter.stages.includes(k)} onClick={()=>apply({stages:flip(filter.stages,k)})}>
  <span className="checkBox" aria-hidden="true">{filter.stages.includes(k)&&<Check/>}</span>{uiText(stages[k])}<small>{counts[k]}</small></Button>)}</div>
  </div>
- <WindowRows className="scroll" rows={list} height={56} inset={12} current={list.findIndex(t=>t.id===current.id)} revision={focus} empty={<p className="pad">{uiText("无匹配任务")}</p>} render={t=><Button key={t.id} data-id={t.id} className={'record '+stagesById.get(t.id)} aria-pressed={current.id===t.id} onClick={()=>go(t.id)}><TraderAvatar name={t.trader}/><span className="questTitle" title={t.name}>{t.name}<small>{t.trader}　{uiText(stages[stagesById.get(t.id)!])}</small></span>{get(t.id)==='done'?<Check/>:<ChevronRight/>}</Button>}/>
+ <WindowRows className="scroll" rows={list} height={56} inset={12} current={list.findIndex(t=>t.id===current.id)} revision={focus} empty={<p className="pad">{uiText("无匹配任务")}</p>} render={t=><Button key={t.id} data-id={t.id} className={'record '+stagesById.get(t.id)} aria-pressed={current.id===t.id} onClick={()=>go(t.id)}><TraderAvatar name={t.trader}/><span className="questTitle" title={t.name}>{t.name}<small>{t.trader}　{uiText(stages[stagesById.get(t.id)!])}</small></span>{completed(get(t.id))?<Check/>:<ChevronRight/>}</Button>}/>
  <LogSync log={log} sync={sync} place="tasks"/>
  </aside>
  <article className="workspace">
@@ -145,8 +153,8 @@ export function Tasks(props:Props){
  <div className="moreViews" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))openMore(false)}} onKeyDown={e=>{if(e.key==='Escape'){openMore(false);e.currentTarget.querySelector('button')?.focus()}}}>
  <Button id="more-views" aria-expanded={more} aria-pressed={!target&&!['frontier','all'].includes(mode)} onClick={()=>openMore(!more)}>{uiText(target||['frontier','all'].includes(mode)?'更多视图':modes[mode])} ▾</Button>
  {more&&<div>{(['ll','trader','matrix','clusters'] as const).map(k=>viewButton(k))}</div>}</div></div>}</div>
- {tree&&!graph.cells.size?<div className="pad"><Button onClick={()=>showHistory(true)}>{uiText("显示历史")}</Button><Button onClick={()=>showIsolates(true)}>{uiText("显示独立任务")}</Button></div>:tree?<QuestTree
-  levels={props.levels} projection={projection}
+ {tree&&!graph.cells.size?<div className="pad">{filtered?<Button onClick={()=>apply(clean)}>{uiText("清除筛选")}</Button>:<Button onClick={()=>showAll(true)}>{uiText("全部前沿")}</Button>}<Button onClick={()=>showHistory(true)}>{uiText("显示历史")}</Button><Button onClick={()=>showIsolates(true)}>{uiText("显示独立任务")}</Button></div>:tree?<QuestTree
+  levels={props.levels} projection={projection} progress={props.progress} broad={broad} onBroad={()=>{showAll(!broad);pinTask('')}}
   history={history} isolates={isolates} onHistory={()=>showHistory(!history)} onIsolates={()=>showIsolates(!isolates)}
   onFocus={()=>{aim(target?'':current.id);select(target||current.id);recenter(n=>n+1)}}
   expanded={expanded} fold={()=>{if(expanded&&graph.singles.includes(current))go(graph.lanes[0].first);expand(!expanded)}} {...{graph,match,current,focus,get,select,locked,set,detail:()=>toggle(false)}}/>:
@@ -155,7 +163,7 @@ export function Tasks(props:Props){
  </main>
 }
 import {WikiGuide} from './WikiGuide'
-function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;current:Task;locked:boolean;set:(s:Status)=>void;go:(id:string)=>void;parents:Task[];children:Task[]}){
+function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;current:Task;locked:boolean;set:(s:ManualStatus)=>void;go:(id:string)=>void;parents:Task[];children:Task[]}){
  const {maps,open,names,get,log}=props
  const [spots,load]=useState<Record<string,Goal[]>>({})
  const [failed,error]=useState(false)
@@ -170,6 +178,9 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
   })).then(data=>{if(!abort.signal.aborted)load(Object.fromEntries(data))}).catch(()=>{if(!abort.signal.aborted)error(true)})
   return ()=>abort.abort()
  },[t.id,props.game])
+ const {progress}=props
+ const state=stage(t,get),winner=progress.winner.get(t.id)
+ const sources=progress.sources.get(t.id)??[],conflicts=progress.conflicts.get(t.id)??[]
  const keys=[...new Set([...t.keys.flatMap(k=>k.items),...t.goals.flatMap(g=>g.keys)])]
  const label=(m:string)=>names[m]||m
  function chips(rows:Task[],before:boolean){
@@ -185,14 +196,25 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  <div className="sheet">
  <div className="dossier"><div><div className="brow"><TraderAvatar name={t.trader}/>{t.trader}　/　 LV {t.level||1}</div><h1>{uiText(t.name)}</h1>
  <p><MapPin/>{uiText(t.maps.map(label).join('、')||'不限地图')} <span>+{(t.xp||0).toLocaleString()} EXP</span></p></div>
- <div><SegmentedControl className="taskStatus" label={locale()==='en'?'Task status':'任务状态'} value={get(t.id)} onChange={set}
+ <div><SegmentedControl className="taskStatus" label={locale()==='en'?'Task status':'任务状态'} value={state==='active'||state==='done'?state:state==='available'||state==='locked'?'pending':null} onChange={set}
   options={(['pending','active','done'] as const).map(s=>[s,uiText(statusName[s]),{disabled:locked}])}/>
- {locked&&<p>{uiText("日志已完成")}</p>}</div></div>
+ {log.done.includes(t.id)&&<p>{uiText("日志已完成")}</p>}</div></div>
+ <div className={'relationSummary '+state}>
+  <strong>{uiText(state==='inferredDone'?'已完成，来自后续推导':stages[state])}</strong>
+  {winner&&<span>{uiText('已完成')} <Button variant="ghost" onClick={()=>go(winner.id)}>{winner.name}</Button></span>}
+  {state==='failed'&&t.restartable&&<span>{uiText('可重接')}</span>}
+  {sources.map(u=><Button variant="ghost" key={u.id} onClick={()=>go(u.id)}>{u.name} <ArrowRight/></Button>)}
+  {state==='inferredDone'&&<small>{uiText('仅推导任务完成，子目标仍按实际记录显示')}</small>}
+  {t.hasOtherFail&&<small>{uiText('另有非任务失败条件')}</small>}
+ </div>
+ {!!conflicts.length&&<div className="links conflictLinks"><small>{uiText('完成将导致以下任务失败')}</small>
+  {conflicts.map(u=><Button variant="ghost" key={u.id} onClick={()=>go(u.id)}>{u.name}</Button>)}
+ </div>}
  <WikiGuide link={t.wikiLink}/>
  <div className="cols">
  <div><h2><Crosshair/>{uiText("任务目标")} <small>{t.goals.length}</small></h2>
  {t.goals.map(g=><div className="objective" key={g.id}>
- <Checkbox className="objectiveCheck" label={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} checked={goalDone(log,t.id,g.id)||locked&&!g.optional} disabled={locked||props.verified.objectives.includes(g.id)} onChange={()=>props.toggleGoal(g.id,t.id)}/><div>
+ <Checkbox className="objectiveCheck" label={description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} checked={goalDone(log,t.id,g.id)||log.done.includes(t.id)&&!g.optional} disabled={locked||props.verified.objectives.includes(g.id)} onChange={()=>props.toggleGoal(g.id,t.id)}/><div>
  <strong>{description(g.id,locale()==='en')??uiText(action[g.type]||g.type)} {uiText(g.optional?'（可选）':'')}</strong>
  {g.maps.length>0&&<p>{uiText(g.maps.map(label).join('、'))}</p>}
  {g.items.length>0&&<p>{uiText(g.items.length===1?materials(g,locale()==='en',uiText)[0]:'可用 '+g.items.length+' 种物品')}</p>}

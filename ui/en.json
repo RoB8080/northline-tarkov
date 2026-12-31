@@ -571,5 +571,18 @@
  "西翼": "West Wing",
  "北侧雷达基座": "North Radar",
  "别墅 A": "Cottage A",
- "别墅 B": "Cottage B"
+ "别墅 B": "Cottage B",
+ "已失效分支": "Closed",
+ "推导完成": "Inferred",
+ "分支已结算": "Settled",
+ "已失败": "Failed",
+ "失败，可重接": "Failed, retryable",
+ "已完成，来自后续推导": "Completion inferred from",
+ "完成将导致以下任务失败": "Completing this fails",
+ "另有非任务失败条件": "Additional failure conditions apply",
+ "可重接": "Retryable",
+ "冲突": "Conflicts",
+ "聚焦前沿": "Focused",
+ "全部前沿": "All frontier",
+ "仅推导任务完成，子目标仍按实际记录显示": "Only the quest is inferred. Objectives show recorded progress."
 }

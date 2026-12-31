@@ -1,12 +1,14 @@
 import type {Status,Task} from './types.ts'
 
-export type Stage='active'|'available'|'locked'|'done'
+import {accepts,relationships} from './relations.ts'
+import type {Stage} from './relations.ts'
+export {stageNames,type Stage} from './relations.ts'
 export type Mode='all'|'ll'|'trader'|'clusters'|'matrix'
 export type Filter={term:string;maps:string[];traders:string[];stages:Stage[]}
 export const clean:Filter={term:'',maps:[],traders:[],stages:['active','available']}
 export function stage(t:Task,get:(id:string)=>Status):Stage{
  const state=get(t.id)
- return state==='pending'?t.parents.every(p=>get(p.id)==='done'||(get(p.id)==='active'&&p.status.includes('active')))?'available':'locked':state
+ return state==='pending'?t.parents.every(p=>accepts(p,get(p.id)))?'available':'locked':state
 }
 export function matches(t:Task,f:Filter,get:(id:string)=>Status){
  return (!f.traders.length||f.traders.includes(t.trader))&&(!f.maps.length||t.maps.some(m=>f.maps.includes(m)))&&f.stages.includes(stage(t,get))
@@ -19,14 +21,16 @@ export function laneName(t:Task,mode:Mode){
  return mode==='ll'?'LL'+tier(t):t.trader
 }
 type Lane={name:string;y:number;h:number;count:number;first:string}
-export const W=206,H=78,DX=270,DY=104
+export const W=206,H=78,DX=286,DY=104
 export type Cell={task:Task;x:number;y:number;component:number;lane?:string}
 export type Viewport={x:number;y:number;scale:number}
 export function zoomAt(v:Viewport,scale:number,x:number,y:number){
  scale=Math.min(1.65,Math.max(.01,scale))
  return {scale,x:x-(x-v.x)*scale/v.scale,y:y-(y-v.y)*scale/v.scale}
 }
-type Block={columns:Task[][];w:number;h:number}
+type Block={columns:Task[][];w:number;h:number;active:boolean;score:number;size:number}
+type Choices=Map<string,Task[]>
+type Priority={groups:Choices;active?:Set<string>;score?:(t:Task)=>number}
 const aspect=1.9 // 995 × 520 and 2204 × 1160 after the journal chrome
 
 // Stable barycentric sweeps in both directions keep siblings together, including
@@ -84,13 +88,29 @@ function pack(blocks:Block[],solo:number){
  }
  return best
 }
-export function layout(tasks:Task[],mode:Mode="all",expanded=false,includeEdge?:(parent:Task,child:Task)=>boolean){
- const table=new Map(tasks.map(t=>[t.id,t]))
+export function indexTasks(tasks:Task[]){
+ const {table,groups:choices,conflicts}=relationships(tasks)
+ const children=new Map(tasks.map(t=>[t.id,[] as Task[]]))
+ const parents=(t:Task)=>t.parents.flatMap(p=>table.get(p.id)??[])
+ for(const t of tasks)for(const p of parents(t))children.get(p.id)!.push(t)
+ const singles=tasks.filter(t=>!parents(t).length&&!children.get(t.id)!.length&&!choices.has(t.id))
+ return {tasks,table,choices,conflicts,children,parents,singles}
+}
+
+export function layout(tasks:Task[],mode:Mode="all",expanded=false,includeEdge?:(parent:Task,child:Task)=>boolean,priority?:Priority){
+ const index=indexTasks(tasks),{table}=index
+ // A projection must not turn an incomplete conflict network into a choice.
+ const choices=new Map<string,Task[]>()
+ for(const group of new Set((priority?.groups??index.choices).values())){
+  if(group.every(t=>table.has(t.id)))for(const t of group)choices.set(t.id,group)
+ }
+ const peers=(t:Task)=>choices.get(t.id)??[t]
  const children=new Map(tasks.map(t=>[t.id,[] as Task[]]))
  const incoming=new Map<string,Task[]>()
  for(const child of tasks){
   const row:Task[]=[]
-  for(const {id} of child.parents){
+  for(const {id,status} of child.parents){
+   if(status?.includes('active')&&choices.get(id)?.includes(child))continue
    const parent=table.get(id)
    if(!parent||includeEdge&&!includeEdge(parent,child))continue
    row.push(parent)
@@ -105,7 +125,7 @@ export function layout(tasks:Task[],mode:Mode="all",expanded=false,includeEdge?:
   const part=new Set([t])
   for(const u of part){
    seen.add(u)
-   for(const v of [...children.get(u.id)!,...parents(u)])part.add(v)
+   for(const v of [...children.get(u.id)!,...parents(u),...peers(u)])part.add(v)
   }
   parts.push([...part])
  }
@@ -114,7 +134,7 @@ export function layout(tasks:Task[],mode:Mode="all",expanded=false,includeEdge?:
   if(ranks.has(t.id))return ranks.get(t.id)!
   if(stack.has(t.id))throw Error('任务前置循环 '+t.id)
   stack.add(t.id)
-  const k=Math.max(-1,...parents(t).map(rank))+1
+  const k=Math.max(-1,...peers(t).flatMap(parents).map(rank))+1
   ranks.set(t.id,k);stack.delete(t.id)
   return k
  }
@@ -129,18 +149,33 @@ export function layout(tasks:Task[],mode:Mode="all",expanded=false,includeEdge?:
   const limit=Math.max(8,Math.ceil(Math.sqrt(nodes.length*DX/(aspect*DY))))
   const columns:Task[][]=[]
   for(const layer of layers){
-   const size=Math.ceil(layer.length/Math.ceil(layer.length/limit))
-   for(let i=0;i<layer.length;i+=size)columns.push(layer.slice(i,i+size))
+   const ordinary=layer.filter(t=>!choices.has(t.id))
+   for(const choice of new Set(layer.flatMap(t=>choices.has(t.id)?[choices.get(t.id)!]:[]))){
+    columns.push([...choice].sort((a,b)=>parents(b).length-parents(a).length||a.id.localeCompare(b.id)))
+   }
+   if(ordinary.length){
+    const size=Math.ceil(ordinary.length/Math.ceil(ordinary.length/limit))
+    for(let i=0;i<ordinary.length;i+=size)columns.push(ordinary.slice(i,i+size))
+   }
   }
-  groups.push({columns,w:columns.length,h:Math.max(...columns.map(c=>c.length))})
+  const active=nodes.some(t=>priority?.active?.has(t.id))
+  const score=Math.max(0,...nodes.map(t=>priority?.score?.(t)??0))
+  groups.push({columns,w:columns.length,h:Math.max(...columns.map(c=>c.length+(choices.has(c[0].id)?.36:0))),active,score,size:nodes.length})
  }
- groups.sort((a,b)=>b.h-a.h||b.w-a.w)
+ if(priority?.active&&groups.some(g=>!g.active)){
+  const live=singles.filter(t=>priority.active!.has(t.id))
+  if(live.length){
+   singles.splice(0,singles.length,...singles.filter(t=>!priority.active!.has(t.id)))
+   for(const t of live)groups.push({columns:[[t]],w:1,h:1,active:true,score:0,size:1})
+  }
+ }
+ groups.sort((a,b)=>Number(b.active)-Number(a.active)||b.score-a.score||(priority?.score?b.size-a.size:0)||b.h-a.h||b.w-a.w)
  const packed=pack(groups,singles.length)
  const cells=new Map<string,Cell>()
  groups.forEach(({columns,h},component)=>{
   const {x,y}=packed.origins[component]
   columns.forEach((col,i)=>{
-   const start=y+Math.floor((h-col.length)/2)
+   const start=y+(choices.has(col[0].id)?.34:0)+Math.floor((h-col.length)/2)
    col.forEach((task,j)=>cells.set(task.id,{task,x:(x+i)*DX,y:(start+j)*DY,component}))
   })
  })
@@ -226,7 +261,13 @@ export function layout(tasks:Task[],mode:Mode="all",expanded=false,includeEdge?:
   height=top/DY
  }
  const matrix=lanes.map(l=>sections.map(s=>Array.from(cells.values()).filter(c=>c.lane===l.name&&c.x>=s.x&&c.x<s.x+s.w).sort((a,b)=>a.x-b.x||a.y-b.y)))
- const edges=tasks.flatMap(t=>parents(t).map(p=>({a:cells.get(p.id)!,b:cells.get(t.id)!})))
+ const edges=tasks.flatMap(t=>parents(t).map(p=>({
+  a:cells.get(p.id)!,b:cells.get(t.id)!,status:t.parents.find(r=>r.id===p.id)!.status
+ })))
+ const frames=mode==='all'?[...new Set(choices.values())].map(group=>{
+  const members=group.map(t=>cells.get(t.id)!).sort((a,b)=>a.y-b.y)
+  return {members,x:members[0].x,y:members[0].y}
+ }):[]
  function chain(id:string){
   const seen=new Set([id])
   for(const up of [true,false]){
@@ -238,7 +279,7 @@ export function layout(tasks:Task[],mode:Mode="all",expanded=false,includeEdge?:
   }
   return seen
  }
- return {cells,edges,children,parents,width:width*DX,height:height*DY,lanes,singles,chain,mode,sections,matrix}
+ return {cells,edges,frames,children,parents,index,width:width*DX,height:height*DY,lanes,singles,chain,mode,sections,matrix}
 }
 export function condition(states:string[]){
  return states.map(k=>({complete:'完成',active:'进行中',failed:'失败'}[k]||k)).join(' 或 ')

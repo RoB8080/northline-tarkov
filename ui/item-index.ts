@@ -1,3 +1,4 @@
+import {completed as taskComplete,excluded} from './relations.ts'
 import type {Prices} from './live-prices.ts'
 import {goalDone} from './objectives.ts'
 import type {Task,Status} from './types.ts'
@@ -55,7 +56,7 @@ export function detailOptions(index:ReturnType<typeof recipeIndex>,id:string,loc
 export function recipeGate(r:Recipe,levels:Levels,ll:Levels,get:(id:string)=>Status){
  const craft=r.duration!=null
  const current=craft?levels[r.owner]:ll[r.owner]
- const missingTask=!!r.task&&get(r.task)!=='done'
+ const missingTask=!!r.task&&!taskComplete(get(r.task))
  const missingLevel=current!=null&&current<r.level
  const unlocked=missingTask||missingLevel?false:current==null||!Number.isFinite(r.level)||r.editions?.length?null:true
  return {current,missingTask,missingLevel,unlocked}
@@ -118,10 +119,10 @@ export function balance(data:Catalog,levels:Levels,get:(id:string)=>Status,objec
  }
  for(const q of data.quests){
   const objective=q.give??q.find
-  if(!objective||objective.optional||!available.has(q.taskId)||seen.has(objective.id))continue
+  if(!objective||objective.optional||!available.has(q.taskId)||excluded(get(q.taskId))||seen.has(objective.id))continue
   seen.add(objective.id)
   const ids=new Set(q.itemIds)
-  const done=get(q.taskId)==='done'||goalDone(completed,q.taskId,objective.id)
+  const done=taskComplete(get(q.taskId))||goalDone(completed,q.taskId,objective.id)
   for(const id of ids)add(id,{owner:q.taskId,key:objective.id,done,count:q.give?q.consumeCount:q.count,findOnly:!q.give,
    alternatives:ids.size>1?ids.size:undefined,fir:!!q.foundInRaid})
  }

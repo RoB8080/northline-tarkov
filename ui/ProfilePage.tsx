@@ -12,7 +12,7 @@ const traders=['Prapor','Therapist','Skier','Peacekeeper','Mechanic','Ragman','J
 import type {Log} from './types'
 import {useLocale} from './Language'
 import {modeName,modes,type identity,type Game,type Profile} from './profile'
-export function ProfilePage({game,choose,reset,value:v,save,identity:i,log,sync}:{reset:()=>void;game:Game;choose:(g:Game)=>void;value:Profile;save:(v:Profile)=>void;identity:ReturnType<typeof identity>;log:Log;sync:Sync}){
+export function ProfilePage({game,choose,reset,value:v,save,identity:i,inferred,log,sync}:{inferred:number;reset:()=>void;game:Game;choose:(g:Game)=>void;value:Profile;save:(v:Profile)=>void;identity:ReturnType<typeof identity>;log:Log;sync:Sync}){
  const en=useLocale()==='en'
  const mode=modeName(game,en)
  const standing=useRef<HTMLInputElement>(null)
@@ -33,6 +33,7 @@ export function ProfilePage({game,choose,reset,value:v,save,identity:i,log,sync}
  </section>
  <section><h2><Radio/>{uiText("日志进度")} <small>{mode}</small></h2>
  {!!log.at&&<time>{en?'Latest event':'最近事件'}　{new Date(log.at).toLocaleString(en?'en-US':'zh-CN',{hour12:false})}</time>}
+ {inferred>0&&<p>{en?'Inferred completions (outside log totals)':'后续任务推导完成（不计入日志统计）'}　{inferred}</p>}
  <div className="totals">{[['已完成',log.done.length],['进行中',log.active.length],[en?'Failed':'失败',log.failed?.length??0]].map(([text,n])=><div key={text}><b>{uiText(n)}</b>{uiText(text)}</div>)}</div>
  <LogSync log={log} sync={sync} place="profile"/>
  </section>

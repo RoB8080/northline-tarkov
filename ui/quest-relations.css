@@ -1,0 +1,22 @@
+.journal .branchSettled,.journal .inferredDone{--stage:var(--success)}
+.journal .failed{--stage:var(--destructive)}
+.journal .impossible{--stage:var(--muted-foreground)}
+.journal .graphPlane .qnode{gap:2px;padding:6px 10px;border-radius:var(--radius-popover)}
+.journal .qnode strong{line-height:20px;flex:none}
+.qnode .stageNote{display:flex;align-items:center;gap:4px;color:var(--stage);font:12px/16px system-ui}
+.qnode.locked .stageNote{color:var(--muted-foreground)}
+.qnode .stageNote b{margin-left:auto;color:var(--destructive);font-size:11px}
+.journal .qnode.threatened{border-color:var(--destructive)}
+.journal .choiceFrame{position:absolute;pointer-events:none;border:1px dashed var(--primary);border-radius:var(--radius-panel);background:color-mix(in srgb,var(--primary) 6%,transparent)}
+.choiceFrame span{display:block;padding:6px 9px;color:var(--primary);font:600 12px/18px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.edgeLabel rect{fill:var(--popover);stroke-width:1}
+.edgeLabel text{font:600 11px system-ui}
+.relationSummary,.conflictLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.relationSummary strong{color:var(--stage,var(--foreground))}
+.journal .conflictLinks small{color:var(--destructive)}
+.journal .stageGrid button{gap:5px;font-size:12px;padding:4px 6px}
+.journal .treeTools #tree-broad{color:var(--primary)}
+.journal .treeTools #tree-broad[aria-pressed=true]{background:var(--accent)}
+.journal .actionbar>div{min-width:0}
+.journal .actionbar strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.journal .actionbar button{flex:none}

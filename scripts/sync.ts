@@ -15,7 +15,7 @@ import type {Anchor} from '../ui/model.ts'
 import type {Goal,World,Task,Position,Feature,Vec,NavConfig,MapEntry,Log} from '../ui/types.ts'
 interface Region extends LootSource{btrStops?:Station[];normalizedName:string;id:string;scenePath:string;spawns:{sides:string[];categories:string[];position:Position}[];extracts:ExitRecord[];locks:{key:string;position:Position}[]}
 type Zone=import('../ui/types.ts').TaskZone
-interface Catalog{itemNames:Record<string,string>;tasks:{id:string;wikiLink?:string;factionName:Task['factionName'];name:string;trader:string;minPlayerLevel:number;traderRequirements?:{requirementType:'level'|'reputation';value:number;compareMethod:string;trader:string}[];experience:number;taskRequirements:{task:string;status:string[]}[];map?:string;neededKeys?:{map:string;keys:string[]}[];objectives:{id:string;type:string;count?:number;items?:string[];questItem?:string;foundInRaid?:boolean;optional?:boolean;targetNames?:string[];requiredKeys?:(string|string[])[];zones?:Zone[];possibleLocations?:{map:string;positions:Position[];position?:never}[];maps?:string[]}[]}[]}
+interface Catalog{itemNames:Record<string,string>;tasks:{id:string;wikiLink?:string;factionName:Task['factionName'];name:string;trader:string;minPlayerLevel:number;traderRequirements?:{requirementType:'level'|'reputation';value:number;compareMethod:string;trader:string}[];experience:number;taskRequirements:{task:string;status:Task['parents'][number]['status']}[];restartable?:boolean;failConditions?:{type:string;task?:string;status?:Task['parents'][number]['status']}[];map?:string;neededKeys?:{map:string;keys:string[]}[];objectives:{id:string;type:string;count?:number;items?:string[];questItem?:string;foundInRaid?:boolean;optional?:boolean;targetNames?:string[];requiredKeys?:(string|string[])[];zones?:Zone[];possibleLocations?:{map:string;positions:Position[];position?:never}[];maps?:string[]}[]}[]}
 type Input={features:Feature[];viewbox:Vec;meta:{btrWet?:Vec[][][];raster?:World['raster'];layers:{name:string;extents?:{bounds:[Vec,Vec,string][];height:Vec}[]}[];bounds:Vec[];svgBounds?:Vec[];labels:World['labels'];coordinateRotation:number;author:string}}
 type Override=Partial<NavConfig>&{spawn?:number}
 
@@ -116,7 +116,12 @@ export function tasksFrom(cat:Catalog,worlds:Region[]){
     }
    }
   }
-  tasks.push({id:t.id,factionName:t.factionName,name:t.name,trader:traders[t.trader.slice(0,8)]||t.trader,level:t.minPlayerLevel,
+  const failsOn=(t.failConditions??[]).filter(c=>c.type==='taskStatus').map(c=>{
+   if(!c.task||!c.status?.length)throw Error('Invalid failure condition '+t.id)
+   return {id:c.task,status:c.status}
+  })
+  tasks.push({id:t.id,failsOn,...(t.restartable?{restartable:true}:{}),
+   ...(t.failConditions?.some(c=>c.type!=='taskStatus')?{hasOtherFail:true}:{}),factionName:t.factionName,name:t.name,trader:traders[t.trader.slice(0,8)]||t.trader,level:t.minPlayerLevel,
    gates:(t.traderRequirements||[]).map(r=>({trader:traders[r.trader.slice(0,8)]||r.trader,type:r.requirementType,op:r.compareMethod,value:r.value})),ll:Math.max(0,...(t.traderRequirements||[]).filter(r=>r.requirementType==='level').map(r=>r.value)),xp:t.experience,
    keys:(t.neededKeys||[]).map(k=>({map:maps.get(k.map)||k.map,items:k.keys.flat().map(item)})),parents:t.taskRequirements.map(r=>({id:r.task,status:r.status})),goals,maps:[...ids].map(i=>maps.get(i)).filter(k=>k!==undefined),wikiLink:t.wikiLink})
  }

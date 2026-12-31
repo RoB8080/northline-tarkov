@@ -121,7 +121,10 @@ test('footprints use only raw samples independently of the route, hidden and cle
 test('full DAG contains all tasks and requirements, no duplicate slots or backward edges',()=>{
  const tasks=read('maps/tasks.json'),g=layout(tasks)
  assert.equal(g.cells.size,tasks.length)
- assert.equal(g.edges.length,tasks.flatMap(t=>t.parents).length)
+ const all=tasks.flatMap(t=>t.parents.map(r=>[r,t]))
+ assert.equal(all.length,g.index.tasks.flatMap(g.index.parents).length)
+ const drawn=all.filter(([r,t])=>!(r.status.includes('active')&&g.index.choices.get(r.id)?.includes(t)))
+ assert.deepEqual(g.edges.map(e=>[e.a.task.id,e.b.task.id,e.status]),drawn.map(([r,t])=>[r.id,t.id,r.status]))
  assert.equal(new Set([...g.cells.values()].map(p=>[p.x,p.y].join())).size,tasks.length)
  for(const {a,b} of g.edges){
   assert.ok(a.x+W<b.x)
@@ -460,7 +463,7 @@ test('Ground Zero cannot inherit ambiguous or mismatched faction records',()=>{
 
 import {stage} from '../ui/questGraph.ts'
 test('availability requires every parent done, active/done take precedence',()=>{
- const t={id:'c',parents:[{id:'a'},{id:'b'}]}
+ const t={id:'c',parents:[{id:'a',status:['complete']},{id:'b',status:['complete']}]}
  assert.equal(stage(t,k=>k==='a'?'done':'pending'),'locked')
  assert.equal(stage(t,k=>k==='c'?'pending':'done'),'available')
  assert.equal(stage({...t,parents:[]},()=> 'pending'),'available')
@@ -535,7 +538,8 @@ const sampleStatus=id=>['A','B'].includes(id)?'done':id==='C'?'active':'pending'
 test('前沿只展开已完成直接前置、当前和下一跳，可分别展开历史和独立任务',()=>{
  const base=journalFixture()
  const ids=(a,b)=>[...frontier(base,sampleStatus,a,b).graph.cells.keys()].sort()
- assert.deepEqual(ids(false,false),['B','C','D','open','other'])
+ assert.deepEqual(ids(false,false),['B','C','D','other'])
+ assert.ok(frontier(base,sampleStatus,false,false,undefined,{all:true}).graph.cells.has('open'))
  assert.ok(ids(true,false).includes('A')&&!ids(true,false).includes('solo'))
  assert.ok(ids(false,true).includes('solo')&&!ids(false,true).includes('A'))
 })

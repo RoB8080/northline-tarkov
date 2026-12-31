@@ -1,3 +1,4 @@
+import {stageNames} from './relations'
 import {Checkbox} from './components/ui/checkbox'
 import {placeCard} from './overlay-kit/position'
 import {goalDone} from './objectives'
@@ -69,7 +70,7 @@ export function TaskPeek({quests:q,placement,close,locate,anchor}:{
  return <div className="taskPeek" inert={useExiting()} role="dialog" aria-label={en?'Task details':'任务详情'} ref={ref}>
   <div className="peekHeading">
    {task?<><TraderAvatar name={task.trader}/><div><strong>{task.name}</strong>
-    <small>{task.trader}　{modeName(q.game,en)}　<b>{uiText(({pending:'未接取',active:'进行中',done:'已完成'})[q.get(task.id)])}</b></small></div></>
+    <small>{task.trader}　{modeName(q.game,en)}　<b>{uiText(({pending:'未接取',...stageNames})[q.get(task.id)])}</b></small></div></>
    :<div><strong>{q.tasks.find(t=>t.id===points[0].task)?.name??uiText(points[0].name)}</strong>
     <small>{en?'Locations':'任务点位'}　{points.length}</small></div>}
    <button aria-label={en?'Close':'关闭'} className="peekClose" onClick={close}><X size={17}/></button>

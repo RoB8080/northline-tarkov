@@ -66,6 +66,8 @@ import {MapCanvas,type View} from './MapCanvas'
 import {raidGoals} from './atlas'
 import {appendTrail,observation} from './trail'
 import {goalLocation,model} from './model'
+import {resolveProgress} from './relations'
+import type {ManualStatus} from './types'
 import type {Actor,Bundle,MapEntry,Position,Reply,Result,State,Log,Status,Task,Goal,Fix,Message} from './types'
 import './style.css'
 import {identity,scope,activeMode,emptyProgress,loadProgress,modeName,modes,progressKey,updateSlot,type Progress,type Profile,type Game,type Side} from './profile'
@@ -88,6 +90,7 @@ async function file<T>(key:string,signal?:AbortSignal):Promise<T>{
 type Shell={core:{invoke:<T>(cmd:string,p?:object)=>Promise<T>}}
 const shell=(window as Window&{__TAURI__?:Shell}).__TAURI__
 type Pack={load?:MapLoad;bundle:Bundle;binary:ArrayBuffer;revision:number}
+const emptyTasks:Task[]=[]
 type Initial={entries:MapEntry[];tasks:Task[];initial:Log}
 declare const __PRODUCT_NAME__:string
 function App(props:Initial){
@@ -129,7 +132,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const toggleGoal=(id:string,task:string)=>setState(prev=>toggleObjective(prev,verified,id,task))
  const [catalogs,setCatalogs]=useState<Partial<Record<Game,Catalog>>>({})
  const items=catalogs[game]
- const modeTasks=items?.tasks??catalog
+ const modeTasks=items?.tasks??(game==='pve'?catalog:emptyTasks)
  const info=useMemo(()=>identity(modeTasks,log,profile.side),[modeTasks,log,profile.side])
  const side=mirror?.side??info.side
  const [unavailable,setUnavailable]=useState(false)
@@ -327,11 +330,9 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   }
  },[key,game,sceneEnabled,retry])
  const openIndex=useCallback((home:boolean)=>setPage(home?'hideout':'items'),[setPage])
- const get=useMemo(()=>{
-  const done=new Set(log.done),active=new Set(log.active)
-  return (id:string):Status=>done.has(id)?'done':state.tasks[id]??(active.has(id)?'active':'pending')
- },[log.done,log.active,state.tasks])
- const change=(id:string,s:Status)=>setState(prev=>({...prev,tasks:{...prev.tasks,[id]:s},skip:prev.skip.filter(k=>!k.startsWith(id+'/'))}))
+ const progress=useMemo(()=>resolveProgress(tasks,log,state.tasks),[tasks,log.done,log.active,log.failed,state.tasks])
+ const {get}=progress
+ const change=(id:string,s:ManualStatus)=>setState(prev=>({...prev,tasks:{...prev.tasks,[id]:s},skip:prev.skip.filter(k=>!k.startsWith(id+'/'))}))
  function open(k:string,uid='',preview?:string){book.play(undefined);focus(uid?{map:k,uid,preview}:undefined);choose(k);setPage('map')}
  return <>
  {shell&&<FloatingControls key="shell:floating" hud={hud} capturedAt={fix?sample?.capturedAt:undefined}/>}
@@ -364,14 +365,15 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {/* Keep stable hosts mounted. Mode-scoped siblings must never share a React key. */}
  {!floating&&waiting&&<div key="status:panel" className="pad" role="status">{retryPanel?<Button onClick={retryPanel}>{language==='en'?'Retry':'重新加载'}</Button>:(language==='en'?'Loading…':'正在加载…')}</div>}
  {!floating&&Stash&&<Stash key="page:stash" game={game} hidden={page!=='stash'} invoke={shell?.core.invoke}/>}
- {page==='profile'&&ProfilePage&&<ProfilePage key={`profile:${game}`} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} log={log} sync={sync}/>}
+ {page==='profile'&&ProfilePage&&<ProfilePage key={`profile:${game}`} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} inferred={progress.sources.size} log={log} sync={sync}/>}
  {page==='settings'&&<Paths key="page:settings" entries={entries} core={shell?.core} updated={id=>{if((id==='*'||id===primaryMap(key))&&loader?.snapshot().status==='error')reload(n=>n+1)}} updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);nlToast(uiText('路径已更新'),'success');void readLogs(true)}}/>}
  {!floating&&items&&Items&&<Items key={`items:${game}`} ll={profile.ll} map={key} data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={openIndex}
   levels={hideout} save={apply=>update(slot=>({...slot,hideout:apply(slot.hideout)}))}
   showTask={id=>{journal({id});setPage('tasks')}}
   showMap={(map,item,door)=>{choose(map);focus(door?{map,door:item}:{map,item});setPage('map')}}/>}
  {showIndex&&!waiting&&!items&&<div key="status:items" className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading items…':'读取物品库…')}</div>}
- {!floating&&Tasks&&<Tasks key={`tasks:${game}:${side}`} game={game} verified={verified} toggleGoal={toggleGoal} back={jump?.fromMap?()=>setPage('map'):undefined} jump={jump} {...{tasks,names,get,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
+ {page==='tasks'&&!tasks.length&&<div key="status:tasks" className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading tasks…':'读取任务目录…')}</div>}
+ {!floating&&Tasks&&!!tasks.length&&<Tasks key={`tasks:${game}:${side}`} game={game} verified={verified} toggleGoal={toggleGoal} back={jump?.fromMap?()=>setPage('map'):undefined} jump={jump} {...{tasks,names,get,progress,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
  {!floating&&<Raids key={`raids:${game}`} book={book} tasks={tasks} visible={page==='raids'} enter={(r,focusPoint)=>{book.play({...r,focusPoint});setPage('map')}}/>}
  <main key="page:map" hidden={!mapVisible} className="atlas">
  {flash&&<div key="map:notice" role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'var(--primary)',borderRadius:'var(--radius-panel)',fontSize:13}}>{flash}</div>}
@@ -393,7 +395,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
 
 type MapTarget={map:string;preview?:string;uid?:string;item?:string;door?:string}
 type ReturnView={map:string;view:View;routing:boolean;pin?:Goal}
-type Props={levels:Record<string,number>;exit:()=>void;book:Records;back:{current:ReturnView|undefined};quests:Journal;items?:Catalog;side:Side;sync:Sync;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:Status)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;live:boolean;toggle:()=>void;fix?:Position}
+type Props={levels:Record<string,number>;exit:()=>void;book:Records;back:{current:ReturnView|undefined};quests:Journal;items?:Catalog;side:Side;sync:Sync;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:ManualStatus)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;live:boolean;toggle:()=>void;fix?:Position}
 import {WikiGuide} from './WikiGuide'
 function DocumentFilters({points,pois,toggle,reference,selectAll}:{
  points:NonNullable<Bundle['seasonal']>;pois:string[];toggle:(key:string)=>void

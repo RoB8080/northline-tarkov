@@ -1,5 +1,6 @@
 import {Select} from './components/ui/select'
-import {uiText} from './i18n'
+import './quest-relations.css'
+import {locale,uiText} from './i18n'
 import {GateBadges} from './GateSettings'
 import type {Projection,Levels} from './advance'
 import {contains,visibleCard,visibleLink,windowFor,type Rect} from './graphWindow'
@@ -8,16 +9,21 @@ import {useLayoutEffect,useRef,useState} from 'react'
 import {Expand,LocateFixed,ZoomIn,ZoomOut,ChevronRight,Check,Play} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {TraderAvatar} from './TraderAvatar'
-import {W,H,DX,DY,stage,tier,zoomAt,type layout,type Viewport} from './questGraph'
-import type {Task,Status} from './types'
+import {completed,type Progress} from './relations'
+import {stageNames,W,H,DX,DY,stage,tier,zoomAt,type layout,type Viewport} from './questGraph'
+import type {ManualStatus,Task,Status} from './types'
 type Props={
+ progress:Progress;broad:boolean;onBroad:()=>void
  projection?:Projection;levels:Levels;history:boolean;isolates:boolean;onFocus:()=>void;onHistory:()=>void;onIsolates:()=>void
  expanded:boolean;fold:()=>void
  graph:ReturnType<typeof layout>;match:Set<string>;current:Task;focus:number
- get:(id:string)=>Status;select:(id:string)=>void;detail:()=>void;set:(s:Status)=>void;locked:boolean
+ get:(id:string)=>Status;select:(id:string)=>void;detail:()=>void;set:(s:ManualStatus)=>void;locked:boolean
 }
-export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,onIsolates,expanded,fold,graph,match,current,focus,get,select,detail,set,locked}:Props){
+export function QuestTree({projection,progress,broad,onBroad,levels,history,isolates,onFocus,onHistory,onIsolates,expanded,fold,graph,match,current,focus,get,select,detail,set,locked}:Props){
  if(window.northlineProbe)window.northlineProbe.tree++
+ const en=locale()==='en'
+ const [hover,setHover]=useState<string>()
+ const conflicts=hover?progress.conflicts.get(hover)??[]:[]
  const front=!!projection&&!projection.summary,summary=projection?.summary
  const fitted=useRef(false)
  const panel=useRef<HTMLDivElement>(null)
@@ -82,6 +88,10 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
    }
    if(front){
     const group=Array.from(cells.values()).filter(c=>c.component===center.component)
+    const fit=Math.min(1.05,(w-44)/fullW,(h-44)/fullH)
+    if(fit>=.76){
+     move({scale:fit,x:(w-fullW*fit)/2,y:(h-fullH*fit)/2});return
+    }
     const scale=Math.min(1.05,(w-38)/(DX*3+W))
     // Keep the selected neighbourhood readable without panning past the graph.
     function offset(key:'x'|'y',extent:number,card:number,screen:number){
@@ -136,7 +146,8 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
   <Button title={uiText("放大")} id="zoom-in" onClick={()=>zoom(1.22)}><ZoomIn/></Button>
   <Button onClick={()=>locate(true)} id="fit"><Expand/>{uiText("全部任务")}</Button>
   <Button id="locate" onClick={()=>locate()}><LocateFixed/>{uiText("定位选中")}</Button>
-  {front?<><Button id="tree-history" aria-pressed={history} onClick={onHistory}>{uiText(history?'折叠历史':'展开已完成历史')}</Button>
+  {front&&!projection?.filtered?<><Button id="tree-broad" aria-pressed={broad} onClick={onBroad}>{uiText(broad?'聚焦前沿':'全部前沿')} {!broad&&!!projection?.hidden?'+'+projection.hidden:''}</Button>
+   <Button id="tree-history" aria-pressed={history} onClick={onHistory}>{uiText(history?'折叠历史':'展开已完成历史')}</Button>
    {!!projection!.optional&&<Button id="tree-isolates" aria-pressed={isolates} onClick={onIsolates}>{uiText(isolates?'收起 独立任务':'展开 独立任务')} {projection!.optional}</Button>}</>:summary?
   <Button className="leaveFocus" onClick={onFocus}>{uiText("退出聚焦")}</Button>:split?<><Select label={uiText("跳转分区")} value={lane?.name??lanes[0]?.name??''}
     onChange={name=>{
@@ -170,29 +181,49 @@ export function QuestTree({projection,levels,history,isolates,onFocus,onHistory,
     {Array.from({length:Math.ceil(b.w/1080)},(_,j)=><b key={j} style={{left:j*1080}}>{(mode==='trader'||mode==='matrix')&&<TraderAvatar name={l.name}/>}{uiText(l.name)}　{uiText(b.name||l.count+' 项')}</b>)}
    </div>)}
   </div>)}
+  {graph.frames.map(({members,x,y})=>{
+   const chosen=members.find(c=>completed(get(c.task.id)))
+   const label=en?(chosen?'':'Choose ')+'1 of '+members.length:({2:'二选一',3:'三选一'}[members.length]??members.length+'选一')
+   return <div className="choiceFrame" key={members[0].task.id} style={{left:x-8,top:y-32,width:W+16,height:DY*(members.length-1)+H+40}}>
+    <span title={chosen?.task.name}>{label}{chosen?' / '+(en?'✓ ':'已选 ')+chosen.task.name:''}</span>
+   </div>
+  })}
   <svg className="connections"   style={{width,height}} viewBox={'0 0 '+width+' '+height}>
-   {visible&&edges.map(({a,b})=>{
+   {visible&&edges.map(({a,b,status})=>{
     if(!visibleLink(visible,a,b))return null
-    const left=a.x+W,right=b.x,top=a.y+H/2,end=b.y+H/2
+    const frame=graph.frames.find(f=>f.members.includes(b))
+    const left=a.x+W,right=b.x-(frame?8:0),top=a.y+H/2,end=frame?frame.y+((frame.members.length-1)*DY+H)/2:b.y+H/2
     const highlight=!!summary||chain.has(a.task.id)&&chain.has(b.task.id)
     const across=a.lane!==b.lane||mode==='matrix'&&tier(a.task)!==tier(b.task)
     const route=across||right<left||(!split&&b.x-a.x>DX)
      ?'M'+left+','+top+' h24 V'+(b.y-12)+' H'+(right-20)+' V'+end+' H'+right
      :'M'+left+','+top+' C'+(left+40)+','+top+' '+(right-40)+','+end+' '+right+','+end
-    return <g key={a.task.id+b.task.id} opacity={highlight?1:across?.15:.42} fill={highlight?'#d1ad68':'#807865'}>
-     <path fill="none" stroke={highlight?'#d1ad68':'#807865'} strokeWidth={highlight?2:1.7}
-      strokeDasharray={across&&!highlight?'6 8':undefined} d={route}/>
+    const fail=status.includes('failed'),parallel=status.includes('active')
+    const label=fail?(status.includes('complete')?(en?'Done / fail':'完成或失败'):(en?'On fail':'失败触发')):
+     parallel?(status.includes('complete')?(en?'Live / done':'接取或完成'):(en?'Active':'进行中')):''
+    const color=fail?'var(--destructive)':parallel?'var(--info)':highlight?'var(--primary)':'var(--muted-foreground)'
+    return <g key={a.task.id+b.task.id} opacity={highlight||label?1:across?.25:.55} fill={color}>
+     <path fill="none" stroke={color} strokeWidth={highlight?2:1.7}
+      strokeDasharray={fail?'6 4':parallel?'2 4':undefined} d={route}/>
      <path d={`M${right-7},${end-4}l7,4 -7,4z`}/>
+     {label&&<g className="edgeLabel" transform={`translate(${right-(DX-W)/2},${end-12})`}>
+      <rect x="-32" y="-10" width="64" height="19" rx="3" stroke={color}/>
+      <text textAnchor="middle" y="3">{label}</text>
+     </g>}
     </g>
    })}
   </svg>
   {visible&&Array.from(cells.values(),c=>{
     if(!visibleCard(visible,c)&&c!==center)return null
     const t=c.task,state=stage(t,get)
-    return <button key={t.id} className={'qnode '+state+(projection?' gated':'')+(c===center?' chosen':'')+(chain.has(t.id)?' linked':active(t.id)||projection?'':' dim')}
+    const risk=completed(get(t.id))||state==='branchSettled'||state==='impossible'?undefined:progress.conflicts.get(t.id),winner=progress.winner.get(t.id)
+    const note=state==='branchSettled'&&winner?uiText('分支已结算')+' / '+winner.trader:state==='failed'&&t.restartable?uiText('失败，可重接'):uiText(stageNames[state])
+    const tip=[t.name,note,winner?.name,risk?.length?uiText('完成将导致以下任务失败')+' '+risk.map(u=>u.name).join(', '):''].filter(Boolean).join('\n')
+    return <button key={t.id} onMouseEnter={()=>setHover(t.id)} onMouseLeave={()=>setHover(undefined)} className={'qnode '+state+(conflicts.includes(t)?' threatened':'')+(projection?' gated':'')+(c===center?' chosen':'')+(chain.has(t.id)?' linked':active(t.id)||projection?'':' dim')}
      aria-pressed={c===center} data-id={t.id} style={{width:W,height:H,left:c.x,top:c.y}}
-     onClick={e=>{if(!moved.current||!e.detail)select(t.id)}} onDoubleClick={detail} title={uiText(t.name)}>
+     onClick={e=>{if(!moved.current||!e.detail)select(t.id)}} onDoubleClick={detail} title={tip}>
      <small><TraderAvatar name={t.trader}/><span className="traderName">{t.trader}</span>{projection?<GateBadges task={t} levels={levels}/>:<b>{uiText(mode==='ll'||mode==='matrix'?'LL'+tier(t):'LV '+(t.level||1))}</b>}</small><strong>{uiText(t.name)}</strong>
+     <span className="stageNote">{state==='done'&&<Check size={13} aria-hidden="true"/>}{note}{!!risk?.length&&<b>{uiText('冲突')} {risk.length}</b>}</span>
     </button>
   })}
   </div>
