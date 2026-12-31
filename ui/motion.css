@@ -14,10 +14,10 @@ header nav::after{
 }
 
 /* Independent scale leaves inline transforms (including map positions) intact. */
-html body #root button:enabled,html body dialog button:enabled{
+html body #root button:enabled,html body :is(.nlDialog,.nlAlert) button:enabled{
  transition:scale var(--nl-exit) var(--nl-ease-out)
 }
-html body #root button:enabled:active,html body dialog button:enabled:active{
+html body #root button:enabled:active,html body :is(.nlDialog,.nlAlert) button:enabled:active{
  scale:.97;transition:scale 90ms var(--nl-ease-press)
 }
 
@@ -30,28 +30,28 @@ html body #root button:enabled:active,html body dialog button:enabled:active{
  --nl-from:translateY(6px) scale(.97);--nl-enter:160ms;--nl-leave:var(--nl-fast)
 }
 .nl-toast{--nl-from:translateY(10px) scale(.98);--nl-enter:var(--nl-base);--nl-leave:150ms}
-dialog{--nl-from:translateY(8px) scale(.97);--nl-enter:200ms;--nl-leave:var(--nl-exit)}
+.nlDialog{--nl-from:translateY(8px) scale(.97);--nl-enter:200ms;--nl-leave:var(--nl-exit)}
 
-/* Discrete display and overlay keep native dialogs and hidden tips painted
+/* Discrete display and overlay keep exiting panels and hidden tips painted
    only until the transform and opacity finish. No interpolated geometry. */
-:is(.mapDock,#map-guide,.taskPeek,.inspect,.lootTip,.nl-toast,dialog){
+:is(.mapDock,#map-guide,.taskPeek,.inspect,.lootTip,.nl-toast,.nlDialog){
  transition-property:opacity,transform,display,overlay;
  transition-behavior:allow-discrete;
  transition-duration:var(--nl-enter);transition-timing-function:var(--nl-ease-out)
 }
-:is(.mapDock,#map-guide,.taskPeek,.inspect,.nl-toast)[inert],.lootTip[hidden],dialog:not([open]){
+:is(.mapDock,#map-guide,.taskPeek,.inspect,.nl-toast)[inert],.lootTip[hidden],.nlDialog:is([data-starting-style],[data-ending-style]){
  opacity:0;transform:var(--nl-from);pointer-events:none;
  transition-duration:var(--nl-leave);transition-timing-function:var(--nl-ease-in)
 }
-dialog::backdrop{
- transition:opacity 200ms var(--nl-ease-out),display 200ms allow-discrete,overlay 200ms allow-discrete
+.nlBackdrop{
+ transition:opacity var(--nl-base) var(--nl-ease-out)
 }
-dialog:not([open])::backdrop{opacity:0;transition-duration:var(--nl-exit);transition-timing-function:var(--nl-ease-in)}
+.nlBackdrop:is([data-starting-style],[data-ending-style]){opacity:0;transition-duration:var(--nl-exit);transition-timing-function:var(--nl-ease-in)}
 @starting-style{
- :is(.mapDock,#map-guide,.taskPeek,.inspect,.lootTip,.nl-toast,dialog){
+ :is(.mapDock,#map-guide,.taskPeek,.inspect,.lootTip,.nl-toast,.nlDialog){
   opacity:0;transform:var(--nl-from)
  }
- dialog[open]::backdrop{opacity:0}
+ .nlBackdrop[data-open]{opacity:0}
 }
 
 #nl-toasts{
@@ -91,7 +91,7 @@ dialog:not([open])::backdrop{opacity:0;transition-duration:var(--nl-exit);transi
 @keyframes nl-highlight{from{opacity:.52}}
 
 @media(prefers-reduced-motion:reduce){
- button,header nav::after,.mapDock,#map-guide,.taskPeek,.inspect,.lootTip,.nl-toast,.localFloors,dialog,dialog::backdrop{
+ button,header nav::after,.mapDock,#map-guide,.taskPeek,.inspect,.lootTip,.nl-toast,.localFloors,.nlDialog,.nlBackdrop{
   transition-duration:.01ms!important;animation-duration:.01ms!important;
   transition-delay:0ms!important;animation-delay:0ms!important;animation-iteration-count:1!important
  }

@@ -1,4 +1,5 @@
 import {cloneElement,isValidElement,createContext,createElement,useContext,useLayoutEffect,useRef,useState,type ReactElement} from 'react'
+import {layerActive} from './components/ui/layers'
 import './motion.css'
 
 // React ref cleanup disconnects both observers when switching to the overlay.
@@ -60,7 +61,7 @@ export function nlToast(text:string,tone:Tone='info',duration=3200){
  toast.className='nl-toast'
  toast.textContent=text
  toast.dataset.tone=tone
- if(document.querySelector('dialog:modal')&&typeof stack.showPopover==='function'){
+ if(layerActive()&&typeof stack.showPopover==='function'){
   stack.popover='manual'
   if(stack.matches(':popover-open'))stack.hidePopover()
   stack.showPopover()

@@ -1,8 +1,8 @@
 import {Field,Textarea} from './components/ui/field'
 import {useLayer} from './components/ui/layers'
 import {Checkbox} from './components/ui/checkbox'
-import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {createPortal} from 'react-dom'
+import {useEffect,useRef,useState} from 'react'
+import {Dialog} from '@base-ui/react/dialog'
 import {Camera,CheckCircle2,ChevronDown,Copy,ExternalLink,LoaderCircle,MessageSquarePlus,X} from 'lucide-react'
 import {capture,scene,position,openFeedback,redact,markdown,textSize,submit,type FeedbackCore,type Category,type Shot,type Context,type Receipt,type Ticket} from './feedback'
 import type {Pin} from './qa-data'
@@ -18,16 +18,21 @@ function source(){
 }
 export function Feedback({core,en,game,map,name,visible,issue}:Props){
  const t=(z:string,e:string)=>en?e:z
- const modal=useRef<HTMLDialogElement>(null),zoom=useRef<HTMLDialogElement>(null)
+ const modal=useRef<HTMLDivElement>(null),opener=useRef<HTMLElement|null>(null)
+ const thumb=useRef<HTMLButtonElement>(null),previewClose=useRef<HTMLButtonElement>(null)
+ const [zoomed,setZoomed]=useState(false)
  const saved=useRef(new Map<string,Draft>()),key=useRef(''),lock=useRef(false)
  const [draft,set]=useState<Draft>(),[busy,wait]=useState(false),[error,fail]=useState(0),[result,finish]=useState<Receipt>()
  const [expand,toggle]=useState(false),[copied,flash]=useState(''),[alert,warn]=useState(''),[configured,enable]=useState(!core&&!!source())
  const [showing,setShowing]=useState(false)
- useLayer(showing,()=>{zoom.current?.close();close()})
- const firstField=useRef('input')
- useLayoutEffect(()=>{
-  if(showing)modal.current?.querySelector<HTMLElement>(firstField.current)?.focus()
- },[showing])
+ // The HUD can dismiss both layers even if a submission is still in flight.
+ useLayer(showing,dismiss)
+ useLayer(zoomed,()=>setZoomed(false))
+ function restoreFocus(){
+  if(['mini','edit','hidden'].includes(document.body.dataset.hud??''))return false
+  const el=opener.current
+  return el?.isConnected&&el.getClientRects().length&&!el.closest('[inert],[hidden]')?el:document.getElementById('feedback-open')
+ }
  const last=useRef('')
  useEffect(()=>{
   if(core)void core.invoke<boolean>('feedback_enabled').then(enable).catch(()=>enable(false))
@@ -39,7 +44,8 @@ export function Feedback({core,en,game,map,name,visible,issue}:Props){
  },[core])
  useEffect(()=>{
   const open=(event:Event)=>{
-   if(modal.current?.open||lock.current)return
+   if(showing||lock.current)return
+   opener.current=document.activeElement instanceof HTMLElement&&document.activeElement!==document.body?document.activeElement:null
    const pin=(event as CustomEvent<Pin>).detail
    const id=pin?pin.mapId+'/'+pin.created+'/'+pin.id:'general'
    key.current=id
@@ -58,17 +64,15 @@ export function Feedback({core,en,game,map,name,visible,issue}:Props){
    }
    if(!core)enable(!!source())
    set(d);finish(undefined);toggle(false);fail(0);flash('')
-   firstField.current=pin?'textarea':'input'
-   modal.current?.showModal();setShowing(true)
+   setShowing(true)
   }
   window.addEventListener('northline:feedback',open)
   return ()=>window.removeEventListener('northline:feedback',open)
- },[core,en,game,map,name,visible,issue])
+ },[core,en,game,map,name,visible,issue,showing])
  function change(fields:Partial<Draft>){set(d=>d&&{...d,...fields});fail(0);flash('');warn('')}
- function close(){
-  if(lock.current)return
+ function dismiss(){
   if(draft&&!result)saved.current.set(key.current,draft)
-  modal.current?.close()
+  setZoomed(false);setShowing(false)
  }
  function shoot(){
   const board=scene()
@@ -123,19 +127,33 @@ export function Feedback({core,en,game,map,name,visible,issue}:Props){
  const details:Record<string,string>={version:t('版本','Version'),system:t('系统','System'),language:t('语言','Language'),mode:t('模式','Mode'),map:t('地图','Map'),floor:t('楼层','Floor'),cut:t('剖切','Cut'),xyz:d?.linked?t('标点 XYZ','Pin XYZ'):t('焦点 XYZ','Target XYZ'),error:t('错误类别','Error code')}
  return <>
   <button id="feedback-open" title={label} aria-label={label} onClick={()=>openFeedback()}><MessageSquarePlus/></button>
-  {createPortal(<dialog className="feedback" ref={modal} onClose={()=>setShowing(false)} aria-label={label} onCancel={e=>{e.preventDefault();close()}} onKeyDown={e=>{e.stopPropagation();if(e.ctrlKey&&e.key==='Enter'&&!result){e.preventDefault();void send()}}}>
-   <div className="fbTop"><strong>{t('问题反馈','Send feedback')}</strong>
+  <Dialog.Root open={showing} disablePointerDismissal onOpenChange={(open,event)=>{
+   if(open)return
+   if(lock.current||zoomed){event.cancel();return}
+   dismiss()
+  }}>
+  <Dialog.Portal>
+   <Dialog.Backdrop className="nlBackdrop fbShade"/>
+   <Dialog.Popup className="nlDialog feedback" ref={modal} finalFocus={restoreFocus}
+    initialFocus={()=>modal.current?.querySelector<HTMLElement>(d?.linked?'textarea':'input')}
+    onKeyDown={e=>{
+     if(e.ctrlKey&&e.key==='Enter'){
+      e.preventDefault();e.stopPropagation()
+      if(!zoomed&&!result)void send()
+     }
+    }}>
+   <div className="fbTop"><Dialog.Title>{t('问题反馈','Send feedback')}</Dialog.Title>
     {d?.linked&&!result&&<button className="fbSpot" disabled={busy} title={t('解绑点位','Unlink spot')} onClick={()=>change({linked:false,category:'bug',title:d.title.startsWith(d.prefix)?d.title.slice(d.prefix.length):d.title,ctx:Object.fromEntries(Object.entries(d.ctx).filter(([k])=>!['point','xyz','cut','floor'].includes(k))),image:undefined,withShot:false})}>
      {place}　{d.ctx.floor}　X {Number(d.ctx.xyz.split(',')[0]).toFixed(1)}　Z {Number(d.ctx.xyz.split(',')[2]).toFixed(1)}<X/></button>}
-    <button className="fbClose" disabled={busy} aria-label={t('关闭','Close')} onClick={close}><X/></button></div>
+    <Dialog.Close className="fbClose" disabled={busy} aria-label={t('关闭','Close')}><X/></Dialog.Close></div>
    {result?<div className="fbReceipt">
     <CheckCircle2/><strong>{t('反馈已提交','Feedback submitted')}</strong>
     <code>#{result.number}　{result.url}</code>
     <div><button onClick={()=>void copy(result.url,'url')} data-ok={copied==='url'}><Copy/>{copied==='url'?done:t('复制链接','Copy link')}</button>
     <button className="fbPrimary" onClick={()=>external(String(result.number))}>{t('在浏览器打开','Open in browser')}<ExternalLink/></button>
-    <button onClick={close}>{t('完成','Done')}</button></div></div>:d&&<>
+    <Dialog.Close>{t('完成','Done')}</Dialog.Close></div></div>:d&&<>
     <div className="fbBody" inert={busy}>
-     <div className="fbCats">{categories.map((cat,i)=><button key={cat} aria-pressed={cat===d.category} onClick={()=>change({category:cat})}>{(en?['Map issue','Bug','Feature','Other']:['地图问题','程序 Bug','功能建议','其他'])[i]}</button>)}</div>
+     <div className="fbCats">{categories.map((cat,i)=><button key={cat} aria-pressed={cat===d.category} onClick={()=>change({category:cat})}>{(en?['Map issue','Bug','Feature','Other']:['地图问题','程序问题','功能建议','其他'])[i]}</button>)}</div>
      <label>{t('标题','Title')}<Field lang={en?"en":"zh-CN"} required maxLength={140} value={d.title} onChange={e=>change({title:e.target.value})} placeholder={(en?['What looks wrong on the map?','What went wrong?','What would you like to add?','Brief summary']:['地图哪里不准确？','遇到了什么问题？','希望增加什么功能？','简述反馈内容'])[categories.indexOf(d.category)]}/></label>
      <label>{t('详细描述','Description')}<Textarea required rows={3} maxLength={4096} value={d.description} onChange={e=>change({description:e.target.value})} placeholder={t('说明位置、现象或复现步骤','Describe the location, issue or steps to reproduce')}/></label>
      <label>{t('联系方式','Contact')} <small>{t('选填，填写后公开','Optional, public if provided')}</small><Field maxLength={160} autoComplete="off" value={d.contact} onChange={e=>change({contact:e.target.value})}/></label>
@@ -145,7 +163,7 @@ export function Feedback({core,en,game,map,name,visible,issue}:Props){
       {expand&&<div className="fbGrid">{Object.entries(d.ctx).filter(([k])=>k!=='point').map(([k,v])=><div key={k} className={'fb-'+k}><small>{details[k]}</small>{k==='mode'?modeName(v as Game,en):k==='map'?place:k==='cut'?cutLabels[v]:k==='xyz'?v.split(', ').map(x=>Number(x).toFixed(2)).join(', '):v}</div>)}
       <small>{t('不含本机路径、用户名或战局日志','Excludes local paths, usernames, and logs')}</small></div>}
      </div>
-     {d.image?<div className="fbShot"><button className="fbThumb" aria-label={t('预览截图','Preview screenshot')} onClick={()=>zoom.current?.showModal()}><img src={d.image.url}/></button>
+     {d.image?<div className="fbShot"><button className="fbThumb" ref={thumb} aria-haspopup="dialog" aria-expanded={zoomed} aria-label={t('预览截图','Preview screenshot')} onClick={()=>setZoomed(true)}><img src={d.image.url} alt=""/></button>
      <div><label><Checkbox label={t('附带当前 3D 画面截图','Include 3D screenshot')} checked={d.withShot} onChange={withShot=>change({withShot})}/>{t('附带当前 3D 画面截图','Include 3D screenshot')}</label>
       <small>WebP　{d.image.w}×{d.image.h}　{Math.ceil(d.image.bytes/1000)} KB</small>
       <div>{(offline||error>0)&&<button onClick={()=>void copyImage()} data-ok={copied==='image'}>{copied==='image'?done:t('复制截图','Copy image')}</button>}<button disabled={!captureHere} onClick={shoot}>{t('重拍','Retake')}</button><button onClick={()=>change({image:undefined,withShot:false})}>{t('移除','Remove')}</button></div></div></div>:
@@ -155,12 +173,27 @@ export function Feedback({core,en,game,map,name,visible,issue}:Props){
     <button onClick={()=>external('new')}>{t('前往 GitHub 手动提交','Submit on GitHub')}<ExternalLink/></button></>}</div></div>}
     {!offline&&tooLong&&<div role="alert">{t('反馈文字超出 4 KB，请精简。','Report exceeds 4 KB. Shorten the text.')}</div>}
     <div className="fbFoot"><small>{!offline&&t('提交后将公开至 GitHub Issues','Published to GitHub Issues')}</small>
-     <button disabled={busy} onClick={close}>{t('取消','Cancel')}</button>
+     <Dialog.Close disabled={busy}>{t('取消','Cancel')}</Dialog.Close>
      {!offline&&<button id="feedback-send" className="fbPrimary" onClick={()=>void send()} disabled={busy||invalid}>{busy?<><LoaderCircle className="packSpin"/>{t('提交中','Submitting')}</>:error?t('重试提交','Retry'):t('提交反馈','Submit')}</button>}</div>
    </>}
    {alert&&<div role="alert">{alert}</div>}
    {manual&&<Textarea readOnly value={manual} onFocus={e=>e.currentTarget.select()}/>}
-  </dialog>,document.body)}
-  {createPortal(<dialog ref={zoom} className="fbZoom" onClick={()=>zoom.current?.close()}><img src={d?.image?.url} alt={t('地图预览','Map preview')}/></dialog>,document.body)}
+   {d?.image&&<Dialog.Root open={zoomed} onOpenChange={setZoomed}>
+    <Dialog.Portal>
+     <Dialog.Backdrop forceRender className="nlBackdrop fbZoomShade"/>
+     <Dialog.Popup className="nlDialog fbZoom" initialFocus={previewClose} finalFocus={thumb}>
+      <div className="fbTop">
+       <Dialog.Title>{t('地图预览','Map preview')}</Dialog.Title>
+       <Dialog.Close ref={previewClose} className="fbClose" aria-label={t('关闭预览','Close preview')}><X/></Dialog.Close>
+      </div>
+      <Dialog.Close className="fbFullShot" aria-label={t('返回反馈','Back to feedback')}>
+       <img src={d.image.url} alt={t('地图截图','Map screenshot')}/>
+      </Dialog.Close>
+     </Dialog.Popup>
+    </Dialog.Portal>
+   </Dialog.Root>}
+   </Dialog.Popup>
+  </Dialog.Portal>
+  </Dialog.Root>
  </>
 }

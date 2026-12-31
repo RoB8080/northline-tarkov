@@ -1,7 +1,6 @@
 import {useLayoutEffect,useRef,useState} from 'react'
 
-// Native top-layer dialogs (feedback, quick search) and portalled Base UI
-// surfaces own Escape themselves. Block the same event from reaching the map,
+// Portalled surfaces own Escape. Block the same event from reaching the map,
 // even if a dialog unmounts before the window's bubble handler.
 const layers=new Set<()=>void>()
 const handled=new WeakSet<KeyboardEvent>()
