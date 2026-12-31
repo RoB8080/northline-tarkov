@@ -6,8 +6,8 @@ header.flex .right #save-mode:is(:hover,[data-popup-open]),header.flex .right #f
 .viewport .tool[role=group] button{width:auto;height:28px;padding:0 10px;gap:6px;font-size:13px;white-space:nowrap}
 .viewport .tool .pinSlot{width:auto;height:auto}
 .viewport .mapBearing{gap:8px}
-.cameraControls{display:flex;align-items:center;gap:2px;border-right:1px solid #ffffff29;padding-right:6px}
-.cameraControls button{height:30px;width:30px;padding:0;background:none;border:0;color:#deddd4;border-radius:var(--radius)}
+.cameraControls{display:flex;align-items:center;gap:2px;border-right:1px solid var(--border-card-highlight);padding-right:6px}
+.cameraControls button{height:30px;width:30px;padding:0;background:none;border:0;color:var(--foreground);border-radius:var(--radius)}
 .cameraControls button:disabled{opacity:.45}
 .cameraControls #map-help{font:600 16px var(--mono)}
 .atlas .viewport #map-guide{top:auto;bottom:64px;right:max(clamp(16px,20vw,300px),var(--guide-clearance,0px));transform-origin:bottom right;--nl-from:translateY(6px) scale(.98)}
@@ -36,5 +36,5 @@ header.flex .right #save-mode:is(:hover,[data-popup-open]),header.flex .right #f
 .accountGrid .sideSource{font-size:12px;color:var(--muted-foreground);margin-bottom:6px}
 #radar-panel .backLayers{margin:10px 12px 0;height:28px;gap:5px}
 .backLayers svg{transform:rotate(180deg)}
-#filter-panel .mapExtras :is(#map-radar,#map-btr){border:1px solid #484944;border-radius:var(--radius-panel);background:var(--popover)}
-#filter-panel .mapExtras :is(#map-radar,#map-btr):is(:hover,[data-active=true],[aria-expanded=true]){color:#f0d398;border-color:#806a46;background:#d4af6a21}
+#filter-panel .mapExtras :is(#map-radar,#map-btr){border:1px solid var(--input);border-radius:var(--radius-panel);background:var(--popover)}
+#filter-panel .mapExtras :is(#map-radar,#map-btr):is(:hover,[data-active=true],[aria-expanded=true]){color:var(--accent-foreground);border-color:var(--border-accent-muted);background:var(--surface-tint)}

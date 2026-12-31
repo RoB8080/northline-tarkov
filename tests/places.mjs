@@ -63,3 +63,39 @@ test('one sign per merged site, retaining independent landmarks and the B2 exit'
  const ex=pois.find(p=>p.exits?.some(e=>e.name==='ex_customs_coop_boiler'))
  assert.equal(activeExits(ex,['shared'],'customs').floor,-2)
 })
+
+test('symbolic task locations reuse bilingual site names for every mode without masking point overrides',()=>{
+ const seen=new Set()
+ for(const [key,labels] of Object.entries(catalog.maps)){
+  for(const [alias,id] of Object.entries(labels.task_place_ids??{})){
+   assert.ok(!seen.has(alias),alias)
+   seen.add(alias)
+   const pair=labels.by_id[id]
+   assert.ok(pair?.zh&&pair?.en,alias)
+   for(const en of [false,true])assert.equal(taskPlace({place:alias},en),en?pair.en:pair.zh)
+  }
+  const scene=JSON.parse(readFileSync('maps/'+key+'.json','utf8'))
+  for(const marks of [scene.marks,...Object.values(scene.marksByMode)]){
+   for(const m of marks){
+    if(!m.place)continue
+    for(const en of [false,true])assert.ok(!taskPlace(m,en).includes('_'),m.place)
+    if(labels.legacy_task_places[m.uid]||!m.place.includes('_'))continue
+    assert.equal(labels.task_place_ids?.[m.place],m.bid)
+   }
+  }
+  for(const p of scene.pois.filter(p=>p.type==='extract'&&p.name.includes('_'))){
+   for(const en of [false,true])assert.ok(exitName(key,p.name,en)&&!exitName(key,p.name,en).includes('_'))
+  }
+ }
+ assert.equal(taskPlace({place:'scav_bunker'},false),'Scav 地堡')
+ assert.equal(taskPlace({place:'scav_bunker'},true),'Scav Bunker')
+ const [uid,pair]=Object.entries(catalog.maps.customs.legacy_task_places)[0]
+ assert.equal(taskPlace({uid,place:'zb1012'},true),pair.en)
+ assert.equal(taskPlace({place:'Railway bridge'},true),'Railway bridge')
+})
+
+test('task map subtitle is suppressed only when it repeats the localized heading',()=>{
+ const ui=readFileSync('ui/Tasks.tsx','utf8')
+ assert.match(ui,/title=uiText\(names\[k\]\|\|k\),subtitle=k\.toUpperCase\(\)/)
+ assert.match(ui,/title\.trim\(\)\.toUpperCase\(\)!==subtitle&&<small>\{subtitle\}<\/small>/)
+})

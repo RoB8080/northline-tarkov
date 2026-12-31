@@ -233,3 +233,16 @@ test('package cards expose just the relevant action and keep destructive operati
  assert.match(downloading,/aria-label="Pause"/)
  assert.doesNotMatch(downloading,/packMore/)
 })
+
+test('business styles use shared color tokens and interface copy avoids middle-dot separators',async()=>{
+ const {readdirSync}=await import('node:fs')
+ // QA and the separate region/search, feedback and help migrations have independent owners.
+ const excluded=new Set(['tokens.css','qa.css','map-layout.css','loot-command.css','feedback.css','map-help.css'])
+ for(const file of readdirSync('ui',{recursive:true})){
+  if(!/\.(?:tsx?|mjs|css|json)$/.test(file))continue
+  const src=readFileSync('ui/'+file,'utf8')
+  assert.doesNotMatch(src,/\u00b7|\\u00b7|&middot;|&#183;/i,file)
+  if(file.endsWith('.css')&&!excluded.has(file))
+   assert.doesNotMatch(src,/#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})\b/i,file)
+ }
+})

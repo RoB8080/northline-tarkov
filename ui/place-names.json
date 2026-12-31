@@ -327,6 +327,9 @@
      "en": "Crossroads HQ Tent"
     }
    },
+   "task_place_ids": {
+    "zb1012": 15
+   },
    "legacy_task_places": {
     "597a0f5686f774273b74f676/480.77/3.29/-76.69": {
      "zh": "ZB-1012 旁车间",
@@ -1610,6 +1613,14 @@
      "zh": "水处理厂变电站（符号房）",
      "en": "Water Plant Substation (Marked Room)"
     }
+   },
+   "task_place_ids": {
+    "chalet": 8,
+    "hotel": 9,
+    "plant1": 1,
+    "plant2": 2,
+    "radar": 5,
+    "tower": 4
    },
    "legacy_task_places": {
     "6179afd0bca27a099552e040/-70.36/26.78/132.23": {
@@ -3758,6 +3769,21 @@
      "zh": "联合国路障西集装箱",
      "en": "UN West Container"
     }
+   },
+   "task_place_ids": {
+    "abandoned_house_01_n509_n176": 1,
+    "barn_01_n542_n206": 2,
+    "cabin_n3_n75": 11,
+    "cabin_n3_n81": 12,
+    "hunting_tower_forest_n258_8": 17,
+    "lighthouse_rls_garage_n688_105": 18,
+    "mountain_cache": 19,
+    "pavilion_1_n616_153": 20,
+    "peak_shelter": 23,
+    "sarai_413_240": 36,
+    "scav_bunker": 38,
+    "zb014": 72,
+    "zb016": 73
    },
    "legacy_task_places": {},
    "by_name": {

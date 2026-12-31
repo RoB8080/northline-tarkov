@@ -1,10 +1,10 @@
 .logSync{font-size:12px;line-height:1.45;display:flex;flex-direction:column;gap:9px;flex-shrink:0}
 .logSync [role=status]{display:grid;gap:4px;min-width:0}
-.logSync .logCount{color:#dbc398;font-size:13px}
-.logSync code,.logSync small{font-size:12px;color:#b6b4ab;overflow-wrap:anywhere;white-space:normal}
+.logSync .logCount{color:var(--primary);font-size:13px}
+.logSync code,.logSync small{font-size:12px;color:var(--muted-foreground);overflow-wrap:anywhere;white-space:normal}
 .logSync code{font-family:var(--mono)}
-.logSync button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;font-size:13px;border:1px solid #756347;color:#eed6ac;background:#2a261e;border-radius:var(--radius)}
-.logSync button:hover{background:#3c3426}
+.logSync button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;font-size:13px;border:1px solid var(--border-accent-muted);color:var(--accent-foreground);background:var(--muted);border-radius:var(--radius)}
+.logSync button:hover{background:var(--accent)}
 .logSync button svg{width:14px;height:14px}
 .logSync button:disabled{opacity:.6}
 .tasksSync{border-top:1px solid var(--line);padding:12px 16px}

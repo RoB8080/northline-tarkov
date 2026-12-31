@@ -1,33 +1,33 @@
 #btr-panel{width:min(264px,calc(100% - 32px));padding:12px;font-size:12px}
 @media(min-width:1200px){#btr-panel[data-paired=true]{right:328px}}
 .btrHeading,.btrStatus,.btrActions,.btrTimes div,#btr-toggle{display:flex;align-items:center;gap:5px;justify-content:space-between}
-.btrHeading strong{margin-right:auto;color:#e6ca92;font-size:14px}
-.btrHeading button{min-height:24px;gap:4px;color:#cdc5b5}
+.btrHeading strong{margin-right:auto;color:var(--primary);font-size:14px}
+.btrHeading button{min-height:24px;gap:4px;color:var(--text-subtle)}
 .btrHeading #btr-all svg{width:13px}
-#btr-toggle{width:100%;padding:8px 0;margin:6px 0;border-block:1px solid #ffffff18}
-#btr-toggle span{width:32px;height:17px;background:radial-gradient(circle at 9px 50%,#d0cbbc 5px,transparent 6px),#363733;border-radius:var(--radius-panel)}
-#btr-toggle[aria-pressed=true] span{background:radial-gradient(circle at 23px 50%,#171610 5px,transparent 6px),#dbbc82}
+#btr-toggle{width:100%;padding:8px 0;margin:6px 0;border-block:1px solid var(--border-subtle)}
+#btr-toggle span{width:32px;height:17px;background:radial-gradient(circle at 9px 50%,var(--text-subtle) 5px,transparent 6px),var(--secondary-hover);border-radius:var(--radius-panel)}
+#btr-toggle[aria-pressed=true] span{background:radial-gradient(circle at 23px 50%,var(--primary-foreground) 5px,transparent 6px),var(--primary)}
 .btrMenu,.btrRoutes,.btrStops,.btrTimes{display:grid;gap:5px}
 .btrMenu h3{color:var(--primary);margin-top:5px}
 .btrStatus small{font-size:11px}
 .btrStops{grid-template-columns:1fr 1fr}
-.btrMenu button{background:#ffffff06;border:1px solid #ffffff17;border-radius:var(--radius);padding:4px;min-height:27px;white-space:normal;line-height:1.35}
+.btrMenu button{background:var(--surface-subtle);border:1px solid var(--border-subtle);border-radius:var(--radius);padding:4px;min-height:27px;white-space:normal;line-height:1.35}
 .btrStops button{border-radius:var(--radius);font-size:11px}
-.btrMenu button:hover:not(:disabled),.btrMenu [aria-pressed=true]{color:#efdaa8;border-color:var(--lit);background:#d4af6a16}
+.btrMenu button:hover:not(:disabled),.btrMenu [aria-pressed=true]{color:var(--accent-foreground);border-color:var(--lit);background:var(--surface-tint-faint)}
 .btrActions button{flex:1}
 .btrActions button:disabled{opacity:.48}
 .btrRoutes .btrRoute{display:flex;align-items:baseline;text-align:left;padding:7px}
-.btrRoute b,.btrTimes b{font:12px var(--mono);color:#dec38e}
+.btrRoute b,.btrTimes b{font:12px var(--mono);color:var(--primary)}
 .btrRoute span{font-size:11px;line-height:1.55;overflow-wrap:anywhere}
 .btrRoute[aria-pressed=false]{text-decoration:line-through;opacity:.6}
-.btrTimes{border-top:1px solid #ffffff1c;padding-top:6px}
-.btrEta{font-size:11px;color:#c9c1b2}
+.btrTimes{border-top:1px solid var(--border-subtle);padding-top:6px}
+.btrEta{font-size:11px;color:var(--text-subtle)}
 
-.btrRoutes .btrRoute[aria-pressed=true]{background:#252725;color:#efece2;border-color:#56574f}
-.btrRoutes .btrRoute:before{content:"";flex:none;width:6px;height:6px;margin-right:6px;background:#74dbec;border-radius:50%}
-.btrRoutes .btrRoute[aria-pressed=false]:before{background:#797976}
-.btrRoutes .btrRoute[aria-pressed=false] b{color:#a7aaa6}
+.btrRoutes .btrRoute[aria-pressed=true]{background:var(--muted);color:var(--foreground-heading);border-color:var(--border-strong)}
+.btrRoutes .btrRoute:before{content:"";flex:none;width:6px;height:6px;margin-right:6px;background:var(--route-highlight);border-radius:50%}
+.btrRoutes .btrRoute[aria-pressed=false]:before{background:var(--text-disabled)}
+.btrRoutes .btrRoute[aria-pressed=false] b{color:var(--muted-foreground)}
 .btrRoutes .btrRoute:hover{border-color:var(--primary)}
-.btrMenu .btrActions:has(#btr-arrive){padding-top:9px;border-top:1px solid #424039}
+.btrMenu .btrActions:has(#btr-arrive){padding-top:9px;border-top:1px solid var(--border)}
 
 #btr-panel{overflow:auto}

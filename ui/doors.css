@@ -1,10 +1,10 @@
-#filter-panel .poi .keySummary{flex:none;min-width:108px;color:#dfc797;justify-content:space-between;padding:0 9px;border:1px solid #ffffff20;background:#ffffff06}
+#filter-panel .poi .keySummary{flex:none;min-width:108px;color:var(--primary);justify-content:space-between;padding:0 9px;border:1px solid var(--border-card-highlight);background:var(--surface-subtle)}
 .keySummary[aria-expanded=true] svg{transform:rotate(180deg)}
 .keyPanel{margin-top:7px;font-size:12px}
 .keyActions,.keyRows>div,.keyRows button{display:flex;align-items:center;gap:4px}
 .keyPanel button{border-radius:var(--radius);font:inherit;cursor:pointer}
-.keyActions span{margin-right:auto;color:#aaa79d;font:11px var(--mono)}
-.keyActions button{height:29px;padding:0 6px;color:#dcc297}
+.keyActions span{margin-right:auto;color:var(--muted-foreground);font:11px var(--mono)}
+.keyActions button{height:29px;padding:0 6px;color:var(--primary)}
 .keyRows{max-height:184px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .keyRows>div+div{margin-top:4px}
 .keyRows label{display:flex;align-items:center;gap:7px;flex:1;min-width:0;cursor:pointer;padding:4px;border-radius:var(--radius)}
@@ -13,6 +13,6 @@
 .keyRows label:has([data-checked]){color:var(--primary)}
 .keyRows b{font:11px var(--mono)}
 .keyRows button{height:30px;width:30px;justify-content:center}
-.keyRows p{text-align:center;color:#afa896;padding:8px}
+.keyRows p{text-align:center;color:var(--muted-foreground);padding:8px}
 .doorSources{margin-bottom:18px}
 .itemScroll h2 .legendIcon{width:20px;height:20px}
