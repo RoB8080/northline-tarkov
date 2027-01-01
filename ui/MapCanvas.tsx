@@ -37,11 +37,12 @@ import {LootLevels} from './loot-levels'
 import {LootMotion} from './loot-motion'
 import {useZoneSelection} from './ZoneDetails'
 import {mapLabels} from './extracts'
-import {Slicer,focusDistance} from './sections'
+import {cameraGesture,cameraDelta,cameraBlend} from './camera-motion'
+import {Slicer,focusDistance,nearCamera} from './sections'
 import {floors} from './floor-session'
 import {pick} from './qa-pick'
 import './sections.css'
-import {useEffect,useMemo,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {paint,describe,type Hit,type Exclusion} from './overlay'
 import type {Match,Needs} from './loot'
 import {mapKey,advance,shift,northBearing,dragYaw} from './controls'
@@ -114,7 +115,8 @@ export function MapCanvas(props:Props){
  useEffect(()=>inspect(undefined),[props.quests.game,props.hidden,props.bundle.data.key])
  const scale=useRef<HTMLElement>(null)
  const compass=useRef<HTMLSpanElement>(null)
- const gesture=useRef<Partial<View>>({}),timer=useRef(0)
+ const [gesture]=useState(()=>cameraGesture<View>())
+ const timer=useRef(0)
  const height=useRef(1),moved=useRef(false)
  const winter=useWinter()
  const ice=useRef(winter);ice.current=winter
@@ -123,7 +125,7 @@ export function MapCanvas(props:Props){
  const zones=useZoneSelection(bundle,view.pois,!props.hidden&&!!prepared(binary),en,props.quests.tasks,prepared(binary)?.play.hazards,peek?.points,props.pin)
  const zoneRef=useRef(zones);zoneRef.current=zones
  const frame=useRef(props)
- frame.current=props
+ useLayoutEffect(()=>{frame.current=props;gesture.confirm(props.view)})
  const path=useMemo(()=>props.replay?.route??(props.routing&&route?.direct.legs.length?lines(route):null),[route,props.routing,props.replay])
  const overlay=useRef(path)
  overlay.current=path
@@ -136,7 +138,7 @@ export function MapCanvas(props:Props){
  useEffect(()=>{
   const slicer=state.current
   if(!slicer)return
-  clearTimeout(timer.current);gesture.current={}
+  clearTimeout(timer.current);gesture.reset()
   if(props.replay){
    savedCut.current={locked:slicer.locked,id:slicer.active?.id,cuts:new Map(slicer.cuts)}
    slicer.reset()
@@ -270,6 +272,7 @@ export function MapCanvas(props:Props){
    engine.retain({...prior.pose,aim:prior.aim,bid,mode:v.mode??'D',floor:slicer.cuts.get(bid)??1})
   }
   let lastBearing=NaN,last=0,blocks:Exclusion[]=[]
+  let near=false,zooming=false,wheelStart:number|undefined
   const levels=new LootLevels(),motion=new LootMotion(),reduced=matchMedia('(prefers-reduced-motion: reduce)')
   let btrTimer=0
   let lastLabels:typeof anchors.current|undefined,projected:Parameters<typeof paint>[2]=[]
@@ -282,7 +285,7 @@ export function MapCanvas(props:Props){
     if(loading?.snapshot().status!=='busy')throw error
     loading.fail()
    }
-  },()=>!!frame.current.view.follow&&!!frame.current.actor&&!keys.size&&!drag.current&&!Object.keys(gesture.current).length)
+  },()=>!!frame.current.view.follow&&!!frame.current.actor&&!keys.size&&!drag.current&&!zooming&&!Object.keys(gesture.current).length)
   const schedule=frames.request;repaint.current=schedule
   function invalidate(){dirty=true;schedule()}
   reduced.addEventListener('change',invalidate)
@@ -296,7 +299,7 @@ export function MapCanvas(props:Props){
    const {actor,view}=frame.current
    const base={...view,...gesture.current}
    if(base.follow&&actor)Object.assign(base,{x:actor.x,z:actor.z,yaw:actor.yaw??0})
-   Object.assign(gesture.current,advance(base,keys,dt))
+   gesture.edit(advance(base,keys,dt))
   }
   function press(e:KeyboardEvent){
    if(frame.current.hidden||drag.current||layerActive(e)||
@@ -364,8 +367,9 @@ export function MapCanvas(props:Props){
    integrate()
    const view={...p.view,...gesture.current}
    height.current=engine.size.y
-   const dt=clamp(t-last,10,34),left=flight.current-last
-   const k=left>0?(reduced.matches?1:1-Math.pow(Math.max(0,1-dt/left),4)):1-Math.exp(-dt/67);last=t
+   const dt=cameraDelta(t,last,wheelStart),left=flight.current-last
+   wheelStart=undefined
+   const k=cameraBlend(dt,left,reduced.matches);last=t
    const track=player&&view.follow
    const target={x:track?player.x:view.x,z:track?player.z:view.z,pitch:view.pitch,range:view.range}
    let moving=false
@@ -374,6 +378,7 @@ export function MapCanvas(props:Props){
     if(Math.abs(delta)<.015||(drag.current||keys.size)&&(key==='x'||key==='z'))v[key]=target[key]
     else{v[key]+=delta*k;moving=true}
    }
+   zooming=v.range!==target.range||v.pitch!==target.pitch
    const yaw=track?(player.yaw??0):view.yaw
    if(keys.size||drag.current?.rotate||Math.abs(dampAngle(v.yaw,yaw,1)-v.yaw)<.0002)v.yaw=yaw
    else{v.yaw=dampAngle(v.yaw,yaw,k);moving=true}
@@ -384,7 +389,7 @@ export function MapCanvas(props:Props){
    }
    const cameraEnd=perf?.running?performance.now():0
    const browsing=!p.replay&&!track
-   const near=v.range<focusDistance.enter
+   near=nearCamera(v.range,near)
    const outside=!p.replay&&(!near||!floors.indoors)
    const radius=view.cutRadius??20
    clearTimeout(focusTimer)
@@ -548,8 +553,10 @@ export function MapCanvas(props:Props){
    suspendHover(e)
    const {view}=frame.current
    if(e.altKey&&state.current?.active){step(e.deltaY<0?1:-1);return}
-   if(e.shiftKey)gesture.current.pitch=clamp((gesture.current.pitch??view.pitch)-(e.deltaY||e.deltaX)*.055,22,89)
-   else gesture.current.range=clamp((gesture.current.range??view.range)*Math.exp(e.deltaY*.001),18,2400)
+   flight.current=0
+   if(!zooming)wheelStart??=performance.now()
+   if(e.shiftKey)gesture.edit({pitch:clamp((gesture.current.pitch??view.pitch)-(e.deltaY||e.deltaX)*.055,22,89)})
+   else gesture.edit({range:clamp((gesture.current.range??view.range)*Math.exp(e.deltaY*.001),18,2400)})
    defer()
   }
   viewport.addEventListener('wheel',wheel,{passive:false})
@@ -599,7 +606,7 @@ export function MapCanvas(props:Props){
   let cancelled=false,unmount:(()=>void)|undefined
   if(!props.replay)void import('./qa-panel').then(({mount})=>{
    if(!cancelled)unmount=mount(canvas.current!,engine,props.routeSlot,q=>{
-    clearTimeout(timer.current);gesture.current={};frame.current.update(q)
+    clearTimeout(timer.current);gesture.reset();frame.current.update(q)
    })
   })
   return ()=>{cancelled=true;unmount?.()}
@@ -607,8 +614,7 @@ export function MapCanvas(props:Props){
  useEffect(()=>wake.current(),[zones.plan,winter,view,labels,path,props.actor,props.history,props.hidden,props.loot,props.btr,tools.marks])
  function commit(){
   clearTimeout(timer.current)
-  if(Object.keys(gesture.current).length)frame.current.update(gesture.current)
-  gesture.current={}
+  gesture.submit(frame.current.update)
  }
  function defer(){
   clearTimeout(timer.current);timer.current=window.setTimeout(commit,115);wake.current()
@@ -786,14 +792,14 @@ export function MapCanvas(props:Props){
    if(!moved.current)suspendHover(e)
    moved.current=true
    if(d.rotate){
-    Object.assign(gesture.current,{x:d.x,z:d.z,yaw:dragYaw(d.startYaw,e.clientX-d.u),follow:false})
+    gesture.edit({x:d.x,z:d.z,yaw:dragYaw(d.startYaw,e.clientX-d.u),follow:false})
     wake.current()
     return
    }
    const k=(gesture.current.range??view.range)/height.current,u=(e.clientX-d.u)*k,v=(e.clientY-d.v)*k
    const yaw=view.follow?props.actor?.yaw??view.yaw:view.yaw
    const delta=shift(yaw,view.pitch,-u,v)
-   Object.assign(gesture.current,{x:d.x+delta.x,z:d.z+delta.z,yaw,follow:false})
+   gesture.edit({x:d.x+delta.x,z:d.z+delta.z,yaw,follow:false})
    wake.current()
   }}
   onClick={e=>{
