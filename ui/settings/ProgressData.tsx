@@ -1,4 +1,5 @@
 import {useRef,useState} from 'react'
+import {Checkbox} from '../components/ui/checkbox'
 import {Button} from '../components/ui/button'
 import {Dialog} from '../components/ui/dialog'
 import {Textarea} from '../components/ui/field'
@@ -21,12 +22,13 @@ export function ProgressData({en}:{en:boolean}){
  const [busy,setBusy]=useState(false)
  const [code,setCode]=useState('')
  const [preview,show]=useState<Preview>()
+ const [applySettings,setApplySettings]=useState(false)
  const [replace,setReplace]=useState(false)
  const [message,tell]=useState('')
  const text=(zh:string,english:string)=>en?english:zh
  const writing=dialog==='import'
- const next=preview&&combine(preview.before,preview.incoming,replace)
- function edit(value:string){setCode(value);show(undefined);tell('')}
+ const next=preview&&combine(preview.before,preview.incoming,replace,applySettings)
+ function edit(value:string){setApplySettings(false);setCode(value);show(undefined);tell('')}
  async function run(fn:()=>Promise<void>){
   setBusy(true);tell('')
   try{await fn()}catch{tell(text('操作失败，请检查文件和本地存储空间。','Check the file and available storage.'))}
@@ -57,12 +59,12 @@ export function ProgressData({en}:{en:boolean}){
    tell(text('本机进度已变化，请重新核对。','Local progress changed. Review again.'))
    return
   }
-  await saveSnapshot(next,logs)
+  await saveSnapshot(next,logs,undefined,applySettings)
   location.reload()
  }
  const title=text('进度同步码','Progress code')
  return <>
-  <SettingRow label={title} value={text('同步三种模式的角色、任务和藏身处，不含战局历史。','Transfer all three profiles, tasks and hideout levels without raid history.')}>
+  <SettingRow label={title} value={text('同步三档进度，可选语言、模式和地图偏好。','Transfer three profiles with optional language, mode and map settings.')}>
    <Button id="code-export" disabled={busy} variant="secondary" onClick={()=>start('export')}>{text('导出进度码','Export code')}</Button>
    <Button id="code-import" disabled={busy} variant="secondary" onClick={()=>start('import')}>{text('导入进度码','Import code')}</Button>
   </SettingRow>
@@ -79,7 +81,7 @@ export function ProgressData({en}:{en:boolean}){
   {!dialog&&message&&<p role="alert">{message}</p>}
   {dialog&&<Dialog title={title} className="progressTransfer" closeLabel={text('关闭','Close')} onClose={()=>{if(!busy){open(undefined);edit('')}}}>
    <div className="transferContent">
-    <p>{text('仅在自己的设备间传递。同步码包含三档进度、模式和语言，导入不会改动战局历史。','Share only between your devices. Codes include three profiles, mode and language. Raid history is untouched.')}</p>
+    <p>{text('仅在自己的设备间传递。导入三档进度不会改动战局历史。','Share only between your devices. Importing all three profiles leaves raid history untouched.')}</p>
     <Textarea ref={area} aria-label={title} id="progress-code" spellCheck={false} autoComplete="off" readOnly={!writing||busy}
      placeholder={text('在此粘贴 NL: 进度码','Paste an NL: code here')} value={code} onChange={e=>edit(e.target.value)}/>
     {preview&&next&&<>
@@ -89,12 +91,18 @@ export function ProgressData({en}:{en:boolean}){
       <Button id="code-replace" disabled={busy} variant={replace?'primary':'secondary'} aria-pressed={replace} onClick={()=>setReplace(true)}>{text('覆盖','Replace')}</Button>
      </div>
      <p>{replace?text('替换三档进度，码中没有的进度会清空。','Replaces all profiles, clearing entries missing from this code.'):
-      text('冲突时保留本机任务状态与设置。合并勾选，等级和数量取较高值。','Keep local choices on conflicts. Combine checks and use higher levels and counts.')}</p>
+      text('冲突时保留本机任务状态。合并勾选，等级和数量取较高值。','Keep local choices on conflicts. Combine checks and use higher levels and counts.')}</p>
      <table><thead><tr>{[text('模式','Mode'),text('任务','Tasks'),text('目标','Goals'),text('藏身处','Stations'),text('物资','Counts'),text('档案','Profile')].map(label=><th key={label}>{label}</th>)}</tr></thead>
       <tbody>{differences(preview.before,next).map(row=><tr key={row.mode}><th>{modeName(row.mode,en)}</th>
        <td>{row.tasks}</td><td>{row.goals}</td><td>{row.hideout}</td><td>{row.counts}</td><td>{row.profile}</td></tr>)}</tbody>
      </table>
-     <p>{text('导入后','After import')}　{modeName(next.game,en)} / {next.language==='en'?'English':'简体中文'}　{text('重新同步日志时以本机记录为准。','A new log sync uses local records.')}</p>
+     {preview.incoming.settings?<label className="transferPrefs">
+      <Checkbox disabled={busy} checked={applySettings} onChange={setApplySettings} label={text('一并应用偏好设置','Apply preferences')}/>
+      {text('一并应用偏好设置','Apply preferences')}
+      <small>{modeName(preview.incoming.settings.game,en)} / {preview.incoming.settings.language==='en'?'English':'简体中文'}
+       {preview.incoming.settings.display&&text(' / 外观、图层和布局',' / Display, layers and layout')}</small>
+     </label>:<p>{text('此码不含偏好设置，将沿用本机设置。','No preferences in this code. Local settings will stay in place.')}</p>}
+     <p>{text('重新同步日志时以本机记录为准。','A new log sync uses local records.')}</p>
     </>}
     {message&&<span role="status">{message}</span>}
     <div className="transferActions">

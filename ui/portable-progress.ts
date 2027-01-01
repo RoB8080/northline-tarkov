@@ -1,10 +1,10 @@
 import {modes,emptyProgress,type ProfilesByMode,type Game} from './profile.ts'
+import type {Settings} from './portable-settings.ts'
 import type {Log} from './types.ts'
 
 export type Evidence=Required<Pick<Log,'active'|'done'|'failed'|'objectives'>>
 export type Snapshot={
- game:Game
- language:'en'|'zh-CN'
+ settings?:Settings
  profiles:ProfilesByMode
  evidence:Record<Game,Evidence>
 }
@@ -12,7 +12,7 @@ export function perMode<T>(fn:(mode:Game)=>T){
  return {pve:fn('pve'),regular:fn('regular'),'pvp-season':fn('pvp-season')}
 }
 export function emptySnapshot():Snapshot{
- return {game:'pve',language:'zh-CN',profiles:perMode(emptyProgress),evidence:perMode(()=>({active:[],done:[],failed:[],objectives:[]}))}
+ return {profiles:perMode(emptyProgress),evidence:perMode(()=>({active:[],done:[],failed:[],objectives:[]}))}
 }
 function union(a:string[]=[],b:string[]=[]){return [...new Set([...a,...b])]}
 function maximum(a:Record<string,number>,b:Record<string,number>){
@@ -20,9 +20,12 @@ function maximum(a:Record<string,number>,b:Record<string,number>){
  for(const [id,n] of Object.entries(b))out[id]=Math.max(n,a[id]??0)
  return out
 }
-export function combine(local:Snapshot,incoming:Snapshot,replace:boolean):Snapshot{
- if(replace)return incoming
- const out=structuredClone(local)
+export function combine(local:Snapshot,incoming:Snapshot,replace:boolean,applySettings=false):Snapshot{
+ const out=structuredClone(replace?incoming:local)
+ const settings=applySettings&&incoming.settings?incoming.settings:local.settings
+ if(settings)out.settings=structuredClone(settings)
+ else delete out.settings
+ if(replace)return out
  for(const m of modes){
   const a=out.profiles[m],b=incoming.profiles[m]
   a.profile.ll=maximum(a.profile.ll,b.profile.ll)

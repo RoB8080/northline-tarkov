@@ -1,7 +1,8 @@
 import {perMode,type Snapshot,type Evidence} from '../portable-progress.ts'
 import type {Log} from '../types.ts'
 import {webEdition} from './native.ts'
-import {activeMode,loadProgress,modes,progressKey,type Game} from '../profile.ts'
+import {readSettings,settingsUpdates,packSettings,unpackSettings} from '../portable-settings.ts'
+import {loadProgress,modes,progressKey,type Game} from '../profile.ts'
 
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>
 // Keep the synchronous store contract used by reducers. Hydrate *before*
@@ -68,8 +69,8 @@ function taskEvidence(raw?:Partial<Log>):Evidence{
  return {done:ids(raw?.done),active:ids(raw?.active),failed:ids(raw?.failed),objectives:ids(raw?.objectives)}
 }
 export function snapshot(store:Pick<Storage,'getItem'>=storage,logs?:Partial<Record<Game,Log>>):Snapshot{
- const game=activeMode(store.getItem('northline.game'))
- return {game,language:store.getItem('northline.locale')==='en'?'en':'zh-CN',profiles:loadProgress(store,game),
+ const settings=readSettings(store)
+ return {settings,profiles:loadProgress(store,settings.game),
   evidence:perMode(mode=>taskEvidence(logs?.[mode]??JSON.parse(store.getItem(logKey(mode))||'null')))}
 }
 // A desktop import replaces the scan as of this instant. A subsequent local task
@@ -117,8 +118,9 @@ async function commit(updates:Map<string,string>){
  })
  for(const [key,value] of updates)values.set(key,value)
 }
-export async function saveSnapshot(value:Snapshot,logs:Partial<Record<Game,Log>>={},raids?:Record<Game,unknown>){
- const updates=new Map([[progressKey,JSON.stringify(value.profiles)],['northline.game',value.game],['northline.locale',value.language]])
+export async function saveSnapshot(value:Snapshot,logs:Partial<Record<Game,Log>>={},raids?:Record<Game,unknown>,applySettings=true){
+ const updates=applySettings&&value.settings?settingsUpdates(value.settings):new Map<string,string>()
+ updates.set(progressKey,JSON.stringify(value.profiles))
  for(const mode of modes){
   const e=value.evidence[mode],events=e.active.length+e.done.length+e.failed.length
   updates.set(logKey(mode),JSON.stringify({...e,events,at:'',status:events?'ok':'noEvents',baseline:logs[mode]?.at??''}))
@@ -136,10 +138,13 @@ export async function saveSnapshot(value:Snapshot,logs:Partial<Record<Game,Log>>
 export async function importProgress(file:File,logs?:Partial<Record<Game,Log>>){
  if(file.size>8*1024*1024)throw Error('Too large')
  const json=await file.text(),profiles=decodeBackup(json)
- const {evidence,raids,game,language}=JSON.parse(json)
+ const {evidence,raids,game,language,settings}=JSON.parse(json)
  const value=snapshot()
- if(modes.includes(game))value.game=game
- if(language==='zh-CN'||language==='en')value.language=language
+ if(settings)value.settings=unpackSettings(Uint8Array.from(packSettings(settings)))
+ else if(value.settings){
+  if(modes.includes(game))value.settings.game=game
+  if(language==='zh-CN'||language==='en')value.settings.language=language
+ }
  value.profiles=profiles
  value.evidence=perMode(m=>taskEvidence(evidence?.[m]))
  await saveSnapshot(value,logs,raids)

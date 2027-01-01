@@ -1,3 +1,4 @@
+import {packSettings,unpackSettings} from './portable-settings.ts'
 import stable from './progress-ids.json' with {type:'json'}
 import {modes,type Side} from './profile.ts'
 import {emptySnapshot,type Snapshot} from './portable-progress.ts'
@@ -60,7 +61,7 @@ export function tlv(snapshot:Snapshot){
  function pairs(tag:number,dict:Record<string,number>,includeEmpty=false){
   if(includeEmpty||Object.keys(dict).length)add(tag,Object.keys(dict).sort().flatMap(id=>[...uint(index(id)),...uint(dict[id])]))
  }
- if(snapshot.game!=='pve'||snapshot.language==='en')add(1,[modes.indexOf(snapshot.game),Number(snapshot.language==='en')])
+ if(snapshot.settings)add(1,packSettings(snapshot.settings))
  for(const [i,m] of modes.entries()){
   const base=16*(i+1),{profile:p,state:s,hideout}=snapshot.profiles[m]
   const flags=sides.indexOf(p.side)|(p.pmc===undefined?0:4)|(p.standing===undefined?0:8)
@@ -105,11 +106,7 @@ function unpack(bytes:Uint8Array){
   blocks.set(tag,new Reader(body))
  }
  const settings=blocks.get(1)
- if(settings){
-  const game=settings.byte(),en=settings.byte()
-  check(game<modes.length&&en<=1)
-  out.game=modes[game];out.language=en?'en':'zh-CN'
- }
+ if(settings)out.settings=unpackSettings(settings.take(settings.bytes.length))
  const extra=blocks.get(2),strings:string[]=[]
  while(extra?.more)strings.push(valid(text.decode(extra.take(extra.uint()))))
  function id(n:number){return valid(n>=overflow?strings[n-overflow]:stable[n])}

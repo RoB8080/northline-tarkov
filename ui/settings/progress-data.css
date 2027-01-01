@@ -10,3 +10,5 @@
 .transferContent th:first-child{text-align:left}
 .transferContent [role=status]{color:var(--primary)}
 .transferActions .cn-button{padding-inline:12px;min-height:32px}
+.transferPrefs{display:flex;align-items:center;flex-wrap:wrap;gap:8px;cursor:pointer}
+.transferPrefs small{margin-left:auto}
