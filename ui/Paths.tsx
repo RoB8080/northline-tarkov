@@ -1,3 +1,4 @@
+import {ProgressData} from './settings/ProgressData'
 import {saveDock} from './map-preferences'
 import {resetLayout} from './overlay-kit'
 import {mapLayoutKey} from './map-layout'
@@ -63,6 +64,7 @@ export function Paths({invoke,reset,updates,...manager}:ManagerProps&{updates:Up
     ready={info&&(logs?info.logsReady:info.screensReady)} busy={busy||!invoke} change={auto=>void refresh(field,auto)}/>
   })}
   {(error||busy)&&['paths','window'].includes(page)&&<p role="status">{uiText(error||'读取中…')}</p>}
+  {page==='maps'&&<ProgressData en={en}/>}
   {page==='maps'&&capabilities.web&&<WebData en={en}/>}
   {page==='maps'&&!capabilities.web&&<AppUpdate updates={updates}/>}
   {/* Keep transfer channels alive across section changes. */}

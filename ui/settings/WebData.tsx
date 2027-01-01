@@ -1,7 +1,7 @@
 import {useEffect,useReducer,useRef,useState} from 'react'
 import {Button} from '../components/ui/button'
 import {SettingRow} from './primitives'
-import {directories, exportProgress,importProgress} from '../platform'
+import {directories} from '../platform'
 import {storageIssue} from '../platform/storage'
 import type {Folder} from '../platform/browser-feed'
 
@@ -69,20 +69,7 @@ export function WebDirectories({en}:{en:boolean}){
  </>
 }
 export function WebData({en}:{en:boolean}){
- const ref=useRef<HTMLInputElement>(null)
- const [failed,fail]=useState(false)
  return <>
-  <SettingRow label={en?'Progress backup':'进度备份'} value={en?'All three profiles. Folder permissions stay on this device.':'包含三种模式的角色进度，不含目录授权。'}>
-   <Button variant="secondary" id="backup-export" onClick={()=>exportProgress()}>{en?'Export JSON':'导出 JSON'}</Button>
-   <Button variant="secondary" id="backup-import" onClick={()=>ref.current?.click()}>{en?'Import JSON':'导入 JSON'}</Button>
-   <input ref={ref} hidden type="file" accept=".json" onChange={async e=>{
-    const file=e.target.files?.[0]
-    e.target.value=''
-    if(!file||!confirm(en?'Replace progress for all three profiles?':'覆盖三种模式的现有进度？'))return
-    try{await importProgress(file);location.reload()}catch{fail(true)}
-   }}/>
-  </SettingRow>
-  {failed&&<p role="alert">{en?'Cannot restore this backup':'无法恢复该备份'}</p>}
   <SettingRow label={en?'Maps':'地图包'} value={en?'Maps are verified and cached on demand in this browser.':'按需下载和校验地图包，缓存在当前浏览器中。'}/>
   <SettingRow label={en?'Northline for Windows':'Northline 桌面版'}>
    <DesktopDownload en={en}/>

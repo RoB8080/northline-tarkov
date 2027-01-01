@@ -1,5 +1,7 @@
+import {perMode,type Snapshot,type Evidence} from '../portable-progress.ts'
+import type {Log} from '../types.ts'
 import {webEdition} from './native.ts'
-import {loadProgress,modes,progressKey} from '../profile.ts'
+import {activeMode,loadProgress,modes,progressKey,type Game} from '../profile.ts'
 
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>
 // Keep the synchronous store contract used by reducers. Hydrate *before*
@@ -58,46 +60,93 @@ const browser:Store={
  setItem:change,removeItem:key=>change(key)
 }
 export const storage=webEdition?browser:local
-// Only task state crosses devices. Never export directories, log lines or account IDs.
-function taskEvidence(raw:unknown){
- if(!raw||typeof raw!=='object')return
- const source=raw as Record<string,unknown>
- function ids(field:string){
-  const list=source[field]
-  return Array.isArray(list)?[...new Set(list.filter((id):id is string=>typeof id==='string'&&/^[a-f0-9]{24}$/.test(id)))]:[]
- }
- const done=ids('done'),active=ids('active'),failed=ids('failed')
- const events=done.length+active.length+failed.length
- if(events)return {done,active,failed,events,objectives:[],at:typeof source.at==='number'?source.at:0}
+
+const logKey=(mode:Game)=>'northline.log.'+mode
+const raidsKey=(mode:Game)=>'northline.raids.v1.'+mode
+function taskEvidence(raw?:Partial<Log>):Evidence{
+ const ids=(list?:string[])=>Array.isArray(list)?[...new Set(list.filter(id=>typeof id==='string'&&id.length&&id.length<=512))]:[]
+ return {done:ids(raw?.done),active:ids(raw?.active),failed:ids(raw?.failed),objectives:ids(raw?.objectives)}
 }
-export function progressJSON(store:Store=storage){
- const evidence=Object.fromEntries(modes.map(mode=>[mode,taskEvidence(JSON.parse(store.getItem('northline.log.'+mode)||'null'))]))
- return JSON.stringify({format:'northline-progress-1',profiles:loadProgress(store,'pve'),evidence})
+export function snapshot(store:Pick<Storage,'getItem'>=storage,logs?:Partial<Record<Game,Log>>):Snapshot{
+ const game=activeMode(store.getItem('northline.game'))
+ return {game,language:store.getItem('northline.locale')==='en'?'en':'zh-CN',profiles:loadProgress(store,game),
+  evidence:perMode(mode=>taskEvidence(logs?.[mode]??JSON.parse(store.getItem(logKey(mode))||'null')))}
+}
+// A desktop import replaces the scan as of this instant. A subsequent local task
+// event or explicit rescan restores the authoritative scan (never union wipes).
+export function desktopEvidence(mode:Game,log:Log,force:boolean):Log{
+ const record=storage.getItem(logKey(mode))
+ if(!record)return log
+ const saved=JSON.parse(record)
+ if(log.events&&(force||saved.baseline!==log.at)){
+  storage.removeItem(logKey(mode))
+  return log
+ }
+ return {...log,...taskEvidence(saved),events:saved.events,status:saved.events?'ok':log.status}
+}
+export function progressJSON(store:Pick<Storage,'getItem'>=storage,value=snapshot(store)){
+ const raids=perMode(mode=>JSON.parse(store.getItem(raidsKey(mode))||'[]'))
+ return JSON.stringify({format:'northline-progress-1',...value,raids})
 }
 export function decodeBackup(json:string){
  const {format,profiles}=JSON.parse(json)
  if(format!=='northline-progress-1'||!modes.every(mode=>profiles?.[mode]?.state?.tasks&&profiles[mode].profile&&profiles[mode].hideout))throw Error('Invalid backup')
  return loadProgress({getItem:()=>JSON.stringify(profiles)},'pve')
 }
-export async function importProgress(file:File){
- if(file.size>4*1024*1024)throw Error('Too large')
- const text=await file.text(),value=JSON.stringify(decodeBackup(text))
- if(!webEdition)return local.setItem(progressKey,value)
+async function commit(updates:Map<string,string>){
+ if(!webEdition){
+  const previous=new Map<string,string|null>()
+  try{
+   for(const [key,value] of updates){
+    const old=local.getItem(key)
+    local.setItem(key,value)
+    previous.set(key,old)
+   }
+  }catch(e){
+   for(const [k,v] of [...previous].reverse())v===null?local.removeItem(k):local.setItem(k,v)
+   throw e
+  }
+  return
+ }
  if(!db)throw Error('Browser storage unavailable')
- const {evidence}=JSON.parse(text)
- const updates=new Map<string,string|undefined>([[progressKey,value]])
- for(const mode of modes)updates.set('northline.log.'+mode,JSON.stringify(taskEvidence(evidence?.[mode])))
  const tx=db.transaction('data','readwrite'),data=tx.objectStore('data')
- for(const [key,v] of updates)v===undefined?data.delete(key):data.put(v,key)
+ for(const [key,value] of updates)data.put(value,key)
  await new Promise<void>((resolve,reject)=>{
   tx.oncomplete=()=>resolve()
   tx.onabort=()=>reject(tx.error)
  })
- for(const [key,v] of updates)v===undefined?values.delete(key):values.set(key,v)
+ for(const [key,value] of updates)values.set(key,value)
 }
-export function exportProgress(){
+export async function saveSnapshot(value:Snapshot,logs:Partial<Record<Game,Log>>={},raids?:Record<Game,unknown>){
+ const updates=new Map([[progressKey,JSON.stringify(value.profiles)],['northline.game',value.game],['northline.locale',value.language]])
+ for(const mode of modes){
+  const e=value.evidence[mode],events=e.active.length+e.done.length+e.failed.length
+  updates.set(logKey(mode),JSON.stringify({...e,events,at:'',status:events?'ok':'noEvents',baseline:logs[mode]?.at??''}))
+  if(raids){
+   const rows=raids[mode]
+   if(!Array.isArray(rows)||rows.length>100||!rows.every(r=>r?.mode===mode&&typeof r.id==='string'&&typeof r.map==='string'
+    &&[r.start,r.end,r.duration].every(Number.isFinite)&&[r.points,r.pins,r.tasks,r.goals,r.done].every(Array.isArray)
+    &&[...r.tasks,...r.goals,...r.done].every(id=>typeof id==='string')&&r.points.every((p:number[])=>Array.isArray(p)&&p.length===4&&p.every(Number.isFinite))
+    &&r.pins.every((p:{world?:object})=>p?.world&&typeof p.world==='object')&&(!r.route||Array.isArray(r.route.segments))))throw Error('Invalid history')
+   updates.set(raidsKey(mode),JSON.stringify(rows))
+  }
+ }
+ await commit(updates)
+}
+export async function importProgress(file:File,logs?:Partial<Record<Game,Log>>){
+ if(file.size>8*1024*1024)throw Error('Too large')
+ const json=await file.text(),profiles=decodeBackup(json)
+ const {evidence,raids,game,language}=JSON.parse(json)
+ const value=snapshot()
+ if(modes.includes(game))value.game=game
+ if(language==='zh-CN'||language==='en')value.language=language
+ value.profiles=profiles
+ value.evidence=perMode(m=>taskEvidence(evidence?.[m]))
+ await saveSnapshot(value,logs,raids)
+}
+export function exportProgress(value?:Snapshot){
  const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([progressJSON()],{type:'application/json'}))
+ a.href=URL.createObjectURL(new Blob([progressJSON(storage,value)],{type:'application/json'}))
  a.download='northline-progress-'+Date.now()+'.json'
  a.click()
  setTimeout(()=>URL.revokeObjectURL(a.href),30000)

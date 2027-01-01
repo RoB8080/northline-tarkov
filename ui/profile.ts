@@ -46,6 +46,7 @@ function decode(input:unknown){
  }
  if(record(state)){
   if(record(state.tasks))for(const [id,v] of Object.entries(state.tasks))if(v==='done'||v==='active'||v==='pending')next.state.tasks[id]=v
+  if(record(state.counts))next.state.counts=Object.fromEntries(Object.entries(state.counts).filter((pair):pair is [string,number]=>typeof pair[1]==='number'&&Number.isSafeInteger(pair[1])&&pair[1]>=0))
   if(Array.isArray(state.checked))next.state.checked=state.checked.filter(s=>typeof s==='string')
   if(Array.isArray(state.skip))next.state.skip=state.skip.filter(s=>typeof s==='string')
  }

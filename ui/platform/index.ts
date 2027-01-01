@@ -1,3 +1,4 @@
+import {desktopEvidence} from './storage'
 import {browserFeed,type Folder} from './browser-feed'
 import {nativeShell,webEdition} from './native'
 import {desktopFeed,screenshotInterval} from '../desktop-feed'
@@ -19,7 +20,7 @@ type Sync={
 }
 export type PathsInfo={logs:string[];screens:string;manualLogs:boolean;manualScreens:boolean;logsReady:boolean;screensReady:boolean}
 const nativeFeed={
- progress:(mode:Game,force:boolean)=>shell!.core.invoke<Log>('mission_progress',{mode,force}),
+ progress:async(mode:Game,force:boolean)=>desktopEvidence(mode,await shell!.core.invoke<Log>('mission_progress',{mode,force}),force),
  async observe(enabled:true){
   const r=await shell!.core.invoke<Observation>('observe',{enabled})
   if(!r.session||!r.scene)return r

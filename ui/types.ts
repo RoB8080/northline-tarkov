@@ -45,7 +45,7 @@ export type QuestLogic={
  kappaRequired?:boolean;lightkeeperRequired?:boolean
  startRewards?:QuestOutcome;finishRewards?:QuestOutcome;failureOutcome?:QuestOutcome
 }
-export type State={tasks:Record<string,ManualStatus>;skip:string[];checked?:string[]}
+export type State={tasks:Record<string,ManualStatus>;skip:string[];checked?:string[];counts?:Record<string,number>}
 export type TraderGate={trader:string;type:'level'|'reputation';value:number;op:string}
 export type TaskZone={id:string;map:string;position:Position;outline:Position[];top:number;bottom:number;name?:string;size?:unknown;terrainElevation?:number}
 export type Task=QuestLogic & {transitChain?:string[];traderId?:string;mapId?:string;wikiLink?:string;factionName:'BEAR'|'USEC'|'Any';gates?:TraderGate[];ll?:number;id:string;name:string;level:number;xp:number;trader:string;parents:TaskCondition[];failsOn?:TaskCondition[];restartable?:true;hasOtherFail?:true;keys:{map:string;items:string[]}[];goals:(QuestRule & {mapIds?:string[];requiredKeys?:(string|string[])[];questItem?:string;zones?:TaskZone[];possibleLocations?:{map:string;positions:Position[]}[];count?:number;items:string[];itemIds:string[];fir?:boolean;optional?:boolean;targets:string[];keys:string[];maps:string[]})[];maps:string[]}
