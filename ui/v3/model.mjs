@@ -723,10 +723,35 @@ export function indexPages(chunks){
  return pages
 }
 
+// Some props contain an entire room, including both deck and lid. Only
+// reclassify the draw row when both planes agree with the surveyed storey.
+export function roomShell({i,g,mt},site){
+ if(i.cut_role!=='interior_prop'||i.category!=='prop'||!site||site.below||i.maxY-i.minY<2.4)return false
+ const l=site.levels[i.cut_floor]
+ if(!l||l.ord<1||Math.abs(i.minY-l.y)>.07||Math.abs(i.maxY-l.cut)>.07)return false
+ const [x,,z]=i.aabb_min,[X,,Z]=i.aabb_max
+ const area=(X-x)*(Z-z)
+ if(area<6||Math.min(X-x,Z-z)<1.8)return false
+ const p=g.attributes.position,ix=g.index.array,a=new T.Vector3(),b=a.clone(),c=a.clone()
+ let bottom=0,top=0,side=0
+ for(let j=0;j<ix.length;j+=3){
+  a.fromBufferAttribute(p,ix[j]).applyMatrix4(mt)
+  b.fromBufferAttribute(p,ix[j+1]).applyMatrix4(mt)
+  c.fromBufferAttribute(p,ix[j+2]).applyMatrix4(mt)
+  const lo=Math.min(a.y,b.y,c.y),hi=Math.max(a.y,b.y,c.y)
+  const n=b.sub(a).cross(c.sub(a))
+  if(hi<i.minY+.025)bottom+=Math.abs(n.y)*.5
+  else if(lo>i.maxY-.025)top+=Math.abs(n.y)*.5
+  else if(hi-lo>2)side+=Math.hypot(n.x,n.z)*.5
+ }
+ return Math.min(bottom,top)>Math.max(6,area*.4)&&side>6
+}
+
 export function planModel(meta,bin,sites=[]){
  const groups=new Map(),chunks=new Map(),geo=new Map(),walls=new Map(),facades=new Map(),landings=new Map()
  let faces=0,mirrored=0,instanced=0,paintFaces=0
  const underground=new Set(sites.filter(s=>s.below).map(s=>s.id))
+ const byId=new Map(sites.map(s=>[s.id,s]))
  const color=new T.Color(),owned=new Map(),all=[]
  for(const i of meta.instances){
   const mt=new T.Matrix4().fromArray(i.matrix),p=meta.prototypes[i.prototype_id]
@@ -737,6 +762,7 @@ export function planModel(meta,bin,sites=[]){
   if(!geo.has(key))geo.set(key,prototype(p,bin,negative))
   faces+=p.index_count/3
   const row={g:geo.get(key),mt,i,rgb:color.set(i.color).toArray().map(c=>Math.round(65535*c))}
+  if(roomShell(row,byId.get(i.building_id)))row.i={...i,cut_role:'structure'}
   if(underground.has(i.building_id)&&i.category==='structure'&&cutRole(i)===1&&p.index_count>=300){
    row.g=trimPaint(row.g,mt)
    paintFaces+=(p.index_count-row.g.index.count)/3
@@ -744,7 +770,7 @@ export function planModel(meta,bin,sites=[]){
   row.key=row.g===geo.get(key)?key:row.g
   all.push(row)
   if(i.building_id&&sites.length)group(owned,i.building_id,row)
-  if(i.building_id&&cutRole(i)===1)group(walls,i.building_id,row)
+  if(i.building_id&&cutRole(row.i)===1)group(walls,i.building_id,row)
   else if(verticalPart(i))group(landings,i.building_id,row)
  }
  for(const b of sites){

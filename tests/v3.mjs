@@ -11,7 +11,7 @@ import {doorFrames,finishes} from '../ui/v3/door-frames.mjs'
 import {Slicer,sealedAt,spawnLevel} from '../ui/sections.ts'
 import {focusRay} from '../ui/focus-ray.ts'
 import {accessIndex,closedRooms,closedAt,platforms} from '../ui/v3/access.mjs'
-import {roadSurface,upperGroups,slabLimits} from '../ui/v3/model.mjs'
+import {roadSurface,upperGroups,slabLimits,roomShell,prototype} from '../ui/v3/model.mjs'
 import {prepareInteriors} from '../ui/v3/indoor.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -147,10 +147,10 @@ test('names and eligibility are local to the current survey, not the previous nu
 test('published headers, payload hashes, canonical sites, play and masks',async()=>{
  const manifest=read('v3-manifest.json')
  const revision=createHash('sha256').update(manifest).digest('hex')
- assert.equal(revision,'8c265fc11a7f1890a6b7114e295b737130631dff75e676fa4f90c58fa5ea6090')
+ assert.equal(revision,'713e9d5165d4f617b11c5d1875706544154b194c823ff651e0e0a7eb39e325b9')
  const exemplars={
   reserve:[[6,'bp','黑兵'],[19,'wb','白主教'],[55,'wn','白马楼'],[32,'dome','穹顶雷达站']],
-  customs:[[64,'dorm3','三层宿舍'],[76,'dorm2','二层宿舍'],[16,'red','大红仓']]
+  customs:[[65,'dorm3','三层宿舍'],[77,'dorm2','二层宿舍'],[16,'red','大红仓']]
  }
  let buildings=0,levels=0,lockedOut=0
  let pmc=0,scav=0,boxes=0,mines=0,members=0,doors=0,classified=0,located=0
@@ -211,6 +211,40 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
    assert.equal(live.get(n)?.semanticKey,key)
    assert.equal(live.get(n)?.name,title)
   }
+  if(id==='customs'){
+   for(const [key,limit,debris] of [['dorm3',5.58,10],['dorm2',5.57,20]]){
+    const b=index.primary.find(b=>b.semantic_key===key)
+    const top=b.local_cuts.filter(row=>row.ordinal===2).map(row=>row.floor_cut_y)
+    assert.equal(Math.max(...top),limit)
+    const rooms=meta.instances.filter(i=>i.building_id===b.id&&i.cut_floor===1&&i.cut_role==='interior_prop'&&i.maxY-i.minY>=2.4)
+    const shells=rooms.filter(i=>roomShell({i,mt:new T.Matrix4().fromArray(i.matrix),
+     g:prototype(meta.prototypes[i.prototype_id],files.get('v3.bin'))},b))
+    assert.equal(shells.length,key==='dorm3'?24:21)
+    const roof=meta.instances.filter(i=>i.building_id===b.id&&i.cut_role==='overhead')
+     .map(i=>meta.prototypes[i.prototype_id].name)
+    assert.equal(roof.filter(name=>/^Chimney_roof_/.test(name)).length,10)
+    assert.equal(roof.filter(name=>/^(crushed_|concreate_|heap$|Sandbag_)/.test(name)).length,debris)
+   }
+  }
+  if(id==='labs'){
+   assert.equal(floorSites.length,1)
+   assert.deepEqual(floorSites[0].levels.map(l=>[l.ordinal,l.label]),[[-1,'B1'],[1,'1F'],[2,'2F']])
+  }
+  if(id==='icebreaker'){
+   assert.equal(index.primary.length,10)
+   assert.equal(index.primary.flatMap(b=>b.levels).length,21)
+   // The walk across the former cluster seam must stay on one physical deck.
+   const sides=[-33.625,-33.375].map(z=>{
+    const p={x:-16.125,y:15.96,z}
+    const hit=spawnLevel(floorSites,p)
+    assert.equal(hit.floor,-1)
+    const deck=live.get(hit.bid).levels.find(l=>l.ordinal===hit.floor)
+    assert.equal(deck.label,'B1')
+    assert.equal(localLevel(deck,p).floor_y,p.y)
+    return hit
+   })
+   assert.deepEqual(sides[0],sides[1])
+  }
   indexDecks(meta,index.primary)
   const tex=supportTexture(index.primary)
   if(meta.buildings.some(b=>b.local_cuts?.length))assert.ok(tex?.image.height>0)
@@ -256,8 +290,8 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
   boxes+=layer.hazards.length
   mines+=layer.mines.length
  }
- assert.deepEqual([members,doors,classified,located],[182,3537,3434,2946])
- assert.deepEqual([buildings,levels,lockedOut],[1146,1391,43])
+ assert.deepEqual([members,doors,classified,located],[182,3537,3434,2947])
+ assert.deepEqual([buildings,levels,lockedOut],[1145,1370,44])
  assert.deepEqual([pmc,scav,boxes,mines],[1166,1035,160,137])
 })
 test('wrong, truncated and mismatched scenes fail closed',async()=>{
@@ -363,7 +397,7 @@ test('spawn support is storey-specific and excludes holes and sealed interiors',
  sites[0].levels[0].footprint=[[square(0,20),square(4,6)]]
  assert.equal(at(5,-2.9,5).bid,undefined)
 })
-test('garage spawns retain world height without inheriting a previous building ID',async()=>{
+test('all nine Tagilla garage spawns resolve to surveyed B1 in each mode',async()=>{
  const files=await unpack(read('interchange-v3.bin'),'interchange')
  const sites=sectionSites(buildingIndex(JSON.parse(Buffer.from(files.get('v3_meta.json'))).buildings).primary)
  const modes=JSON.parse(read('boss-spawns.json'))
@@ -374,10 +408,12 @@ test('garage spawns retain world height without inheriting a previous building I
    assert.ok(y>21&&y<22)
    const p={x,y,z}
    const hits=sites.filter(s=>spawnLevel([s],p).bid!=null)
-   // This survey has no matching garage footprint here. Never bind the
-   // old B1 to its new namesake several metres below the spawn.
-   assert.equal(hits.length,0)
-   assert.equal(spawnLevel(sites,p).bid,undefined)
+   assert.equal(hits.length,1)
+   const [garage]=hits
+   assert.deepEqual(spawnLevel(sites,p),{bid:garage.id,floor:-1})
+   const level=garage.levels.find(l=>l.ordinal===-1)
+   assert.equal(level.label,'B1')
+   assert.ok(Math.abs(localLevel(level,p).floor_y-y)<.65)
   }
  }
 })
@@ -392,6 +428,21 @@ test('the whole tower fades as a unit above its last playable ceiling',()=>{
  assert.equal(a.get(cap)[1],66)
  assert.equal(a.get(shell)[3],3)
  assert.ok(!a.has(inside))
+})
+test('only paired broad floor and ceiling faces at the surveyed heights turn prop shells into cut geometry',()=>{
+ const site={levels:[{ord:1,y:0,cut:2.8}]}
+ const i={category:'prop',cut_role:'interior_prop',cut_floor:0,minY:0,maxY:2.8,aabb_min:[-2,0,-2],aabb_max:[2,2.8,2]}
+ const g=new T.BoxGeometry(4,2.8,4),mt=new T.Matrix4().makeTranslation(0,1.4,0)
+ const row={g,i,mt}
+ assert.ok(roomShell(row,site))
+ assert.equal(i.cut_role,'interior_prop')
+ assert.ok(!roomShell(row,{...site,below:true}))
+ assert.ok(!roomShell(row,{levels:[{ord:1,y:0,cut:3.6}]}))
+ const locker=new T.BoxGeometry(.6,2.8,1)
+ assert.ok(!roomShell({...row,g:locker},site))
+ const slab=new T.PlaneGeometry(4,4).rotateX(-Math.PI/2).translate(0,1.4,0)
+ assert.ok(!roomShell({...row,g:slab},site))
+ for(const mesh of [g,locker,slab])mesh.dispose()
 })
 test('a local overhead panel within one centimetre of the cut clears without lowering other floors',()=>{
  const level={y:2.557,cut:6.157,detail:6.157,low:3.237}
