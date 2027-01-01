@@ -4,15 +4,15 @@ import {useContext,useMemo,useEffect,useLayoutEffect,useRef,useState} from 'reac
 import {History,Play,Pause,Check,X} from 'lucide-react'
 import {type Game,modeName} from './profile'
 import type {Clock} from './raid-clock'
-import type {Position,Result,Goal,State,Log,Task} from './types'
+import type {Result,Goal,State,Log,Task} from './types'
 import {names} from './map-names'
 import {temporaryPins} from './temp-pins'
 import {useLocale} from './Language'
 import {uiText,taskName} from './i18n'
-import {begin,observePoint,persist,readRaids,recordPlan,snapshot,type Raid} from './raid-record'
+import {begin,persist,readRaids,recordPlan,snapshot,type Raid} from './raid-record'
 import './raid-history.css'
 
-export function useRecords(mode:Game,clock:Clock|null,sample:{raid:string;point:Position}|undefined,log:Log,state:State,tasks:Task[]){
+export function useRecords(mode:Game,clock:Clock|null,log:Log,state:State,tasks:Task[]){
  const events=useContext(RaidEvents)
  const facts=useMemo(()=>timeline(events,mode),[events,mode])
  const active=useRef<{raid:Raid;done:Set<string>;checked:Set<string>;synced:boolean}|null>(null)
@@ -53,7 +53,6 @@ export function useRecords(mode:Game,clock:Clock|null,sample:{raid:string;point:
   const r=session.raid
   const fact=facts.get(r.id)
   if(fact)Object.assign(r,{host:fact.host,wait:fact.wait,prepare:fact.prepare,previous:fact.previous})
-  if(sample?.raid===r.id)observePoint(r,sample.point,Date.now())
   if(!session.synced&&synced){
    for(const id of log.done)session.done.add(id)
    for(const id of log.objectives)session.checked.add(id)
@@ -65,7 +64,7 @@ export function useRecords(mode:Game,clock:Clock|null,sample:{raid:string;point:
    if(completed&&!r.done.includes(id))r.done.push(id)
    if((completed||linked)&&!r.tasks.includes(id))r.tasks.push(id)
   }
- },[mode,clock,sample,log,state,tasks,facts])
+ },[mode,clock,log,state,tasks,facts])
  const plan=(map:string,goals:Goal[],route?:Result)=>{
   const r=active.current?.raid
   if(r?.map===map)recordPlan(r,goals,route)

@@ -2,8 +2,7 @@
 use serde_json::{json, Value};
 use std::{ffi::OsString,fs, os::windows::ffi::OsStringExt, path::{Path,PathBuf}, ptr::null_mut};
 use windows_sys::Win32::{
- Foundation::{CloseHandle, INVALID_HANDLE_VALUE},
- System::{Com::CoTaskMemFree, Diagnostics::ToolHelp::*, Registry::*, Threading::*},
+ System::{Com::CoTaskMemFree, Registry::*},
  UI::Shell::{SHGetKnownFolderPath,FOLDERID_Documents}
 };
 
@@ -34,36 +33,6 @@ fn documents()->Option<PathBuf>{
         result
     }
 }
-// PROCESS_QUERY_LIMITED_INFORMATION only. No process memory or window access.
-fn running_game()->Option<PathBuf>{
-    unsafe{
-        let list=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
-        if list==INVALID_HANDLE_VALUE{return None}
-        let mut result=None;
-        let mut item:PROCESSENTRY32W=std::mem::zeroed();
-        item.dwSize=std::mem::size_of_val(&item) as u32;
-        let mut ok=Process32FirstW(list,&mut item);
-        while ok!=0{
-            let name=String::from_utf16_lossy(&item.szExeFile);
-            if name.trim_end_matches('\0').eq_ignore_ascii_case("EscapeFromTarkov.exe"){
-                let handle=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,0,item.th32ProcessID);
-                if !handle.is_null(){
-                    let mut buf=vec![0u16;32768];
-                    let mut len=buf.len() as u32;
-                    if QueryFullProcessImageNameW(handle,0,buf.as_mut_ptr(),&mut len)!=0{
-                        result=PathBuf::from(OsString::from_wide(&buf[..len as usize])).parent().map(Path::to_owned);
-                    }
-                    CloseHandle(handle);
-                    if result.is_some(){break}
-                }
-            }
-            ok=Process32NextW(list,&mut item);
-        }
-        CloseHandle(list);
-        result
-    }
-}
-
 fn libraries(text:&str)->impl Iterator<Item=PathBuf>+'_{
     text.lines().filter_map(|line|{
         let mut parts=line.split('"');
@@ -105,9 +74,6 @@ fn discover()->Vec<PathBuf>{
     let mut logs=vec![];
     for dir in candidates.iter().filter_map(|c|logs_under(c)){
         if !logs.contains(&dir){logs.push(dir)}
-    }
-    if logs.is_empty(){
-        logs.extend(running_game().and_then(|p|logs_under(&p)))
     }
     logs
 }

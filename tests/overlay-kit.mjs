@@ -30,11 +30,11 @@ test('drag off the toolbar rail and redock on either edge',()=>{
 })
 test('one active drawer replaces its sibling or closes on repeat',()=>{
  let state
- for(const key of ['tasks','layers','pins','radar']){
+ for(const key of ['tasks','layers','pins','display']){
   state=exclusive(state,key)
   assert.equal(state,key)
  }
- assert.equal(exclusive(state,'radar'),undefined)
+ assert.equal(exclusive(state,'display'),undefined)
 })
 test('resize 2560 to 1280 moves a detached panel to the closest safe spot without rewriting saved coordinates',()=>{
  const b={x:1940,y:1150,w:416,h:48}

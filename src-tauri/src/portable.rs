@@ -177,7 +177,7 @@ fn cleanup(exe: &Path) -> bool {
     regular(&old) && fs::remove_file(old).is_ok()
 }
 // The child signals that the new Windows image loaded before the parent exits.
-// Wait for the original process to release WebView2, the tray and hotkeys.
+// Wait for the original process to release WebView2 and the tray.
 pub(crate) fn startup() {
     let Ok(pid) = std::env::var(HANDOFF) else {
         return;

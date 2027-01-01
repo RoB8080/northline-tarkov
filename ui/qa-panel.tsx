@@ -114,7 +114,7 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
  useLayoutEffect(()=>{
   function keys(e:KeyboardEvent){
    if(!c.offsetWidth||busy)return
-   if(tool.dataset.reserved!=='true'&&e.altKey&&e.code==='KeyM'&&!e.repeat){
+   if(e.altKey&&e.code==='KeyM'&&!e.repeat){
     e.preventDefault();if(open)close();else toggle(true)
    }else if(open&&!c.parentElement?.querySelector('#map-guide:not([inert])')&&panelKey(e,e.target instanceof HTMLElement?e.target:document.activeElement as HTMLElement|null)==='close'){
     e.preventDefault();e.stopPropagation()

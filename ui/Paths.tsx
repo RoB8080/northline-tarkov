@@ -9,7 +9,6 @@ import {RotateCcw} from 'lucide-react'
 import {MapPackages,type ManagerProps} from './MapPackages'
 import {locale,uiText,setLocale} from './i18n'
 import {AppUpdate,About,type Updates} from './Updates'
-import {OverlaySettings,type Hud} from './WindowHud'
 import {useEffect,useState} from 'react'
 
 import {DeveloperSettings} from './perf/Panel'
@@ -17,11 +16,10 @@ import {DeveloperSettings} from './perf/Panel'
 type Info={logs:string[];screens:string;manualLogs:boolean;manualScreens:boolean;logsReady:boolean;screensReady:boolean}
 type Invoke=<T>(command:string,args?:object)=>Promise<T>
 
-export function Paths({invoke,reset,hud,updates,...manager}:ManagerProps&{updates:Updates;hud:Hud;invoke?:Invoke;reset:()=>void}){
+export function Paths({invoke,reset,updates,...manager}:ManagerProps&{updates:Updates;invoke?:Invoke;reset:()=>void}){
  const language=useLocale(),en=language==='en'
  const [page,select]=useState<Section>('window')
  const [available,setAvailable]=useState(false)
- const [screens,monitors]=useState<{id:string;width:number;height:number}[]>([])
  const [tray,setTray]=useState<boolean>()
  useEffect(()=>{if(invoke)void invoke<boolean>('close_preference').then(setTray).catch(()=>fail(uiText('读取失败')))},[invoke])
  async function toggleTray(){
@@ -32,7 +30,7 @@ export function Paths({invoke,reset,hud,updates,...manager}:ManagerProps&{update
   finally{wait(false)}
  }
  const empty={logs:[],screens:'',manualLogs:false,manualScreens:false,logsReady:false,screensReady:false}
- useEffect(()=>{if(invoke){void refresh();void invoke<typeof screens>('displays').then(monitors).catch(e=>fail(String(e))) }},[invoke])
+ useEffect(()=>{if(invoke)void refresh()},[invoke])
  const [info,set]=useState<Info>(),[busy,wait]=useState(false),[error,fail]=useState('')
  async function refresh(field?:'logs'|'screens',automatic=false){
   if(!invoke)return
@@ -54,7 +52,6 @@ export function Paths({invoke,reset,hud,updates,...manager}:ManagerProps&{update
     id="reset-map-layout" action={<><RotateCcw/>{en?'Restore default layout':'恢复默认布局'}</>}
     run={()=>{resetLayout(mapLayoutKey);saveDock(false);nlToast(en?'Layout restored':'已恢复默认布局','success')}}/>
   </>}
-  {page==='keys'&&<OverlaySettings hud={hud} section="keys"/>}
   {page==='paths'&&(['logs','screens'] as const).map(field=>{
    const current=info||empty,logs=field==='logs'
    const path=logs?current.logs.join('\n'):current.screens
@@ -63,8 +60,7 @@ export function Paths({invoke,reset,hud,updates,...manager}:ManagerProps&{update
     path={path||((en?'Example':'路径示例')+' / '+example)} manual={logs?current.manualLogs:current.manualScreens}
     ready={info&&(logs?info.logsReady:info.screensReady)} busy={busy||!invoke} change={auto=>void refresh(field,auto)}/>
   })}
-  {page==='minimap'&&<OverlaySettings hud={hud} section="minimap" monitors={screens}/>}
-  {(error||busy)&&['paths','window','minimap'].includes(page)&&<p role="status">{uiText(error||'读取中…')}</p>}
+  {(error||busy)&&['paths','window'].includes(page)&&<p role="status">{uiText(error||'读取中…')}</p>}
   {page==='maps'&&<AppUpdate updates={updates}/>}
   {/* Keep transfer channels alive across section changes. */}
   <MapPackages {...manager} visible={page==='maps'} onAvailable={setAvailable}/>

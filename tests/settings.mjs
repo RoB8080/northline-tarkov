@@ -1,14 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {groups,sections,keyConflict} from '../ui/settings/sections.ts'
-import {recordKey} from '../ui/radar.ts'
+import {readFileSync,readdirSync} from 'node:fs'
+import {groups,sections} from '../ui/settings/sections.ts'
 import {preferences} from '../ui/perf/monitor.ts'
 
-test('settings navigation visits seven distinct bilingual destinations in three groups',()=>{
+test('settings navigation visits five distinct bilingual destinations in three groups',()=>{
  assert.equal(groups.length,3)
  const destinations=groups.flatMap(group=>group[2])
- assert.deepEqual(destinations,['window','keys','paths','minimap','maps','about','developer'])
+ assert.deepEqual(destinations,['window','paths','maps','about','developer'])
  assert.deepEqual(Object.keys(sections),destinations)
  for(const id of destinations)assert.ok(sections[id].length===4&&sections[id].every(Boolean))
 })
@@ -33,7 +32,7 @@ test('settings use a flush sidebar, an inner form and accessible Base UI control
  const {Field,Textarea}=await server.ssrLoadModule('/ui/components/ui/field.tsx')
  assert.match(render(Field,{type:'number',min:1,max:10}),/<input[^>]*min="1"[^>]*max="10"/)
  assert.match(render(Textarea,{maxLength:4096}),/maxLength="4096"/i)
- assert.equal(shell.match(/data-section=/g).length,7)
+ assert.equal(shell.match(/data-section=/g).length,5)
  const toggle=render(SettingToggle,{label:'Tray',description:'Hide to tray',on:true,disabled:true})
  assert.match(toggle,/role="switch"/)
  assert.match(toggle,/aria-checked="true"/)
@@ -45,14 +44,6 @@ test('settings use a flush sidebar, an inner form and accessible Base UI control
  assert.match(select,/aria-label="Display"/)
  assert.match(select,/>Auto</)
  assert.doesNotMatch(select,/<select\b/)
-})
-test('minimap recording detects a conflicting chord without rejecting the same slot',()=>{
- const value=recordKey({ctrlKey:true,code:'F12',key:'F12'})
- assert.equal(value,'Ctrl+F12')
- const keys=['ctrl+f12','Alt+M','','Alt+L']
- assert.equal(keyConflict(keys,2,value),0)
- assert.equal(keyConflict(keys,0,value),-1)
- assert.equal(keyConflict(keys,2,'Alt+F8'),-1)
 })
 test('developer options round-trip with the master switch disabled',()=>{
  const options={enabled:false,hud:true,pill:true,limit:30}
@@ -245,4 +236,34 @@ test('business styles use shared color tokens and interface copy avoids middle-d
   if(file.endsWith('.css')&&!excluded.has(file))
    assert.doesNotMatch(src,/#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})\b/i,file)
  }
+})
+
+test('public desktop has no minimap runtime, global keyboard hooks or EFT process enumeration',()=>{
+ const source=readdirSync('src-tauri/src',{recursive:true}).filter(f=>f.endsWith('.rs'))
+ const rust=source.map(f=>readFileSync('src-tauri/src/'+f,'utf8')).join('\n')
+ assert.doesNotMatch(rust,/\b(?:UnregisterHotKey|RegisterHotKey|GetForegroundWindow|GetAsyncKeyState|SetWindowsHookEx[AW]?|EnumWindows|QueryFullProcessImageNameW|Process32FirstW|ReadProcessMemory|WriteProcessMemory|publish_map|listen_map|overlay_\w+)\b|__NORTHLINE_MINIMAP__|"minimap"/i)
+ const ui=readdirSync('ui',{recursive:true}).filter(f=>/\.(?:css|tsx?|mjs)$/.test(f))
+ for(const f of ui)assert.doesNotMatch(readFileSync('ui/'+f,'utf8'),/__NORTHLINE_MINIMAP__|overlay_(mode|config|connect|drag|record)|listen_map|publish_map|WindowHud|小地图窗口|map-radar/,f)
+})
+test('only opt-in map requests can poll filenames, independently of raid clocks',()=>{
+ const app=readFileSync('ui/main.tsx','utf8'),desk=readFileSync('src-tauri/src/desktop.rs','utf8')
+ assert.match(readFileSync('ui/desktop-feed.ts','utf8'),/export const locationDefault=false\b/)
+ assert.match(app,/useState\(locationDefault\)/)
+ assert.match(app,/if\(!live\|\|!shell\|\|!mapVisible\|\|replay\)return/)
+ assert.match(app,/'observe',\{enabled:live\}/)
+ assert.match(desk,/fn observe\(enabled:bool[^]*?if !enabled \{return Err/)
+ assert.equal(desk.match(/\.poll\(true\)/g)?.length,1)
+ assert.equal(desk.match(/\.poll\(false\)/g)?.length,2)
+ assert.doesNotMatch(readFileSync('ui/RaidHistory.tsx','utf8'),/observePoint|sample\.point/)
+})
+test('SignPath gates both app and installer and can only create new drafts',()=>{
+ const ci=readFileSync('.github/workflows/release-signpath.yml','utf8')
+ assert.match(ci,/npm run build:store/)
+ assert.match(ci,/cargo build --locked --release .*--features iso-store/)
+ assert.equal(ci.match(/uses: signpath\/github-action-submit-signing-request@v3/g)?.length,2)
+ assert.equal(ci.match(/artifact-configuration-slug:/g)?.length,2)
+ assert.match(ci,/--no-binary-patching/)
+ assert.match(ci,/Get-AuthenticodeSignature/)
+ assert.match(ci,/gh release create .*--draft --verify-tag/)
+ assert.doesNotMatch(ci,/gh release (?:edit|upload)|--draft=false|--clobber|release-cdn\.yml|npm run sync:r2/)
 })

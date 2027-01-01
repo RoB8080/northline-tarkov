@@ -7,10 +7,9 @@ import {dismissHelp,helpInitiallyOpen,loadDock,saveDock} from './map-preferences
 import {exclusive} from './overlay-kit/layout'
 import './map-help.css'
 
-type Panel='help'|'tasks'|'radar'|'layers'|'btr'
-export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
- const [active,setActive]=useState<Panel|undefined>(()=>mini?undefined:helpInitiallyOpen()?'help':loadDock()?'layers':undefined)
- const [display,setDisplay]=useState<'main'|'mini'>('main')
+type Panel='help'|'tasks'|'display'|'layers'|'btr'
+export function useMapPanel(hidden:boolean,hasBtr:boolean){
+ const [active,setActive]=useState<Panel|undefined>(()=>helpInitiallyOpen()?'help':loadDock()?'layers':undefined)
  function closePanels(){
   if(active==='help')dismissHelp()
   window.dispatchEvent(new Event('northline-open-dock'))
@@ -21,10 +20,9 @@ export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
   window.dispatchEvent(new Event('northline-open-dock'))
   const value=exclusive(active,next)
   saveDock(value==='layers')
-  setActive(value);setDisplay('main')
+  setActive(value)
  }
  useEffect(()=>{
-  if(mini)return
   if(hidden){
    window.addEventListener('overlay-layout-reset',closePanels)
    return ()=>window.removeEventListener('overlay-layout-reset',closePanels)
@@ -34,7 +32,7 @@ export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
    setActive(undefined);saveDock(false)
   }
   function canvasClick(e:MouseEvent){
-   if((active==='help'||active==='radar')&&e.target instanceof Element&&e.target.matches('.viewport,.viewport > canvas'))closePanels()
+   if((active==='help'||active==='display')&&e.target instanceof Element&&e.target.matches('.viewport,.viewport > canvas'))closePanels()
   }
   function keys(e:KeyboardEvent){
    if(layerActive(e)||e.key==='Escape'&&document.querySelector('.taskPeek,.goalMenu,.spotMenu,#region-list:not([hidden])'))return
@@ -54,13 +52,13 @@ export function useMapPanel(mini:boolean,hidden:boolean,hasBtr:boolean){
    window.removeEventListener('keydown',keys,true)
    window.removeEventListener('northline-open-pins',pins)
   }
- },[active,hidden,mini,hasBtr])
- return {helpOpen:active==='help',display:active==='radar'?display:undefined,setDisplay,togglePanel,
+ },[active,hidden,hasBtr])
+ return {helpOpen:active==='help',display:active==='display',togglePanel,
   tasksOpen:active==='tasks',layers:active==='layers',btrOpen:active==='btr'}
 }
 
 type Row=[string[],string]
-export function MapHelp({close,altReserved,hasBtr}:{hasBtr:boolean;close:()=>void;altReserved:boolean}){
+export function MapHelp({close,hasBtr}:{hasBtr:boolean;close:()=>void}){
  const en=useLocale()==='en'
  const left=en?'LMB':'左键',wheel=en?'Scroll':'滚轮'
  const rows:Row[]=[
@@ -75,16 +73,16 @@ export function MapHelp({close,altReserved,hasBtr}:{hasBtr:boolean;close:()=>voi
   ...(hasBtr?[[['['],en?'BTR routes':'BTR 线路'] as Row]:[]),
   [['?'],en?'Guide':'操作说明'],
   [['Esc'],en?'Close':'关闭'],
-  [altReserved?[en?'Pins button':'标点按钮']:['Alt','M'],en?'Toggle pins':'开关标点'],
+  [['Alt','M'],en?'Toggle pins':'开关标点'],
   [['Shift',left],en?'Place pin':'放置标记'],
-  [[en?'Screenshot key':'游戏截图键'],en?'Locate (Borderless)':'无边框局内定位']
+  [[en?'Screenshot key':'游戏截图键'],en?'Screenshot position':'截图定位']
  ]
  const title=en?'Map controls':'地图操作'
  return <div data-drawer="map-tools" id="map-guide" inert={useExiting()} role="region" aria-label={title}>
    <div className="guideTitle">{title}<button type="button" aria-label={en?'Close':'关闭'} onClick={()=>{close();document.getElementById('map-help')?.focus()}}>×</button></div>
    {rows.map(([keys,label],i)=><div className="guideRow" key={i}>
-    <span>{keys.map((k,j)=>k==='/'?<small key={k}>/</small>:<kbd key={j} title={i===rows.length-1?(en?'Press the in-game screenshot key (default PrintScreen) to locate automatically.':'在游戏内按截图键（默认 PrintScreen）即可自动定位。'):undefined}>{k}</kbd>)}</span>
-    <span>{label}{i===rows.length-1&&<small>{en?'Default PrintScreen':'默认 PrintScreen'}</small>}</span>
+    <span>{keys.map((k,j)=>k==='/'?<small key={k}>/</small>:<kbd key={j} title={i===rows.length-1?(en?'Enable Screenshot position under View first. Northline reads filenames only.':'先在「视图」开启截图定位，再用游戏截图键。仅读取截图文件名。'):undefined}>{k}</kbd>)}</span>
+    <span>{label}{i===rows.length-1&&<small>{en?'Opt in under View':'需在视图开启'}</small>}</span>
    </div>)}
  </div>
 }

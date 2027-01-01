@@ -1,4 +1,3 @@
-import {radarCamera,freshness,recordKey,clampRange} from '../ui/radar.ts'
 import {desktopFeed,screenshotInterval,locationDefault,sameCoordinates} from '../ui/desktop-feed.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -106,10 +105,9 @@ test('Sandbox and Sandbox_high resolve to separate maps without relying on the v
  }
 })
 
-test('desktop positioning starts enabled at 500ms, never in an ordinary browser',()=>{
+test('screenshot positioning requires an explicit opt-in on every startup',()=>{
  assert.equal(screenshotInterval,500)
- assert.equal(locationDefault(true),true)
- assert.equal(locationDefault(false),false)
+ assert.equal(locationDefault,false)
 })
 test('only the two Ground Zero variants share coordinates across maps',()=>{
  for(const a of ['ground-zero','ground-zero-21']){
@@ -158,35 +156,6 @@ test('failed clock subscription retries while polling remains available',async()
  time=1600;feed.check()
  assert.deepEqual([pulls,retries],[2,2])
  feed.stop()
-})
-
-test('mini always tracks with its own north or heading camera, cut and zoom',()=>{
- const big=Object.freeze({x:15,z:20,range:800,yaw:1,mode:'C',floor:2})
- const actor={x:123,z:-234,yaw:0.9}
- const cfg={camera:'north',cut:'B',zoom:144}
- const north=radarCamera(cfg,big,actor)
- assert.deepEqual(north,{x:123,z:-234,range:144,follow:false,yaw:Math.PI,pitch:83,mode:'B'})
- const third=radarCamera({...cfg,camera:'heading'},big,{...actor,x:210})
- assert.deepEqual([third.x,third.follow,third.yaw,third.pitch],[210,true,.9,45])
- assert.equal(radarCamera(cfg,big,null).x,big.x)
- assert.deepEqual([big.mode,big.range,big.yaw,big.floor],['C',800,1,2])
- assert.deepEqual([clampRange(15),clampRange(1600)],[40,800])
-})
-test('position age follows capture time, not polling or opening the overlay',()=>{
- assert.equal(freshness(undefined,90000).label,'待定位')
- assert.deepEqual(freshness(5000,9100),{label:'更新于 4s 前',tone:'fresh'})
- assert.equal(freshness(1000,60999).label,'更新于 59s 前')
- assert.deepEqual(freshness(1000,61000),{label:'更新于 1m 前',tone:'old'})
-})
-test('game binding accepts single keys and arbitrary chords independent of Win32 registration',()=>{
- assert.equal(recordKey({code:'PrintScreen'}),'PrintScreen')
- assert.equal(recordKey({code:'F9'}),'F9')
- assert.equal(recordKey({code:'KeyM',shiftKey:true}),'Shift+M')
- assert.equal(recordKey({code:'KeyL',metaKey:true}),'Meta+L')
- assert.equal(recordKey({code:'F12',ctrlKey:true}),'Ctrl+F12')
- assert.equal(recordKey({code:'IntlBackslash',altKey:true,shiftKey:true}),'Alt+Shift+IntlBackslash')
- assert.equal(recordKey({code:'Equal',altKey:true}),'Alt+Equal')
- assert.equal(recordKey({code:'ShiftRight',shiftKey:true}),'')
 })
 
 test('PvP 计时与 PvE 读取独立',()=>{

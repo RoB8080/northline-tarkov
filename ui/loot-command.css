@@ -65,7 +65,7 @@
 .displayOption{height:38px;gap:10px;font-size:13px;color:var(--foreground)}
 .displayOption label{flex:1;cursor:pointer}
 .displayOption small{color:var(--muted-foreground);font-size:11px}
-.displayOption #map-radar,.displayOption #clear-trail{height:24px;font-size:11px;padding:0 5px}
+.displayOption #clear-trail{height:24px;font-size:11px;padding:0 5px}
 .displayAdvanced{border-top:1px solid var(--border-card)}
 #display-panel .boundaryOptions{border-top:1px solid var(--border-card-highlight);display:grid;gap:10px;padding:10px 0 2px}
 .boundaryOptions [role=group]{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;grid-template-rows:auto 28px;gap:5px 4px}
@@ -77,12 +77,9 @@
 .boundaryOptions button:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
 .boundaryOptions i{width:10px;height:10px;border:1px solid var(--border-card-highlight);border-radius:var(--radius)}
 #display-panel .cutRadius{margin-top:10px}
-#display-panel #radar-panel .radarOptions>div>span{width:160px}
-#display-panel #radar-panel .radarOptions>div>.nlSelect{width:140px}
-#display-panel #radar-panel .radarOptions>div>span button{font-size:11px}
-#display-panel :is(.displayHome,#radar-panel){animation:display-in 160ms var(--nl-ease-out)}
+#display-panel .displayHome{animation:display-in 160ms var(--nl-ease-out)}
 @keyframes display-in{from{opacity:0;transform:translateY(4px)}}
-@media(prefers-reduced-motion:reduce){#display-panel :is(.displayHome,#radar-panel){animation:none}}
+@media(prefers-reduced-motion:reduce){#display-panel .displayHome{animation:none}}
 @media(max-width:1400px){.cmdQuick button{padding-inline:6px;font-size:11px}.cmdQuick .nlSelect{max-width:102px}.cmdRow{padding-inline:8px}.cmdRow button[data-item]{gap:6px}}
 .lootExplorer .cmdRow em{background:transparent;padding:0;border:none;color:var(--success)}
 .cmdTree button.cmdSub[aria-pressed=true]{color:var(--accent-foreground)}
@@ -95,7 +92,7 @@
 #display-panel .switch[role=switch]>span{position:absolute;left:3px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--foreground);transition:transform 140ms var(--nl-ease-out)}
 #display-panel .switch[role=switch][data-checked]{background:var(--primary);border-color:var(--primary)}
 #display-panel .switch[role=switch][data-checked]>span{transform:translateX(14px);background:var(--primary-foreground)}
-#filter-panel .tacticalKeys button,#display-panel #map-radar{border:1px solid var(--border);border-radius:var(--radius);background:var(--popover);color:var(--foreground)}
+#filter-panel .tacticalKeys button{border:1px solid var(--border);border-radius:var(--radius);background:var(--popover);color:var(--foreground)}
 #filter-panel .tacticalKeys button{height:30px;font-size:12px}
 #filter-panel .tacticalKeys button:is([aria-pressed=true],[aria-expanded=true],[data-active=true]){background:var(--accent);color:var(--accent-foreground);border-color:var(--border-track-accent)}
 #display-panel .displayHome section{padding:10px 0 0}
@@ -119,10 +116,7 @@
 .cmdHint{font-size:12px;color:var(--muted-foreground)}
 .cmdRow :is(em,.firBadge)+:is(.cmdGold,.cmdBlue){margin-left:9px}
 #display-panel .displayOption{position:relative;padding-right:18px}
-#display-panel .displayOption #map-radar{position:absolute;right:-7px;top:7px;background:none;border:0;color:var(--muted-foreground);width:23px;padding:0;justify-content:center}
-#display-panel .displayOption #map-radar:hover{color:var(--primary)}
-#display-panel .radarOptions h2{font-weight:400}
-#display-panel #radar-panel .cutRadius{display:flex;align-items:center;gap:6px;font-size:12px;padding:0 12px 10px}
+#display-panel .cutRadius{display:flex;align-items:center;gap:6px;font-size:12px;padding:0 12px 10px}
 #display-panel .cutRadius input{min-width:0;flex:1}
 #filter-panel .layerGroup+.layerGroup{margin-top:7px;padding-top:6px}
 #filter-panel .layerGroup h3{margin-bottom:5px}
@@ -158,3 +152,5 @@
 .lootDialog .cmdFoot{min-height:56px;background:var(--surface-card-foot);border-top-color:var(--border-track-divider)}
 .lootDialog .cmdFoot .cmdApply{min-width:112px;background:var(--primary);color:var(--primary-foreground)}
 .lootDialog .cmdFoot .cmdApply:enabled:hover{background:var(--primary-hover)}
+
+.displayHome .locationNote{display:block;padding:0 12px 8px;font-size:12px;line-height:1.5;color:var(--muted-foreground)}

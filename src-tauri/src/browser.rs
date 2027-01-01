@@ -39,7 +39,6 @@ pub fn permitted(label: &str, cmd: &str) -> bool {
     match label {
         LABEL => cmd == "browser_control",
         "main" => cmd != "browser_control",
-        "minimap" => !matches!(cmd, "browser_control" | "open_inapp_browser"),
         _ => false,
     }
 }

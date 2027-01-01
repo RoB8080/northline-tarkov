@@ -86,11 +86,11 @@ test('Culling retains long triangles, trimmed walls and original pick indices af
  assert.deepEqual([...c.indices.slice(0,3)],[3,4,5])
  assert.equal(c.update([]),6);assert.deepEqual([...c.faces],[0,1])
 })
-test('Projection threshold has hysteresis; mini caps at 1 while the main view caps at 1.5',()=>{
+test('Projection threshold has hysteresis; the main view caps at 1.5',()=>{
  const view={eye:new Vector3(),pixels:1000}
  for(const [distance,shown,result] of [[400,true,false],[300,true,true],[300,false,false],[230,false,true]])
   assert.equal(detailVisible(new Vector3(0,0,distance),1,view,shown),result)
- assert.deepEqual([pixelRatio(2),pixelRatio(2,true),pixelRatio(.9,true)],[1.5,1,.9])
+ assert.deepEqual([pixelRatio(2),pixelRatio(1),pixelRatio(.9)],[1.5,1,.9])
 })
 
 import {LootLevels,pyramid} from '../ui/loot-levels.ts'

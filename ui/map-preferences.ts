@@ -46,9 +46,9 @@ export function saveDock(filterDockOpen:boolean,store?:Store){
 }
 
 export type Dock='btr'|'layers'
-export function escapePanel(help:boolean,radar:boolean,stack:readonly Dock[],tasks:boolean){
+export function escapePanel(help:boolean,display:boolean,stack:readonly Dock[],tasks:boolean){
  if(help)return 'help'
- if(radar)return 'radar'
+ if(display)return 'display'
  return stack.at(-1)??(tasks?'tasks':undefined)
 }
 export function toggleDock(stack:Dock[],next:Dock,wide:boolean):Dock[]{

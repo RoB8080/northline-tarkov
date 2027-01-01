@@ -4,12 +4,12 @@ import {useLayoutEffect,useRef,type ReactNode} from 'react'
 import {Select,type SelectOption} from '../components/ui/select'
 import {Switch} from '../components/ui/switch'
 import {Tooltip} from '../components/ui/tooltip'
-import {AppWindow,Keyboard,FolderOpen,Monitor,Download,Info,Activity,FolderSearch,RotateCcw} from 'lucide-react'
+import {AppWindow,FolderOpen,Download,Info,Activity,FolderSearch,RotateCcw} from 'lucide-react'
 import {uiText} from '../i18n'
 import {sections,groups,type Section} from './sections'
 import './settings.css'
 
-const icons={window:AppWindow,keys:Keyboard,paths:FolderOpen,minimap:Monitor,maps:Download,about:Info,developer:Activity}
+const icons={window:AppWindow,paths:FolderOpen,maps:Download,about:Info,developer:Activity}
 type ShellProps={
  en:boolean;active:Section;select:(section:Section)=>void;hasUpdates:boolean;children:ReactNode
 }

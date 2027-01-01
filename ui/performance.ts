@@ -1,6 +1,6 @@
 import {Box3,Vector3} from 'three'
 
-export const pixelRatio=(dpr:number,mini=false)=>Math.min(dpr,mini?1:1.5)
+export const pixelRatio=(dpr:number)=>Math.min(dpr,1.5)
 
 // No idle timer. Only a pending animation or a new invalidation can request a frame.
 export function demandFrames(tick:(t:number)=>void,limited:()=>boolean,clock=window){

@@ -2,7 +2,7 @@ import {primaryMap} from './map-modes.ts'
 import type {ClockRow} from './raid-clock.ts'
 
 export const screenshotInterval=500
-export const locationDefault=(desktop:boolean)=>desktop
+export const locationDefault=false
 export function sameCoordinates(raid:string|undefined,view:string){
  return !!raid&&primaryMap(raid)===primaryMap(view)
 }

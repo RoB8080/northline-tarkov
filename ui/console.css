@@ -54,31 +54,12 @@ header .brand{padding-right:24px}
 }
 @media(max-width:1000px){.accountGrid{grid-template-columns:1fr}.accountGrid .traderRow{padding:10px;gap:9px}.merchantGrid{gap:8px}}
 
-.hudOptions button{padding:6px 12px;min-height:34px;font-size:13px}
-.hudOptions button[aria-pressed=true]{color:var(--accent-foreground);background:var(--accent);border-color:var(--border-track-accent)}
-.rail .hudOptions>div{grid-template-columns:1fr auto}
-.rail .hudOptions>div span{display:flex;gap:3px}
-.rail .hudOptions .nlSelect{width:auto;margin:0}
-.rail .hudOptions button{padding:4px 8px;border:1px solid var(--input);font-size:12px;min-height:28px}
-.rail .hudOptions h2{margin:0 0 10px}
-.rail .hudOptions h2 button{margin-left:auto}
-.rail .hudOptions label{grid-template-columns:100px 1fr 45px;gap:5px}
-.rail .hudOptions b{text-align:right}
 @media(max-width:1190px){header nav button{min-width:96px;padding:0 10px}header .right{gap:8px}header .status{display:none}header .brand{padding:0 14px}}
 
 
 /* Shared controls and keyboard states */
 :where(.rail,.accountGrid,.journal,header) button:enabled:not(.qnode){transition:color .12s,background-color .12s,border-color .12s}
-.rail .hudOptions button:hover,.compare button:hover{border-color:var(--border-track-accent);background-color:var(--accent);color:var(--accent-foreground)}
-.hudOptions b{font-variant-numeric:tabular-nums}
-#radar-switch[aria-pressed=true]{color:var(--success);border-color:var(--success);background:var(--muted)}
-#radar-switch{min-width:70px}
-.rail .hudOptions>div,.rail .hudOptions label{margin:12px 0;min-height:26px}
-.rail .hudOptions label:last-child{margin-bottom:0}
-.rail .hudOptions input{width:100%;cursor:pointer}
-.rail .hudOptions .nlSelect{font-size:13px;min-width:122px}
-.rail .hudOptions b{font-size:13px}
-.rail .hudOptions>div span button{min-width:42px}
+.compare button:hover{border-color:var(--border-track-accent);background-color:var(--accent);color:var(--accent-foreground)}
 body :is(button,input,select):focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
 body button:disabled{cursor:not-allowed}
 .treeTools #profile-link{margin-left:auto;color:var(--primary)}
@@ -99,17 +80,13 @@ body button:disabled{cursor:not-allowed}
  .actionbar{padding:8px 12px;min-height:61px}
  .catalog .pad{padding:12px}
 }
-@media(max-width:360px){.miniTools{gap:3px;padding:3px 4px}.miniTools button{width:26px}.miniTools .grip{width:30px}}
 @media(prefers-reduced-motion:reduce){body button{transition:none!important}.raidSignal{animation:none}}
 
-/* Independent minimap and persistent global identity */
 header .right{gap:9px}
 header .right .pve,header .right .status{display:inline-flex;justify-content:center;align-items:center;border:1px solid var(--border-track-divider);background:var(--accent);color:var(--primary);font:600 12px var(--mono);height:27px;letter-spacing:.06em;padding:0 10px;border-radius:var(--radius-panel);min-width:55px}
 header .mapNotice{position:absolute;top:70px;left:50%;transform:translateX(-50%);background:var(--popover);padding:5px 10px;color:var(--foreground);font-size:12px;pointer-events:none}
-.rail .hudOptions h2{margin:0}
-.rail #radar-switch{border:none;background:none;display:inline-flex;align-items:center;gap:10px;color:var(--muted-foreground)}
-.trailtools .switch[role=switch],#radar-switch i{content:"";display:block;width:34px;height:18px;background:radial-gradient(circle at 9px 50%,var(--foreground) 5px,transparent 6px),var(--border);box-shadow:inset 0 0 0 1px var(--input);border-radius:var(--radius)}
-.trailtools .switch[role=switch][data-checked],#radar-switch[aria-pressed=true] i{background:radial-gradient(circle at 25px 50%,var(--primary-foreground) 5px,transparent 6px),var(--primary)}
+.trailtools .switch[role=switch]{content:"";display:block;width:34px;height:18px;background:radial-gradient(circle at 9px 50%,var(--foreground) 5px,transparent 6px),var(--border);box-shadow:inset 0 0 0 1px var(--input);border-radius:var(--radius)}
+.trailtools .switch[role=switch][data-checked]{background:radial-gradient(circle at 25px 50%,var(--primary-foreground) 5px,transparent 6px),var(--primary)}
 .trailtools #clear-trail{border-left:1px solid var(--border);padding:2px 9px 2px 16px}
 .navbox.summary{min-width:0;width:max-content;padding:8px 14px;border-radius:var(--radius-panel);background:var(--sidebar);border:1px solid var(--border-track-divider)}
 .navbox.summary h2{color:var(--primary);margin:0;font-size:13px;line-height:20px}
@@ -119,7 +96,6 @@ header .mapNotice{position:absolute;top:70px;left:50%;transform:translateX(-50%)
 .moreViews>div button{justify-content:flex-start}
 .workspace .viewbar,.workspace .compare{overflow:visible;position:relative;z-index:5}
 @media(max-width:1130px){.workspace .compare{width:auto;margin:0 8px 0 auto}}
-#radar-switch i{transform:none}
 .trailtools .switch[role=switch]{border:0;padding:0;cursor:pointer}
 .trailtools .switch[role=switch]>span{display:none}
 .trailtools .switch[role=switch]:hover{outline:1px solid var(--primary)}

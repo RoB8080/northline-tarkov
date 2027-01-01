@@ -29,7 +29,6 @@ export function Feedback({core,en,game,map,name,visible,issue}:Props){
  useLayer(showing,dismiss)
  useLayer(zoomed,()=>setZoomed(false))
  function restoreFocus(){
-  if(['mini','edit','hidden'].includes(document.body.dataset.hud??''))return false
   const el=opener.current
   return el?.isConnected&&el.getClientRects().length&&!el.closest('[inert],[hidden]')?el:document.getElementById('feedback-open')
  }

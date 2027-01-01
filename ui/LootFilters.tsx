@@ -7,7 +7,6 @@ import {LootArt} from './LootCard'
 import {goalDone} from './objectives'
 import {taskName,uiText} from './i18n'
 import {useState,useEffect,useMemo,useRef} from 'react'
-import {floating,useMirror} from './mirror'
 import {Search,X} from 'lucide-react'
 import {LegendIcon} from './LegendIcon'
 import {Button} from './components/ui/button'
@@ -16,12 +15,11 @@ import {off,categories,groups,filterLoot,needs,questItems,type Counts,type Group
 import type {Task,Status,Log} from './types'
 
 export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status,revision=0,items?:Entry[]){
- const mirrored=useMirror()
  const [local,set]=useState<Filter>(()=>loadLootPrefs()),[loaded,save]=useState<LootPack>(),[error,fail]=useState(false)
  const pack=loaded?.key===key?loaded:undefined
- const filter=mirrored?.filter??local
+ const filter=local
  useEffect(()=>{
-  if(!floating)saveLootPrefs({enabled:local.enabled})
+  saveLootPrefs({enabled:local.enabled})
  },[local.enabled])
  useEffect(()=>{save(undefined);fail(false)},[revision,key])
  useEffect(()=>{set(f=>f.lookup||f.pins.length||f.query?{...off,enabled:f.enabled}:f)},[key])

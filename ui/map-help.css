@@ -12,7 +12,7 @@
 
 
 .viewport{--edge:16px;--panelTop:64px;--lit:rgba(212,175,106,.55)}
-.viewport :is(.mapCapsule,.radarBadge,.tool,.mapDock,.questSummary,.mapBearing,.qa-box,.navbox,.inspect,#map-guide){
+.viewport :is(.mapCapsule,.tool,.mapDock,.questSummary,.mapBearing,.qa-box,.navbox,.inspect,#map-guide){
  background:rgba(20,22,24,.86);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.09);
  border-radius:var(--radius);color:#e5dfd2;box-shadow:0 5px 16px #0003
 }
@@ -33,7 +33,6 @@
 .regionMode{display:flex;gap:2px}
 .viewport .regionMode button{min-width:34px;justify-content:center}
 .viewport .regionList button[aria-selected=true],.viewport .regionMode button[aria-pressed=true],.viewport .mapRegion button:hover{color:#eed19a;background:#d4af6a21;border-color:var(--lit)}
-.viewport .mapRegion .radarBadge{color:#dfc595;border-color:var(--lit)}
 .mapCapsule:focus-within,#north:focus-visible,.viewport .tool button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .viewport .tool{right:16px;top:16px;height:40px;padding:3px;gap:2px;align-items:center}
 .viewport .tool button,.pinSlot{display:inline-flex;justify-content:center;align-items:center;width:32px;height:32px}
@@ -100,8 +99,6 @@
 .documentFilters button span{overflow:hidden;text-overflow:ellipsis}
 html[lang=en] #filter-panel .documentFilters .lootOptions button{font-size:11px;padding-inline:3px}
 html[lang=en] #filter-panel .poi button{font-size:11px}
-#radar-panel .radarOptions>div>.nlSelect,#radar-panel .radarOptions>div>span{width:180px;max-width:100%;flex:none}
-#radar-panel .radarOptions>div>span button{flex:1;padding-inline:3px}
 #s2-docs .documentHead{display:flex;align-items:center;gap:5px;margin-bottom:5px;white-space:nowrap}
 #filter-panel #s2-docs h3{margin:0;gap:4px}
 .documentHead span{font-size:11px;color:var(--primary)}
@@ -136,8 +133,6 @@ html[lang=en] #filter-panel .poi button{font-size:11px}
 .v3Controls #ai-nav:nth-child(odd){grid-column:1/-1;width:100%}
 .v3Controls #ai-nav{--tint:#79dabc}
 
-.scenePaused{height:100%;display:flex;gap:14px;align-items:center;justify-content:center;color:var(--primary)}
-.scenePaused button{border:1px solid #826f4b;padding:8px 14px;border-radius:var(--radius)}
 .viewport #task-panel{left:16px;right:auto;width:min(328px,calc(100% - 32px))}
 .viewport:has(.navbox) #task-panel{max-height:calc(100% - var(--panelTop) - 234px)}
 

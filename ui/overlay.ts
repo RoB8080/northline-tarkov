@@ -66,9 +66,9 @@ export function describe(hit:Hit,required:Needs,en=false){
   (list.length&&(c.group==='loose'||names.size>1)?'\n'+list.slice(0,limit).join('、')+(list.length>limit?' 等 '+list.length+' 种':''):'')
 }
 
-export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[],loot:Match[],player:Actor|null,mode:string,floor:number,radius:number,blocks:Exclusion[],motion:LootMotion,t:number,reduce:boolean,levels:LootLevels,range:number,btr?:Layer,mini=false,winter=false,cuts?:ReadonlyMap<number,number>,fx?:Emphasis,marks?:RaidMarks){
+export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[],loot:Match[],player:Actor|null,mode:string,floor:number,radius:number,blocks:Exclusion[],motion:LootMotion,t:number,reduce:boolean,levels:LootLevels,range:number,btr?:Layer,winter=false,cuts?:ReadonlyMap<number,number>,fx?:Emphasis,marks?:RaidMarks){
  const {size:{x:width,y:height},project}=engine
- const ratio=pixelRatio(devicePixelRatio,mini),canvas=ctx.canvas
+ const ratio=pixelRatio(devicePixelRatio),canvas=ctx.canvas
  if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
   canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio)
  }
@@ -81,8 +81,6 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   return t<=0?0:t>=1?1:t*t*(3-2*t)
  }
  const actor=player?project(player.x,player.h,player.z):null
- // Keep the marker legible at radar scale, even on pale roofs and quest rings.
- const ahead=mini&&player?project(player.x+Math.sin(player.yaw??0),player.h,player.z+Math.cos(player.yaw??0)):null
  function crowded(sx:number,sy:number,w:number,h:number){
   if(sx<w||sy<h||sx>width-w||sy>height-h)return true
   for(const b of blocks)if(sx+w>b.left-3&&sx-w<b.right+3&&sy+h>b.top-3&&sy-h<b.bottom+3)return true
@@ -208,7 +206,7 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
   if(p?.bid&&p.floor)h.tag=floorText(p.bid,p.floor)
  }
  const arrows:number[][]=[]
- if(btr?.route&&!mini&&floor>=0){
+ if(btr?.route&&floor>=0){
   for(const [[x,y,z],[X,Y,Z]] of engine.patrolArrows()){
    const [a,b]=project(x,y,z),[u,v]=project(X,Y,Z)
    if(u<0||v<0||crowded(a,b,15,15)||Math.hypot(u-a,v-b)<.1)continue
@@ -464,13 +462,6 @@ export function paint(ctx:CanvasRenderingContext2D,engine:Engine,anchors:Anchor[
      draw(m);ctx.restore()
     }
    }else fx.leaving=[]
-  }
-  if(actor&&ahead){
-   ctx.save()
-   ctx.translate(actor[0],actor[1])
-   ctx.rotate(Math.atan2(ahead[0]-actor[0],actor[1]-ahead[1]))
-   ctx.drawImage(mapSprite('player'),-13,-13,26,26)
-   ctx.restore()
   }
   if(marks)paintRaid(ctx,engine,marks,interactive)
   if(inView&&vehicle&&state&&btr)paintVehicle(ctx,vehicle,state,btr,now)

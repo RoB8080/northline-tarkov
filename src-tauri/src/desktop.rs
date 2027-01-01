@@ -41,7 +41,8 @@ extern "system" {
 }
 
 #[tauri::command]
-async fn observe(state: tauri::State<'_, Shared>) -> Result<Value, String> {
+async fn observe(enabled:bool,state: tauri::State<'_, Shared>) -> Result<Value, String> {
+    if !enabled {return Err("截图定位未启用".into())}
     let shared=state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || observe_once(&shared))
         .await.map_err(|e|e.to_string())?
@@ -109,11 +110,11 @@ fn development_progress(path: PathBuf) -> Result<Value, String> {
 
 
 // Only the latest WebView subscription survives a reload. Never navigate or focus the window.
-static SUBSCRIPTION:[AtomicUsize;2]=[AtomicUsize::new(0),AtomicUsize::new(0)];
+static SUBSCRIPTION:AtomicUsize=AtomicUsize::new(0);
 #[tauri::command]
-fn subscribe_clock(window:tauri::WebviewWindow,state:tauri::State<'_,Shared>,channel:tauri::ipc::Channel<Value>){
+fn subscribe_clock(state:tauri::State<'_,Shared>,channel:tauri::ipc::Channel<Value>){
     let state=Arc::downgrade(state.inner());
-    let sub=&SUBSCRIPTION[usize::from(window.label()=="minimap")];
+    let sub=&SUBSCRIPTION;
     let id=sub.fetch_add(1,Ordering::Relaxed)+1;
     std::thread::spawn(move||{
         let mut last=None;
@@ -159,24 +160,6 @@ fn restore(window:&tauri::WebviewWindow)->tauri::Result<()>{
     }
     unsafe {ShowWindow(window.hwnd()?.0 as _,4);} // SW_SHOWNOACTIVATE, once on launch only.
     Ok(())
-}
-#[derive(Default)]
-struct Mirror{snapshot:Option<Value>,sink:Option<tauri::ipc::Channel<Value>>}
-#[tauri::command]
-fn publish_map(window:tauri::WebviewWindow,state:tauri::State<'_,Mutex<Mirror>>,frame:Value){
- if window.label()!="main"{return}
- if let Ok(mut m)=state.lock(){
-  if let Some(c)=&m.sink{let _=c.send(frame.clone());}
-  m.snapshot=Some(frame);
- }
-}
-#[tauri::command]
-fn listen_map(window:tauri::WebviewWindow,state:tauri::State<'_,Mutex<Mirror>>,sink:tauri::ipc::Channel<Value>){
- if window.label()!="minimap"{return}
- if let Ok(mut m)=state.lock(){
-    if let Some(f)=&m.snapshot{let _=sink.send(f.clone());}
-    m.sink=Some(sink);
- }
 }
 use std::sync::atomic::AtomicBool;
 static TO_TRAY:AtomicBool=AtomicBool::new(false);
@@ -225,7 +208,7 @@ fn close_defaults_to_exit_and_failed_hide_exits(){
 }
 fn tray(app:&tauri::App)->tauri::Result<()>{
  use tauri::{menu::MenuBuilder,tray::{TrayIconBuilder,TrayIconEvent,MouseButton,MouseButtonState}};
- let menu=MenuBuilder::new(app).text("main","显示主窗口").text("radar","显示 / 隐藏小地图").separator().text("exit",format!("退出 {}",app.package_info().name)).build()?;
+ let menu=MenuBuilder::new(app).text("main","显示主窗口").separator().text("exit",format!("退出 {}",app.package_info().name)).build()?;
  fn bring(app:&tauri::AppHandle){
    if let Some(w)=app.get_webview_window("main"){let _=w.unminimize();let _=w.show();let _=w.set_focus();}
  }
@@ -233,7 +216,6 @@ fn tray(app:&tauri::App)->tauri::Result<()>{
  if let Some(i)=app.default_window_icon(){icon=icon.icon(i.clone())}
  icon.on_menu_event(|app,e|match e.id.as_ref(){
    "main"=>bring(app),
-   "radar"=>if let Some(w)=app.get_webview_window("minimap"){let _=crate::overlay::overlay_mode(w,app.state(),"hide".into());},
    "exit"=>{if let Some(w)=app.get_webview_window("main").and_then(|w|w.hwnd().ok()){close_main(app,w.0 as isize,false);}else{app.exit(0)}},_=>{}
  }).on_tray_icon_event(|t,e|if matches!(e,TrayIconEvent::Click{button:MouseButton::Left,button_state:MouseButtonState::Up,..}){bring(t.app_handle())}).build(app)?;
  Ok(())
@@ -244,11 +226,8 @@ pub fn launch(){
         .manage(crate::updates::Pending::default())
         .manage(Missions::default())
         .manage(Arc::new(Mutex::new(MonitorState::new(Paths::load()))))
-        .manage(Mutex::new(Mirror::default()))
         .invoke_handler({
-            let commands: Box<dyn Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![crate::browser::open_inapp_browser,crate::browser::browser_control,crate::prices::item_prices,crate::perf::save_perf_trace,crate::perf::open_traces_dir,crate::feedback::feedback_enabled,crate::feedback::feedback_submit,crate::packs::pool::data_status,crate::packs::pool::data_check,crate::packs::pool::data_get,crate::packs::pack_list,crate::packs::pack_check,crate::packs::pack_clean,crate::packs::pack_import,crate::packs::pack_get,crate::packs::pack_cancel,crate::packs::pack_delete,crate::packs::pack_folder,crate::pin_export::qa_enabled,crate::pin_export::export_pins,close_preference,crate::credits::open_credit,crate::credits::wiki_api,crate::credits::document_icon,crate::credits::boss_portrait,crate::updates::update_info,crate::updates::check_update,crate::updates::install_update,publish_map,listen_map,crate::displays::displays,observe,mission_progress,raid_clock,subscribe_clock,path_settings,change_path,
-            crate::overlay::overlay_connect,crate::overlay::overlay_mode,
-            crate::overlay::overlay_config,crate::overlay::overlay_drag,crate::overlay::overlay_record]);
+            let commands: Box<dyn Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![crate::browser::open_inapp_browser,crate::browser::browser_control,crate::prices::item_prices,crate::perf::save_perf_trace,crate::perf::open_traces_dir,crate::feedback::feedback_enabled,crate::feedback::feedback_submit,crate::packs::pool::data_status,crate::packs::pool::data_check,crate::packs::pool::data_get,crate::packs::pack_list,crate::packs::pack_check,crate::packs::pack_clean,crate::packs::pack_import,crate::packs::pack_get,crate::packs::pack_cancel,crate::packs::pack_delete,crate::packs::pack_folder,crate::pin_export::qa_enabled,crate::pin_export::export_pins,close_preference,crate::credits::open_credit,crate::credits::wiki_api,crate::credits::document_icon,crate::credits::boss_portrait,crate::updates::update_info,crate::updates::check_update,crate::updates::install_update,observe,mission_progress,raid_clock,subscribe_clock,path_settings,change_path]);
             move |invoke| crate::browser::permitted(invoke.message.webview_ref().label(),invoke.message.command()) && commands(invoke)
         })
         .setup(|app|{
@@ -258,21 +237,8 @@ pub fn launch(){
             #[cfg(feature="custom-protocol")]
             let window=window.on_web_resource_request(crate::map_assets::serve);
             let window=window
-                .data_directory(cache.clone()).build()?;
-            let mini=WebviewWindowBuilder::new(app,"minimap",tauri::WebviewUrl::App("index.html".into()));
-            #[cfg(feature="custom-protocol")]
-            let mini=mini.on_web_resource_request(crate::map_assets::serve);
-            let mini=mini
-                .initialization_script("window.__NORTHLINE_MINIMAP__=true;")
-                .title(format!("{} Radar", app.package_info().name)).data_directory(cache).inner_size(360.,360.)
-                .visible(false).focused(false).decorations(false).transparent(true)
-                .always_on_top(true).skip_taskbar(true).shadow(false).build()?;
-            if let Some(icon)=app.default_window_icon(){
-                window.set_icon(icon.clone())?;
-                mini.set_icon(icon.clone())?;
-            }
-            mini.set_ignore_cursor_events(true)?;
-            crate::overlay::init(&mini)?;
+                .data_directory(cache).build()?;
+            if let Some(icon)=app.default_window_icon(){window.set_icon(icon.clone())?;}
             tray(app)?;
             restore(&window)?;
             let pref=fs::read(home().join("close-to-tray.json")).ok()
@@ -282,19 +248,6 @@ pub fn launch(){
             let hwnd=window.hwnd()?.0 as isize;
             window.on_window_event(move|e|if let tauri::WindowEvent::CloseRequested{api,..}=e{
                 if close_main(&handle,hwnd,TO_TRAY.load(Ordering::Acquire)){api.prevent_close();}
-            });
-            let shared=app.state::<Shared>().inner().clone();
-            std::thread::spawn(move||{
-                let mut ids=vec![];
-                for n in 0u64..{
-                    if n%8==0{ids=crate::displays::games()}
-                    let screens=crate::displays::snapshot(&ids);
-                    let has_clock=mini.state::<Mutex<Mirror>>().lock().is_ok_and(|m|m.snapshot.as_ref().is_some_and(|f|f["clock"].is_object()));
-                    let raid=has_clock&&shared.lock().is_ok_and(|s|s.watch.session.active);
-                    let w=mini.clone();
-                    if mini.run_on_main_thread(move||crate::overlay::refresh(&w,screens,raid)).is_err(){break}
-                    std::thread::sleep(Duration::from_millis(300));
-                }
             });
             Ok(())
         })

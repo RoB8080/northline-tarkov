@@ -23,7 +23,7 @@ html body #root button:enabled:active,html body :is(.nlDialog,.nlAlert) button:e
 
 .mapDock{--nl-from:translateX(12px);--nl-enter:var(--nl-panel);--nl-leave:150ms}
 #task-panel{--nl-from:translateX(-12px)}
-#radar-panel,#btr-panel,#map-guide{
+#btr-panel,#map-guide{
  --nl-from:translateY(-6px) scale(.98);--nl-enter:var(--nl-base);--nl-leave:130ms
 }
 .taskPeek,.inspect,.lootTip{

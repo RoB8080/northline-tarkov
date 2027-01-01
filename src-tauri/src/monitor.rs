@@ -533,6 +533,10 @@ mod tests {
         w.poll(true);
         assert_eq!(w.position,None);
         let first=shot("2026-12-24[18-11]_2,2,2_0,0,0,1.png",start);
+        // Clock/log polling alone must never process screenshot positions.
+        w.poll(false);
+        assert_eq!(w.position,None);
+        assert!(w.captured_ms().is_none());
         w.poll(true);
         assert_eq!(w.position,Some([2.,2.,2.,0.]));
         let next=shot("2026-12-24[18-11]_3,2,1_0,1,0,0.png",start+Duration::from_millis(100));

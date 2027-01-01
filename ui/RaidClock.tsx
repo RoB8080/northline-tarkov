@@ -2,7 +2,6 @@ import {Field} from './components/ui/field'
 import {layerActive} from './components/ui/layers'
 import type {Game} from './profile'
 import {uiText} from './i18n'
-import {floating,useMirror} from './mirror'
 import {desktopFeed} from './desktop-feed'
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode,type Dispatch,type SetStateAction} from 'react'
 import {Button} from './components/ui/button'
@@ -35,10 +34,7 @@ export function RaidProvider({shell,game,children}:{shell?:Shell;game:Game;child
  const [clock,set]=useState<Clock|null>(null)
  const [now,tick]=useState(()=>performance.now())
  const [offline,fail]=useState(false)
- const mirror=useMirror()
- useEffect(()=>{if(floating)set(mirror?.clock??null)},[mirror])
  useEffect(()=>{
-  if(floating)return
   set(null)
   if(shell){
    const stream=desktopFeed(shell.core,rows=>{

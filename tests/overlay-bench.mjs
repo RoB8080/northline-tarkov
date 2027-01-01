@@ -105,7 +105,7 @@ export function benchmark(m,dpr=1.5,range=400,winter=false,n=48,fromOverview=fal
    cam.position.set(-eye.x,eye.y,eye.z);cam.lookAt(-v.x,1,v.z);cam.updateMatrixWorld()
    stats=globalThis.overlayStats={filter:0,blur:0,save:0,zero:0,text:0,images:0,bakedFilter:0,bakedImages:0}
    const start=performance.now()
-   const layout=paint(ctx,engine,anchors,loot,null,'D',1,20,blocks,motion,t,false,levels,range,null,false,winter,cuts)
+   const layout=paint(ctx,engine,anchors,loot,null,'D',1,20,blocks,motion,t,false,levels,range,null,winter,cuts)
    const result=layout.redraw(t)
    const ms=performance.now()-start
    if(i===-16)cold=round(layout.clusterMs)

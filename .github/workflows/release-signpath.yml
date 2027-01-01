@@ -33,6 +33,7 @@ jobs:
           HOSTING: ${{ runner.environment }}
           READY: >-
             ${{ secrets.SIGNPATH_API_TOKEN != '' && secrets.SIGNPATH_ORG_ID != '' &&
+                vars.SIGNPATH_APP_CONFIG_SLUG != '' && vars.SIGNPATH_INSTALLER_CONFIG_SLUG != '' &&
                 (secrets.SIGNPATH_PROJECT_SLUG || vars.SIGNPATH_PROJECT_SLUG) != '' &&
                 (secrets.SIGNPATH_SIGNING_POLICY_SLUG || vars.SIGNPATH_SIGNING_POLICY_SLUG) != '' }}
         run: |
@@ -105,6 +106,7 @@ jobs:
           organization-id: ${{ secrets.SIGNPATH_ORG_ID }}
           project-slug: ${{ secrets.SIGNPATH_PROJECT_SLUG || vars.SIGNPATH_PROJECT_SLUG }}
           signing-policy-slug: ${{ secrets.SIGNPATH_SIGNING_POLICY_SLUG || vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_APP_CONFIG_SLUG }}
           github-artifact-id: ${{ steps.app.outputs.artifact-id }}
           wait-for-completion: true
           wait-for-completion-timeout-in-seconds: 3600
@@ -114,7 +116,10 @@ jobs:
           $exe = "$env:CARGO_TARGET_DIR/release/northline.exe"
           if ($env:SIGN -eq 'true') {
             $signed = 'signed-app/northline.exe'
-            if ((Get-AuthenticodeSignature $signed).Status -ne 'Valid') { throw 'Application signature invalid' }
+            $signature = Get-AuthenticodeSignature $signed
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'SignPath Foundation') {
+              throw 'Application signature or publisher invalid'
+            }
             Copy-Item $signed $exe -Force
           }
           $before = (Get-FileHash $exe).Hash
@@ -138,6 +143,7 @@ jobs:
           organization-id: ${{ secrets.SIGNPATH_ORG_ID }}
           project-slug: ${{ secrets.SIGNPATH_PROJECT_SLUG || vars.SIGNPATH_PROJECT_SLUG }}
           signing-policy-slug: ${{ secrets.SIGNPATH_SIGNING_POLICY_SLUG || vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_INSTALLER_CONFIG_SLUG }}
           github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
           wait-for-completion: true
           wait-for-completion-timeout-in-seconds: 3600
@@ -172,7 +178,7 @@ jobs:
           compression-level: 0
 
   draft:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && (github.event_name == 'push' || inputs.sign_with_signpath)
     needs: shell
     runs-on: windows-latest
     permissions:
@@ -191,14 +197,16 @@ jobs:
           $repo = $env:GITHUB_REPOSITORY
           $tag = $env:GITHUB_REF_NAME
           $notes = "[Code signing policy](https://github.com/$repo/blob/$tag/README.en.md#code-signing-policy) | [Privacy](https://github.com/$repo/blob/$tag/PRIVACY.md)"
-          $rows = gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[] | [.tag_name, .draft] | @tsv'
-          $matchesForTag = @($rows | Where-Object { ($_ -split "`t")[0] -ceq $tag })
-          if ($LASTEXITCODE -or $matchesForTag.Count -gt 1) { throw 'Cannot identify a unique release' }
+          # Never reuse a tag or overwrite an existing release, including a draft.
           $assets = @('out/northline.exe','out/Northline-Setup.exe','out/SHA256SUMS.txt')
-          if (!$matchesForTag.Count) {
-            gh release create $tag --repo $repo --draft --verify-tag --title "Northline $tag" --notes $notes @assets
-          } else {
-            if ($matchesForTag[0] -notmatch '\s+true$') { throw 'Refusing to modify a published release' }
-            gh release upload $tag --repo $repo --clobber @assets
+          $hashes = @(Get-Content out/SHA256SUMS.txt)
+          if ($hashes.Count -ne 2) { throw 'Invalid manifest' }
+          foreach ($asset in $assets[0..1]) {
+            $file = Get-Item $asset
+            $checksum = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($hashes -cnotcontains "$checksum  $($file.Name)") { throw 'Checksum mismatch' }
           }
+          $rows = gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[].tag_name'
+          if ($LASTEXITCODE -or $rows -ccontains $tag) { throw 'Cannot confirm an unused release tag' }
+          gh release create $tag --repo $repo --draft --verify-tag --title "Northline $tag" --notes $notes @assets
           if ($LASTEXITCODE) { throw 'Draft upload failed' }

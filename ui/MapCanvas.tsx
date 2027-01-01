@@ -53,7 +53,7 @@ import {visibleTrail} from './trail'
 import type {Actor,Goal,Fix,Bundle,Result} from './types'
 
 export type View={door?:Door;cutRadius?:number;replayCuts?:[number,number][];x:number;z:number;range:number;pitch:number;yaw:number;follow:boolean;mode?:'B'|'C';trail:boolean;pois:string[]}
-type Props={regionTitle:string;lootEntries:Map<string,import('./item-index').Entry>;taskNotes:Map<string,string[]>;tools:RaidTools;calibrate:(depart:boolean,id:number)=>void;routeSlot:(el:HTMLDivElement|null)=>void;cameraControls:React.ReactNode;keyNames:ReadonlyMap<string,string>;replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];mini:boolean;btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
+type Props={regionTitle:string;lootEntries:Map<string,import('./item-index').Entry>;taskNotes:Map<string,string[]>;tools:RaidTools;calibrate:(depart:boolean,id:number)=>void;routeSlot:(el:HTMLDivElement|null)=>void;cameraControls:React.ReactNode;keyNames:ReadonlyMap<string,string>;replay?:import('./raid-record').Raid;load?:MapLoad;quests:Journal;onNavStatus:(status:string)=>void;locks:(Door&{highlighted:boolean})[];btr?:Layer;station:(id:number)=>void;loot:Match[];required:Needs;routing:boolean;bundle:Bundle;binary:ArrayBuffer;view:View;update:(p:Partial<View>)=>void;goals:Goal[];route?:Result;actor:Actor|null;pin?:Goal;history:Actor[];hidden:boolean}
 const translations:Record<string,string>={Silos:'筒仓区','Blue Containers':'蓝色集装箱',Rafters:'高架走道',Maze:'迷宫','Big Red':'大红仓',Dorms:'宿舍区','Powerline Tower':'高压线塔',Skeleton:'老烂尾','Sniper Ridge':'狙击山脊','Warehouse 3':'三号仓库','Warehouse 7':'七号仓库','Warehouse 4':'四号仓库','Military Checkpoint':'军事检查站',Depot:'库房','New Gas':'新加油站','Old Gas':'老加油站',Fortress:'新烂尾',Crackhouse:'情报楼',Sawmill:'伐木场','Scav Town':'拾荒者村','Old Sawmill':'旧伐木场','Cultist Village':'邪教村','USEC Camp':'USEC 营地','Military Camp':'军事营地'}
 
 
@@ -73,7 +73,7 @@ export function MapCanvas(props:Props){
  const {tools}=props,{menu,show:showMenu}=tools
  const [lootCard,setLootCard]=useState<LootSelection>()
  const leaveLoot=useRef(0)
- useEffect(()=>{setLootCard(undefined);return ()=>clearTimeout(leaveLoot.current)},[props.hidden,props.bundle,props.loot,props.mini])
+ useEffect(()=>{setLootCard(undefined);return ()=>clearTimeout(leaveLoot.current)},[props.hidden,props.bundle,props.loot])
  const [spot,showSpot]=useState<Spot>()
  const [undo,setUndo]=useState<Action>()
  const handled=useRef(false)
@@ -111,7 +111,7 @@ export function MapCanvas(props:Props){
    if(Number.isFinite(x+y))return [Math.round(x),Math.round(y),16]
   }
  })
- useEffect(()=>inspect(undefined),[props.quests.game,props.hidden,props.mini,props.bundle.data.key])
+ useEffect(()=>inspect(undefined),[props.quests.game,props.hidden,props.bundle.data.key])
  const scale=useRef<HTMLElement>(null)
  const compass=useRef<HTMLSpanElement>(null)
  const gesture=useRef<Partial<View>>({}),timer=useRef(0)
@@ -120,13 +120,9 @@ export function MapCanvas(props:Props){
  const ice=useRef(winter);ice.current=winter
  const {view,bundle,binary,goals,route,update}=props
  const language=useLocale(),en=language==='en'
- const zones=useZoneSelection(bundle,view.pois,!props.hidden&&!props.mini&&!!prepared(binary),en,props.quests.tasks,prepared(binary)?.play.hazards,peek?.points,props.pin)
+ const zones=useZoneSelection(bundle,view.pois,!props.hidden&&!!prepared(binary),en,props.quests.tasks,prepared(binary)?.play.hazards,peek?.points,props.pin)
  const zoneRef=useRef(zones);zoneRef.current=zones
  const frame=useRef(props)
- if(frame.current.mini!==props.mini){
-  gesture.current={}
-  clearTimeout(timer.current)
- }
  frame.current=props
  const path=useMemo(()=>props.replay?.route??(props.routing&&route?.direct.legs.length?lines(route):null),[route,props.routing,props.replay])
  const overlay=useRef(path)
@@ -231,7 +227,7 @@ export function MapCanvas(props:Props){
   swap.current=null
   const c=canvas.current!
   let engine:ReturnType<typeof board>
-  try{engine=board(c,bundle.data,bundle.marks,binary,invalidate,props.mini,prior?.renderer)}
+  try{engine=board(c,bundle.data,bundle.marks,binary,invalidate,prior?.renderer)}
   catch(error){
    if(props.load?.snapshot().status!=='busy')throw error
    props.load.fail()
@@ -260,7 +256,7 @@ export function MapCanvas(props:Props){
    return !!b
   }
   currentBoard.current=engine
-  const unregisterFeedback=registerScene(()=>frame.current.hidden||frame.current.mini||!engine.qa.frame?undefined:{canvas:c,engine})
+  const unregisterFeedback=registerScene(()=>frame.current.hidden||!engine.qa.frame?undefined:{canvas:c,engine})
   const top=layer.current!,ctx=top.getContext('2d')!
   const doorEnds=new WeakMap<object,[number,number]>()
   const v={...frame.current.view}
@@ -294,7 +290,6 @@ export function MapCanvas(props:Props){
   const keys=new Set<string>()
   let stamp=0
   function integrate(){
-   if(frame.current.mini){keys.clear();drag.current=null;return}
    const now=performance.now(),dt=clamp((now-stamp)/1000,0,.08)
    stamp=now
    if(!hasMotion(keys)||!dt)return
@@ -304,7 +299,7 @@ export function MapCanvas(props:Props){
    Object.assign(gesture.current,advance(base,keys,dt))
   }
   function press(e:KeyboardEvent){
-   if(frame.current.hidden||frame.current.mini||drag.current||layerActive(e)||
+   if(frame.current.hidden||drag.current||layerActive(e)||
     (e.target as HTMLElement)?.closest?.('[role=combobox]'))return
    if(e.code==='KeyV'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.repeat&&prepared(binary)?.plants.length&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]'))){
     const {view,update}=frame.current
@@ -388,13 +383,12 @@ export function MapCanvas(props:Props){
     lastBearing=v.yaw;compass.current.style.transform='rotate('+northBearing(v.yaw)+'rad)'
    }
    const cameraEnd=perf?.running?performance.now():0
-   const browsing=!p.mini&&!p.replay&&!track
-   const dynamic=!p.mini
-   const near=dynamic&&v.range<focusDistance.enter
-   const outside=!p.replay&&dynamic&&(!near||!floors.indoors)
-   const radius=dynamic?view.cutRadius??20:23
+   const browsing=!p.replay&&!track
+   const near=v.range<focusDistance.enter
+   const outside=!p.replay&&(!near||!floors.indoors)
+   const radius=view.cutRadius??20
    clearTimeout(focusTimer)
-   if(dynamic){
+   {
     if(picked&&(track||picked.x!==view.x||picked.z!==view.z))picked=undefined
     const direct=(id:number,ord:number)=>{
      const site=engine.sites.find(b=>b.id===id)
@@ -426,15 +420,15 @@ export function MapCanvas(props:Props){
      if(browsing&&!outside&&slicer.since===t)engine.native?.hintFocus(slicer.pending,slicer.cuts.get(slicer.pending))
     }
    }
-   const cuts=dynamic?(outside?exteriorCuts:slicer.cuts):undefined
+   const cuts=outside?exteriorCuts:slicer.cuts
    const focused=slicer.active?.id??0
    const bid=outside?0:focused
-   const floor=dynamic?cuts?.get(bid)??1:player?.floor??1
-   const mode=dynamic?'D':view.mode??'C'
+   const floor=cuts?.get(bid)??1
+   const mode='D'
    // Reframe once on entry, never chase the pointer when the user pans.
    // A district's midpoint may fall far outside all surveyed chambers.
-   const room=dynamic&&bid&&floor<0&&!track&&!slicer.closeCut?bid+'/'+floor:''
-   const aimedDoor=dynamic&&(!doorCut||doorCut===bid+'/'+floor)&&view.door&&view.x===view.door.x&&view.z===view.door.z?view.door:undefined
+   const room=bid&&floor<0&&!track&&!slicer.closeCut?bid+'/'+floor:''
+   const aimedDoor=(!doorCut||doorCut===bid+'/'+floor)&&view.door&&view.x===view.door.x&&view.z===view.door.z?view.door:undefined
    if(room&&!browsing&&lastRoom!==room&&!aimedDoor&&!view.replayCuts){
     const point=engine.native?.roomTarget(bid,floor,view.x,view.z,view.range)
     if(point&&(point[0]!==view.x||point[2]!==view.z)){
@@ -463,7 +457,7 @@ export function MapCanvas(props:Props){
    const loot=localLoot,labels=projected
    engine.native?.setZones(zoneRef.current.plan)
    engine.setWinter(ice.current)
-   engine.draw({doorY:aimedDoor?.y,exterior:outside,independent:browsing,following:!!track,view:v,mode,floor,override:dynamic&&(!track||slicer.manual.size)?floor:0,bid:dynamic?bid:player?.bid||0,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail&&!p.replay)},t/1000,p.btr,view.pois,perf?.running?perf.submit:undefined)
+   engine.draw({doorY:aimedDoor?.y,exterior:outside,independent:browsing,following:!!track,view:v,mode,floor,override:(!track||slicer.manual.size)?floor:0,bid:bid,cuts,radius,nav:overlay.current,player,active:active.current,trail:visibleTrail(p.history,view.trail&&!p.replay)},t/1000,p.btr,view.pois,perf?.running?perf.submit:undefined)
    const rendered=perf?.running?performance.now():0
    if(perf){
     if(perf.running){
@@ -471,7 +465,7 @@ export function MapCanvas(props:Props){
      perf.mark(1,cameraEnd,perf.submitAt)
      perf.mark(2,perf.submitAt,rendered)
     }
-    perf.draw(engine.renderer,v,mode,dynamic&&bid?floor:0,dynamic?bid:0,view.pois)
+    perf.draw(engine.renderer,v,mode,bid?floor:0,bid,view.pois)
    }
    if(!preheated&&browsing&&outside&&floors.indoors){
     preheated=true
@@ -482,7 +476,7 @@ export function MapCanvas(props:Props){
    }
    const nav=engine.native?.navStatus??'off'
    if(nav!==navStatus){navStatus=nav;p.onNavStatus(nav)}
-   layout=paint(ctx,engine,labels,loot,player,mode,floor,radius,blocks,motion,t,reduced.matches,levels,v.range,p.btr,p.mini,ice.current,cuts,fx.current,p.replay?undefined:p.tools.marks)
+   layout=paint(ctx,engine,labels,loot,player,mode,floor,radius,blocks,motion,t,reduced.matches,levels,v.range,p.btr,ice.current,cuts,fx.current,p.replay?undefined:p.tools.marks)
    if(import.meta.env.DEV&&window.northlineProbe){
     Object.assign(window.northlineProbe,{sectionPending:engine.native?.sectionPending,nav:navStatus,sceneId:engine.qa.camera.uuid,clip:[engine.qa.camera.near,engine.qa.camera.far],matrix:engine.qa.camera.matrixWorld.toArray(),aim:engine.qa.target.toArray(),cuts:[...cuts??[]],locked:slicer.locked,resources:{...engine.renderer.info.memory},model:binary.byteLength})
    }
@@ -552,9 +546,9 @@ export function MapCanvas(props:Props){
    if(e.defaultPrevented||!(e.target instanceof Element)||!mapWheelTarget(e.target,c))return
    e.preventDefault()
    suspendHover(e)
-   const {view,mini}=frame.current
-   if(e.altKey&&!mini&&state.current?.active){step(e.deltaY<0?1:-1);return}
-   if(e.shiftKey&&!mini)gesture.current.pitch=clamp((gesture.current.pitch??view.pitch)-(e.deltaY||e.deltaX)*.055,22,89)
+   const {view}=frame.current
+   if(e.altKey&&state.current?.active){step(e.deltaY<0?1:-1);return}
+   if(e.shiftKey)gesture.current.pitch=clamp((gesture.current.pitch??view.pitch)-(e.deltaY||e.deltaX)*.055,22,89)
    else gesture.current.range=clamp((gesture.current.range??view.range)*Math.exp(e.deltaY*.001),18,2400)
    defer()
   }
@@ -582,7 +576,7 @@ export function MapCanvas(props:Props){
   return ()=>{
    viewport.removeEventListener('wheel',wheel)
    cancelPresentation?.()
-   const keep=frame.current.binary!==binary&&frame.current.bundle.data.key===bundle.data.key&&props.mini===frame.current.mini
+   const keep=frame.current.binary!==binary&&frame.current.bundle.data.key===bundle.data.key
    if(keep)swap.current={pose:cameraFrame(v,engine.pivot()),slicer,aim:engine.qa.target.y,renderer:engine.renderer}
    clearTimeout(focusTimer);state.current=null
    unregisterFeedback()
@@ -593,7 +587,7 @@ export function MapCanvas(props:Props){
    document.removeEventListener('focusin',stop);document.removeEventListener('visibilitychange',stop)
    clearTimeout(btrTimer);clearTimeout(timer.current);viewport.removeEventListener('overlaylayout',readBlocks);changes.disconnect();observer.disconnect();frames.dispose();engine.dispose(keep)
   }
- },[binary,props.mini])
+ },[binary])
  useEffect(()=>{
   const engine=currentBoard.current
   if(!engine)return
@@ -603,13 +597,13 @@ export function MapCanvas(props:Props){
    hits.current=[];hover.current=null
   }
   let cancelled=false,unmount:(()=>void)|undefined
-  if(!props.mini&&!props.replay)void import('./qa-panel').then(({mount})=>{
+  if(!props.replay)void import('./qa-panel').then(({mount})=>{
    if(!cancelled)unmount=mount(canvas.current!,engine,props.routeSlot,q=>{
     clearTimeout(timer.current);gesture.current={};frame.current.update(q)
    })
   })
   return ()=>{cancelled=true;unmount?.()}
- },[binary,bundle,props.mini,props.replay])
+ },[binary,bundle,props.replay])
  useEffect(()=>wake.current(),[zones.plan,winter,view,labels,path,props.actor,props.history,props.hidden,props.loot,props.btr,tools.marks])
  function commit(){
   clearTimeout(timer.current)
@@ -647,7 +641,7 @@ export function MapCanvas(props:Props){
   if(canvas.current)canvas.current.style.cursor=''
  }
  function hint(h:Hit|null){
-  if(!lootCard?.locked&&!props.mini){
+  if(!lootCard?.locked){
    clearTimeout(leaveLoot.current)
    if(h?.group){
     if(hover.current!==h)setLootCard({group:h.group,x:h.sx,y:h.sy,tag:h.tag,locked:false})
@@ -661,7 +655,7 @@ export function MapCanvas(props:Props){
   hover.current=h
   fx.current.hover=h?.anchor?.goal??h?.anchor??h?.group;fx.current.since=performance.now();repaint.current()
   const box=tip.current!
-  box.hidden=!h||!!h.group||!!lootCard?.locked||!!(!props.mini&&h.anchor?.exit&&currentBoard.current?.native)
+  box.hidden=!h||!!h.group||!!lootCard?.locked||!!(h.anchor?.exit&&currentBoard.current?.native)
   canvas.current!.style.cursor=h?.anchor?.uid||h?.anchor?.exit||h?.anchor?.type==='transit'||h?.anchor?.type==='seasonal'?'pointer':h?'zoom-in':''
   if(!h||h.group)return
   const tag=h.tag??levelTag(h.anchor?.floor??1)
@@ -726,7 +720,7 @@ export function MapCanvas(props:Props){
   update({x:p.x,z:p.z,range:54,follow:false,door:undefined,replayCuts:pos.bid?[[pos.bid,pos.floor]]:undefined})
   tools.fly(undefined)
  },[tools.focus])
- const floorRail=panel&&!props.mini&&ctrl&&<FloorPill regionTitle={props.regionTitle} ctrl={ctrl} scene={scene} en={en}
+ const floorRail=panel&&ctrl&&<FloorPill regionTitle={props.regionTitle} ctrl={ctrl} scene={scene} en={en}
   follow={view.follow} replay={!!props.replay} indoors={indoors} toggle={changeInterior}
   choose={chooseFloor} refresh={()=>wake.current()}/>
  return <>
@@ -745,7 +739,7 @@ export function MapCanvas(props:Props){
  <canvas ref={canvas} aria-label={uiText("三维战术地图")}
   onContextMenu={e=>{if(handled.current||moved.current)e.preventDefault();handled.current=false}}
   onPointerDown={e=>{
-   if(props.mini||(e.button!==0&&e.button!==2))return
+   if((e.button!==0&&e.button!==2))return
    inspect(undefined)
    handled.current=false
    if(e.isTrusted)e.currentTarget.setPointerCapture(e.pointerId)
@@ -774,7 +768,6 @@ export function MapCanvas(props:Props){
    end()
   }} onPointerCancel={e=>{suspendHover(e);end()}} onPointerLeave={()=>hint(null)}
   onPointerMove={e=>{
-   if(props.mini)return
    const d=drag.current
    if(picking&&!e.buttons){
     const {clientX,clientY}=e
@@ -804,7 +797,7 @@ export function MapCanvas(props:Props){
    wake.current()
   }}
   onClick={e=>{
-   if(props.mini||moved.current)return
+   if(moved.current)return
    if(picking){const end=ground(e.clientX,e.clientY)?.world;if(end)tools.patch({measure:{...measure,end,fixed:true}});return}
    const h=hit(e.nativeEvent)
    if(h&&monitor?.running)monitor.event('select',marker(h))
@@ -849,7 +842,7 @@ export function MapCanvas(props:Props){
   }}
   />
  <canvas ref={layer} className="drawLayer" aria-hidden="true"/>
- {!props.mini&&<div className="mapBearing">{props.cameraControls}
+ {<div className="mapBearing">{props.cameraControls}
   <output title={en?'Map center / View range':'地图中心 / 视距'}>
    <span>{props.actor?(en?'Player':'玩家'):(en?'Center':'中心')}</span>
    X {(props.actor??view).x.toFixed(1)}　Z {(props.actor??view).z.toFixed(1)}
@@ -862,7 +855,7 @@ export function MapCanvas(props:Props){
    </svg></span>
  </button></div>}
  {floorRail}
- <Presence exit={120}>{!props.replay&&peek&&!props.hidden&&!props.mini&&<TaskPeek key={peek.points.map(p=>p.uid).join('/')} quests={props.quests} placement={peek} anchor={anchor}
+ <Presence exit={120}>{!props.replay&&peek&&!props.hidden&&<TaskPeek key={peek.points.map(p=>p.uid).join('/')} quests={props.quests} placement={peek} anchor={anchor}
   close={()=>inspect(undefined)} locate={p=>{
    const target=spawnLevel(currentBoard.current?.sites??[],p)
    if(target.bid)changeInterior(true)

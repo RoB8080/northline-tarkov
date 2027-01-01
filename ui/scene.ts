@@ -22,7 +22,7 @@ import {ribbonLayer,type Frame} from './ribbon.ts'
 import {beacon,deck,box,model} from './model.ts'
 import type {Goal,World} from './types.ts'
 import {sitesOf,localLevel} from './sections.ts'
-export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:ArrayBuffer,invalidate:()=>void=()=>{},mini=false,reuse?:T.WebGLRenderer) {
+export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:ArrayBuffer,invalidate:()=>void=()=>{},reuse?:T.WebGLRenderer) {
   const isNative=!!prepared(binary)
   const data:World=isNative?{...input,terrain:undefined,sections:undefined,raster:undefined,relief:undefined}:input
   const renderer=reuse??new T.WebGLRenderer({canvas,stencil:true,antialias:true,powerPreference:'high-performance',alpha:true})
@@ -408,7 +408,7 @@ export function board(canvas:HTMLCanvasElement,input:World,marks:Goal[],binary:A
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h)return
-    renderer.setPixelRatio(pixelRatio(devicePixelRatio,mini))
+    renderer.setPixelRatio(pixelRatio(devicePixelRatio))
     renderer.setSize(w,h,false);size.set(w,h)
   }
   const observer=new ResizeObserver(resize);observer.observe(canvas);resize()

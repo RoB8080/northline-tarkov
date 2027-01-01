@@ -35,9 +35,7 @@ import {Commit} from './perf/Commit'
 import {locale,taskName,uiText} from './i18n'
 import {loadRelief,reliefKey,reliefFor} from './relief.ts'
 import {useUpdates} from './Updates'
-import {radarCamera,clampRange} from './radar'
 import {screenshotInterval,locationDefault,sameCoordinates} from './desktop-feed'
-import {useOverlay,OverlaySettings,FloatingControls,type Hud} from './WindowHud'
 import {Paths} from './Paths'
 import type {Clock} from './raid-clock'
 import {BtrPanel,useBtr} from './BtrPanel'
@@ -50,7 +48,7 @@ import {effectiveLog,toggleObjective,currentGoal} from './objectives'
 import {startTransition,useCallback,useState,useEffect,useMemo,useRef} from 'react'
 import {ReferenceBar} from './ReferenceBar'
 import {createRoot} from 'react-dom/client'
-import {Map as MapIcon,Settings,UserRound,NotebookTabs,RadarIcon,SlidersHorizontal,Truck,Layers3,ScanLine,Route,ChevronRight,LocateFixed,Flag,Radio} from 'lucide-react'
+import {Map as MapIcon,Settings,UserRound,NotebookTabs,SlidersHorizontal,Truck,Layers3,ScanLine,Route,LocateFixed,Flag} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {Switch} from '@base-ui/react/switch'
 import './wiki.css'
@@ -71,8 +69,6 @@ import type {ManualStatus,TaskPin,ItemJump} from './types'
 import type {Actor,Bundle,MapEntry,Position,Reply,Result,State,Log,Status,Task,Goal,Fix,Message} from './types'
 import './style.css'
 import {identity,scope,activeMode,emptyProgress,loadProgress,modeName,modes,progressKey,updateSlot,type Progress,type Profile,type Game,type Side} from './profile'
-import {useViewportOwner} from './viewport-owner'
-import {useMirror,publish,floating,forwardPaused} from './mirror'
 import './console.css'
 import './navigation.css'
 import {blank,currentLog,type Scan,type Sync} from './log-sync'
@@ -96,18 +92,11 @@ declare const __PRODUCT_NAME__:string
 function App(props:Initial){
  const [game,set]=useState<Game>(()=>activeMode(localStorage.getItem('northline.game')))
  const [page,setPage]=useState('map')
- useEffect(()=>{
-  if(!floating)return
-  const sync=(e:StorageEvent)=>{if(e.key==='northline.game')set(activeMode(e.newValue))}
-  window.addEventListener('storage',sync)
-  return ()=>window.removeEventListener('storage',sync)
- },[])
  return <RaidProvider shell={shell} game={game}><Session {...props} {...{page,setPage,game}} chooseGame={g=>{set(g);localStorage.setItem('northline.game',g)}}/></RaidProvider>
 }
 function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:Initial&{page:string;setPage:(p:string)=>void;game:Game;chooseGame:(g:Game)=>void}){
  const reactStart=monitor?.running?performance.now():undefined
  const language=useLocale()
- const mirror=useMirror()
  const [profilesByMode,saveBook]=useState(()=>loadProgress(localStorage,game))
  const {profile,state:localState,hideout}=profilesByMode[game]
  const update=(apply:(slot:Progress)=>Progress)=>saveBook(book=>updateSlot(book,game,apply))
@@ -115,26 +104,21 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const setState:React.Dispatch<React.SetStateAction<State>>=value=>update(slot=>({...slot,state:typeof value==='function'?value(slot.state):value}))
  const [saveFailed,failed]=useState(false)
  useEffect(()=>{
-  if(floating)return
   try{localStorage.setItem(progressKey,JSON.stringify(profilesByMode));failed(false)}catch{failed(true)}
  },[profilesByMode])
- const hud=useOverlay(shell?.core)
- // The hidden native overlay still has a live WebView; document.hidden
- // does not follow HWND visibility. Wait for the host's effective state.
- const sceneEnabled=useViewportOwner(!!shell,floating,hud.state.shown)
- const updates=useUpdates(floating?undefined:shell?.core)
- const mapVisible=page==='map'||floating
+ const updates=useUpdates(shell?.core)
+ const mapVisible=page==='map'
  const [selectedMap,choose]=useState(entries[0].key)
  const [scan,setScan]=useState<Scan>({mode:'pve',log:initial})
  const request=useRef(0),scanning=useRef(false)
- const state=mirror?.state??localState,verified=mirror?.log??currentLog(scan,game)
+ const state=localState,verified=currentLog(scan,game)
  const log=useMemo(()=>effectiveLog(verified,state.checked),[verified,state.checked])
  const toggleGoal=(id:string,task:string)=>setState(prev=>toggleObjective(prev,verified,id,task))
  const [catalogs,setCatalogs]=useState<Partial<Record<Game,Catalog>>>({})
  const items=catalogs[game]
  const modeTasks=items?.tasks??(game==='pve'?catalog:emptyTasks)
  const info=useMemo(()=>identity(modeTasks,log,profile.side),[modeTasks,log,profile.side])
- const side=mirror?.side??info.side
+ const side=info.side
  const [unavailable,setUnavailable]=useState(false)
  const [itemJump,requestItem]=useState<ItemJump>()
  useEffect(()=>requestItem(undefined),[game])
@@ -155,7 +139,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   return scope(modeTasks,side).map(t=>({...t,name:items?.taskNames[t.id]?.[language==='en'?1:0]??taskName(t.id,t.name)}))
  },[modeTasks,items,side,language])
  const readLogs=async(force:boolean)=>{
-  if(!shell||floating||(!force&&scanning.current))return
+  if(!shell||(!force&&scanning.current))return
   scanning.current=true
   const token=++request.current
   try{
@@ -165,7 +149,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
    if(token===request.current)setScan(prev=>({mode:game,log:{...currentLog(prev,game),status:'error'}}))
   }finally{if(token===request.current)scanning.current=false}
  }
- const sync:Sync=shell&&!floating?()=>readLogs(true):undefined
+ const sync:Sync=shell?()=>readLogs(true):undefined
  const [pack,setPack]=useState<Pack>()
  const [loader,setLoader]=useState<MapLoad>()
  const warmCatalog=useCallback(async(mode:Game)=>{
@@ -174,47 +158,42 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  },[])
  const {tasks:Tasks,items:Items,profile:ProfilePage,hints,waiting,retry:retryPanel}=usePanels(page,loader,game,warmCatalog)
  const [retry,reload]=useState(0)
- const [listening,listen]=useState(locationDefault(!!shell)),[pointSample,setFix]=useState<{raid:string;point:Position;capturedAt?:number}>()
- const live=mirror?.live??listening,sample=mirror?.sample??pointSample
+ const [live,listen]=useState(locationDefault),[sample,setFix]=useState<{raid:string;point:Position;capturedAt?:number}>()
  const [target,focus]=useState<MapTarget>()
  const clock=useRaidClock()
  const session=clock?.id
- const book=useRecords(game,floating?null:clock,sample,log,state,tasks)
- const replay=mapVisible&&sceneEnabled?book.replay:undefined
+ const book=useRecords(game,clock,log,state,tasks)
+ const replay=mapVisible?book.replay:undefined
  const back=useRef<ReturnView|undefined>(undefined)
- useEffect(()=>{if(!mapVisible||!sceneEnabled||book.replay?.mode!==game)book.play(undefined)},[mapVisible,game,sceneEnabled])
+ useEffect(()=>{if(!mapVisible||book.replay?.mode!==game)book.play(undefined)},[mapVisible,game])
 
  // Follow the new raid once. Manual browsing afterwards must stay possible.
  const followed=useRef<string|undefined>(undefined)
  useEffect(()=>{
-  if(floating)return
   const leg=raidDestination(clock,entries,followed.current)
   if(!leg)return
   followed.current=leg.stamp
   book.play(undefined);focus(undefined);choose(leg.map)
  },[session,clock?.raidMapId,entries])
- const key=replay?.map??(floating&&clock&&entries.some(e=>e.key===clock.raidMapId)?clock.raidMapId:mirror?.map??selectedMap)
+ const key=replay?.map??selectedMap
  useEffect(()=>{resetPins()},[selectedMap,game,session])
  const fix=live&&sameCoordinates(clock?.raidMapId,key)&&sample?.raid===session?sample?.point:undefined
- useEffect(()=>{
-  if(!sceneEnabled&&!floating&&shell)forwardPaused({map:key,side,state,log,clock,sample,live})
- },[sceneEnabled,key,side,state,log,clock,sample,live])
  const [flash,notify]=useState('')
  const [message,note]=useState('')
  useEffect(()=>{
-  if(floating||!shell)return
+  if(!shell)return
   void readLogs(false)
   const timer=setInterval(()=>void readLogs(false),15000)
   return ()=>{request.current++;scanning.current=false;clearInterval(timer)}
  },[game])
  useEffect(()=>{
-  if(floating||!live||!shell)return
+  if(!live||!shell||!mapVisible||replay)return
   let busy=false,stopped=false
   const readPosition=async()=>{
    if(busy)return
    busy=true
    try{
-    const r=await shell.core.invoke<{mapId?:string;scene:string;position:number[]|null;phase:string;session:string;capturedAt?:number}>('observe')
+    const r=await shell.core.invoke<{mapId?:string;scene:string;position:number[]|null;phase:string;session:string;capturedAt?:number}>('observe',{enabled:live})
     if(stopped)return
     if(r.position?.length!==4||!r.position.every(Number.isFinite)||r.phase!=='战局中'){
      note(r.phase==='战局中'?'等待坐标':'');setFix(undefined);return
@@ -230,9 +209,8 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   void readPosition()
   const timer=setInterval(readPosition,screenshotInterval)
   return ()=>{stopped=true;clearInterval(timer)}
- },[live,session])
+ },[live,session,mapVisible,!!replay])
  useEffect(()=>{
-  if(!sceneEnabled){setPack(undefined);setLoader(undefined);return}
   let controller:AbortController|undefined
   let revision=0,timer=0,loaded=false
   const geometry=primaryMap(key),nativeKey=sceneKey(geometry)
@@ -248,7 +226,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
    controller?.abort()
    controller=new AbortController()
    const {signal}=controller
-   const progress=!floating&&(refresh||!existing)?mapLoad(key):undefined
+   const progress=(refresh||!existing)?mapLoad(key):undefined
    setLoader(progress)
    try{
     await ensurePack(shell?.core,key,false,signal,p=>progress?.transfer(p,()=>controller?.abort()))
@@ -333,7 +311,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
    revision++;controller?.abort();clearTimeout(start);clearTimeout(timer);window.removeEventListener('keydown',shortcut,true)
    if(import.meta.hot)import.meta.hot.off('northline:maps-updated',changed)
   }
- },[key,game,sceneEnabled,retry])
+ },[key,game,retry])
  const openIndex=useCallback((home:boolean)=>setPage(home?'hideout':'items'),[setPage])
  const progress=useMemo(()=>resolveProgress(tasks,log,state.tasks),[tasks,log.done,log.active,log.failed,state.tasks])
  const {get}=progress
@@ -345,7 +323,6 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   setPage('map')
  }
  return <>
- {shell&&<FloatingControls key="shell:floating" hud={hud} capturedAt={fix?sample?.capturedAt:undefined}/>}
  <header key="shell:header" className="flex items-center">
  <div className="brand">
   <span className="wordmark" role="img" aria-label={uiText(__PRODUCT_NAME__)}>
@@ -356,55 +333,51 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   </span>
   <small>FIELD OPERATIONS</small>
  </div>
- {!floating&&<nav ref={tabIndicator}>{['map','raids','tasks','items','hideout','profile'].map((k,i)=>{
+ <nav ref={tabIndicator}>{['map','raids','tasks','items','hideout','profile'].map((k,i)=>{
   const Icon=[MapIcon,History,NotebookTabs,Package,House,UserRound][i]
   return <Button key={`tab:${k}`} {...hints(k)} id={k+'-tab'} aria-pressed={page===k} onClick={()=>setPage(k)}><Icon/>{(language==='en'?['Map','Raids','Tasks','Items','Hideout','Profile']:['战术地图','战局','任务','物品','藏身处','角色'])[i]}</Button>
- })}</nav>}
+ })}</nav>
  <div className="right">
-  {hud.mini&&!clock&&<span className="raidClock idleTimer">--:--</span>}
   <RaidClock names={names} away={key!==clock?.raidMapId||!!replay} go={entries.some(e=>e.key===clock?.raidMapId)?open:undefined}/>
-  {!floating&&<>
    <Select id="save-mode" align="end" label={uiText('游戏模式')} value={game} onChange={chooseGame}
     options={modes.map(g=>({value:g,label:modeName(g,language==='en'),detail:uiText(profilesByMode[g].profile.side)}))}/>
    <Feedback core={shell?.core} game={game} en={language==='en'} map={key} name={regionName(entries,key,language==='en')} visible={mapVisible} issue={loader?.snapshot().issue}/>
    <button id="settings-tab" aria-label={uiText('设置')} title={uiText('设置')} aria-pressed={page==='settings'} onClick={()=>setPage('settings')}><Settings/></button>
-  </>}
   {(saveFailed||!replay&&message&&mapVisible)&&<span role="status" className="mapNotice">{saveFailed?(language==='en'?'Progress could not be saved':'进度未能保存'):uiText(message)}</span>}
  </div>
  </header>
  {/* Keep stable hosts mounted. Mode-scoped siblings must never share a React key. */}
- {!floating&&waiting&&<div key="status:panel" className="pad" role="status">{retryPanel?<Button onClick={retryPanel}>{language==='en'?'Retry':'重新加载'}</Button>:(language==='en'?'Loading…':'正在加载…')}</div>}
+ {waiting&&<div key="status:panel" className="pad" role="status">{retryPanel?<Button onClick={retryPanel}>{language==='en'?'Retry':'重新加载'}</Button>:(language==='en'?'Loading…':'正在加载…')}</div>}
  {page==='profile'&&ProfilePage&&<ProfilePage key={`profile:${game}`} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} inferred={progress.sources.size} log={log} sync={sync}/>}
- {page==='settings'&&<Paths key="page:settings" entries={entries} core={shell?.core} updated={id=>{if((id==='*'||id===primaryMap(key))&&loader?.snapshot().status==='error')reload(n=>n+1)}} updates={updates} hud={hud} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);nlToast(uiText('路径已更新'),'success');void readLogs(true)}}/>}
- {!floating&&items&&Items&&<Items key={`items:${game}`} itemJump={itemJump} ll={profile.ll} map={key} data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={openIndex}
+ {page==='settings'&&<Paths key="page:settings" entries={entries} core={shell?.core} updated={id=>{if((id==='*'||id===primaryMap(key))&&loader?.snapshot().status==='error')reload(n=>n+1)}} updates={updates} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);nlToast(uiText('路径已更新'),'success');void readLogs(true)}}/>}
+ {items&&Items&&<Items key={`items:${game}`} itemJump={itemJump} ll={profile.ll} map={key} data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={openIndex}
   levels={hideout} save={apply=>update(slot=>({...slot,hideout:apply(slot.hideout)}))}
   showTask={id=>{journal({id});setPage('tasks')}}
   showMap={(map,item,door)=>{choose(map);focus(door?{map,door:item}:{map,item});setPage('map')}}/>}
  {showIndex&&!waiting&&!items&&<div key="status:items" className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading items…':'读取物品库…')}</div>}
  {page==='tasks'&&!tasks.length&&<div key="status:tasks" className="pad">{unavailable?(language==='en'?'Index unavailable':'索引不可用'):(language==='en'?'Loading tasks…':'读取任务目录…')}</div>}
- {!floating&&Tasks&&!!tasks.length&&<Tasks data={items} hideout={hideout} showMap={(map,item,door)=>{choose(map);focus(door?{map,door:item}:{map,item});setPage('map')}} showItem={item=>{requestItem(item);setPage('items')}} key={`tasks:${game}:${side}`} game={game} verified={verified} toggleGoal={toggleGoal} back={jump?.fromMap?()=>setPage('map'):undefined} jump={jump} {...{tasks,names,get,progress,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
- {!floating&&<Raids key={`raids:${game}`} book={book} tasks={tasks} visible={page==='raids'} showTask={id=>{journal({id});setPage('tasks')}} enter={(r,focusPoint)=>{book.play({...r,focusPoint});setPage('map')}}/>}
+ {Tasks&&!!tasks.length&&<Tasks data={items} hideout={hideout} showMap={(map,item,door)=>{choose(map);focus(door?{map,door:item}:{map,item});setPage('map')}} showItem={item=>{requestItem(item);setPage('items')}} key={`tasks:${game}:${side}`} game={game} verified={verified} toggleGoal={toggleGoal} back={jump?.fromMap?()=>setPage('map'):undefined} jump={jump} {...{tasks,names,get,progress,change,log,open,maps:entries.map(m=>m.key),hidden:page!=='tasks',sync,levels:profile,side}}/>}
+ {<Raids key={`raids:${game}`} book={book} tasks={tasks} visible={page==='raids'} showTask={id=>{journal({id});setPage('tasks')}} enter={(r,focusPoint)=>{book.play({...r,focusPoint});setPage('map')}}/>}
  <main key="page:map" hidden={!mapVisible} className="atlas">
  {flash&&<div key="map:notice" role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'var(--primary)',borderRadius:'var(--radius-panel)',fontSize:13}}>{flash}</div>}
- {sceneEnabled&&pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage levels={hideout} exit={()=>{book.play(undefined);setPage('raids')}} back={back} book={book} quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={`scene:${primaryMap(key)}`} hud={hud} side={side} sample={sample} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
+ {pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage levels={hideout} exit={()=>{book.play(undefined);setPage('raids')}} back={back} book={book} quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={`scene:${primaryMap(key)}`} side={side} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
   toggle={()=>{listen(!live);setFix(undefined);note(live?'':'等待坐标')}}
-/> : sceneEnabled&&<OverlayLayoutManager key="map:placeholder" className="viewport" storageKey={mapLayoutKey} defaults={mapDefaults} en={language==='en'} active={mapVisible&&!floating}>
-  {!floating&&<OverlayWindow label={language==='en'?'Map tools':'地图工具'}>
+/> : <OverlayLayoutManager key="map:placeholder" className="viewport" storageKey={mapLayoutKey} defaults={mapDefaults} en={language==='en'} active={mapVisible}>
+  {<OverlayWindow label={language==='en'?'Map tools':'地图工具'}>
    <div className="mapRegion"><Region current={key} entries={entries} en={language==='en'} open={open}/></div>
   </OverlayWindow>}
  </OverlayLayoutManager>}
- {!sceneEnabled&&!floating&&hud.state.shown&&<div key="map:paused" className="scenePaused"><RadarIcon/>{language==='en'?'3D view on minimap':'小地图正在显示 3D 视图'}<Button onClick={()=>hud.mode('off')}>{language==='en'?'Return to map':'返回战术地图'}</Button></div>}
- {sceneEnabled&&loader?.key===key&&<MapLoading key={`loading:${loader.started}`} load={loader} core={shell?.core} title={regionName(entries,key,language==='en')} en={language==='en'}
+ {loader?.key===key&&<MapLoading key={`loading:${loader.started}`} load={loader} core={shell?.core} title={regionName(entries,key,language==='en')} en={language==='en'}
    retry={()=>{setPack(undefined);reload(n=>n+1)}}/>}
  </main>
- {!floating&&<PerformanceHost key="shell:performance" page={page} map={key} en={language==='en'} invoke={shell?.core.invoke}/>}
+ {<PerformanceHost key="shell:performance" page={page} map={key} en={language==='en'} invoke={shell?.core.invoke}/>}
  {reactStart!==undefined&&<Commit key="shell:commit" start={reactStart}/>}
  </>
 }
 
 type MapTarget={map:string;pin?:TaskPin;preview?:string;uid?:string;item?:string;door?:string}
 type ReturnView={map:string;view:View;routing:boolean;pin?:Goal}
-type Props={levels:Record<string,number>;exit:()=>void;book:Records;back:{current:ReturnView|undefined};quests:Journal;items?:Catalog;side:Side;sync:Sync;sample?:{raid:string;point:Position;capturedAt?:number};hud:Hud;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:ManualStatus)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;live:boolean;toggle:()=>void;fix?:Position}
+type Props={levels:Record<string,number>;exit:()=>void;book:Records;back:{current:ReturnView|undefined};quests:Journal;items?:Catalog;side:Side;sync:Sync;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:ManualStatus)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;live:boolean;toggle:()=>void;fix?:Position}
 import {WikiGuide} from './WikiGuide'
 function DocumentFilters({points,pois,toggle,reference,selectAll}:{
  points:NonNullable<Bundle['seasonal']>;pois:string[];toggle:(key:string)=>void
@@ -435,10 +408,8 @@ function DocumentFilters({points,pois,toggle,reference,selectAll}:{
   </div>)}
  </div>
 }
-function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,clock,target,session,pack,entries,tasks,get,log,state,open,hidden,live,toggle,fix}:Props){
- const {mini}=hud
+function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,target,session,pack,entries,tasks,get,log,state,open,hidden,live,toggle,fix}:Props){
  const replay=book.replay
- const mirror=useMirror()
  const {bundle,binary}=pack,{data,marks}=bundle,key=data.key
  const forces=useMemo(()=>forceRows(bundle.bosses??[],quests.game).counts,[bundle,quests.game])
  const scope=quests.game+key+(session??"")
@@ -456,7 +427,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  })
  const [navStatus,setNavStatus]=useState('off')
  useEffect(()=>{
-  if(!floating&&!replay)saveLayers({pois:view.pois,trail:view.trail,cutRadius:view.cutRadius})
+  if(!replay)saveLayers({pois:view.pois,trail:view.trail,cutRadius:view.cutRadius})
  },[view.pois,view.trail,view.cutRadius])
  const update=(q:Partial<View>)=>setView(v=>({...v,...q}))
  const documents=useMemo(()=>documentLayers(bundle.seasonal,quests.game),[bundle.seasonal,quests.game])
@@ -470,7 +441,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  const groups=useMemo(()=>groupDoors(bundle.pois,items?.items??[],english,items?.doors,key),[bundle,items,english,key])
  const [filter,setFilter]=useState(()=>({map:key,keys:readKeys(key),expanded:false}))
  if(filter.map!==key)setFilter({map:key,keys:readKeys(key),expanded:false})
- const doorKeys=mirror?(mirror.doorKeys??null):filter.keys
+ const doorKeys=filter.keys
  const locks=useMemo(()=>{
   const target=view.door
   const selected=groups.flatMap(g=>chosen(doorKeys,g.id)?g.doors.map(p=>{
@@ -489,32 +460,21 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  const showPoi=(k:string)=>setView(v=>({...v,pois:v.pois.includes(k)?v.pois.filter(p=>p!==k):[...v.pois,k]}))
  const [localRouting,plan]=useState(()=>!replay&&back.current?.map===key&&back.current.routing)
  const noGraph=entries.some(m=>m.key===key&&m.nativeOnly)
- const routing=!noGraph&&!data.raster&&(mirror?.routing??localRouting)
+ const routing=!noGraph&&!data.raster&&localRouting
  const [localPin,focusPin]=useState<Goal>()
  useEffect(()=>{focusPin(!replay&&back.current?.map===key?back.current.pin:undefined)},[key])
  const goals=useMemo(()=>raidGoals(marks,log,state,new Set(tasks.map(t=>t.id)),preview,muted,priority)
   .filter(g=>g.preview||get(g.task)==='active'),[marks,log,state,tasks,muted,preview,priority,get])
- const pin=currentGoal(goals,mirror?(mirror.map===key?mirror.pin:undefined):localPin)
- useEffect(()=>{if(!mirror&&localPin&&!pin)focusPin(undefined)},[localPin,pin,mirror])
+ const pin=currentGoal(goals,localPin)
+ useEffect(()=>{if(localPin&&!pin)focusPin(undefined)},[localPin,pin])
  const pos=fix
  const geo=useMemo(()=>model(data),[data])
  const actor=useMemo(()=>pos?{...observation(geo,pos),...(native&&Number.isFinite(pos.y)?{h:pos.y}:{})}:null,[geo,pos,native])
- // Keep the full-size camera untouched while a known player is framed in the radar.
- const {camera,cut,zoom,dock}=hud.state
- useEffect(()=>{if(!replay)publish({map:key,doorKeys,side,state,log,clock,sample,live,filter:loot.filter,pois:view.pois,trail:view.trail,routing,pin})},[doorKeys,key,side,state,log,clock,sample,live,loot.filter,view.pois,view.trail,routing,pin])
- const radar=useMemo(()=>{
-   const shared=mirror?{...view,pois:mirror.pois,trail:mirror.trail}:view
-   return mini?{...shared,...radarCamera({camera,cut,zoom,dock},home,actor)}:shared
- },
-   [view,mirror,mini,actor,camera,cut,zoom,dock,home.x,home.z])
- const {helpOpen,display,setDisplay,togglePanel,layers,btrOpen,tasksOpen}=useMapPanel(floating,hidden||!!replay,!!network)
- function miniZoom(p:Partial<View>){
-  if(p.range!==undefined)void hud.save({...hud.state,zoom:clampRange(p.range)}).catch(e=>hud.note(String(e)))
- }
+ const {helpOpen,display,togglePanel,layers,btrOpen,tasksOpen}=useMapPanel(hidden||!!replay,!!network)
  const [route,result]=useState<Result>(),[history,trail]=useState<Actor[]>([]),[warning,warn]=useState(''),[busy,loading]=useState(true)
  const worker=useRef<Worker|null>(null),counter=useRef(0),sent=useRef(false)
  const ownGoals=useMemo(()=>goals.filter(g=>!g.preview),[goals])
- const taskPins=!radar.pois.includes('hide-task-pins')
+ const taskPins=!view.pois.includes('hide-task-pins')
  const visibleGoals=useMemo(()=>taskPins?goals:[],[taskPins,goals])
  const goalCount=new Set(goals.map(g=>g.task)).size
  useEffect(()=>{
@@ -586,11 +546,11 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
    return ()=>window.removeEventListener('keydown',exit)
   }
  },[replay])
- useEffect(()=>{if(!replay&&!floating)book.plan(key,ownGoals,routing?route:undefined)},[goals,route,routing,session,replay])
+ useEffect(()=>{if(!replay)book.plan(key,ownGoals,routing?route:undefined)},[goals,route,routing,session,replay])
  const [command,setCommand]=useState(false)
  const winter=useWinter()
  useEffect(()=>{
-  if(hidden||replay||floating){setCommand(false);return}
+  if(hidden||replay){setCommand(false);return}
   function shortcut(e:KeyboardEvent){
    if(!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=='k'||e.isComposing||layerActive(e)||
     (e.target as HTMLElement)?.closest?.('input,textarea,[role=combobox],[role=listbox],[contenteditable]'))return
@@ -608,32 +568,30 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  const overview:View={...view,...home,pois:[],trail:true,door:undefined,replayCuts:undefined}
  const turn=leg?.edges.find(e=>e.kind==='bridge'||e.kind==='stairs')
  return <>
- <OverlayLayoutManager className="viewport" storageKey={mapLayoutKey} defaults={mapDefaults} en={english} active={!hidden&&!mini&&!replay}>
- {!replay&&routing&&next&&leg&&<div className="miniGoal"><strong>{uiText(next.name)}</strong><b>{Math.round(leg.meters)} m</b></div>}
+ <OverlayLayoutManager className="viewport" storageKey={mapLayoutKey} defaults={mapDefaults} en={english} active={!hidden&&!replay}>
  <MapCanvas regionTitle={regionName(entries,key,english)} routeSlot={setRouteSlot} cameraControls={!replay&&<div className="cameraControls">
- <Button title={english?'Locate me':'定位到我'} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,range:Math.min(80,view.range)})}><LocateFixed/></Button>
+ <Button aria-label={english?'Locate me':'定位到我'} title={actor?`${english?'Last screenshot':'上次截图'} / X ${actor.x.toFixed(1)}  Z ${actor.z.toFixed(1)}`:english?'Locate me':'定位到我'} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,range:Math.min(80,view.range)})}><LocateFixed/></Button>
  <Button title={english?'Reset view':'重置视角'} onClick={()=>{focusPin(undefined);update({...home,door:undefined,replayCuts:undefined})}}><ScanLine/></Button>
  <Button id="map-help" aria-controls="map-guide" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls  ?':'地图操作  ?'} aria-expanded={helpOpen} onClick={()=>togglePanel('help')}>?</Button>
- </div>} keyNames={keyNames} load={pack.load} quests={quests} tools={tools} calibrate={btr.mark} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} mini={mini} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} lootEntries={loot.entries} taskNotes={loot.taskNotes} {...{bundle,binary,hidden}} {...(replay?{
+ </div>} keyNames={keyNames} load={pack.load} quests={quests} tools={tools} calibrate={btr.mark} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} lootEntries={loot.entries} taskNotes={loot.taskNotes} {...{bundle,binary,hidden}} {...(replay?{
   routing:false,view:replayView??overview,update:(q:Partial<View>)=>pan(v=>({...v??overview,...q})),goals:archived,actor:samples.at(-1)??null,history:samples
- }:{routing,view:radar,update:mini?miniZoom:update,goals:visibleGoals,route,pin:taskPins?pin:undefined,actor,history})}/>
+ }:{routing,view,update,goals:visibleGoals,route,pin:taskPins?pin:undefined,actor,history})}/>
  {replay?<ReplayBar raid={replay} tasks={tasks} exit={leave} step={step} seek={seek}/>:<>
- {!mini&&<OverlayWindow label={english?'Map tools':'地图工具'}>
+ {<OverlayWindow label={english?'Map tools':'地图工具'}>
  <div className="mapRegion"><Region current={key} entries={entries} en={english} open={open}/></div>
  <div className="tool" role="group" aria-label={english?'Map tools':'地图工具'}>
  <Button id="map-tasks" className="toolTasks" title={english?'Map tasks':'本图任务'} aria-expanded={tasksOpen} onClick={()=>togglePanel('tasks')}>
   <Flag/>{english?'Map tasks':'本图任务'}{goalCount>0&&<small>{goalCount} / {goals.length}</small>}
  </Button>
  <Button id="dock" title={uiText("图层筛选")+'  ]'} aria-expanded={layers} onClick={()=>togglePanel('layers')}><Layers3/>{english?'Layers':'图层'}</Button>
- <span className="pinSlot" data-reserved={!!shell&&hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>
- <Button id="map-display" aria-expanded={!!display} aria-label={displayTitle} title={displayTitle} onClick={()=>togglePanel('radar')}><SlidersHorizontal/>{english?'View':'视图'}</Button>
+ <span className="pinSlot"/>
+ <Button id="map-display" aria-expanded={!!display} aria-label={displayTitle} title={displayTitle} onClick={()=>togglePanel('display')}><SlidersHorizontal/>{english?'View':'视图'}</Button>
 </div></OverlayWindow>}
  {routeSlot&&createPortal(<Button disabled={noGraph||!!data.raster} title={uiText(noGraph?"此地图暂无路线数据":data.raster?"瓦片底图缺少可通行边界":routing?'收起路线':'规划路线')} id="plan" onClick={()=>plan(!routing)} aria-pressed={routing}><Route/>{routing?(english?'Close route':'收起路线'):(english?'Plan route':'规划路线')}</Button>,routeSlot)}
- <Presence exit={130}>{helpOpen&&<MapHelp hasBtr={!!network} close={()=>togglePanel('help')}
-  altReserved={hud.state.keys.some(k=>k.toLowerCase()==='alt+m')}/>}</Presence>
+ <Presence exit={130}>{helpOpen&&<MapHelp hasBtr={!!network} close={()=>togglePanel('help')}/>}</Presence>
  <Presence exit={120}>{pin&&<div className="inspect" data-corner="top"><Button onClick={()=>focusPin(undefined)} aria-label={uiText("关闭目标详情")}>×</Button><small>{uiText(goalLocation({...pin,place:taskPlace(pin,placeLocale()==='en')}))}{uiText(pin.candidate?'　候选':'')}</small><h2>{uiText(pin.name)}</h2>
  {pin.keys.length||pin.nearby.length?<p>{uiText(pin.keys.length?'需要 '+pin.keys.join('、'):'附近锁房 '+pin.nearby.join('、'))}</p>:null}
- <small>X {pin.x.toFixed(1)}　Z {pin.z.toFixed(1)}</small>{!mini&&<WikiGuide taskId={pin.task} link={tasks.find(t=>t.id===pin.task)?.wikiLink}/>}</div>}</Presence>
+ <small>X {pin.x.toFixed(1)}　Z {pin.z.toFixed(1)}</small>{<WikiGuide taskId={pin.task} link={tasks.find(t=>t.id===pin.task)?.wikiLink}/>}</div>}</Presence>
  {routing?<div className="navbox" data-corner="bottom">
  <div className="flex items-center gap-2"><Route/> <small>{uiText("下一目标　 /")}　 {goals.length} {uiText("个位置")}</small><strong id="distance">{busy?'…':leg?Math.round(leg.meters)+' m':'—'}</strong></div>
  <h2>{uiText(warning||(!pos?'等待位置':next?.name||(busy?'计算中':goals.length?'暂无可达目标':'未选择任务')))}</h2>
@@ -649,14 +607,13 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
   setCommand(false)
  }}/>}
  <Presence exit={130}>{display&&<div className="mapDock rail scroll" data-drawer="map-tools" id="display-panel">
- {display==='mini'?<div id="radar-panel">
- <Button className="backLayers" onClick={()=>setDisplay('main')}>← {english?'Minimap':'小地图'}</Button>
- <OverlaySettings hud={hud} section="controls"/>
- <label className="cutRadius"><span>{english?'Cutaway radius':'透视圈半径'}</span><input type="range" min="18" max="25" value={view.cutRadius??20} onChange={e=>update({cutRadius:Number(e.target.value)})}/><output>{view.cutRadius??20} m</output></label>
- {shell&&<section><Button id="local-position" aria-pressed={live} onClick={toggle}><Radio/> {uiText("本地坐标")} / {uiText(live?'已开启':'已关闭')}</Button></section>}
- </div>:<div className="displayHome">
+ <div className="displayHome">
  <h2>{displayTitle}</h2>
- {option('minimap-enabled',english?'Minimap':'小地图',hud.state.enabled,v=>hud.mode(v?'mini':'off'),<Button id="map-radar" aria-label={english?'Minimap controls':'小地图微调'} onClick={()=>setDisplay('mini')}><ChevronRight size={16}/></Button>)}
+ {shell&&<>
+ {option('local-position',english?'Screenshot position':'截图定位',live,toggle)}
+ <small className="locationNote">{english?'Off on launch. Reads filenames only and marks your last location on this map.':'每次启动默认关闭。仅读取截图文件名，在主地图标记上次截图位置。'}</small>
+ </>}
+ <label className="cutRadius"><span>{english?'Cutaway radius':'透视圈半径'}</span><input type="range" min="18" max="25" value={view.cutRadius??20} onChange={e=>update({cutRadius:Number(e.target.value)})}/><output>{view.cutRadius??20} m</output></label>
  {option('trail',english?'Trail':'足迹',view.trail,trail=>update({trail}),history.length>0&&<Button id="clear-trail" onClick={()=>trail([])}>{english?'Clear':'清空'} {history.length}</Button>)}
  {native&&<>
  {option('map-coating',english?'Winter':'冬季雪景',winter,setWinter)}
@@ -668,7 +625,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  </div>
  <BoundaryOptions english={english} winter={winter}/>
  </>}
- </div>}
+ </div>
  </div>}</Presence>
  <Presence exit={130}>{btrOpen&&network&&<div className="mapDock scroll" data-drawer="map-tools" id="btr-panel" data-paired={layers}><BtrPanel data={network} control={btr} close={()=>togglePanel('btr')}/></div>}</Presence>
  <Presence exit={150}>{layers&&<div className="mapDock rail scroll" data-drawer="map-tools" id="filter-panel">
