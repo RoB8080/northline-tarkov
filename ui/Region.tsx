@@ -6,6 +6,7 @@ import {useEffect,useRef} from 'react'
 import {ChevronDown,Check} from 'lucide-react'
 import {primaryMap,mapModes,primaryEntries,modeLabel} from './map-modes'
 import type {MapEntry} from './types'
+import {webEdition} from './platform/native'
 import {intent} from './preheat'
 import {sceneKey,warmMap} from './v3/runtime.mjs'
 import {uiText} from './i18n'
@@ -26,7 +27,7 @@ export function Region({current,entries,en,open}:{current:string;entries:MapEntr
  const maps=primaryEntries(entries).map(m=>({value:m.key,label:regionName(entries,m.key,en)}))
  const label=en?'Map':'地图'
  function preheat(key:string|undefined){
-  if(!key||key===base){hover.cancel();return}
+  if(webEdition||!key||key===base){hover.cancel();return}
   hover.hint(()=>{
    const native=sceneKey(primaryMap(key))
    if(native)warmMap(native)

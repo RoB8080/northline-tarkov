@@ -8,7 +8,7 @@ Set the public build variable `VITE_PACKS_BASE_URL` to the HTTPS directory that 
 
 * Use the same schema-2 distribution as desktop. Publish each file from `maps/<name>` listed in `dist-web/packs.json` as `packs/blobs/<sha256>`, or reuse those objects from an existing desktop distribution. The initial manifest is pinned in the Pages build. On a missing blob the web client refreshes the index once from the configured distribution origin and retries the named member after validating its descriptor. Older clients without this fallback may need a page reload.
 * Allow GET from the Pages origin. Serve bytes unchanged with no automatic Content-Encoding on the NNV1 gzip blobs. Do not rewrite missing blobs to HTML. Publish the blobs before switching Pages builds.
-* The app verifies the manifest and member digests, then caches the bytes by content hash in browser Cache Storage. Scenes and navigation download on demand. Page scripts, small public indexes, external prices, images and Wiki requests have separate lifetimes. Browser eviction or private browsing can prevent cache reuse.
+* The app verifies the manifest and member digests, then caches the bytes by content hash in browser Cache Storage. Opening the web map checks the lightweight manifest and local members only. Select Download Map Pack to fetch the missing bytes for the entire map group, including navigation. Cancel or switch maps to abort. No member is published to the cache before the complete download passes verification. Page scripts, small public indexes, external prices, images and Wiki requests have separate lifetimes. Browser eviction or private browsing can prevent cache reuse.
 
 ## Local access
 

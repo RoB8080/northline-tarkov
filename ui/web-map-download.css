@@ -1,0 +1,16 @@
+.webPack{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:var(--foreground);
+ background:radial-gradient(ellipse at center,var(--map-grid-surface),var(--map-grid-edge) 75%)}
+.webPack::before{content:"";position:absolute;inset:0;opacity:.22;
+ background:linear-gradient(var(--map-grid-line) 1px,transparent 1px),linear-gradient(90deg,var(--map-grid-line) 1px,transparent 1px);
+ background-size:48px 48px;mask-image:radial-gradient(ellipse at center,black,transparent 80%)}
+.webPack section{position:relative;pointer-events:auto;width:min(392px,calc(100vw - 48px));padding:22px 24px;
+ background:var(--surface-card);border:1px solid var(--border-card-highlight);box-shadow:var(--shadow-card);border-radius:var(--radius-panel);
+ font-size:13px;line-height:1.6;font-variant-numeric:tabular-nums}
+.webPackTitle,.webPackStats{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.webPackTitle strong{font-size:19px;font-weight:600;color:var(--foreground-heading)}
+.webPackTitle svg{width:21px;height:21px;color:var(--primary)}
+.webPack b{margin-left:auto;color:var(--primary);font:600 14px var(--mono)}
+.webPack p{margin:0 0 18px;color:var(--text-subtle)}
+.webPack section button{display:flex;align-items:center;justify-content:center;width:100%;padding:8px 14px}
+.webPackStats{color:var(--muted-foreground)}
+.webPackStats b{font-size:13px}

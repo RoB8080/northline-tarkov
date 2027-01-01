@@ -58,6 +58,7 @@ import './wiki.css'
 import {Region,regionName} from './Region'
 import {mapLoad,type MapLoad} from './map-load'
 import {ensurePack} from './packs'
+import {WebMapDownload,useWebMap} from './WebMapDownload'
 import {MapLoading} from './MapLoading'
 import {primaryMap,raidDestination} from './map-modes'
 import {BoundaryOptions} from './BoundaryOptions'
@@ -178,6 +179,8 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   book.play(undefined);focus(undefined);choose(leg.map)
  },[session,clock?.raidMapId,entries])
  const key=replay?.map??selectedMap
+ const webGate=useWebMap(key)
+ const pendingPack=!!webGate
  useEffect(()=>{resetPins()},[selectedMap,game,session])
  const fix=live&&sameCoordinates(clock?.raidMapId,key)&&sample?.raid===session?sample?.point:undefined
  const [flash,notify]=useState('')
@@ -214,6 +217,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   return ()=>{stopped=true;stop()}
  },[live,session,mapVisible,!!replay])
  useEffect(()=>{
+  if(pendingPack){setPack(undefined);setLoader(undefined);return}
   let controller:AbortController|undefined
   let revision=0,timer=0,loaded=false
   const geometry=primaryMap(key),nativeKey=sceneKey(geometry)
@@ -314,7 +318,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
    revision++;controller?.abort();clearTimeout(start);clearTimeout(timer);window.removeEventListener('keydown',shortcut,true)
    if(import.meta.hot)import.meta.hot.off('northline:maps-updated',changed)
   }
- },[key,game,retry])
+ },[key,game,retry,pendingPack])
  const openIndex=useCallback((home:boolean)=>setPage(home?'hideout':'items'),[setPage])
  const progress=useMemo(()=>resolveProgress(tasks,log,state.tasks),[tasks,log.done,log.active,log.failed,state.tasks])
  const {get}=progress
@@ -365,14 +369,15 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {<Raids key={`raids:${game}`} book={book} tasks={tasks} visible={page==='raids'} showTask={id=>{journal({id});setPage('tasks')}} enter={(r,focusPoint)=>{book.play({...r,focusPoint});setPage('map')}}/>}
  <main key="page:map" hidden={!mapVisible} className="atlas">
  {flash&&<div key="map:notice" role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'var(--primary)',borderRadius:'var(--radius-panel)',fontSize:13}}>{flash}</div>}
- {pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage levels={hideout} exit={()=>{book.play(undefined);setPage('raids')}} back={back} book={book} quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={`scene:${primaryMap(key)}`} side={side} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
+ {!pendingPack&&pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage levels={hideout} exit={()=>{book.play(undefined);setPage('raids')}} back={back} book={book} quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={`scene:${primaryMap(key)}`} side={side} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
   toggle={()=>{listen(!live);setFix(undefined);note(live?'':'等待坐标')}}
 /> : <OverlayLayoutManager key="map:placeholder" className="viewport" storageKey={mapLayoutKey} defaults={mapDefaults} en={language==='en'} active={mapVisible}>
   {<OverlayWindow label={language==='en'?'Map tools':'地图工具'}>
    <div className="mapRegion"><Region current={key} entries={entries} en={language==='en'} open={open}/></div>
   </OverlayWindow>}
  </OverlayLayoutManager>}
- {loader?.key===key&&<MapLoading key={`loading:${loader.started}`} load={loader} core={shell?.core} title={regionName(entries,key,language==='en')} en={language==='en'}
+ {capabilities.web&&webGate&&<WebMapDownload gate={webGate} title={regionName(entries,key,language==='en')} en={language==='en'}/>}
+ {!pendingPack&&loader?.key===key&&<MapLoading key={`loading:${loader.started}`} load={loader} core={shell?.core} title={regionName(entries,key,language==='en')} en={language==='en'}
    retry={()=>{setPack(undefined);reload(n=>n+1)}}/>}
  </main>
  {<PerformanceHost key="shell:performance" page={page} map={key} en={language==='en'} invoke={shell?.core.invoke}/>}

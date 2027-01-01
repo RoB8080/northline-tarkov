@@ -3,33 +3,10 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {LogTail,missions,channelOf,shot} from '../ui/platform/log-reader.ts'
-import {verified} from '../ui/platform/packs.ts'
+import {transferMeter} from '../ui/platform/packs.ts'
 import {progressJSON,decodeBackup} from '../ui/platform/storage.ts'
 import {pairRaid} from '../ui/raid-clock.ts'
 import {progressKey,emptyProgress} from '../ui/profile.ts'
-
-test('Web cache is addressed by digest, rechecks length and rejects damaged upstream bytes',async t=>{
- const cache=new Map()
- const old=Object.getOwnPropertyDescriptor(globalThis,'caches')
- Object.defineProperty(globalThis,'caches',{configurable:true,value:{open:async()=>({
-  put:(k,v)=>Promise.resolve(cache.set(k,v)),match:k=>Promise.resolve(cache.get(k)?.clone()),delete:k=>Promise.resolve(cache.delete(k))
- })}})
- t.after(()=>{if(old)Object.defineProperty(globalThis,'caches',old);else delete globalThis.caches})
- let payload='NNV1'
- const get=t.mock.method(globalThis,'fetch',async()=>new Response(payload))
- const hash=createHash('sha256').update(payload).digest('hex')
- const read=()=>verified('https://assets.example/packs/blobs/'+hash,hash,4)
- assert.equal(new TextDecoder().decode(await read()),payload)
- assert.equal(new TextDecoder().decode(await read()),payload)
- assert.equal(get.mock.callCount(),1)
- cache.set([...cache.keys()][0],new Response('fake'))
- await read()
- assert.equal(get.mock.callCount(),2)
- payload='oops'
- cache.clear()
- await assert.rejects(read(),e=>e==='hash')
- assert.equal(cache.size,0)
-})
 
 test('Browser reader resumes at byte boundaries, handles split notifications and file rollover',async()=>{
  const id='0123456789abcdef01234567'
@@ -87,50 +64,111 @@ import {packReader} from '../ui/platform/packs.ts'
 import {latest,downloads,releaseInfo} from '../ui/platform/releases.ts'
 import {browserFeed} from '../ui/platform/browser-feed.ts'
 const digest=v=>createHash('sha256').update(v).digest('hex')
-function indexFor(bytes){
+function indexFor(bytes,nav=''){
  const navigation={schema:'NNV1',version:bytes}
- const maps={a:{files:[{name:'a-v3.bin',bytes:bytes.length,sha256:digest(bytes)}]}}
+ const files=[{name:'a-v3.bin',bytes:bytes.length,sha256:digest(bytes)}]
+ if(nav)files.push({name:'a_v3_navmesh.bin.gz',bytes:nav.length,sha256:digest(nav)})
+ const maps={a:{keys:['a','a-night'],files}}
  return {schema:2,version:digest(JSON.stringify({maps,navigation})).slice(0,20),maps,navigation}
 }
-function webReader(t,member,book=indexFor('new')){
- const old=indexFor('old'),body=JSON.stringify(old)
- const requests=[]
- const loc=Object.getOwnPropertyDescriptor(globalThis,'location')
+function webReader(t,member,book=indexFor('new'),old=indexFor('old')){
+ const body=JSON.stringify(old),requests=[],cache=new Map()
+ const loc=Object.getOwnPropertyDescriptor(globalThis,'location'),storage=Object.getOwnPropertyDescriptor(globalThis,'caches')
  Object.defineProperty(globalThis,'location',{configurable:true,value:new URL('https://web.example/')})
- t.after(()=>{if(loc)Object.defineProperty(globalThis,'location',loc);else delete globalThis.location})
+ Object.defineProperty(globalThis,'caches',{configurable:true,value:{open:async()=>({
+  put:async(k,v)=>{cache.set(k,v)},match:async k=>cache.get(k)?.clone(),delete:async k=>cache.delete(k)
+ })}})
+ t.after(()=>{
+  if(loc)Object.defineProperty(globalThis,'location',loc);else delete globalThis.location
+  if(storage)Object.defineProperty(globalThis,'caches',storage);else delete globalThis.caches
+ })
  t.mock.method(globalThis,'fetch',async(url,options)=>{
   requests.push(String(url))
   assert.equal(options.credentials,'omit')
   assert.equal(options.cache,'no-store')
   if(url==='https://web.example/packs.json')return new Response(body)
-  if(String(url)==='https://cdn.example/packs/manifest.json')return Response.json(book)
-  return member(String(url))
+  if(String(url)==='https://cdn.example/packs/manifest.json')return Response.json(requests.length===1?old:book)
+  return member(String(url),options.signal)
  })
- const read=packReader({base:'https://cdn.example/packs/',version:old.version,digest:digest(body)})
- return {read,requests}
+ const create=()=>packReader({base:'https://cdn.example/packs/',version:old.version,digest:digest(body)})
+ const {read,plan,download}=create(),controller=new AbortController()
+ return {read,requests,cache,create,controller,plan:()=>plan('a',controller.signal),start:(report=()=>{})=>download('a',controller.signal,report)}
 }
-test('404 refreshes the index once across concurrent members, then uses the new digest and navigation',async t=>{
- const {read,requests}=webReader(t,url=>url.endsWith(digest('old'))?new Response(null,{status:404}):new Response('new'))
- const results=await Promise.all([read('./maps/a-v3.bin'),read('./maps/a-v3.bin')])
- for(const r of results)assert.equal(await r.text(),'new')
+test('web starts on the manifest alone, missing bytes exclude cached members, variants reuse the whole group',async t=>{
+ const env=webReader(t,url=>new Response(url.endsWith(digest('NNV1'))?'NNV1':'old'),undefined,indexFor('old','NNV1'))
+ const {read,requests,cache,plan,start,create}=env
+ assert.equal((await plan()).total,7)
+ await assert.rejects(read('./maps/a-v3.bin'),e=>e==='missing_blob')
+ assert.deepEqual(requests,['https://cdn.example/packs/manifest.json'])
+ const navKey='https://cdn.example/.northline/sha256/'+digest('NNV1')
+ cache.set(navKey,new Response('NNV1'))
+ assert.equal((await plan()).total,3)
+ const stats=[]
+ await start(x=>stats.push(x))
+ assert.equal(stats.at(-1).received,3)
+ assert.equal(stats.at(-1).total,3)
+ assert.equal(await (await read('./maps/a-v3.bin')).text(),'old')
+ assert.equal((await create().plan('a-night',new AbortController().signal)).total,0)
+ assert.equal(requests.filter(u=>u.includes('/blobs/')).length,1)
+ cache.set(navKey,new Response('fake'))
+ assert.equal((await plan()).total,4)
+ assert.equal(cache.has(navKey),false)
+})
+test('stream counts chunks as they arrive and cancellation drops staged files and the incomplete reader',async t=>{
+ let cancelled=false,seen
+ const gotBytes=new Promise(resolve=>{seen=resolve})
+ const env=webReader(t,url=>url.endsWith(digest('old'))?new Response('old'):new Response(new ReadableStream({
+  start(c){c.enqueue(new TextEncoder().encode('NN'))},cancel(){cancelled=true}
+ })),undefined,indexFor('old','NNV1'))
+ const pending=env.start(p=>{if(p.received===5)seen(p)})
+ const p=await gotBytes
+ assert.equal(p.total,7)
+ assert.ok(p.speed>0)
+ env.controller.abort()
+ await assert.rejects(pending,{name:'AbortError'})
+ assert.equal(cancelled,true)
+ assert.equal(env.cache.size,0)
+})
+test('transfer rate follows actual bytes in the last two seconds and decays to zero',()=>{
+ const meter=transferMeter(9000,0)
+ assert.equal(meter(5000,500).speed,10000)
+ assert.equal(meter(2000,1000).speed,7000)
+ assert.equal(meter(0,2500).speed,1000)
+ assert.deepEqual(meter(0,3500),{received:7000,total:9000,speed:0})
+})
+test('404 refreshes once and publishes the replacement generation for scenes and navigation',async t=>{
+ const {read,requests,start}=webReader(t,url=>url.endsWith(digest('old'))?new Response(null,{status:404}):new Response('new'))
+ await start()
+ for(const r of await Promise.all([read('./maps/a-v3.bin'),read('./maps/a-v3.bin')]))assert.equal(await r.text(),'new')
  assert.equal((await (await read('./maps/navmesh_manifest.json')).json()).version,'new')
- assert.equal(requests.filter(u=>u.endsWith('/manifest.json')).length,1)
+ assert.equal(requests.filter(u=>u.endsWith('/manifest.json')).length,2)
  assert(requests.at(-1).endsWith(digest('new')))
 })
 test('second 404 stops with refresh advice',async t=>{
- const {read,requests}=webReader(t,()=>new Response(null,{status:404}))
- await assert.rejects(read('./maps/a-v3.bin'),e=>e==='refresh')
+ const {start,requests}=webReader(t,()=>new Response(null,{status:404}))
+ await assert.rejects(start(),e=>e==='refresh')
  assert.equal(requests.length,4)
 })
 test('404 cannot weaken manifest or file checks',async t=>{
- const {read,requests}=webReader(t,()=>new Response(null,{status:404}),{...indexFor('new'),version:'bogus'})
- await assert.rejects(read('./maps/a-v3.bin'),e=>e==='refresh')
+ const {start,requests}=webReader(t,()=>new Response(null,{status:404}),{...indexFor('new'),version:'bogus'})
+ await assert.rejects(start(),e=>e==='refresh')
  assert.equal(requests.length,3)
 })
-test('digest mismatch is never a reason to advance the pinned generation',async t=>{
- const {read,requests}=webReader(t,()=>new Response('bad'))
- await assert.rejects(read('./maps/a-v3.bin'),e=>e==='hash')
- assert.equal(requests.length,2)
+test('digest and length mismatch never advance the pinned generation or publish bytes',async t=>{
+ let payload='bad'
+ const {start,requests,cache}=webReader(t,()=>new Response(payload))
+ for(payload of ['bad','x','toolong'])await assert.rejects(start(),e=>e==='hash')
+ assert.equal(requests.length,4)
+ assert.equal(cache.size,0)
+})
+test('map opt-in gates scene creation in the web shell and suppresses hover prefetch',()=>{
+ const main=readFileSync('ui/main.tsx','utf8'),panel=readFileSync('ui/WebMapDownload.tsx','utf8')
+ assert.match(main,/if\(pendingPack\).*setLoader\(undefined\);return/)
+ assert.match(main,/capabilities.web&&webGate&&<WebMapDownload/)
+ assert.match(readFileSync('ui/Region.tsx','utf8'),/if\(webEdition\|\|!key/)
+ assert.match(panel,/Download Map Pack/)
+ assert.doesNotMatch(panel,/DesktopDownload|桌面版/)
+ assert.doesNotMatch(readFileSync('ui/web-map-download.css','utf8'),/#[\da-f]{3,8}\b/i)
 })
 test('download links survive API failure, with no signature claims inferred from version alone',async t=>{
  const signal=new AbortController().signal
