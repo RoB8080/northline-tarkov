@@ -6,25 +6,36 @@ header .right #desktop-app:hover{background:var(--accent)}
  header:has(#desktop-app) .brand{padding-inline:14px}
 }
 @media(max-width:1190px){#desktop-app span,header:has(#desktop-app) .brand small{display:none}}
-.nlDialog.desktopPanel{width:496px;box-shadow:var(--shadow-popover)}
+.nlDialog.desktopPanel{width:500px;box-shadow:var(--shadow-popover)}
+.nlDialog.desktopPanel.english{width:632px}
 .desktopPanel .nlDialogBar{padding:10px 14px 10px 20px;background:var(--surface-card-head);border-bottom:1px solid var(--border)}
 .desktopPanel .nlDialogBar h2{margin:0;font-size:17px;color:var(--foreground-heading)}
-.desktopSheet{padding:16px 20px 18px;display:grid;gap:14px;font-size:13px;line-height:1.5}
-.desktopVersion,.desktopLinks,.desktopLinks a,.desktopAssets a,.desktopSheet li{display:flex;align-items:center;gap:8px}
-.desktopVersion,.desktopLinks,.desktopSheet p,.folderHelp{font-size:12px;color:var(--muted-foreground)}
-.desktopVersion,.desktopLinks{flex-wrap:wrap}
-.desktopVersion strong{color:var(--foreground);font:600 13px var(--mono)}
-.desktopVersion span{margin-left:auto;color:var(--primary)}
-.desktopAssets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.desktopAssets a{padding:10px 12px;text-decoration:none;border-radius:var(--radius);font-weight:600;background:var(--secondary);color:var(--foreground);gap:10px}
-.desktopAssets a:first-child{background:var(--primary);color:var(--primary-foreground)}
-.desktopAssets a:hover{filter:brightness(1.12)}
-.desktopAssets small{color:inherit;display:block;font:11px/1.5 var(--mono);opacity:.82}
-.desktopLinks{justify-content:space-between}
-.desktopLinks a{color:var(--primary);gap:3px}
-.desktopSheet ul{padding:14px 0;margin:0;border-block:1px solid var(--border);display:grid;gap:9px}
-.desktopSheet li svg{width:16px;height:16px;flex:none;color:var(--primary)}
-.desktopSheet p{margin:0}
+.desktopPanel .desktopVersion{display:flex;align-items:center;margin-right:auto;min-height:24px;padding:3px 7px;background:var(--accent);color:var(--primary);border-radius:var(--radius);font-size:12px;overflow-wrap:anywhere;cursor:help}
+.desktopSheet{padding:16px 20px;display:grid;gap:16px;font-size:13px;line-height:1.5}
+.desktopSummary,.desktopLinks,.desktopAsset a{display:flex;align-items:center;gap:8px}
+.desktopSheet .desktopHelp{display:grid;place-items:center;flex:none;width:26px;min-height:26px;color:inherit;background:transparent;cursor:help}
+.desktopHelp::before{content:"?";display:grid;place-items:center;width:16px;height:16px;border:1px solid currentColor;border-radius:50%;font:600 11px/1 sans-serif;opacity:.76}
+.desktopHelp:hover::before,.desktopHelp:focus-visible::before,.desktopHelp[data-popup-open]::before{opacity:1}
+.desktopAssets{display:grid;grid-template-columns:1.15fr 1fr;gap:10px}
+.english .desktopAssets{grid-template-columns:1.36fr 1fr}
+.desktopAsset{position:relative;border-radius:var(--radius);background:var(--secondary);color:var(--foreground)}
+.desktopAsset:first-child{background:var(--primary);color:var(--primary-foreground)}
+.desktopAsset a{height:100%;padding:12px 34px 12px 12px;text-decoration:none;font-weight:600;color:inherit}
+.desktopAsset:hover{filter:brightness(1.09)}
+.desktopAsset small{display:block;color:inherit;font:inherit;font-weight:400;font-size:12px;opacity:.84;margin-top:2px}
+.desktopAsset .desktopHelp{position:absolute;right:5px;top:50%;transform:translateY(-50%)}
+.desktopLinks,.folderHelp{font-size:12px;color:var(--muted-foreground)}
+.desktopLinks{justify-content:center;flex-wrap:wrap;gap:4px 12px}
+.desktopLinks a{color:inherit;text-decoration:none}
+.desktopLinks a:hover{color:var(--primary);text-decoration:underline}
+.desktopLinks a+a::before,.desktopVersion span+span::before{content:"";display:inline-block;vertical-align:middle;width:2px;height:2px;border-radius:50%;background:currentColor;margin-right:12px}
+.desktopVersion span+span::before{margin-inline:5px}
+.desktopPanel :is(a,.desktopHelp,.desktopVersion):focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.desktopTipPosition{z-index:10002}
+.nlTip.desktopTip{max-width:min(340px,calc(100vw - 24px));text-wrap:pretty;box-shadow:var(--shadow-popover)}
+.desktopTip time{display:block;color:var(--primary);margin-bottom:4px}
+.desktopTip ul{list-style:disc;margin:0;padding-left:16px}
+.desktopTip li+li{margin-top:5px}
 .folderHelp{display:block;line-height:1.55;white-space:normal}
 .folderHelp .desktopButton{vertical-align:middle;display:inline-flex;gap:4px;padding-inline:6px;color:var(--primary)}
-@media(max-width:480px){.desktopAssets{grid-template-columns:1fr}}
+@media(max-width:560px){.desktopAssets,.english .desktopAssets{grid-template-columns:1fr}}

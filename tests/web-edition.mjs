@@ -137,6 +137,7 @@ test('download links survive API failure, with no signature claims inferred from
  let tag='unsigned-0.1.1'
  t.mock.method(globalThis,'fetch',async()=>tag?Response.json({tag_name:tag,published_at:'2027-01-01T08:25:18Z'}):new Response(null,{status:403}))
  const info=await releaseInfo(signal)
+ assert.equal(info.tag,tag)
  assert.equal(info.version,'0.1.1')
  assert.equal(info.unsigned,true)
  tag='v1.2.3'
@@ -145,6 +146,14 @@ test('download links survive API failure, with no signature claims inferred from
  assert.equal(await releaseInfo(signal),undefined)
  assert.deepEqual(downloads.map(d=>d.url),['Northline-Setup.exe','northline.exe','SHA256SUMS.txt'].map(f=>latest+'/download/'+f))
  assert.match(readFileSync('ui/main.tsx','utf8'),/capabilities.web&&<DesktopDownload header/)
+})
+test('web desktop sheet keeps installation and signing details in keyboard-accessible help outside download links',()=>{
+ const panel=readFileSync('ui/DesktopDownload.tsx','utf8')
+ for(const phrase of ['下载安装版（推荐）','Download Installer (Recommended)','下载便携版','Download Portable','SmartScreen','SHA256SUMS.txt','NorthlineData','GitHub Releases'])assert.ok(panel.includes(phrase))
+ assert.match(panel,/Tooltip.Trigger[^>]+aria-label=\{tag\?/)
+ assert.match(panel,/closeOnClick=\{false\} onClick=/)
+ assert.doesNotMatch(panel,/WebView2|每用户安装|per-user/)
+ for(const [link] of panel.matchAll(/<a [^>]*>.*?<\/a>/gs))assert.doesNotMatch(link,/<Help/)
 })
 test('folder hints follow API availability, not the browser name',t=>{
  globalThis.window={}

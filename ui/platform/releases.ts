@@ -9,6 +9,6 @@ export async function releaseInfo(signal:AbortSignal){
   const {tag_name:tag,published_at:date}=await res.json()
   if(typeof tag!=='string'||typeof date!=='string'||!Number.isFinite(Date.parse(date)))return
   const version=tag.match(/\d+\.\d+\.\d+(?:-[\w.-]+)?/)?.[0]
-  if(version)return {version,date:new Date(date),unsigned:/unsigned/i.test(tag)}
+  if(version)return {tag,version,date:new Date(date),unsigned:/unsigned/i.test(tag)}
  }catch{/* Anonymous API requests may be rate limited. Direct links are independent. */}
 }
