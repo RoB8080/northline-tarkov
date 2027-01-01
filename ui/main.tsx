@@ -36,6 +36,7 @@ import {locale,taskName,uiText} from './i18n'
 import {loadRelief,reliefKey,reliefFor} from './relief.ts'
 import {useUpdates} from './Updates'
 import {capabilities,gameSync,packs,shell,storage as preferencesStore} from './platform'
+import {DesktopDownload} from './DesktopDownload'
 import {ResumeFolders} from './settings/WebData'
 import {locationDefault,sameCoordinates} from './desktop-feed'
 import {Paths} from './Paths'
@@ -341,6 +342,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  })}</nav>
  <div className="right">
   <RaidClock names={names} away={key!==clock?.raidMapId||!!replay} go={entries.some(e=>e.key===clock?.raidMapId)?open:undefined}/>
+   {capabilities.web&&<DesktopDownload header en={language==='en'}/>}
    {capabilities.web&&<ResumeFolders en={language==='en'}/>}
    <Select id="save-mode" align="end" label={uiText('游戏模式')} value={game} onChange={chooseGame}
     options={modes.map(g=>({value:g,label:modeName(g,language==='en'),detail:uiText(profilesByMode[g].profile.side)}))}/>

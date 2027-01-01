@@ -7,6 +7,7 @@ export function packMessage(code:string,en:boolean){
   external:['外部地图只读，请在源目录管理。','External maps are read-only. Manage them in their source folder.'],
   offline:['离线或未配置下载源，请将地图包放入程序旁的 maps 文件夹。','Offline or no download source. Place map files in maps beside Northline.'],
   cancel:['下载已取消','Download cancelled'],
+  refresh:['地图资源已更新，请刷新页面后重试。','Map resources changed. Refresh this page and try again.'],
   version:['地图版本不匹配，请更新应用。','Map version mismatch. Update Northline.'],
   hash:['文件校验失败，请重试。','Integrity check failed. Retry the download.'],
   disk:['无法访问地图缓存，请检查空间与权限。','Check free space and cache folder permissions.'],

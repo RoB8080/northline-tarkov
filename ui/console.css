@@ -20,8 +20,8 @@ header .brand{padding-right:24px}
 .progressSheet{position:relative}
 .progressSheet .accountHead{padding-right:140px}
 .progressSheet .profileSync{margin:6px 0 0;gap:0}
-.progressSheet .profileSync button{position:absolute;top:9px;right:14px;height:32px;padding-inline:12px;background:var(--primary);color:var(--primary-foreground);font-weight:600;border:0}
-.progressSheet .profileSync button:enabled:hover{background:var(--primary-hover)}
+.progressSheet .profileSync #profile-sync{position:absolute;top:9px;right:14px;height:32px;padding-inline:12px;background:var(--primary);color:var(--primary-foreground);font-weight:600;border:0}
+.progressSheet .profileSync #profile-sync:enabled:hover{background:var(--primary-hover)}
 .progressSheet .profileSync :is(.logCount,small){color:var(--muted-foreground);font-size:12px}
 .progressSheet .profileSync [role=status]{gap:2px}
 .progressSheet time,.progressSheet p,.progressSheet details{font-size:12px;margin:6px 0 0}
@@ -46,7 +46,7 @@ header .brand{padding-right:24px}
  .accountHead{margin:0 -22px 20px;height:56px;padding-inline:22px}
  .accountGrid .profileModes{margin-bottom:18px}
  .accountGrid .factionRow{margin-bottom:12px}
- .progressSheet .profileSync button{top:12px;right:20px}
+ .progressSheet .profileSync #profile-sync{top:12px;right:20px}
  .totals{margin-bottom:14px}
  .traderRow{padding:18px;gap:16px}
  .traderRow .traderAvatar{width:46px;height:46px}

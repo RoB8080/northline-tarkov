@@ -38,15 +38,21 @@ const customs=JSON.parse(index.customs.payload).files
 expected.push(...customs.map(f=>f.sha256))
 const shared=new Set(Object.entries(index).filter(([id])=>!['customs','end_of_line','labs','labyrinth'].includes(id)).flatMap(([,h])=>JSON.parse(h.payload).files.map(f=>f.sha256)))
 expected.push(...customs.filter(f=>!shared.has(f.sha256)).map(f=>f.sha256))
-let checks=0
+const stale=JSON.parse(index.data.payload)
+const removed=hash('retired object')
+stale.files.find(f=>f.name==='tasks.json').sha256=removed
+const retired=envelope('data',stale.keys,stale.files,privateKey)
+let checks=0,missing=0
 const reads=[]
 const server=createServer((req,res)=>{
  if(req.url==='/data/v1/manifest.json'){
-  if(++checks>1)index.data.signature=index.customs.signature
+  if(++checks===1)return res.end(JSON.stringify({...index,data:retired}))
+  if(checks>2)index.data.signature=index.customs.signature
   return res.end(JSON.stringify(index))
  }
  const sha=req.url.match(/^\/data\/v1\/blobs\/([0-9a-f]{64})$/)?.[1]
- if(!sha||!expected.includes(sha)){res.writeHead(404);return res.end()}
+ if(sha===removed){missing++;res.writeHead(404);return res.end()}
+ if(!sha||!expected.includes(sha)){res.writeHead(500);return res.end()}
  reads.push(sha)
  res.end(readFileSync(dir+'/blobs/'+sha))
 })
@@ -59,6 +65,7 @@ try{
  const child=spawn('cargo',['test','--locked','--offline','--features','iso-store','--manifest-path','src-tauri/Cargo.toml','signed_pool_lifecycle','--','--ignored','--nocapture'],{stdio:'inherit',env})
  assert.equal((await once(child,'exit'))[0],0)
  assert.deepEqual(reads,expected)
- assert.equal(checks,2)
+ assert.equal(missing,1)
+ assert.equal(checks,3)
  console.log({dir,checks,reads})
 }finally{server.close()}

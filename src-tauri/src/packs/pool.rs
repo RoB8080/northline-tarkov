@@ -173,6 +173,7 @@ impl Store {
     async fn check(&self) -> Result<()> {
         let mut r = client()?
             .get(self.url("manifest.json")?)
+            .header("Cache-Control", "no-cache")
             .timeout(Duration::from_secs(20))
             .send()
             .await
@@ -202,6 +203,25 @@ impl Store {
         key: &str,
         update: bool,
         report: impl Fn(Value) + Send + Sync,
+    ) -> Result<()> {
+        // Retry the whole signed group, never mix generations or replace an
+        // active group until every file in its replacement has been verified.
+        match self.fetch_group(key, update, &report).await {
+            Err("missing_blob") => {
+                self.check().await?;
+                match self.fetch_group(key, true, &report).await {
+                    Err("missing_blob") => Err("version"),
+                    result => result,
+                }
+            }
+            result => result,
+        }
+    }
+    async fn fetch_group(
+        &self,
+        key: &str,
+        update: bool,
+        report: &(impl Fn(Value) + Send + Sync),
     ) -> Result<()> {
         let mut s = self.state()?;
         if s.index.is_empty() {

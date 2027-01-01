@@ -5,7 +5,7 @@ import {directories, exportProgress,importProgress} from '../platform'
 import {storageIssue} from '../platform/storage'
 import type {Folder} from '../platform/browser-feed'
 
-declare const __ISSUES__:string
+import {DesktopDownload,FolderHint} from '../DesktopDownload'
 const fields=['logs','screens'] as const
 const status={
  volatile:['仅本次同步','Watching this session only'],
@@ -64,8 +64,7 @@ export function WebDirectories({en}:{en:boolean}){
  if(directory.kind!=='browser')return null
  return <>
   {fields.map(field=><FolderRow key={field} field={field} en={en}/>)}
-  <p>{directory.supportsPicker()?(en?'While this page is open, Northline checks selected folders every 2.5 seconds. Resume access after reloading.':'页面打开期间每 2.5 秒只读检查一次，刷新后请恢复授权。'):
-   (en?'This browser supports snapshots only. Select again to refresh.':'此浏览器仅支持一次性读取，更新时请重新选择目录。')}</p>
+  <FolderHint en={en}/>
   <p>{en?'Only log events and screenshot filenames are processed locally. No files are uploaded.':'只在本机解析日志事件和截图文件名，不上传文件。'}</p>
  </>
 }
@@ -86,7 +85,7 @@ export function WebData({en}:{en:boolean}){
   {failed&&<p role="alert">{en?'Cannot restore this backup':'无法恢复该备份'}</p>}
   <SettingRow label={en?'Maps':'地图包'} value={en?'Maps are verified and cached on demand in this browser.':'按需下载和校验地图包，缓存在当前浏览器中。'}/>
   <SettingRow label={en?'Northline for Windows':'Northline 桌面版'}>
-   <a href={__ISSUES__.replace(/issues\/$/,'releases/latest')} target="_blank" rel="noopener noreferrer">{en?'Download desktop app':'下载桌面版'} ↗</a>
+   <DesktopDownload en={en}/>
   </SettingRow>
  </>
 }

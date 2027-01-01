@@ -73,11 +73,19 @@ export async function sync(remote,{action='sync',dir='.local/cdn',dry=false,log=
   else if(current?.setup&&!dry)await remote.remove('updater/latest.json')
   await put('latest.json',after,pointer)
  }
+ // Legacy archive GC may run after a separate Pages deployment.
+ const live=await remote.get('packs/manifest.json')
+ if(action==='gc'&&live){
+  const {maps,navigation,version}=JSON.parse(live)
+  if(version!==mapVersion(maps,navigation))throw Error('Invalid live manifest')
+  for(const pack of Object.values(maps))for(const f of pack.files)keep.add('packs/blobs/'+f.sha256)
+ }
  const stale=[]
  for(const prefix of ['packs/blobs/','packs/archives/','releases/']){
   for(const key of await remote.list(prefix))if(managed.test(key)&&!keep.has(key))stale.push(key)
  }
  if((dry||action==='gc'?before:after)!==await remote.get('latest.json'))throw Error('Publication changed, refusing GC')
+ if(live!==await remote.get('packs/manifest.json'))throw Error('Live manifest changed')
  for(const key of stale){
   log('DELETE '+key)
   if(!dry)await remote.remove(key)
@@ -89,9 +97,14 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const args=process.argv.slice(2)
  const dry=args.includes('--dry-run')
  const [action='sync',dir,...extra]=args.filter(a=>a!=='--dry-run')
- if(extra.length||dir?.startsWith('-'))throw Error('Usage: r2-sync.mjs [sync|rollback|gc] [directory] [--dry-run]')
- const offline=dry&&action==='sync'&&!process.env.R2_ENDPOINT
- if(dry)console.log(offline?'Dry run against empty bucket (offline)':'Read-only dry run')
- const remote=offline?{get:()=>null,head:()=>null,list:()=>[]}:store()
- await sync(remote,{action,dir,dry})
+ if(extra.length||dir?.startsWith('-'))throw Error('Usage: r2-sync.mjs [sync|rollback|gc|feeds|prune] [directory] [--dry-run]')
+ if(action==='feeds'||action==='prune'){
+  const {runFeeds}=await import('./r2-feeds.mjs')
+  await runFeeds(action,dir,dry)
+ }else{
+  const offline=dry&&action==='sync'&&!process.env.R2_ENDPOINT
+  if(dry)console.log(offline?'Dry run against empty bucket (offline)':'Read-only dry run')
+  const remote=offline?{get:()=>null,head:()=>null,list:()=>[]}:store()
+  await sync(remote,{action,dir,dry})
+ }
 }

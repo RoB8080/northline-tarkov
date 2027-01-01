@@ -1,0 +1,30 @@
+header .right #desktop-app{background:transparent;border:0;color:var(--primary);gap:6px;white-space:nowrap}
+header .right #desktop-app:hover{background:var(--accent)}
+@media(max-width:1500px){
+ header:has(#desktop-app) .right{gap:8px;padding-right:12px}
+ header:has(#desktop-app) nav button{min-width:92px;padding-inline:10px}
+ header:has(#desktop-app) .brand{padding-inline:14px}
+}
+@media(max-width:1190px){#desktop-app span,header:has(#desktop-app) .brand small{display:none}}
+.nlDialog.desktopPanel{width:496px;box-shadow:var(--shadow-popover)}
+.desktopPanel .nlDialogBar{padding:10px 14px 10px 20px;background:var(--surface-card-head);border-bottom:1px solid var(--border)}
+.desktopPanel .nlDialogBar h2{margin:0;font-size:17px;color:var(--foreground-heading)}
+.desktopSheet{padding:16px 20px 18px;display:grid;gap:14px;font-size:13px;line-height:1.5}
+.desktopVersion,.desktopLinks,.desktopLinks a,.desktopAssets a,.desktopSheet li{display:flex;align-items:center;gap:8px}
+.desktopVersion,.desktopLinks,.desktopSheet p,.folderHelp{font-size:12px;color:var(--muted-foreground)}
+.desktopVersion,.desktopLinks{flex-wrap:wrap}
+.desktopVersion strong{color:var(--foreground);font:600 13px var(--mono)}
+.desktopVersion span{margin-left:auto;color:var(--primary)}
+.desktopAssets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.desktopAssets a{padding:10px 12px;text-decoration:none;border-radius:var(--radius);font-weight:600;background:var(--secondary);color:var(--foreground);gap:10px}
+.desktopAssets a:first-child{background:var(--primary);color:var(--primary-foreground)}
+.desktopAssets a:hover{filter:brightness(1.12)}
+.desktopAssets small{color:inherit;display:block;font:11px/1.5 var(--mono);opacity:.82}
+.desktopLinks{justify-content:space-between}
+.desktopLinks a{color:var(--primary);gap:3px}
+.desktopSheet ul{padding:14px 0;margin:0;border-block:1px solid var(--border);display:grid;gap:9px}
+.desktopSheet li svg{width:16px;height:16px;flex:none;color:var(--primary)}
+.desktopSheet p{margin:0}
+.folderHelp{display:block;line-height:1.55;white-space:normal}
+.folderHelp .desktopButton{vertical-align:middle;display:inline-flex;gap:4px;padding-inline:6px;color:var(--primary)}
+@media(max-width:480px){.desktopAssets{grid-template-columns:1fr}}

@@ -4,6 +4,8 @@ import {Button} from './components/ui/button'
 import {useLocale} from './Language'
 import type {Log} from './types'
 import {logLabel,type Sync} from './log-sync'
+import {capabilities} from './platform'
+import {FolderHint} from './DesktopDownload'
 import './log-sync.css'
 
 export function LogSync({log,sync,place}:{log:Log;sync:Sync;place:'profile'|'tasks'|'map'}){
@@ -20,6 +22,7 @@ export function LogSync({log,sync,place}:{log:Log;sync:Sync;place:'profile'|'tas
    {detail&&log.roots?.map(path=><code key={path}>{path}</code>)}
    {full&&log.status==='ok'&&<small>{en?'Recorded events only. Manual edits stay.':'仅统计现有日志记录，保留手动设置。'}</small>}
   </div>
+  {capabilities.web&&<FolderHint en={en}/>}
   <Button id={full?'profile-sync':place==='map'?'apply':'sync-log'} disabled={busy}
    onClick={async()=>{setBusy(true);try{await sync();setScanned(true)}finally{setBusy(false)}}}>
    <RefreshCw/>{en?'Sync logs':'同步日志'}

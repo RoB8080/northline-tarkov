@@ -107,7 +107,7 @@ async function connect(field:Folder,h:Directory){
  emit()
 }
 export const browserFeed={
- supportsPicker:()=>!!picker(),status:(field:Folder)=>data[field],
+ supportsPicker:()=>typeof picker()==='function',status:(field:Folder)=>data[field],
  subscribe(fn:()=>void,source?:Folder){
   if(source!=='screens')return subscribe(fn)
   screenReaders++

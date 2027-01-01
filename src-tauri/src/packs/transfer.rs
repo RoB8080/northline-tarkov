@@ -261,6 +261,7 @@ async fn attempt(
                     }
                     paths.begin(f, url, tag)?
                 }
+                StatusCode::NOT_FOUND if f.name == f.sha256 => return Err("missing_blob"),
                 StatusCode::NOT_FOUND | StatusCode::GONE => return Err("version"),
                 _ => return Err("network"),
             };

@@ -191,3 +191,66 @@ test('signed installer and updater pointer follow publication and rollback indep
  await publish('rollback')
  assert.deepEqual(JSON.parse(remote.get(pointer)),update)
 })
+
+import {generateKeyPairSync,createHash} from 'node:crypto'
+import {references,feeds} from '../scripts/r2-feeds.mjs'
+import {envelope} from '../scripts/resource-store.mjs'
+import {mapVersion} from '../scripts/distribution-assets.mjs'
+function feedFixture(){
+ const {privateKey,publicKey}=generateKeyPairSync('ed25519')
+ const maps={},navigation={schema:'NNV1',maps:{}},groups={},local=new Map()
+ const entry=name=>{
+  const f={name,bytes:name.length,sha256:hash(name)}
+  for(const base of ['data/v1','packs'])local.set(base+'/blobs/'+f.sha256,Buffer.from(name))
+  return f
+ }
+ for(let i=0;i<14;i++){
+  const id='map'+i,keys=[id],files=[entry(id+'-v3.bin'),entry(id+'_v3_navmesh.bin.gz')]
+  maps[id]={keys,files}
+  navigation.maps[id]={file:files[1].name}
+  groups[id]=envelope(id,keys,files,privateKey)
+ }
+ groups.data=envelope('data',[],[entry('tasks.json')],privateKey)
+ const names=['packs/manifest.json','data/v1/manifest.json']
+ const docs=[JSON.stringify({schema:2,maps,navigation,version:mapVersion(maps,navigation)}),JSON.stringify(groups)]
+ names.forEach((k,i)=>local.set(k,Buffer.from(docs[i])))
+ const pub=publicKey.export({format:'jwk'}).x
+ const key=Buffer.from(pub,'base64url').toString('base64')
+ const refs=references(docs,key)
+ const bucket=new Map([...local].filter(([k])=>refs.has(k)||names.includes(k)))
+ const writes=[]
+ const remote={
+  get:k=>bucket.get(k)?.toString(),
+  put(k,b){writes.push('put '+k);bucket.set(k,Buffer.from(b))},
+  list:()=>Array.from(bucket,([key,b])=>({key,size:b.length,etag:createHash('md5').update(b).digest('hex')})),
+  remove(k){writes.push('del '+k);bucket.delete(k)}
+ }
+ return {remote,bucket,docs,names,refs,writes,publicKey:key,source:k=>local.get(k),log:()=>{}}
+}
+test('dual feed publication verifies all active hashes, switches pointers before scoped cleanup',async()=>{
+ const f=feedFixture(),{bucket,writes,remote,names,refs}=f
+ const missing=refs.keys().next().value
+ bucket.delete(missing)
+ const orphan=['data/v1','packs'].map(p=>p+'/blobs/'+hash('retired'))
+ for(const k of [...orphan,'packs/blobs/notes','releases/a/file'])bucket.set(k,Buffer.from('old'))
+ for(const name of names)bucket.set(name,Buffer.from('older pointer'))
+ const result=await feeds(remote,f)
+ assert.equal(result.orphan.objects,2)
+ assert.equal(writes.length,0)
+ await feeds(remote,{...f,dry:false})
+ assert.deepEqual(writes,['put '+missing,...names.map(k=>'put '+k),...orphan.map(k=>'del '+k)])
+ for(const k of [...refs.keys(),...names,'packs/blobs/notes','releases/a/file'])assert(bucket.has(k))
+})
+test('prune refuses invalid signatures, missing objects and racing pointers, with zero deletes',async()=>{
+ for(const kind of ['signature','missing','race']){
+  const f=feedFixture(),{bucket,remote,names,refs,writes}=f
+  bucket.set('packs/blobs/'+hash('old'),Buffer.from('retired'))
+  if(kind==='signature'){
+   const bad=JSON.parse(f.docs[1]);bad.data.signature=bad.map0.signature
+   bucket.set(names[1],Buffer.from(JSON.stringify(bad)))
+  }else if(kind==='missing')bucket.delete(refs.keys().next().value)
+  else{const list=remote.list;remote.list=()=>{bucket.set(names[0],Buffer.from('{}'));return list()}}
+  await assert.rejects(feeds(remote,{...f,source:undefined,dry:false}))
+  assert.deepEqual(writes,[])
+ }
+})

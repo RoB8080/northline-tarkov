@@ -82,3 +82,77 @@ test('Static build uses browser boot and contains no local directory or dev midd
  assert.match(plugin,/platform\/boot\.ts/)
  assert.doesNotMatch(plugin,/progress\.json|raid-clock\.json|\.local\//)
 })
+
+import {packReader} from '../ui/platform/packs.ts'
+import {latest,downloads,releaseInfo} from '../ui/platform/releases.ts'
+import {browserFeed} from '../ui/platform/browser-feed.ts'
+const digest=v=>createHash('sha256').update(v).digest('hex')
+function indexFor(bytes){
+ const navigation={schema:'NNV1',version:bytes}
+ const maps={a:{files:[{name:'a-v3.bin',bytes:bytes.length,sha256:digest(bytes)}]}}
+ return {schema:2,version:digest(JSON.stringify({maps,navigation})).slice(0,20),maps,navigation}
+}
+function webReader(t,member,book=indexFor('new')){
+ const old=indexFor('old'),body=JSON.stringify(old)
+ const requests=[]
+ const loc=Object.getOwnPropertyDescriptor(globalThis,'location')
+ Object.defineProperty(globalThis,'location',{configurable:true,value:new URL('https://web.example/')})
+ t.after(()=>{if(loc)Object.defineProperty(globalThis,'location',loc);else delete globalThis.location})
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  requests.push(String(url))
+  assert.equal(options.credentials,'omit')
+  assert.equal(options.cache,'no-store')
+  if(url==='https://web.example/packs.json')return new Response(body)
+  if(String(url)==='https://cdn.example/packs/manifest.json')return Response.json(book)
+  return member(String(url))
+ })
+ const read=packReader({base:'https://cdn.example/packs/',version:old.version,digest:digest(body)})
+ return {read,requests}
+}
+test('404 refreshes the index once across concurrent members, then uses the new digest and navigation',async t=>{
+ const {read,requests}=webReader(t,url=>url.endsWith(digest('old'))?new Response(null,{status:404}):new Response('new'))
+ const results=await Promise.all([read('./maps/a-v3.bin'),read('./maps/a-v3.bin')])
+ for(const r of results)assert.equal(await r.text(),'new')
+ assert.equal((await (await read('./maps/navmesh_manifest.json')).json()).version,'new')
+ assert.equal(requests.filter(u=>u.endsWith('/manifest.json')).length,1)
+ assert(requests.at(-1).endsWith(digest('new')))
+})
+test('second 404 stops with refresh advice',async t=>{
+ const {read,requests}=webReader(t,()=>new Response(null,{status:404}))
+ await assert.rejects(read('./maps/a-v3.bin'),e=>e==='refresh')
+ assert.equal(requests.length,4)
+})
+test('404 cannot weaken manifest or file checks',async t=>{
+ const {read,requests}=webReader(t,()=>new Response(null,{status:404}),{...indexFor('new'),version:'bogus'})
+ await assert.rejects(read('./maps/a-v3.bin'),e=>e==='refresh')
+ assert.equal(requests.length,3)
+})
+test('digest mismatch is never a reason to advance the pinned generation',async t=>{
+ const {read,requests}=webReader(t,()=>new Response('bad'))
+ await assert.rejects(read('./maps/a-v3.bin'),e=>e==='hash')
+ assert.equal(requests.length,2)
+})
+test('download links survive API failure, with no signature claims inferred from version alone',async t=>{
+ const signal=new AbortController().signal
+ let tag='unsigned-0.1.1'
+ t.mock.method(globalThis,'fetch',async()=>tag?Response.json({tag_name:tag,published_at:'2027-01-01T08:25:18Z'}):new Response(null,{status:403}))
+ const info=await releaseInfo(signal)
+ assert.equal(info.version,'0.1.1')
+ assert.equal(info.unsigned,true)
+ tag='v1.2.3'
+ assert.equal((await releaseInfo(signal)).unsigned,false)
+ tag=''
+ assert.equal(await releaseInfo(signal),undefined)
+ assert.deepEqual(downloads.map(d=>d.url),['Northline-Setup.exe','northline.exe','SHA256SUMS.txt'].map(f=>latest+'/download/'+f))
+ assert.match(readFileSync('ui/main.tsx','utf8'),/capabilities.web&&<DesktopDownload header/)
+})
+test('folder hints follow API availability, not the browser name',t=>{
+ globalThis.window={}
+ t.after(()=>delete globalThis.window)
+ assert.equal(browserFeed.supportsPicker(),false)
+ window.showDirectoryPicker={}
+ assert.equal(browserFeed.supportsPicker(),false)
+ window.showDirectoryPicker=()=>{}
+ assert.equal(browserFeed.supportsPicker(),true)
+ for(const name of ['ui/settings/WebData.tsx','ui/LogSync.tsx'])assert.match(readFileSync(name,'utf8'),/<FolderHint/)
+})
