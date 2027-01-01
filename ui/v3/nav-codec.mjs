@@ -2,7 +2,7 @@ import {navigationRevision} from './scene-revisions.mjs'
 // NNV1 detail payload. Three coordinate dictionaries followed by a
 // high-water-mark triangle stream. Keep world XYZ unchanged until rendering.
 function requireValid(ok){
- if(!ok)throw Error('Invalid AI navigation data')
+ if(!ok)throw Error('Invalid navigation data')
 }
 
 export function navEntry(manifest,id,revision){

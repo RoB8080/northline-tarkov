@@ -18,6 +18,8 @@ test('navigation delivery matches the current scenes and only ships detail meshe
  assert.deepEqual(Object.keys(manifest.maps),ids)
  for(const id of ids){
   const entry=navEntry(manifest,id,revision)
+  assert.equal(entry.source,'player')
+  assert.throws(()=>navEntry(manifest,id,patchSet.base))
   const bytes=read('maps/'+entry.file)
   const {xyz,index}=await unpackNavMesh(bytes,entry)
   assert.equal(xyz.length,3*entry.vertices)
@@ -145,7 +147,8 @@ test('64m navigation keeps crossing triangles and sorts vertical bands in one me
 })
 
 test('a metadata patch does not authorize unrelated navigation revisions',()=>{
- if(revision!==patchSet.merged)return
+ const manifest={schema:'NNV1',version:patchSet.base,maps:Object.fromEntries(
+  [patchSet.id,'streets','customs','reserve'].map(id=>[id,{file:id+'_v3_navmesh.bin.gz',detail:true}]))}
  assert.deepEqual(navEntry(manifest,patchSet.id,patchSet.source),manifest.maps[patchSet.id])
  assert.deepEqual(navEntry(manifest,'streets',patchSet.streets),manifest.maps.streets)
  assert.deepEqual(navEntry(manifest,'customs',patchSet.customs),manifest.maps.customs)

@@ -1,7 +1,7 @@
 import {prepareFog} from './fog-field.mjs'
 
 // Increment when perimeter, fogOutline, survey protection or encoding changes.
-export const fieldVersion=2
+export const fieldVersion=3
 const store='fields',limit=14,side=1582
 const bytes=new TextEncoder()
 async function hash(data){
@@ -9,7 +9,7 @@ async function hash(data){
  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
 }
 export async function fieldKey(map,extent,version=fieldVersion){
- return version+':'+map+':'+await hash(bytes.encode(JSON.stringify(extent.playable)))
+ return version+':'+map+':'+await hash(bytes.encode(JSON.stringify([extent.playable,extent.roomIslands])))
 }
 function valid({box,step,w,h,data}){
  return Array.isArray(box)&&box.length===4&&box.every(Number.isFinite)&&Number.isFinite(step)&&step>0&&

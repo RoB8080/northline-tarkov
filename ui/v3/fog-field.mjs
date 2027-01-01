@@ -11,8 +11,10 @@ export function halfField(field){
 
 export function fogField(extent,accelerate){
  const ring=extent.playable
- const grid=perimeter([ring,fogOutline(extent)],null,accelerate)
+ const rooms=extent.roomIslands??[]
+ const grid=perimeter([ring,fogOutline(extent),...rooms],null,accelerate)
  protectSurvey(grid,ring)
+ for(const room of rooms)protectSurvey(grid,room)
  const {box,w,h,step}=grid
  return {box:box.toArray(),w,h,step,data:halfField(grid.field)}
 }

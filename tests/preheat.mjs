@@ -12,6 +12,7 @@ test('field identity includes geometry, map and algorithm; corrupt packets do no
  assert.equal(key,await fieldKey('a',structuredClone(extent)))
  assert.notEqual(key,await fieldKey('a',extent,1))
  assert.notEqual(key,await fieldKey('b',extent))
+ assert.notEqual(key,await fieldKey('a',{...extent,roomIslands:[extent.playable]}))
  assert.equal(key,await fieldKey('a',{playable:extent.playable}))
  assert.notEqual(key,await fieldKey('a',{...extent,playable:[[0,0],[5,0],[1,3]]}))
  const field={box:[0,0,2,2],step:1,w:2,h:2,data:new Uint16Array([0,3,2,1])}

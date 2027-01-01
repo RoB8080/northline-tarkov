@@ -30,7 +30,7 @@ export function sceneKey(primary){
  return ({'the-lab':'labs','streets-of-tarkov':'streets','end-of-the-line':'end_of_line'})[primary]??primary.replaceAll('-','_')
 }
 export function sectionSites(buildings){
- return coCut(buildings.map(b=>{
+ return coCut(buildings.filter(b=>b.cuttable!==false).map(b=>{
   const levels=b.levels.map((l,i)=>{
    const rooms=closedRooms(b,l)
    return {supportAt:l.support?.at,openApron:l.openApron,sealedAt:rooms.length?(x,z,y)=>closedAt(rooms,x,z,y):undefined,
@@ -39,7 +39,7 @@ export function sectionSites(buildings){
    }
   })
   const rings=b.footprint.flat()
-  return {id:b.id,key:b.key,name:b.name,en:b.en??(b.below?'Underground':'Interior'),
+  return {id:b.id,key:b.key,semanticKey:b.semantic_key,name:b.name,en:b.en??(b.below?'Underground':'Interior'),
    rings,bounds:b.box,levels,terrainCut:levels.some(l=>l.ordinal<0)?b.footprint:undefined}
  }))
 }
@@ -65,6 +65,18 @@ export function convexHull(points){
 
 // R stores the original additive terrain coverage. G holds the same outer
 // rim as the gold line, padded in metres even on non-square terrain tiles.
+// A mesh-only scene can contain disconnected player rooms outside the
+// principal ring. Preserve their surveyed geometry without joining the
+// islands, changing the tactical outline or inventing any walkable face.
+export function roomIslands(extent,dem,buildings){
+ if(!dem.query_only)return []
+ const xs=extent.playable.map(p=>p[0]),zs=extent.playable.map(p=>p[1])
+ const west=Math.min(...xs),east=Math.max(...xs),south=Math.min(...zs),north=Math.max(...zs)
+ const outside=([x,z])=>x<west||x>east||z<south||z>north
+ return buildings.filter(b=>b.semantic_key&&b.cuttable!==false)
+  .flatMap(b=>b.footprint.filter(([rim])=>rim.some(outside)).map(([rim])=>rim))
+}
+
 export function paintNavBounds(ctx,{minX,minZ,maxX,maxZ},ring){
  if(ring.length<3)return
  ctx.save()

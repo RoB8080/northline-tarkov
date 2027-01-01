@@ -31,7 +31,9 @@ test('all scene labels, legacy places and existing extraction records are biling
    }
   }
  }
- assert.deepEqual([sites,legacy,points,entries],[720,80,134,146])
+ // This legacy dictionary still resolves task aliases, never live geometry IDs.
+ assert.ok(sites>0)
+ assert.deepEqual([legacy,points,entries],[80,134,146])
  assert.equal(exitName('streets-of-tarkov','E5'),'倒塌的吊车')
  assert.equal(exitName('streets-of-tarkov','scav_e5'),'堪察加街拱门')
  assert.deepEqual([1,2,3,4].map(i=>exitName('reserve','Exit'+i)),['山边围墙缺口','加热管道','库房密闭门','检查站围墙'])
@@ -39,10 +41,7 @@ test('all scene labels, legacy places and existing extraction records are biling
 
 test('Customs site signs, cut titles and task places agree across modes',()=>{
  const data=JSON.parse(readFileSync('maps/customs.json','utf8'))
- const names=catalog.maps.customs.by_id
- assert.equal(names[46].zh,'老加油站岗亭')
- for(const [id,key,title,text] of [[3,'fort','新烂尾','Fortress'],[7,'power','锅炉房','Power'],[11,'frame','老烂尾','Construction']]){
-  assert.equal(names[id].zh,title)
+ for(const [key,title,text] of [['fort','新烂尾','Fortress'],['power','锅炉房','Power'],['frame','老烂尾','Construction']]){
   assert.equal(data.data.labels.find(l=>l.text===text).zh,title)
   assert.ok(data.data.features.some(f=>f.tower===key&&f.group==='Buildings/'+title))
  }

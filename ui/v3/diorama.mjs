@@ -179,7 +179,7 @@ export function fogEnvelope(extent,prepared){
 // meshes, elevation sampling or wood textures until a frame is selected.
 export function sandTable(options){
  const {u,extent,datum,change,outline}=options
- const rings=[extent.playable]
+ const rings=[extent.playable,...extent.roomIslands??[]]
  let active,style,filter
  function season(){
   const prefs=boundary()

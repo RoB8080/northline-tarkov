@@ -610,7 +610,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  return <>
  <OverlayLayoutManager className="viewport" storageKey={mapLayoutKey} defaults={mapDefaults} en={english} active={!hidden&&!mini&&!replay}>
  {!replay&&routing&&next&&leg&&<div className="miniGoal"><strong>{uiText(next.name)}</strong><b>{Math.round(leg.meters)} m</b></div>}
- <MapCanvas routeSlot={setRouteSlot} cameraControls={!replay&&<div className="cameraControls">
+ <MapCanvas regionTitle={regionName(entries,key,english)} routeSlot={setRouteSlot} cameraControls={!replay&&<div className="cameraControls">
  <Button title={english?'Locate me':'定位到我'} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,range:Math.min(80,view.range)})}><LocateFixed/></Button>
  <Button title={english?'Reset view':'重置视角'} onClick={()=>{focusPin(undefined);update({...home,door:undefined,replayCuts:undefined})}}><ScanLine/></Button>
  <Button id="map-help" aria-controls="map-guide" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls  ?':'地图操作  ?'} aria-expanded={helpOpen} onClick={()=>togglePanel('help')}>?</Button>
@@ -663,8 +663,8 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sample,sync,hud,
  {!!native.plants.length&&option('vegetation',english?'Vegetation':'植被',view.pois.includes('vegetation'),()=>showPoi('vegetation'),<kbd>V</kbd>)}
  {option('door-frames',english?'Door colors':'门体着色',!view.pois.includes('hide-doors'),()=>showPoi('hide-doors'))}
  {option('wall-reveal',english?'Lower front walls':'前景墙让位',!view.pois.includes('no-peel'),()=>showPoi('no-peel'))}
- <div className="displayAdvanced" title={english?'Static AI navigation coverage. Unmarked areas are not guaranteed safe.':'静态 AI 导航覆盖，未标注区域不代表安全。'}>
- {option('ai-nav',english?'AI NavMesh':'AI 导航',view.pois.includes('ai-nav'),()=>showPoi('ai-nav'),<small>{navStatus==='loading'?(english?'Loading':'加载中'):navStatus==='error'?(english?'Unavailable':'暂不可用'):(english?'Adv':'进阶')}</small>)}
+ <div className="displayAdvanced" title={english?'Estimated player reachability. Some routes require keys or switches.':'玩家可达区域估算，部分路线需要钥匙或开启机关。'}>
+ {option('ai-nav',english?'Player navigation':'玩家可达导航',view.pois.includes('ai-nav'),()=>showPoi('ai-nav'),<small>{navStatus==='loading'?(english?'Loading':'加载中'):navStatus==='error'?(english?'Unavailable':'暂不可用'):(english?'Adv':'进阶')}</small>)}
  </div>
  <BoundaryOptions english={english} winter={winter}/>
  </>}

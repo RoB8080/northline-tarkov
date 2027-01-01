@@ -4,15 +4,19 @@ import {deckTitle} from './map-copy'
 import {undergroundOnly,type Site,type Slicer} from './sections'
 
 type Props={
- ctrl:Slicer;scene:string;en:boolean;follow:boolean;replay:boolean;indoors:boolean
+ regionTitle:string;ctrl:Slicer;scene:string;en:boolean;follow:boolean;replay:boolean;indoors:boolean
  toggle:(on:boolean)=>void
  choose:(ordinal:number)=>void
  refresh:()=>void
 }
 
-export function FloorPill({ctrl,scene,en,follow,replay,indoors,toggle,choose,refresh}:Props){
+export function FloorPill({regionTitle,ctrl,scene,en,follow,replay,indoors,toggle,choose,refresh}:Props){
  const site=ctrl.active
- const title=(b:Site)=>en?b.en:b.name
+ // Only the unique main structure may inherit the region title. Keep
+ // coordinate descriptions on smaller outbuildings to distinguish them.
+ const title=(b:Site)=>b.semanticKey&&/^X-?\d+ Z-?\d+ /.test(b.name)&&
+  ctrl.sites.every(other=>other===b||other.levels.length<b.levels.length)
+  ?regionTitle:en?b.en:b.name
  const toggleLabel=indoors?(en?'Show exteriors only':'仅看外立面'):(en?'Show interiors':'显示室内')
  const resumeLabel=en?'Resume auto':'恢复自动'
  const shown=replay||indoors
@@ -26,7 +30,7 @@ export function FloorPill({ctrl,scene,en,follow,replay,indoors,toggle,choose,ref
    <div className="floorLevels">
     {follow&&undergroundOnly(site)&&<button aria-pressed={shown&&!ctrl.cuts.has(site.id)} onClick={()=>{ctrl.surface();toggle(true)}}>{en?'Surface':'地面'}</button>}
     {site.levels.filter(l=>follow||replay||!l.openApron&&!l.connector).reverse().map(l=>
-     <button key={l.ordinal} title={deckTitle(scene,l.ordinal,en)||undefined}
+     <button key={l.ordinal} title={site.semanticKey?l.label:deckTitle(scene,l.ordinal,en)}
       aria-pressed={shown&&ctrl.cuts.get(site.id)===l.ordinal} onClick={()=>choose(l.ordinal)}>
       {l.subsurface?'B'+(-l.ordinal):l.ordinal===1.5?(en?'M':'夹层'):l.label}
      </button>)}

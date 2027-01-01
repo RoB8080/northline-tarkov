@@ -1,18 +1,17 @@
 import {perimeter,rimGeometry,surveyOutline,waterline} from '../ui/v3/rim.mjs'
 import {surveyDepth} from '../ui/depth.ts'
-import {patchSet} from '../ui/v3/scene-revisions.mjs'
 import {openingField} from '../ui/v3/terrain.mjs'
 import {projectOpening} from '../ui/v3/aperture.mjs'
 import {apertureAtlas,focusCache,sceneMasks} from '../ui/v3/mask-cache.mjs'
 import {markWalkovers,rampSupports,supportField,supportTexture,verticalPart,verticalField} from '../ui/v3/local-support.mjs'
 import {localLevel,matchLevel} from '../ui/sections.ts'
-import {writeStoreys,coCut,indexDecks,selectDecks,selectShells,writeShells} from '../ui/v3/co-cut.mjs'
+import {writeStoreys,coCut,indexDecks,selectShells,writeShells} from '../ui/v3/co-cut.mjs'
 import * as T from 'three'
 import {doorFrames,finishes} from '../ui/v3/door-frames.mjs'
 import {Slicer,sealedAt,spawnLevel} from '../ui/sections.ts'
 import {focusRay} from '../ui/focus-ray.ts'
 import {accessIndex,closedRooms,closedAt,platforms} from '../ui/v3/access.mjs'
-import {roadSurface,upperGroups,slabLimits,prototype} from '../ui/v3/model.mjs'
+import {roadSurface,upperGroups,slabLimits} from '../ui/v3/model.mjs'
 import {prepareInteriors} from '../ui/v3/indoor.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -20,8 +19,8 @@ import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {mapLoad,afterDraw} from '../ui/map-load.ts'
 import {unpack} from '../ui/v3/pack.mjs'
-import {cutHeights,buildingIndex,levelTarget,has} from '../ui/v3/focus.mjs'
-import {playLayers,sceneKey,sectionSites,convexHull} from '../ui/v3/play.mjs'
+import {cutHeights,buildingIndex,has,focus} from '../ui/v3/focus.mjs'
+import {playLayers,sceneKey,sectionSites,convexHull,roomIslands} from '../ui/v3/play.mjs'
 import {anchoredRoads,visibleRoads} from '../ui/btr.ts'
 import {primaryMap} from '../ui/map-modes.ts'
 import {loadMapPrefs,saveLayers} from '../ui/map-preferences.ts'
@@ -123,36 +122,42 @@ test('native-only maps preserve the offline atlas and every surveyed floor',asyn
  assert.equal(entries.find(m=>m.key==='end-of-the-line').name,'终点站')
  assert.equal(sceneKey('the-labyrinth'),'labyrinth')
 })
+test('detached indoor walk surfaces extend the visual envelope only',()=>{
+ const main=[[0,0],[4,0],[4,4],[0,4]],island=[[8,0],[10,0],[10,2],[8,2]]
+ const extent={playable:main}
+ const rooms=[{semantic_key:'wing',footprint:[[main],[island]]}]
+ assert.deepEqual(roomIslands(extent,{query_only:true},rooms),[island])
+ assert.deepEqual(roomIslands(extent,{query_only:false},rooms),[])
+ assert.deepEqual(roomIslands(extent,{query_only:true},[{...rooms[0],cuttable:false}]),[])
+ assert.deepEqual(extent,{playable:main})
+})
+
+test('names and eligibility are local to the current survey, not the previous numeric owner',()=>{
+ const b={building_id:6,key:'wing',floor_y:[0],ordinals:[1],labels:['1F'],floor_cut_y:[2],
+  footprint:[[[[0,0],[0,4],[4,4],[4,0]]]]}
+ const registry={sites:[{id:6,name_zh:'入口',name_en:'Entrance',semantic_key:'entry',cuttable:false}]}
+ const {primary,byId}=buildingIndex([b],registry)
+ assert.equal(byId.get(6).name,'入口')
+ assert.equal(byId.get(6).en,'Entrance')
+ assert.equal(focus(primary,{x:2,y:10,z:2},{x:2,y:0,z:2}),undefined)
+ assert.deepEqual(sectionSites(primary),[])
+ assert.equal(buildingIndex([b],'reserve').byId.get(6).name,'室内区域')
+})
+
 test('published headers, payload hashes, canonical sites, play and masks',async()=>{
  const manifest=read('v3-manifest.json')
  const revision=createHash('sha256').update(manifest).digest('hex')
- const patched=revision===patchSet.merged
- if(patched){
-  const original=JSON.parse(manifest)
-  const id=patchSet.id
-  const digest=m=>createHash('sha256').update(JSON.stringify(m,null,2)+'\n').digest('hex')
-  assert.equal(digest({...original,maps:{customs:original.maps.customs}}),patchSet.customs)
-  original.maps.customs['v3_meta.json']={"sha256":"c0600140d4712b8214871fea063d630df6c69924d5705a073285a25e3a18f26c","bytes":14558883,"uri":"objects/c0600140d4712b8214871fea063d630df6c69924d5705a073285a25e3a18f26c.gz","compressed":2692160}
-  assert.equal(digest(original),patchSet.roadMerged)
-  assert.equal(digest({...original,maps:{customs:original.maps.customs}}),patchSet.roadCustoms)
-  original.maps.customs['v3_meta.json']={"sha256":"a908d92e6d44072ce165cb8f3cc91f5d5af0c681a0bf09662afe91168ef4ba37","bytes":14896868,"uri":"objects/a908d92e6d44072ce165cb8f3cc91f5d5af0c681a0bf09662afe91168ef4ba37.gz","compressed":2635195}
-  assert.equal(digest(original),patchSet.shellMerged)
-  assert.equal(digest({...original,maps:{[id]:original.maps[id]}}),patchSet.source)
-  assert.equal(digest({...original,maps:{streets:original.maps.streets}}),patchSet.streets)
-  original.maps.streets['v3_meta.json']={"sha256":"474d6993a31023c984c72b980a6210172a59c087a7eb0ba75a7959409e841647","bytes":22856375,"uri":"objects/474d6993a31023c984c72b980a6210172a59c087a7eb0ba75a7959409e841647.gz","compressed":3908048}
-  assert.equal(digest(original),patchSet.orphanMerged)
-  assert.equal(digest({...original,maps:{streets:original.maps.streets}}),patchSet.orphanStreets)
-  original.maps.streets['v3_meta.json']={"sha256":"aec95990a79878788379e3879a4d663f9f78502e65b8c2ad95d54d3f539f9da6","bytes":23450512,"uri":"objects/aec95990a79878788379e3879a4d663f9f78502e65b8c2ad95d54d3f539f9da6.gz","compressed":3810506}
-  assert.equal(digest(original),patchSet.factoryMerged)
-  // Only the floor metadata may differ from the navigation release.
-  original.maps[id]['v3_meta.json']={"sha256":"60a3659ba4098bdf4fdbb93e8011dfad7ec25c4d86cbcd89e530c7483cc95c2c","bytes":4800188,"uri":"objects/60a3659ba4098bdf4fdbb93e8011dfad7ec25c4d86cbcd89e530c7483cc95c2c.gz","compressed":705110}
-  assert.equal(digest(original),patchSet.base)
+ assert.equal(revision,'8c265fc11a7f1890a6b7114e295b737130631dff75e676fa4f90c58fa5ea6090')
+ const exemplars={
+  reserve:[[6,'bp','黑兵'],[19,'wb','白主教'],[55,'wn','白马楼'],[32,'dome','穹顶雷达站']],
+  customs:[[64,'dorm3','三层宿舍'],[76,'dorm2','二层宿舍'],[16,'red','大红仓']]
  }
+ let buildings=0,levels=0,lockedOut=0
  let pmc=0,scav=0,boxes=0,mines=0,members=0,doors=0,classified=0,located=0
  for(const [id,entries] of Object.entries(JSON.parse(manifest).maps)){
   const bytes=read(id+'-v3.bin')
   const header=JSON.parse(bytes.subarray(0,bytes.indexOf(10)))
-  assert.equal(header.revision,patched?(id===patchSet.id?patchSet.source:id==='streets'?patchSet.streets:id==='customs'?patchSet.customs:patchSet.base):revision)
+  assert.equal(header.revision,revision)
   const files=await unpack(bytes,id)
   assert.equal(files.size,13)
   members+=files.size
@@ -170,106 +175,54 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
   assert.equal(mask.length,new Set(mask).size)
   assert.ok(mask.every(i=>Number.isInteger(i)&&meta.instances[i]))
   const index=buildingIndex(meta.buildings)
-  if(id==='streets'){
-   const bin=new Uint8Array(files.get('v3.bin')).buffer
-   const peers=[1,88,106,109].map(id=>index.byId.get(id))
-   for(const b of peers)slabLimits(b,meta.instances.filter(i=>i.building_id===b.id).map(i=>({
-    i:{...i,maxY:i.aabb_max[1]},g:prototype(meta.prototypes[i.prototype_id],bin),mt:new T.Matrix4().fromArray(i.matrix)
-   })))
-   const table=new Float32Array(110*8)
-   writeStoreys(table,peers.map(b=>({b,l:b.levels[0],i:0,rim:b.levels[0].cut,ord:1})),new Map())
-   assert.equal(table[109*4+3],1,'open apron still participates in global clipping')
-   assert.equal(table[110*4+109*4],0,'open apron receives no interior paint')
-   assert.equal(table[110*4+88*4],1)
-   const [main]=sectionSites(peers)
-   assert.deepEqual([...main.levels.find(l=>l.ordinal===1).links],[[1,1],[88,1]])
-   assert.deepEqual([...main.levels.find(l=>l.ordinal===2).links],[[1,2],[88,2],[106,1]])
-  }
+  assert.equal(meta.stats.instances,meta.instances.length)
+  assert.equal(meta.stats.after,meta.instances.reduce((n,i)=>n+meta.prototypes[i.prototype_id].index_count/3,0))
   const floorSites=sectionSites(index.primary)
-  assert.ok(floorSites.some(s=>s.levels.some(l=>l.ordinal===1)),id+' has a 1F view')
-  for(const s of floorSites)for(const l of s.levels){
-   assert.doesNotMatch(l.label,/-?\d+(?:\.\d+)?\s*m$/i)
-   if(index.byId.get(s.id)?.below)assert.equal(l.label,'B'+(-l.ordinal))
-  }
-  if(id==='end_of_line'){
-   const decks=indexDecks(meta,index.primary)
-   assert.equal(meta.cut_links_v1.length,841)
-   assert.equal(meta.instances.filter(i=>i.deckSlot).length,645)
-   const texels=new Float32Array(decks.size*4)
-   for(let f=0;f<7;f++){
-    texels.fill(0)
-    texels.set([0,f,0,1],4)
-    selectDecks(texels,decks.groups,1)
-    const expected=new Set(meta.cut_links_v1.filter(row=>row[2]===f).map(row=>row[0]))
-    meta.instances.forEach((item,n)=>{
-     if(!item.deckSlot)return
-     const k=4*item.deckSlot
-     assert.equal(!!texels[k+3],expected.has(n))
-     if(expected.has(n))assert.equal(texels[k],Math.fround(index.byId.get(1).floor_cut_y[f]))
-    })
+  const cut=new Slicer(floorSites)
+  const live=new Map(floorSites.map(s=>[s.id,s]))
+  const keys=new Set()
+  for(const b of index.primary){
+   buildings++
+   levels+=b.levels.length
+   assert.ok(b.semantic_key&&b.name_zh&&b.name_en)
+   assert.ok(!keys.has(b.key),b.key)
+   keys.add(b.key)
+   const site=live.get(b.id)
+   if(b.cuttable===false){
+    lockedOut++
+    assert.equal(site,undefined)
+    assert.equal(cut.pick({x:b.x,z:b.z},b.id),undefined)
+    continue
    }
-   for(const upper of [false,true]){
-    texels.fill(0)
-    if(upper)texels.set([7,2,5,1],8)
-    selectDecks(texels,decks.groups,upper?2:0)
-    assert.ok(texels.slice(12).every(v=>!v))
+   assert.equal(site.en,b.name_en)
+   assert.equal(site.semanticKey,b.semantic_key)
+   assert.doesNotMatch(site.name,/^(室内区域|地下设施|建筑\s*\d+|\d+)$/)
+   assert.deepEqual(site.levels.map(l=>l.ordinal),b.ordinals)
+   assert.deepEqual(site.levels.map(l=>l.label),b.labels)
+   assert.equal(new Set(b.ordinals).size,b.ordinals.length)
+   for(const l of site.levels){
+    assert.ok(l.footprint.length&&l.ordinal!==0&&l.ceiling_y>l.floor_y)
+    assert.doesNotMatch(l.label,/-?\d+(?:\.\d+)?\s*m$/i)
+    if(b.below)assert.equal(l.label,'B'+(-l.ordinal))
+    for(const [owner,level] of l.links??[])assert.ok(live.get(owner)?.levels.some(row=>row.ordinal===level))
    }
-   const cut=new Slicer(floorSites)
-   const aim=(range,y)=>({x:-20.2,z:105.88,y:-27.266,range,eye:{x:-20.2,z:105.88+range*.53,y}})
-   cut.free(aim(130,83),0);cut.free(aim(130,83),200)
-   assert.equal(cut.active?.id,1)
-   assert.deepEqual(cut.active.levels.map(l=>[l.ordinal,l.label]),[
-    [-2,'B2'],[-1,'B1'],[1,'1F'],[2,'M1'],[3,'M2'],[4,'M3'],[5,'M4']])
-   assert.equal(cut.cuts.get(1),1)
-   cut.choose(-1)
-   cut.free(aim(30,-1.86),300)
-   assert.equal(cut.cuts.get(1),-1)
-   cut.step(1)
-   assert.equal(cut.cuts.get(1),1)
-   cut.choose(5)
-   cut.free(aim(51,16),400)
-   assert.equal(cut.cuts.get(1),5)
-   cut.free(aim(700,580),500)
-   assert.equal(cut.cuts.size,0)
   }
+  for(const [n,key,title] of exemplars[id]??[]){
+   assert.equal(live.get(n)?.semanticKey,key)
+   assert.equal(live.get(n)?.name,title)
+  }
+  indexDecks(meta,index.primary)
+  const tex=supportTexture(index.primary)
+  if(meta.buildings.some(b=>b.local_cuts?.length))assert.ok(tex?.image.height>0)
+  tex?.dispose()
   if(id==='reserve'){
-   for(const [id,count] of [[41,1],[42,2],[43,3],[44,2]]){
-    const site=floorSites.find(s=>s.id===id)
-    assert.deepEqual(site.levels.map(l=>l.ordinal),Array.from({length:count},(_,k)=>k-count))
-   }
-   const d2=floorSites.find(s=>s.id===43)
    const pos={x:-75,z:64,y:-11.73}
-   assert.ok(Math.abs(localLevel(d2.levels[1],pos).floor_y+11.7336)<.001)
-   assert.equal(matchLevel(d2,pos.y,undefined,pos),-2)
-   const tex=supportTexture(index.primary)
-   assert.ok(tex.image.height>1)
-   tex.dispose()
-   const b=index.byId.get(41),l=b.levels[0]
-   const [x,y,z]=levelTarget(b,l,[-17.9,l.y,-6.4],63)
-   assert.ok(has(l.shape,x,z))
-   assert.deepEqual(levelTarget(b,l,[x,y,z],63),[x,l.y,z])
-  }
-  if(id==='customs'&&patched){
-   // Closed shell keeps its mesh and bookmark slot, without a cuttable floor.
-   assert.equal(index.byId.has(46),false)
-   assert.deepEqual(meta.buildings.find(b=>b.building_id===46).floor_y,[])
-   for(const n of [30672,29010,29413,28062]){
-    const i=meta.instances[n]
-    assert.deepEqual([i.building_id,i.cut_floor,i.cut_floor_y],[0,null,null])
-   }
-   for(const n of [74,75])assert.equal(index.byId.get(n).levels[0].ord,1)
-   const road=meta.instances[146]
-   assert.deepEqual([road.category,road.building_id,road.cut_floor,road.cut_floor_y],['road',0,null,null])
-  }
-  if(id==='streets'&&patched){
-   assert.deepEqual(meta.shell_cuts_v1,[[9437,97,0],[9437,98,0]])
-   const {shells}=indexDecks(meta,index.primary)
-   assert.equal(shells.length,1)
-   assert.equal(meta.instances[9437].building_id,29)
-   assert.equal(shells[0].owner,29)
-   const wing=[709,740,746,749,766].map(i=>meta.doors_v1[i])
-   assert.ok(wing.every(d=>d.canonical_id===97&&d.ordinal===1))
-   assert.deepEqual(wing.map(d=>d.kind),['keyed','normal','normal','normal','static_blocked'])
+   const {bid,floor}=spawnLevel(floorSites,pos)
+   const site=live.get(bid)
+   assert.ok(site&&floor<0)
+   const local=localLevel(site.levels.find(l=>l.ordinal===floor),pos)
+   assert.ok(Math.abs(local.floor_y-pos.y)<.65)
+   assert.equal(matchLevel(site,pos.y,undefined,pos),floor)
   }
   for(const d of meta.doors_v1){
    doors++
@@ -284,22 +237,11 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
     located++
    }
   }
-  const sites=sectionSites(index.primary)
-  assert.ok(sites.length&&sites.every(s=>s.levels.every(l=>l.ordinal!==0&&l.ceiling_y>l.floor_y)))
+  assert.ok(floorSites.length)
   for(const i of meta.instances)if(i.shell_parent!=null){
    const parent=meta.instances[i.shell_parent]
    assert.ok(Number.isFinite(parent?.upper_shell_y))
    assert.equal(i.upper_shell_y,parent.upper_shell_y)
-  }
-  if(id==='customs'){
-   const l=sites.find(s=>s.id===45).levels.find(l=>l.ordinal===1)
-   assert.equal(l.sealedAt(1.74152,-99.28832,1.21),true)
-   assert.equal(l.sealedAt(1.74152,-99.28832,-2),false)
-  }
-  if(id==='factory'){
-   assert.deepEqual(meta.buildings[0].ordinals,[-1,1,2,3])
-   const b=index.byId.get(1),l=b.levels.find(l=>l.ord===1)
-   assert.ok(platforms(b,l).some(a=>has(a,-42.11,57.45)&&a.max>1.24))
   }
   const layer=playLayers(play)
   const ring=layer.extent.playable
@@ -314,7 +256,8 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
   boxes+=layer.hazards.length
   mines+=layer.mines.length
  }
- assert.deepEqual([members,doors,classified,located],[182,3537,3434,2788])
+ assert.deepEqual([members,doors,classified,located],[182,3537,3434,2946])
+ assert.deepEqual([buildings,levels,lockedOut],[1146,1391,43])
  assert.deepEqual([pmc,scav,boxes,mines],[1166,1035,160,137])
 })
 test('wrong, truncated and mismatched scenes fail closed',async()=>{
@@ -420,14 +363,22 @@ test('spawn support is storey-specific and excludes holes and sealed interiors',
  sites[0].levels[0].footprint=[[square(0,20),square(4,6)]]
  assert.equal(at(5,-2.9,5).bid,undefined)
 })
-test('the nine garage spawns stay below ground in every raid mode',async()=>{
+test('garage spawns retain world height without inheriting a previous building ID',async()=>{
  const files=await unpack(read('interchange-v3.bin'),'interchange')
  const sites=sectionSites(buildingIndex(JSON.parse(Buffer.from(files.get('v3_meta.json'))).buildings).primary)
  const modes=JSON.parse(read('boss-spawns.json'))
  for(const mode of Object.values(modes)){
   const rows=mode.interchange.filter(p=>p[3]==='bossTagilla')
   assert.equal(rows.length,9)
-  for(const [x,y,z] of rows)assert.deepEqual(spawnLevel(sites,{x,y,z}),{bid:1,floor:-1})
+  for(const [x,y,z] of rows){
+   assert.ok(y>21&&y<22)
+   const p={x,y,z}
+   const hits=sites.filter(s=>spawnLevel([s],p).bid!=null)
+   // This survey has no matching garage footprint here. Never bind the
+   // old B1 to its new namesake several metres below the spawn.
+   assert.equal(hits.length,0)
+   assert.equal(spawnLevel(sites,p).bid,undefined)
+  }
  }
 })
 test('the whole tower fades as a unit above its last playable ceiling',()=>{

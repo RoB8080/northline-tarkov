@@ -46,6 +46,7 @@ function extentLayer(extent,bounds,height){
  }
  const ring=extent.playable
  paintNavBounds(ctx,bounds,ring)
+ for(const room of extent.roomIslands??[])paintNavBounds(ctx,bounds,room)
  const tex=new T.CanvasTexture(canvas);tex.flipY=false
  const points=[]
  if(ring.length){
@@ -166,7 +167,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  }
  setWinter(false)
  function at(x,z,floor){
-  return buildings.filter(b=>has(b,x,z)).sort((a,b)=>Number(a.below!==(floor<0))-Number(b.below!==(floor<0))||a.size-b.size)
+  return buildings.filter(b=>allowed.has(b.id)&&has(b,x,z)).sort((a,b)=>Number(a.below!==(floor<0))-Number(b.below!==(floor<0))||a.size-b.size)
  }
  function roomTarget(id,ordinal,x,z,range){
   const b=byId.get(id)
@@ -180,7 +181,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  function surfaceY(floor,x,z,y){
   if(Number.isFinite(y))return y
   for(const b of at(x,z,floor)){
-   const level=allowed.get(b.id).levels.find(l=>l.ordinal===floor)
+   const level=allowed.get(b.id)?.levels.find(l=>l.ordinal===floor)
    if(!level)continue
    const band=level.supportAt?.(x,z,level.floor_y)
    if(band)return band.floor_y
@@ -200,7 +201,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
    const outer=chosen&&!inOpening(chosen,point.x,point.z)
    if(outer&&b.below){if(local)return false;continue}
    const floor=outer?outerSection({b,ord}).ord:ord
-   const level=allowed.get(b.id).levels.find(l=>l.ordinal===floor)
+   const level=allowed.get(b.id)?.levels.find(l=>l.ordinal===floor)
    if(!level)continue
    if(Number.isFinite(point.y)){
     const band=level.supportAt?.(point.x,point.z,point.y)??level
@@ -216,6 +217,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   if(u.house.value||world.pending)return
   let largest=0,wanted
   for(const b of buildings){
+   if(!allowed.has(b.id))continue
    const level=b.levels.find(l=>l.ord===1)
    if(!level)continue
    let n=0

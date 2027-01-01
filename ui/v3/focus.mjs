@@ -1,5 +1,4 @@
 import {supportField,verticalField} from './local-support.mjs'
-import catalog from '../place-names.json' with {type:'json'}
 export function home(bounds,aspect,fov){
  const {minX,maxX,minZ,maxZ}=bounds
  const width=maxX-minX,depth=maxZ-minZ
@@ -10,14 +9,15 @@ export function home(bounds,aspect,fov){
 const names={dorm3:'三层宿舍',dorm2:'二层宿舍',fort:'新烂尾',gas:'新加油站',red:'大红仓库',labx:'实验楼',power:'锅炉房',chem:'化工厂',treat:'处理厂',treatN:'处理厂北楼',frame:'老烂尾',pump:'泵站',oldgas:'老加油站',zb1011:'ZB-1011',zb1012:'ZB-1012',bp:'黑兵楼',wp:'白兵楼',bn:'黑马楼',wn:'白马楼',king:'国王楼',dome:'雷达穹顶',bb:'黑主教',wb:'白主教','underground/b1':'地下指挥部','underground/aa':'防空掩体','underground/d2':'D2 通道','underground/south':'南侧地堡'}
 // The pack keeps old bookmark slots even when all geometry has moved to
 // one owner. Resolve the site before looking up an ordinal on its levels.
-export function buildingIndex(rows,scene){
- const labels=catalog.maps[catalog.scene_to_map_id[scene]]?.by_id
+// IDs only identify geometry within this release. Several distinct wings can
+// share a semantic key, so selection and session keys stay site-specific.
+export function buildingIndex(rows,registry){
+ const sites=new Map((registry?.sites??[]).map(site=>[site.id,site]))
  const primary=[],byId=new Map()
  for(const b of rows){
   if(!b.building_id||(b.canonical_id??b.building_id)!==b.building_id||!b.floor_y?.length)continue
-  const title=labels?.[b.building_id]
-  const item=prepare(b)
-  if(title){item.name=title.zh;item.en=title.en}
+  const site=sites.get(b.building_id)
+  const item=prepare(site?{...site,...b}:b)
   if(byId.has(item.id))throw Error('重复主楼 '+item.id)
   primary.push(item);byId.set(item.id,item)
  }
@@ -63,7 +63,8 @@ export function prepare(b){
   l.shape=shape
  }
  return {...b,below,id:b.building_id,box,levels,x:(x+X)/2,z:(z+Z)/2,size:Math.max(X-x,Z-z),
-  name:names[b.key]??b.name??(below?'地下设施':'室内区域')}
+  name:(b.name_zh||names[b.semantic_key]||names[b.key]||b.name||(below?'地下设施':'室内区域')).replace(/^大红仓库$/,'大红仓'),
+  en:b.name_en||b.en}
 }
 function ring(x,z,points){
  let hit=false
@@ -82,7 +83,7 @@ export function focus(buildings,eye,aim){
  const dy=eye.y-aim.y
  if(dy<=0)return
  for(const b of buildings){
-  if(b.below||b.levels.at(-1).ord<0)continue
+  if(b.cuttable===false||b.below||b.levels.at(-1).ord<0)continue
   for(let j=b.levels.length-1;j>=0;j--){
    const l=b.levels[j]
    if(l.ord<0)continue

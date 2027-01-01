@@ -14,10 +14,14 @@ const scenes=await readFile('maps/v3-manifest.json')
 const revision=sha(scenes)
 const out={schema:'NNV1',version:revision,maps:{}}
 const assets=new Map()
-for(const id of Object.keys(JSON.parse(scenes).maps)){
- const e=manifest.maps[id]?.detail
+const ids=Object.keys(JSON.parse(scenes).maps)
+if(manifest.version!==revision||Object.keys(manifest.maps).sort().join(' ')!==[...ids].sort().join(' '))throw Error('Navigation scene set mismatch')
+for(const id of ids){
+ const row=manifest.maps[id]
+ const flat=row?.detail===true
+ const e=flat?row:row?.detail
  const name=id+'_v3_navmesh.bin.gz'
- if(e?.file!=='detail/'+name)throw Error('Missing navigation '+id)
+ if(e?.file!==(flat?name:'detail/'+name))throw Error('Missing navigation '+id)
  manifest.maps[id]={...e,file:name}
  out.maps[id]=navEntry(manifest,id,revision)
  const bytes=await readFile(join(root,e.file))

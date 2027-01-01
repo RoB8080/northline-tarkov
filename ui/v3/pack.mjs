@@ -1,5 +1,5 @@
 import {indexDecks} from './co-cut.mjs'
-import {playLayers,sectionSites} from './play.mjs'
+import {playLayers,sectionSites,roomIslands} from './play.mjs'
 import {terrain} from './terrain.mjs'
 import {buildingIndex,bindOverhead,entry} from './focus.mjs'
 import {separatePlants} from './vegetation.mjs'
@@ -107,13 +107,7 @@ export async function loadScene(key,signal,report){
  const {archive,record}=source
  signal?.throwIfAborted()
  report?.('decode')
- let play,fog
- // Overlap the distance field with the large members' decode and mesh jobs.
- const files=await unpack(archive,key,signal,true,report,data=>{
-  play=data
-  if(boundary().style==='fog'&&play?.map===key&&play.version===1&&play.extent?.playable?.length>=3)
-   fog=cachedFog(key,play.extent,signal,record)
- })
+ const files=await unpack(archive,key,signal,true,report)
  signal?.throwIfAborted()
  const asset=async(name,binary)=>{
   const data=files.get(name)
@@ -124,7 +118,12 @@ export async function loadScene(key,signal,report){
  const bin=files.get('v3.bin'),raw=files.get('v3_meta.json'),meta=files.meta
  if(meta.map!==key||bin.byteLength!==meta.stats.bin_bytes||meta.stats.instances!==meta.instances.length)throw Error('Scene mismatch')
  report?.('assemble')
- const {primary:buildings,byId}=buildingIndex(meta.buildings,meta.map)
+ const {primary:buildings,byId}=buildingIndex(meta.buildings,meta.registry)
+ const play=await asset('v3_play.json')
+ if(play?.map!==key||play.version!==1||!(play.extent?.playable?.length>=3))throw Error('Invalid play data')
+ const islands=roomIslands(play.extent,await asset('terrain_dem.json'),buildings)
+ if(islands.length)play.extent.roomIslands=islands
+ const fog=boundary().style==='fog'?cachedFog(key,play.extent,signal,record):undefined
  const mask=await asset('v3_vegetation_mask.json')
  // Parent indices refer to the original array, before vegetation filtering.
  for(const item of meta.instances)if(item.shell_parent!=null){
@@ -157,7 +156,6 @@ export async function loadScene(key,signal,report){
  if(signal?.aborted){land.dispose();signal.throwIfAborted()}
  if(land.bounds.map!==key||land.water.surfaces.some(s=>meta.instances[s.instance_index]?.category!=='water'))throw Error('Scene references')
  for(const b of buildings)b.entry=entry(b,base.instances)
- if(play?.map!==key||play.version!==1)throw Error('Invalid play data')
  const plants=await asset('v3_vegetation.json')
  files.clear()
  packs.set(bin,{field,decks,revision:files.revision,sites,land,buildings,byId,plants,play:playLayers(play),base:model,plan})
