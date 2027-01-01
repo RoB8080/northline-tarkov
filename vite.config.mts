@@ -19,7 +19,7 @@ function rawNavigation(root:string):Connect.NextHandleFunction{
  }
 }
 import tailwind from '@tailwindcss/vite'
-import {mkdirSync,readdirSync,cpSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
+import {renameSync,mkdirSync,readdirSync,cpSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {progress} from './scripts/sync.ts'
 import {raidReader} from './scripts/raid-log.ts'
 const app=JSON.parse(readFileSync('src-tauri/tauri.conf.json','utf8'))
@@ -43,10 +43,14 @@ export default defineConfig({define:{__ISSUES__:JSON.stringify(app.plugins.updat
    if(url.username||url.password||url.search||url.hash||base.includes('\\')||(!/^\/(?!\/)|^https:\/\//.test(base)&&!(url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname))))throw Error('Expected HTTPS packs directory')
    const packs=catalogue('maps')
    const digest=createHash('sha256').update(JSON.stringify(packs)).digest('hex')
-   return {build:{outDir:'dist-web',emptyOutDir:true,copyPublicDir:false},define:{__FEEDBACK__:'""',__WEB_PACKS__:JSON.stringify({base,version:packs.version,digest})}}
+   return {build:{outDir:'dist-web',rollupOptions:{input:['index.html','home.html']},emptyOutDir:true,copyPublicDir:false},define:{__FEEDBACK__:'""',__WEB_PACKS__:JSON.stringify({base,version:packs.version,digest})}}
   },
-  transformIndexHtml:{order:'pre',handler:html=>html.replace('/ui/main.tsx','/ui/platform/boot.ts')},
+  transformIndexHtml:{order:'pre',handler:html=>html.replace('/ui/main.tsx','/ui/platform/boot.ts').replace('<head>','<head><base href="/">')},
   writeBundle(){
+   // Pages resolves /app via app.html. A top-level 404 disables its SPA fallback.
+   renameSync('dist-web/index.html','dist-web/app.html')
+   renameSync('dist-web/home.html','dist-web/index.html')
+   writeFileSync('dist-web/404.html','')
    const packs=catalogue('maps')
    mkdirSync('dist-web/maps',{recursive:true})
    for(const dir of ['catalog','tarkov-icons','textures','traders','favicon.ico','logo.svg']){

@@ -35,7 +35,7 @@ function Help({label,children,tag,side='top'}:{label:string;children:React.React
   </Tooltip.Portal>
  </Tooltip.Root>
 }
-function DownloadPanel({en,close}:{en:boolean;close:()=>void}){
+export function DownloadPanel({en,close}:{en:boolean;close:()=>void}){
  const [release,set]=useState<Awaited<ReturnType<typeof releaseInfo>>>()
  useEffect(()=>{
   const controller=new AbortController()

@@ -1,4 +1,5 @@
 import {prelinkDepth,pollLinks} from './prelink.mjs'
+import {smoothRim} from './display-rim.mjs'
 import {waterline} from './rim.mjs'
 import {sandTable} from './diorama.mjs'
 import {outerSection,writeWindows,writeOwnerLimits,writeStoreys,selectDecks,selectShells,writeShells} from './co-cut.mjs'
@@ -27,6 +28,16 @@ export {clearMaps,warmMap} from './preload.mjs'
 export {warmFieldWorker} from './fog-field.mjs'
 export {sceneKey} from './play.mjs'
 
+// Give the shader half a pixel on either side of the stroke for coverage,
+// including round joins. The overlay target need not be multisampled.
+function outlineMaterial(width,color,opacity){
+ const line=new LineMaterial({linewidth:width+1,color,opacity,transparent:true,depthWrite:false,depthTest:false})
+ line.fragmentShader=line.fragmentShader.replace('float alpha = opacity;',`
+  float distanceToAxis=length(vec2(vUv.x,max(abs(vUv.y)-1.,0.)));
+  float alpha=opacity*smoothstep(0.,1.,(1.-distanceToAxis)*linewidth);
+ `)
+ return line
+}
 function extentLayer(extent,bounds,height){
  const {minX,minZ,maxX,maxZ}=bounds
  const canvas=document.createElement('canvas')
@@ -62,9 +73,9 @@ function extentLayer(extent,bounds,height){
  }
  const lines=new T.Group()
  if(points.length){
-  const g=new LineSegmentsGeometry().setPositions(points)
+  const g=new LineSegmentsGeometry().setPositions(smoothRim(points))
   for(const [width,color,opacity] of [[3.2,0x121519,.72],[1.35,0xead29a,.9]]){
-   const line=new LineSegments2(g,new LineMaterial({linewidth:width,color,opacity,transparent:true,depthWrite:false,depthTest:false}))
+   const line=new LineSegments2(g,outlineMaterial(width,color,opacity))
    line.renderOrder=2+lines.children.length*.01
    lines.add(line)
   }
@@ -81,7 +92,7 @@ function extentLayer(extent,bounds,height){
   if(!visible.length)return
   projected=new Float32Array(visible)
   lines.children[0]?.geometry.dispose()
-  const g=new LineSegmentsGeometry().setPositions(visible)
+  const g=new LineSegmentsGeometry().setPositions(smoothRim(visible))
   for(const line of lines.children)line.geometry=g
  }}
 }

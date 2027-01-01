@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="description" content="Northline — Escape from Tarkov 的开源 3D 战术地图和任务手册，支持 Windows 和浏览器。">
+ <link rel="icon" href="/logo.svg">
+ <title>Northline</title>
+ <link rel="stylesheet" href="/ui/home.css">
+</head>
+<body>
+ <div class="landing">
+  <div class="mast">
+   <img src="/logo.svg" alt="" width="42" height="42"><strong>NORTHLINE</strong>
+   <a href="https://github.com/RoB8080/northline-tarkov">GitHub ↗</a>
+   <button id="language" type="button">English</button>
+  </div>
+  <main class="hero">
+   <div class="intro">
+    <div class="eyebrow">ESCAPE FROM TARKOV</div>
+    <h1 data-en="Plan your raid in 3D">3D 战术地图</h1>
+    <p data-en="See every floor, connect quest objectives and plan what to bring before you deploy.">逐层查看建筑，串联任务点位。<br>出发前，确认路线和要带的物品。</p>
+    <div class="choices">
+     <a id="download" aria-haspopup="dialog" href="https://github.com/RoB8080/northline-tarkov/releases/latest"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11m-5-5 5 5 5-5M3 13v4h14v-4"/></svg><span data-en="Download for Windows">下载 Windows 桌面版</span></a>
+     <a href="/app" id="workspace"><span data-en="Open web app">打开网页端</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h16m-6-6 6 6-6 6"/></svg></a>
+    </div>
+   </div>
+   <div class="illustration" aria-hidden="true"></div>
+  </main>
+  <div class="features">
+   <div><b>01</b><strong data-en="Multi-level maps">多层室内地图</strong><p data-en="Explore buildings and underground passages across 14 maps.">14 张地图，地上楼层与地下通道按栋切换。</p></div>
+   <div><b>02</b><strong data-en="Quest routes">任务与路线</strong><p data-en="Group objectives by map and check keys and supplies.">按地图整理未完成目标、钥匙和任务物品。</p></div>
+   <div><b>03</b><strong data-en="Local, read-only sync">本地只读同步</strong><p data-en="Sync from logs and screenshot filenames. No memory access or game file changes.">只读日志和截图文件名，不读内存，不改游戏文件。</p></div>
+  </div>
+  <footer><span data-en="Independent open-source project">独立开源项目</span>
+   <a href="https://github.com/RoB8080/northline-tarkov/blob/main/PRIVACY.md" data-en="Privacy">隐私政策</a>
+   <a href="https://github.com/RoB8080/northline-tarkov/blob/main/README.en.md#code-signing-policy" data-en="Code signing">代码签名政策</a>
+  </footer>
+ </div>
+ <div id="dialog-host"></div>
+ <script type="module" src="/ui/home.ts"></script>
+</body>
+</html>

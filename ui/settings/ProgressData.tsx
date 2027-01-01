@@ -15,7 +15,7 @@ async function capture(){
  return {logs,value:snapshot(undefined,logs)}
 }
 type Preview={before:Snapshot;incoming:Snapshot}
-export function ProgressData({en}:{en:boolean}){
+export function ProgressData({en,onImported}:{en:boolean;onImported?:()=>void}){
  const ref=useRef<HTMLInputElement>(null)
  const area=useRef<HTMLTextAreaElement>(null)
  const [dialog,open]=useState<'export'|'import'>()
@@ -60,10 +60,12 @@ export function ProgressData({en}:{en:boolean}){
    return
   }
   await saveSnapshot(next,logs,undefined,applySettings)
+  onImported?.()
   location.reload()
  }
  const title=text('进度同步码','Progress code')
  return <>
+  {onImported?<Button variant="secondary" id="code-import" disabled={busy} onClick={()=>start('import')}>{text('导入进度码','Import code')}</Button>:<>
   <SettingRow label={title} value={text('同步三档进度，可选语言、模式和地图偏好。','Transfer three profiles with optional language, mode and map settings.')}>
    <Button id="code-export" disabled={busy} variant="secondary" onClick={()=>start('export')}>{text('导出进度码','Export code')}</Button>
    <Button id="code-import" disabled={busy} variant="secondary" onClick={()=>start('import')}>{text('导入进度码','Import code')}</Button>
@@ -78,6 +80,7 @@ export function ProgressData({en}:{en:boolean}){
      void run(async()=>{await importProgress(file,(await capture()).logs);location.reload()})
    }}/>
   </SettingRow>
+  </>}
   {!dialog&&message&&<p role="alert">{message}</p>}
   {dialog&&<Dialog title={title} className="progressTransfer" closeLabel={text('关闭','Close')} onClose={()=>{if(!busy){open(undefined);edit('')}}}>
    <div className="transferContent">

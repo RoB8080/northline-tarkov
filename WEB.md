@@ -2,6 +2,8 @@
 
 Use Node 24 with the checked-in `maps/` and `public/catalog/` data. From the repository root, run `npm ci` followed by `npm run build:web`. Only publish `dist-web/` to Cloudflare Pages. No desktop build, private log service, Worker API or user credentials are needed to run the site.
 
+The static overview lives at `/`. Bookmark `/app` for the workspace. Pages serves `app.html` at that path. Keep the empty top-level `404.html` to prevent SPA fallback for missing assets and map packs. Do not add a catch-all rewrite. The home illustration in `ui/atlas.svg` is an original diagram, not survey data.
+
 ## Map distribution
 
 Set the public build variable `VITE_PACKS_BASE_URL` to the HTTPS directory that contains `blobs/`, for example `https://cdn.example.org/packs/`. The default is `/packs/` at the site origin. Do not put credentials or signed query strings in this value.

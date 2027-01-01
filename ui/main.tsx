@@ -32,6 +32,7 @@ import {useLocale} from './Language'
 import {PerformanceHost} from './perf/Panel'
 import {active as monitor} from './perf/monitor'
 import {Commit} from './perf/Commit'
+import {firstVisit} from './entry'
 import {locale,taskName,uiText} from './i18n'
 import {loadRelief,reliefKey,reliefFor} from './relief.ts'
 import {useUpdates} from './Updates'
@@ -690,4 +691,14 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
 }
 const root=createRoot(document.getElementById('root')!)
 if(shell&&(window as Window&{__NORTHLINE_REFERENCE__?:boolean}).__NORTHLINE_REFERENCE__)root.render(<ReferenceBar core={shell.core}/>)
-else Promise.all([file<{maps:MapEntry[]}>('manifest'),file<Task[]>('tasks'),capabilities.gameSync?blank:file<Log>('progress'),loadIcons()]).then(([m,t,l])=>root.render(<App entries={m.maps} tasks={t} initial={l}/>)).catch(e=>root.render(<div className="pad">{uiText("地图数据不可用")}　{String(e)}</div>))
+else if(capabilities.gameSync&&firstVisit(preferencesStore,progressKey))void guide()
+else start()
+
+async function guide(){
+ const {Welcome}=await import('./Welcome')
+ root.render(<Welcome enter={start}/>)
+}
+window.addEventListener('northline-welcome',guide)
+function start(){
+ void Promise.all([file<{maps:MapEntry[]}>('manifest'),file<Task[]>('tasks'),capabilities.gameSync?blank:file<Log>('progress'),loadIcons()]).then(([m,t,l])=>root.render(<App entries={m.maps} tasks={t} initial={l}/>)).catch(e=>root.render(<div className="pad">{uiText("地图数据不可用")}　{String(e)}</div>))
+}

@@ -1,0 +1,24 @@
+.firstRun{height:100dvh;overflow:auto;background:radial-gradient(ellipse at 15% 30%,var(--surface-card-head),transparent 62%),var(--background)}
+.welcomeWrap{max-width:1280px;min-height:100%;margin:auto;display:flex;flex-direction:column;padding:0 44px}
+.welcomeBar,.welcomeBottom,.welcomeImport,.welcomeIntro p{display:flex;gap:14px;align-items:center}
+.welcomeBar{height:84px;border-bottom:1px solid var(--border);letter-spacing:3px;font-weight:700;font-size:17px}
+.welcomeBar button{margin-left:auto;letter-spacing:0;font-size:14px}
+.welcomeBody{flex:1;display:grid;grid-template-columns: 2fr 3fr;align-items:center;gap:60px;padding:32px 0}
+.welcomeIntro small{color:var(--primary);letter-spacing:3px}
+.welcomeIntro h1{font-size:clamp(34px,3.25vw,48px);font-weight:700;margin:10px 0 32px;line-height:1.2}
+.welcomeIntro p{align-items:start;font-size:16px;line-height:1.7;margin:20px 0;color:var(--foreground)}
+.firstRun svg{flex:none}
+.welcomeIntro svg,.welcomeSetup h2 svg{color:var(--primary);width:20px}
+.welcomeSetup{background:var(--surface-card);border:1px solid var(--border-card);border-radius:var(--radius);padding:28px}
+.welcomeSetup h2{font-size:18px;gap:10px;color:var(--foreground);margin:0;font-weight:600}
+.welcomeSetup p,.welcomeBottom span,.welcomeSetup .folderHelp{font-size:14px;line-height:1.6;color:var(--muted-foreground)}
+.welcomeSetup p,.welcomeSetup .folderHelp{margin-top:10px}
+.welcomeSetup .settingControls{max-width:62%}
+.welcomeSetup .settingControls button,.welcomeImport button,.welcomeBottom button{min-height:34px;padding:6px 12px;gap:6px}
+.welcomeSetup .settingBadge[data-ready=false]{color:var(--muted-foreground)}
+.welcomeSetup .settingValue{overflow-wrap:anywhere}
+.welcomeImport{justify-content:space-between;margin-top:26px}
+.welcomeBottom{padding:24px 0;border-top:1px solid var(--border)}
+.welcomeBottom span{margin-right:auto}
+#enter-map{height:42px;padding-inline:28px}
+@media(max-width:1000px){.welcomeBody{display:block}.welcomeIntro h1{margin-bottom:12px}.welcomeIntro p{margin:10px 0}.welcomeWrap{padding:0 18px}.welcomeSetup{padding:16px}.welcomeBottom,.welcomeImport{flex-wrap:wrap}.welcomeSetup .settingControls{max-width:100%}}

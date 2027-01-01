@@ -26,6 +26,11 @@ export function prototype(p,bin,mirror=false){
 const reflect=new T.Matrix4().makeScale(-1,1,1)
 // Tag: owner, cut behaviour, local support Y, prop storey or structural top. Keep roles independent
 // of repeated prototype geometry, even when the same object has both uses.
+// An open flight has no solid cross-section. Its treads can remain
+// visible above the ordinary cut, so never close their gaps with wall ink.
+export function needsSectionCap(i){
+ return i.category!=='stairs'&&!i.walkover
+}
 export function cutRole(i){
  if(i.cut_role==='structure')return 1
  if(i.cut_role==='overhead')return 2
@@ -1152,7 +1157,7 @@ export function assemble(meta,bin,shaders,sites=[],plan=planModel(meta,bin,sites
   const version=++serial
   if(waiting)jobs?.cancel()
   const parts=new Map()
-  for(const row of walls.get(id)??[])if(!row.i.walkover&&!gates?.has(row.i.shellSlot)&&row.i.minY<top&&row.i.maxY>low)group(parts,row.i.color,row)
+  for(const row of walls.get(id)??[])if(needsSectionCap(row.i)&&!gates?.has(row.i.shellSlot)&&row.i.minY<top&&row.i.maxY>low)group(parts,row.i.color,row)
   const cuts=new Map()
   gates?.forEach(({top,low},slot)=>{
    const row=shellRows.get(slot)
