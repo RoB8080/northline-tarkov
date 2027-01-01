@@ -1,3 +1,4 @@
+import {storage as preferencesStore} from './platform/storage.ts'
 import type {POI} from './extracts.ts'
 import type {Entry} from './item-index.ts'
 import {localLevel,matchLevel,type Slicer} from './sections.ts'
@@ -47,15 +48,15 @@ export function toggleKey(groups:DoorGroup[],keys:Selection,id:string){
 const storageKey=(map:string)=>'northline.map.v1.keys.'+map
 export function readKeys(map:string):Selection{
  try{
-  const a=JSON.parse(localStorage.getItem(storageKey(map))??'null')
+  const a=JSON.parse(preferencesStore.getItem(storageKey(map))??'null')
   if(Array.isArray(a)&&a.every(id=>typeof id==='string'))return a
  }catch{}
  return null
 }
 export function saveKeys(map:string,keys:Selection){
  try{
-  if(keys===null)localStorage.removeItem(storageKey(map))
-  else localStorage.setItem(storageKey(map),JSON.stringify(keys))
+  if(keys===null)preferencesStore.removeItem(storageKey(map))
+  else preferencesStore.setItem(storageKey(map),JSON.stringify(keys))
  }catch{}
 }
 

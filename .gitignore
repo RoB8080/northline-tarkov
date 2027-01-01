@@ -4,6 +4,7 @@ web/data/tasks.json
 *.log
 node_modules/
 dist/
+dist-web/
 maps/progress.json
 maps/*.tmp
 sources/tiles/

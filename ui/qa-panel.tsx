@@ -14,7 +14,8 @@ import {mergePins,tags,imageName,type Pin} from './qa-data'
 import type {View} from './MapCanvas'
 import {colors,observePins,temporaryPins,setTemporary,type TempPin} from './temp-pins'
 import './qa.css'
-import {desktop} from './wiki'
+import {desktop} from './platform/native'
+import {storage as preferencesStore} from './platform/storage'
 const devServer=import.meta.env.DEV&&['127.0.0.1:5179','localhost:5179'].includes(location.host)
 type Params={routeSlot:(el:HTMLDivElement|null)=>void;c:HTMLCanvasElement;engine:Board;update:(v:Partial<View>)=>void;tool:HTMLElement}
 function photo(a:Pin,op:'get'|'put'|'delete',image?:string){
@@ -52,7 +53,7 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
  const {qa}=engine,mapId=qa.data.key,key='northline.annotations.'+mapId
  const [temporary,switchTab]=useState(false)
  const [temps,tempRows]=useState(()=>temporaryPins(mapId))
- const [saved,setRows]=useState<Pin[]>(()=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}})
+ const [saved,setRows]=useState<Pin[]>(()=>{try{return JSON.parse(preferencesStore.getItem(key)||'[]')}catch{return []}})
  const rows=temporary?temps:saved
  const [open,toggle]=useState(false),[draft,edit]=useState<Pin>(),[confirm,clear]=useState(false)
  const [color,tint]=useState<TempPin['color']>(colors[0])
@@ -75,7 +76,7 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
    const pins=next as TempPin[]
    setTemporary(mapId,pins);tempRows(pins);clear(false);return true
   }
-  try{localStorage.setItem(key,JSON.stringify(next))}catch{toast('存储空间不足，请先导出');return false}
+  try{preferencesStore.setItem(key,JSON.stringify(next))}catch{toast('存储空间不足，请先导出');return false}
   setRows(next);setPath('');clear(false);return true
  }
  function close(){toggle(false);edit(undefined);clear(false)}
@@ -107,7 +108,7 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
    }
    if(newPin&&local&&image.current)await photo(draft,'put',image.current)
    if(store(newPin?[...rows,draft]:rows.map(a=>a.id===draft.id?draft:a))){
-    edit(undefined);select(draft.id);localStorage.setItem('northline.pin.tag',draft.tag)
+    edit(undefined);select(draft.id);preferencesStore.setItem('northline.pin.tag',draft.tag)
    }
   }catch{toast('本地保存失败，请检查可用空间')}finally{wait(false)}
  }
@@ -130,7 +131,7 @@ function Panel({c,engine,tool,update,routeSlot}:Params){
    if(!hit){toast('未命中地图');return}
    const id=rows.reduce((n,r)=>Math.max(n,r.id),0)+1
    if(local&&!temporary){qa.capture();image.current=screenshot(c,u,v)}
-   const tag=localStorage.getItem('northline.pin.tag')||''
+   const tag=preferencesStore.getItem('northline.pin.tag')||''
    clear(false);notice('');edit({...hit,id,image:imageName(id),note:'',created:new Date().toISOString(),tag:temporary?'战术点':tags.includes(tag)?tag:'地图纠错'})
   }
   const click=(e:MouseEvent)=>{if(open&&(e.shiftKey||draft))e.stopImmediatePropagation()}

@@ -1,3 +1,4 @@
+import {storage as preferencesStore} from './platform/storage.ts'
 import {RaidEvents} from './RaidClock'
 import {timeline} from './raid-record'
 import {useContext,useMemo,useEffect,useLayoutEffect,useRef,useState} from 'react'
@@ -20,19 +21,19 @@ export function useRecords(mode:Game,clock:Clock|null,log:Log,state:State,tasks:
  const [replay,play]=useState<(Raid&{focusPoint?:Raid['pins'][number]['world']})>()
  const edit=(r:Raid,patch:Pick<Partial<Raid>,'result'|'note'>)=>{
   try{
-   const latest=readRaids(localStorage,r.mode).find(x=>x.id===r.id)
+   const latest=readRaids(preferencesStore,r.mode).find(x=>x.id===r.id)
    if(!latest)return
-   persist(localStorage,r.mode,r.id,{...latest,...patch})
+   persist(preferencesStore,r.mode,r.id,{...latest,...patch})
    refresh(n=>n+1)
   }catch{fail(true)}
  }
  const [saved,stamp]=useState('')
  function write(r:Raid,remove=false){
   try{
-   const fact=facts.get(r.id),prev=readRaids(localStorage,r.mode).find(x=>x.id===r.id)
+   const fact=facts.get(r.id),prev=readRaids(preferencesStore,r.mode).find(x=>x.id===r.id)
    const end=fact?.complete?fact.end:Date.now()
    const saved=snapshot(r,end,temporaryPins(r.map))
-   persist(localStorage,r.mode,r.id,remove?undefined:{...saved,complete:!!fact?.complete,note:prev?.note,result:prev?.result})
+   persist(preferencesStore,r.mode,r.id,remove?undefined:{...saved,complete:!!fact?.complete,note:prev?.note,result:prev?.result})
    refresh(n=>n+1);fail(false);stamp(remove?'':r.id)
   }catch{fail(true)}
  }
@@ -49,7 +50,7 @@ export function useRecords(mode:Game,clock:Clock|null,log:Log,state:State,tasks:
   const done=new Set([...log.done,...Object.keys(state.tasks).filter(id=>state.tasks[id]==='done')])
   const checked=new Set(log.objectives)
   const synced=!!log.at||log.status==='ok'
-  const session=active.current??={raid:readRaids(localStorage,mode).find(row=>row.id===clock.id&&row.map===clock.raidMapId)??begin(clock.id,clock.raidMapId,mode,Date.now()),done:new Set(done),checked:new Set(checked),synced}
+  const session=active.current??={raid:readRaids(preferencesStore,mode).find(row=>row.id===clock.id&&row.map===clock.raidMapId)??begin(clock.id,clock.raidMapId,mode,Date.now()),done:new Set(done),checked:new Set(checked),synced}
   const r=session.raid
   const fact=facts.get(r.id)
   if(fact)Object.assign(r,{host:fact.host,wait:fact.wait,prepare:fact.prepare,previous:fact.previous})

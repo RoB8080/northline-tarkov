@@ -29,13 +29,13 @@ export function snapshot(r:Raid,now:number,pins:TempPin[]):Raid{
  return structuredClone({...r,end:now,duration:Math.max(0,now-r.start),pins:saved.map(({world,id,note,color})=>({world,id,note,color}))})
 }
 const key=(mode:Game)=>'northline.raids.v1.'+mode
-export function readRaids(store:Storage,mode:Game):Raid[]{
+export function readRaids(store:Pick<Storage,'getItem'|'setItem'>,mode:Game):Raid[]{
  try{
   const items=JSON.parse(store.getItem(key(mode))||'[]')
   return items.filter((r:Raid)=>r?.mode===mode&&Array.isArray(r.points)&&Array.isArray(r.tasks)&&Array.isArray(r.goals)&&Array.isArray(r.done)&&Array.isArray(r.pins)).slice(0,100)
  }catch{return []}
 }
-export function persist(store:Storage,mode:Game,id:string,record?:Raid){
+export function persist(store:Pick<Storage,'getItem'|'setItem'>,mode:Game,id:string,record?:Raid){
  const items=readRaids(store,mode).filter(r=>r.id!==id)
  if(record){
   if(record.mode!==mode||record.id!==id)throw Error('Raid mismatch')

@@ -1,3 +1,4 @@
+import {storage as preferencesStore} from './platform/storage.ts'
 import labels from './en.json' with {type:'json'}
 import content from './content-en.json' with {type:'json'}
 export type Locale='zh-CN'|'en'
@@ -14,12 +15,12 @@ export function setLocale(next:Locale,persist=true){
  current=readLocale(next)
  if(typeof document!=='undefined'){
   document.documentElement.lang=current
-  if(persist)try{localStorage.setItem(key,current)}catch{}
+  if(persist)try{preferencesStore.setItem(key,current)}catch{}
  }
  listeners.forEach(fn=>fn())
 }
 if(typeof window!=='undefined'){
- try{setLocale(readLocale(localStorage.getItem(key)),false)}catch{}
+ try{setLocale(readLocale(preferencesStore.getItem(key)),false)}catch{}
  window.addEventListener('storage',e=>{if(e.key===key)setLocale(readLocale(e.newValue),false)})
 }
 export function taskName(id:string,original:string){return current==='en'?data[id]||english(original):original}

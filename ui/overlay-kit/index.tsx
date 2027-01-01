@@ -1,3 +1,4 @@
+import {storage as preferencesStore} from '../platform/storage.ts'
 import {layerActive} from '../components/ui/layers'
 import {createContext,useContext,useLayoutEffect,useRef,useState,type ReactNode,type PointerEvent} from 'react'
 import {GripVertical} from 'lucide-react'
@@ -11,19 +12,19 @@ type Controller={
 const Context=createContext<Controller|null>(null)
 const resetEvent='overlay-layout-reset'
 export function resetLayout(key:string){
- try{localStorage.removeItem(key)}catch{/* Storage disabled */}
+ try{preferencesStore.removeItem(key)}catch{/* Storage disabled */}
  window.dispatchEvent(new CustomEvent(resetEvent,{detail:key}))
 }
 type ManagerProps={storageKey:string;defaults:Placement;en:boolean;active:boolean;className:string;children:ReactNode}
 export function OverlayLayoutManager({storageKey,defaults,en,active,className,children}:ManagerProps){
  const root=useRef<HTMLDivElement>(null)
  const [placement,save]=useState(()=>{
-  try{return restore(localStorage.getItem(storageKey),defaults)}catch{return defaults}
+  try{return restore(preferencesStore.getItem(storageKey),defaults)}catch{return defaults}
  })
  const [clean,hide]=useState(false)
  const update=(p:Placement)=>{
   save(p)
-  try{localStorage.setItem(storageKey,JSON.stringify(p))}catch{/* Session only */}
+  try{preferencesStore.setItem(storageKey,JSON.stringify(p))}catch{/* Session only */}
  }
  useLayoutEffect(()=>{
   const reset=(event:Event)=>{

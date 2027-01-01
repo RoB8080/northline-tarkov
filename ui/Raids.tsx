@@ -1,3 +1,4 @@
+import {storage as preferencesStore} from './platform/storage.ts'
 import {PageShell,PageHeader,PageBody,PageSidebar,PageMain} from './PageShell'
 import {Popover} from './components/ui/popover'
 import {AlertDialog} from './components/ui/alert-dialog'
@@ -32,7 +33,7 @@ export function Raids({book,tasks,visible,enter,showTask}:{book:Records;tasks:Ta
  const en=useLocale()==='en',t=(zh:string,eng:string)=>en?eng:zh
  const [map,pick]=useState(''),[host,setHost]=useState(''),[result,setResult]=useState('')
  const [selected,select]=useState('')
- const rows=useMemo(()=>readRaids(localStorage,book.mode),[book.mode,book.revision])
+ const rows=useMemo(()=>readRaids(preferencesStore,book.mode),[book.mode,book.revision])
  const taskIndex=useMemo(()=>new Map(tasks.map(task=>[task.id,task])),[tasks])
  const groups=chains(rows)
  const matches=(r:Raid)=>(!map||r.map===map)&&(!host||host===r.host)&&(!result||result===(r.result||'unset'))

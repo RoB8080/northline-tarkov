@@ -1,3 +1,4 @@
+import {external} from './platform/external.ts'
 import {cached,storage,legacyCopy} from './wikiCache.ts'
 import {extractGuide,sectionIndices,imageUrl,type Block,type Photo} from './wikiParser.ts'
 
@@ -9,35 +10,6 @@ export function pageName(link?:string){
   if(/^[\w!()?',’.-][\w!()?',’./-]{0,179}$/.test(s)&&!s.startsWith('.')&&!s.split('/').some(part=>part==='.'||part==='..')&&!s.includes('//'))return s
  }catch{}
 }
-type Info={url:string;thumburl?:string;width:number;height:number}
-type ResponseData={parse?:{sections?:{index:string;line:string}[];text?:string;images?:string[]};query?:{pages?:{title:string;imageinfo?:Info[]}[]}}
-export type Core={invoke:<T>(name:string,args:object)=>Promise<T>}
-export const desktop=()=> (window as Window&{__TAURI__?:{core:Core}}).__TAURI__?.core
-async function api(slug:string,section?:number,files?:string[]):Promise<ResponseData>{
- const core=desktop()
- // Use MediaWiki's anonymous CORS support first. Desktop has a fixed-host
- // transport for WebViews where cross-origin requests are unavailable.
- try{return await browserApi(slug,section,files)}
- catch(error){
-  if(!core||!(error instanceof TypeError))throw error
-  return JSON.parse(await core.invoke<string>('wiki_api',{slug,section:section??null,files:files??null}))
- }
-}
-async function browserApi(slug:string,section?:number,files?:string[]):Promise<ResponseData>{
- const params=new URLSearchParams({origin:'*',format:'json',formatversion:'2'})
- if(files)Object.entries({action:'query',titles:files.join('|'),prop:'imageinfo',iiprop:'url|size',iiurlwidth:'640'}).forEach(([k,v])=>params.set(k,v))
- else{
-  params.set('action','parse');params.set('page',slug);params.set('redirects','1')
-  params.set('prop',section===undefined?'sections':'text|images')
-  if(section!==undefined)params.set('section',String(section))
- }
- const res=await fetch('https://escapefromtarkov.fandom.com/api.php?'+params,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(6000)})
- if(!res.ok||Number(res.headers.get('content-length'))>1048576)throw Error()
- const body=await res.text()
- if(body.length>1048576)throw Error()
- return JSON.parse(body)
-}
-
 export type Guide={blocks:Block[]}
 const validSpan=(n:number)=>Number.isInteger(n)&&n>=1&&n<=32
 const validPhoto=(image:Photo)=>!!imageUrl(image?.src)&&!!imageUrl(image?.thumb)&&typeof image.caption==='string'
@@ -49,18 +21,18 @@ export function validGuide(doc:Guide,legacy=false){
   b&&(['heading','text','step'].includes(b.type)||legacy&&b.type==='row')&&typeof b.text==='string')
 }
 async function load(slug:string):Promise<Guide>{
- const sections=(await api(slug)).parse?.sections
+ const sections=(await external.wiki(slug)).parse?.sections
  if(!Array.isArray(sections))throw Error('Wiki unavailable')
  const blocks:Block[]=[]
  for(const n of sectionIndices(sections)){
-  const html=(await api(slug,n)).parse?.text
+  const html=(await external.wiki(slug,n)).parse?.text
   if(!html)throw Error('Missing section')
   const part=extractGuide(html)
   // A few lazy images only supply a file title. Respect the desktop API's
   // request limit without limiting how many pictures a guide can contain.
   const names=[...part.missing.keys()].filter(s=>new TextEncoder().encode(s).length<=180)
   for(let i=0;i<names.length;i+=20){
-   const data=await api(slug,undefined,names.slice(i,i+20)).catch(()=>undefined)
+   const data=await external.wiki(slug,undefined,names.slice(i,i+20)).catch(()=>undefined)
    for(const p of data?.query?.pages??[]){
     const file=p.imageinfo?.[0],src=imageUrl(file?.url)
     if(src)for(const photo of part.missing.get(p.title.replaceAll(' ','_'))??[]){

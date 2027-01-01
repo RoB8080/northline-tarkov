@@ -1,3 +1,4 @@
+import {capabilities} from './platform/native.ts'
 import type {BtrData,Leg} from './btr.ts'
 import type {Vec} from './types.ts'
 type Point=[number,number,number]
@@ -35,6 +36,7 @@ export function fromSplines(src:Source,key:string,config:BtrData):BtrData{
 }
 let source:Promise<Source>|undefined
 export async function loadSplines(key:string,config:BtrData){
+ if(capabilities.web)return config
  source??=fetch('./btr-local/btr-routes.json').then(res=>res.json())
  return fromSplines(await source,key,config)
 }

@@ -1,4 +1,5 @@
 import {PageShell,PageBody,PageSidebar,PageMain} from './PageShell'
+import {packs} from './platform/packs'
 import {WikiGuide} from './WikiGuide'
 import {ItemSlot,ItemIndex} from './ItemSlot'
 import {ItemHoverCard} from './ItemHoverCard'
@@ -262,7 +263,7 @@ function Detail({props,current:t,locked,set,go,parents,children}:{props:Props;cu
  useEffect(()=>{
   const abort=new AbortController()
   Promise.all(linked.map(async k=>{
-   const r=await fetch('./maps/'+k+'.json',{signal:abort.signal})
+   const r=await packs.marks(k,abort.signal)
    if(!r.ok)throw Error(k)
    const b:Bundle=await r.json()
    return [k,(b.marksByMode?.[props.game]??b.marks).filter(g=>g.task===t.id)] as const

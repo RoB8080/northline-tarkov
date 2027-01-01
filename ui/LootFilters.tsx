@@ -1,3 +1,4 @@
+import {packs} from './platform/packs'
 import {loadLootPrefs,saveLootPrefs} from './map-preferences'
 import {useLocale} from './Language'
 import {locations} from './loot-index'
@@ -31,7 +32,7 @@ export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status,
   if(!enabled||pack)return
   const ctrl=new AbortController()
   fail(false)
-  fetch('./maps/'+key+'.loot.json',{signal:ctrl.signal,cache:'no-store'}).then(async r=>{
+  packs.read('./maps/'+key+'.loot.json',{signal:ctrl.signal,cache:'no-store'}).then(async r=>{
    if(!r.ok)throw Error(String(r.status))
    const data:LootPack=await r.json()
    if(data.key!==key)throw Error('Map mismatch')

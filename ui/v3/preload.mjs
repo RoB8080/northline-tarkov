@@ -1,3 +1,4 @@
+import {packs} from '../platform/packs.ts'
 import {boundary} from '../boundary.ts'
 import {readField,timed} from './field-cache.mjs'
 
@@ -36,7 +37,7 @@ const maxArchive=48*1024**2
 async function fetchMap(key,signal,preview){
  const start=performance.now()
  const record=boundary().style==='fog'?readField(key):undefined
- const r=await fetch('./maps/'+key+'-v3.bin',{cache:'no-store',signal,
+ const r=await packs.read('./maps/'+key+'-v3.bin',{cache:'no-store',signal,
   ...(preview?{redirect:'error',mode:'same-origin',priority:'low'}:{})})
  if(r.status===404||r.headers.get('Content-Type')?.includes('text/html'))return
  if(!r.ok)throw Error('Scene read failed '+key)

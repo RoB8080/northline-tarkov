@@ -1,6 +1,6 @@
 import {documentFit,documentTileSize} from './icon-layout'
 import {useEffect,useState} from 'react'
-import {desktop} from './wiki'
+import {external} from './platform/external.ts'
 import {mapSprite} from './sprites'
 
 const pending=new Map<string,Promise<void>>()
@@ -50,15 +50,7 @@ function outline(image:ImageBitmap){
  return tile
 }
 async function load(id:string){
- const core=desktop()
- let blob:Blob
- if(core)blob=new Blob([await core.invoke<ArrayBuffer>('document_icon',{id})],{type:'image/webp'})
- else{
-  const url=import.meta.env.DEV?'/__dev/document-icon/'+id:'https://assets.tarkov.dev/'+id+'-base-image.webp?v=1400'
-  const res=await fetch(url,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(7500)})
-  if(!res.ok)throw Error()
-  blob=await res.blob()
- }
+ const blob=await external.documentIcon(id)
  const image=await createImageBitmap(blob)
  try{
   const tile=outline(image)

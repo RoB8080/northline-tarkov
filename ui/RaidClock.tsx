@@ -2,7 +2,7 @@ import {Field} from './components/ui/field'
 import {layerActive} from './components/ui/layers'
 import type {Game} from './profile'
 import {uiText} from './i18n'
-import {desktopFeed} from './desktop-feed'
+import {gameSync,capabilities} from './platform'
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode,type Dispatch,type SetStateAction} from 'react'
 import {Button} from './components/ui/button'
 import {adjust,formatTime,pairRaid,parseTime,secondsLeft,synchronize,type Clock,type ClockRow,type Sample,type Durations} from './raid-clock'
@@ -10,7 +10,6 @@ import './raid-clock.css'
 
 declare const __RAID_MINUTES__:Durations
 const sources={escape:'战局日志',session:'战局日志',atlas:'地图估时'}
-type Shell={core:{invoke:<T>(command:string,args?:object)=>Promise<T>;Channel?:new()=>{onmessage:(data:ClockRow[])=>void}}}
 export interface GlobalRaidState{
  inRaid:boolean
  raidMapId:string|null
@@ -29,15 +28,15 @@ export function useRaid(){
  if(!state)throw Error('Missing RaidProvider')
  return state
 }
-export function RaidProvider({shell,game,children}:{shell?:Shell;game:Game;children:ReactNode}){
+export function RaidProvider({game,children}:{game:Game;children:ReactNode}){
  const [events,receive]=useState<ClockRow[]>([])
  const [clock,set]=useState<Clock|null>(null)
  const [now,tick]=useState(()=>performance.now())
  const [offline,fail]=useState(false)
  useEffect(()=>{
   set(null)
-  if(shell){
-   const stream=desktopFeed(shell.core,rows=>{
+  if(capabilities.gameSync){
+   const stream=gameSync.watchClock(rows=>{
     receive(prev=>JSON.stringify(prev)===JSON.stringify(rows)?prev:rows)
     const sample=pairRaid(rows,__RAID_MINUTES__,Date.now(),game)
     const at=performance.now()
@@ -67,7 +66,7 @@ export function RaidProvider({shell,game,children}:{shell?:Shell;game:Game;child
   }
   void read()
   return ()=>{stop=true;clearTimeout(timer)}
- },[shell,game])
+ },[game])
  useEffect(()=>{
   if(!clock||clock.paused!==undefined)return
   let timer=0

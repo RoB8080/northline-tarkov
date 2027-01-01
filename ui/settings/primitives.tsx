@@ -1,3 +1,4 @@
+import {capabilities} from '../platform/native'
 import {SegmentedControl} from '../components/ui/tabs'
 import {Button} from '../components/ui/button'
 import {useLayoutEffect,useRef,type ReactNode} from 'react'
@@ -31,7 +32,10 @@ export function SettingsShell({en,active,select,hasUpdates,children}:ShellProps)
    <div className="settingsPane" ref={pane} role="region" aria-labelledby="settings-title" tabIndex={0}>
     <div className="settingsForm">
     <h1 id="settings-title">{sections[active][lang]}</h1>
-    <p className="settingsSubtitle">{sections[active][lang+2]}</p>
+    <p className="settingsSubtitle">{capabilities.web&&active==='maps'
+     ?(en?'Back up progress or get the Windows app.':'备份游戏进度或下载 Windows 桌面版。')
+     :capabilities.web&&active==='window'?(en?'Choose a language or reset the map toolbar.':'设置语言与地图工具栏布局。')
+     :sections[active][lang+2]}</p>
     {children}
     </div>
    </div>

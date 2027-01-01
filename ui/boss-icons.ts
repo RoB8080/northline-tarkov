@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {desktop} from './wiki'
+import {external} from './platform/external.ts'
 
 // Snapshot mob IDs, kept separate from the localized labels and packaged MIT art.
 const portraits:Record<string,string>={
@@ -23,16 +23,7 @@ const tiles=new Map<string,HTMLCanvasElement>()
 const requests=new Map<string,Promise<void>>()
 export const bossPortrait=(slug?:string)=>slug?tiles.get(slug):undefined
 async function load(slug:string){
- const core=desktop()
- let bytes:ArrayBuffer
- if(core)bytes=await core.invoke<ArrayBuffer>('boss_portrait',{slug})
- else{
-  const url=import.meta.env.DEV?'/__dev/boss-portrait/'+slug:
-   slug==='reshala'?'https://assets.tarkov.dev/reshala-portrait.webp':'https://tarkov.dev/images/bosses/'+slug+'-portrait.png'
-  const res=await fetch(url,{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(6500)})
-  if(!res.ok)return
-  bytes=await res.arrayBuffer()
- }
+ const bytes=await external.bossPortrait(slug)
  if(bytes.byteLength>131072)return
  const image=await createImageBitmap(new Blob([bytes]))
  try{

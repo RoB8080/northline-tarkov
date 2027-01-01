@@ -1,3 +1,4 @@
+import {storage as preferencesStore} from '../platform/storage.ts'
 import {SettingActionRow,SettingToggle,SettingSegmented} from '../settings/primitives'
 import {obstacles} from '../overlay-kit/position'
 import {fit,safeArea} from '../overlay-kit/layout'
@@ -12,13 +13,13 @@ export type Invoke=<T>(cmd:string,args?:object)=>Promise<T>
 type Platform={en:boolean;invoke?:Invoke}
 const key='northline.performance.v1'
 let prefs=defaults
-try{prefs=preferences(localStorage.getItem(key))}catch{/* Storage may be disabled. */}
+try{prefs=preferences(preferencesStore.getItem(key))}catch{/* Storage may be disabled. */}
 const listeners=new Set<()=>void>()
 const subscribe=(notify:()=>void)=>{listeners.add(notify);return ()=>{listeners.delete(notify)}}
 const get=()=>prefs
 function patch(p:Partial<Preferences>){
  prefs={...prefs,...p}
- try{localStorage.setItem(key,JSON.stringify(prefs))}catch{/* Keep this session usable. */}
+ try{preferencesStore.setItem(key,JSON.stringify(prefs))}catch{/* Keep this session usable. */}
  listeners.forEach(fn=>fn())
 }
 function Folder({invoke,en,compact}:Platform&{compact?:boolean}){

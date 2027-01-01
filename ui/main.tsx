@@ -35,7 +35,9 @@ import {Commit} from './perf/Commit'
 import {locale,taskName,uiText} from './i18n'
 import {loadRelief,reliefKey,reliefFor} from './relief.ts'
 import {useUpdates} from './Updates'
-import {screenshotInterval,locationDefault,sameCoordinates} from './desktop-feed'
+import {capabilities,gameSync,packs,shell,storage as preferencesStore} from './platform'
+import {ResumeFolders} from './settings/WebData'
+import {locationDefault,sameCoordinates} from './desktop-feed'
 import {Paths} from './Paths'
 import type {Clock} from './raid-clock'
 import {BtrPanel,useBtr} from './BtrPanel'
@@ -79,32 +81,31 @@ import './raid-actions.css'
 import {LogSync} from './LogSync'
 import {names} from './map-names'
 async function file<T>(key:string,signal?:AbortSignal):Promise<T>{
- const r=await fetch('./maps/'+key+'.json',{cache:'no-store',signal})
+ const r=await packs.read('./maps/'+key+'.json',{cache:'no-store',signal})
  if(!r.ok)throw Error(key+' 数据未同步')
  return r.json()
 }
-type Shell={core:{invoke:<T>(cmd:string,p?:object)=>Promise<T>}}
-const shell=(window as Window&{__TAURI__?:Shell}).__TAURI__
+
 type Pack={load?:MapLoad;bundle:Bundle;binary:ArrayBuffer;revision:number}
 const emptyTasks:Task[]=[]
 type Initial={entries:MapEntry[];tasks:Task[];initial:Log}
 declare const __PRODUCT_NAME__:string
 function App(props:Initial){
- const [game,set]=useState<Game>(()=>activeMode(localStorage.getItem('northline.game')))
+ const [game,set]=useState<Game>(()=>activeMode(preferencesStore.getItem('northline.game')))
  const [page,setPage]=useState('map')
- return <RaidProvider shell={shell} game={game}><Session {...props} {...{page,setPage,game}} chooseGame={g=>{set(g);localStorage.setItem('northline.game',g)}}/></RaidProvider>
+ return <RaidProvider game={game}><Session {...props} {...{page,setPage,game}} chooseGame={g=>{set(g);preferencesStore.setItem('northline.game',g)}}/></RaidProvider>
 }
 function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:Initial&{page:string;setPage:(p:string)=>void;game:Game;chooseGame:(g:Game)=>void}){
  const reactStart=monitor?.running?performance.now():undefined
  const language=useLocale()
- const [profilesByMode,saveBook]=useState(()=>loadProgress(localStorage,game))
+ const [profilesByMode,saveBook]=useState(()=>loadProgress(preferencesStore,game))
  const {profile,state:localState,hideout}=profilesByMode[game]
  const update=(apply:(slot:Progress)=>Progress)=>saveBook(book=>updateSlot(book,game,apply))
  const config=(profile:Profile)=>update(slot=>({...slot,profile}))
  const setState:React.Dispatch<React.SetStateAction<State>>=value=>update(slot=>({...slot,state:typeof value==='function'?value(slot.state):value}))
  const [saveFailed,failed]=useState(false)
  useEffect(()=>{
-  try{localStorage.setItem(progressKey,JSON.stringify(profilesByMode));failed(false)}catch{failed(true)}
+  try{preferencesStore.setItem(progressKey,JSON.stringify(profilesByMode));failed(false)}catch{failed(true)}
  },[profilesByMode])
  const updates=useUpdates(shell?.core)
  const mapVisible=page==='map'
@@ -139,17 +140,17 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   return scope(modeTasks,side).map(t=>({...t,name:items?.taskNames[t.id]?.[language==='en'?1:0]??taskName(t.id,t.name)}))
  },[modeTasks,items,side,language])
  const readLogs=async(force:boolean)=>{
-  if(!shell||(!force&&scanning.current))return
+  if(!capabilities.gameSync||(!force&&scanning.current))return
   scanning.current=true
   const token=++request.current
   try{
-   const next=await shell.core.invoke<Log>('mission_progress',{mode:game,force})
+   const next=await gameSync.progress(game,force)
    if(token===request.current)setScan(prev=>prev?.mode===game&&JSON.stringify(prev.log)===JSON.stringify(next)?prev:{mode:game,log:next})
   }catch{
    if(token===request.current)setScan(prev=>({mode:game,log:{...currentLog(prev,game),status:'error'}}))
   }finally{if(token===request.current)scanning.current=false}
  }
- const sync:Sync=shell?()=>readLogs(true):undefined
+ const sync:Sync=capabilities.gameSync?()=>readLogs(true):undefined
  const [pack,setPack]=useState<Pack>()
  const [loader,setLoader]=useState<MapLoad>()
  const warmCatalog=useCallback(async(mode:Game)=>{
@@ -181,34 +182,35 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const [flash,notify]=useState('')
  const [message,note]=useState('')
  useEffect(()=>{
-  if(!shell)return
+  if(!capabilities.gameSync)return
   void readLogs(false)
-  const timer=setInterval(()=>void readLogs(false),15000)
-  return ()=>{request.current++;scanning.current=false;clearInterval(timer)}
+  const stop=gameSync.subscribe(()=>void readLogs(false),'logs')
+  return ()=>{request.current++;scanning.current=false;stop()}
  },[game])
  useEffect(()=>{
-  if(!live||!shell||!mapVisible||replay)return
+  if(!live||!capabilities.gameSync||!mapVisible||replay)return
   let busy=false,stopped=false
   const readPosition=async()=>{
    if(busy)return
    busy=true
    try{
-    const r=await shell.core.invoke<{mapId?:string;scene:string;position:number[]|null;phase:string;session:string;capturedAt?:number}>('observe',{enabled:live})
+    const r=await gameSync.observe(live,session)
     if(stopped)return
     if(r.position?.length!==4||!r.position.every(Number.isFinite)||r.phase!=='战局中'){
      note(r.phase==='战局中'?'等待坐标':'');setFix(undefined);return
     }
     if(r.mapId&&entries.some(m=>m.scene===r.scene&&m.key!==r.mapId)){setFix(undefined);note('地图版本不一致');return}
     const [x,y,z,yaw]=r.position
-    const raid=r.scene.toLowerCase().replace(/(?:_preset)?\.bundle$/,'')+'@'+Date.parse(r.session.replace(' ','T'))
+    const raid=r.raid
+    if(!raid)return
     setFix(prev=>prev?.raid===raid&&prev.capturedAt===r.capturedAt&&prev.point.x===x&&prev.point.y===y&&prev.point.z===z&&prev.point.yaw===yaw
      ?prev:{raid,capturedAt:r.capturedAt,point:{x,y,z,yaw}})
     note('本地坐标')
    }catch{if(!stopped){setFix(undefined);note('未取得本地坐标')}}finally{busy=false}
   }
   void readPosition()
-  const timer=setInterval(readPosition,screenshotInterval)
-  return ()=>{stopped=true;clearInterval(timer)}
+  const stop=gameSync.subscribe(readPosition,'screens')
+  return ()=>{stopped=true;stop()}
  },[live,session,mapVisible,!!replay])
  useEffect(()=>{
   let controller:AbortController|undefined
@@ -242,7 +244,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
      const fresh=nativeKey&&await loadScene(nativeKey,signal,progress?.report)
      if(fresh)return fresh
      if((entry??entries.find(m=>m.key===key))?.nativeOnly)throw Error(locale()==='en'?'Native map package missing':'原生地图包缺失')
-     return fetch('./maps/'+geometry+'.bin',{cache:'no-store',signal}).then(async r=>{
+     return packs.read('./maps/'+geometry+'.bin',{cache:'no-store',signal}).then(async r=>{
      if(!r.ok)throw Error('白模未生成')
      const bytes=await r.arrayBuffer(),magic=new Uint8Array(bytes,0,2)
      progress?.report('decode')
@@ -339,6 +341,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  })}</nav>
  <div className="right">
   <RaidClock names={names} away={key!==clock?.raidMapId||!!replay} go={entries.some(e=>e.key===clock?.raidMapId)?open:undefined}/>
+   {capabilities.web&&<ResumeFolders en={language==='en'}/>}
    <Select id="save-mode" align="end" label={uiText('游戏模式')} value={game} onChange={chooseGame}
     options={modes.map(g=>({value:g,label:modeName(g,language==='en'),detail:uiText(profilesByMode[g].profile.side)}))}/>
    <Feedback core={shell?.core} game={game} en={language==='en'} map={key} name={regionName(entries,key,language==='en')} visible={mapVisible} issue={loader?.snapshot().issue}/>
@@ -609,7 +612,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
  <Presence exit={130}>{display&&<div className="mapDock rail scroll" data-drawer="map-tools" id="display-panel">
  <div className="displayHome">
  <h2>{displayTitle}</h2>
- {shell&&<>
+ {capabilities.gameSync&&<>
  {option('local-position',english?'Screenshot position':'截图定位',live,toggle)}
  <small className="locationNote">{english?'Off on launch. Reads filenames only and marks your last location on this map.':'每次启动默认关闭。仅读取截图文件名，在主地图标记上次截图位置。'}</small>
  </>}
@@ -679,4 +682,4 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
 }
 const root=createRoot(document.getElementById('root')!)
 if(shell&&(window as Window&{__NORTHLINE_REFERENCE__?:boolean}).__NORTHLINE_REFERENCE__)root.render(<ReferenceBar core={shell.core}/>)
-else Promise.all([file<{maps:MapEntry[]}>('manifest'),file<Task[]>('tasks'),shell?blank:file<Log>('progress'),loadIcons()]).then(([m,t,l])=>root.render(<App entries={m.maps} tasks={t} initial={l}/>)).catch(e=>root.render(<div className="pad">{uiText("地图数据不可用")}　{String(e)}</div>))
+else Promise.all([file<{maps:MapEntry[]}>('manifest'),file<Task[]>('tasks'),capabilities.gameSync?blank:file<Log>('progress'),loadIcons()]).then(([m,t,l])=>root.render(<App entries={m.maps} tasks={t} initial={l}/>)).catch(e=>root.render(<div className="pad">{uiText("地图数据不可用")}　{String(e)}</div>))

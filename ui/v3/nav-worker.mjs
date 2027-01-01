@@ -1,10 +1,11 @@
+import {packs} from '../platform/packs.ts'
 import {partitionNav} from './nav-chunks.mjs'
 import {navEntry,unpackNavMesh} from './nav-codec.mjs'
 
 self.onmessage=async ({data:{id,revision,root}})=>{
  try{
   const read=async name=>{
-   const response=await fetch(new URL(name,root),{cache:'no-store'})
+   const response=await packs.read(new URL(name,root),{cache:'no-store'})
    if(!response.ok)throw Error('Navigation resource unavailable')
    return response
   }

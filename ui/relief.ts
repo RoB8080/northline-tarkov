@@ -1,3 +1,4 @@
+import {packs} from './platform/packs.ts'
 import {frost,linear} from './snow.ts'
 import {panHeight} from './camera-plane.ts'
 import {terrainClip} from './terrain-clip.ts'
@@ -226,7 +227,7 @@ export function reliefKey(key:string){
 }
 export async function loadRelief(key='reserve',base?:string){
  const path='./maps/'+reliefKey(key)+'.relief.bin'
- const response=await fetch(base?new URL(path,base):path,{cache:'no-store'})
+ const response=await packs.read(base?new URL(path,base):path,{cache:'no-store'})
  if(!response.ok||!response.body)throw Error('地形未加载')
  return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }

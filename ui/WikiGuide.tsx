@@ -2,9 +2,12 @@ import {useEffect,useState,useRef} from 'react'
 import {Dialog} from './components/ui/dialog'
 import {BookOpen,ChevronDown,ExternalLink,RefreshCw} from 'lucide-react'
 import {useLocale} from './Language'
-import {desktop,guide,pageName,picture} from './wiki'
+import {guide,pageName,picture} from './wiki'
 import type {Photo,TableBlock} from './wikiParser'
-import {taskReference,followReference} from './inapp'
+import {capabilities} from './platform/native'
+import {imageUrl} from './wikiParser'
+import {external} from './platform/external.ts'
+import {taskReference} from './inapp'
 import './wiki.css'
 
 function Sources({id,name,link}:{id?:string;name?:string;link?:string}){
@@ -14,7 +17,7 @@ function Sources({id,name,link}:{id?:string;name?:string;link?:string}){
  function source(url:string,label:string){
   return <a href={url} target="_blank" rel="noopener noreferrer" onClick={event=>{
    warn(false)
-   if(followReference(url,desktop(),()=>warn(true)))event.preventDefault()
+   if(external.follow(url,()=>warn(true)))event.preventDefault()
   }}>{label}<ExternalLink/></a>
  }
  return <div className="wikiSource">
@@ -30,6 +33,19 @@ export function WikiGuide(props:Props){
  const en=useLocale()==='en'
  if(!slug)return props.expanded?<><Sources id={props.taskId} name={props.taskName}/><div className="wikiEmpty">{en?'No community guide linked.':'暂无社区指引链接。'}</div></>:null
  return <Reader key={props.taskId+slug} {...props} slug={slug}/>
+}
+
+function WebImage({photo,large=false,show,label,caption}:{photo:Photo;large?:boolean;show?:()=>void;label?:string;caption?:string}){
+ const [error,fail]=useState(false)
+ const en=useLocale()==='en'
+ const original=imageUrl(photo.src)
+ const src=large?original:imageUrl(photo.thumb)
+ // Wiki images need not grant fetch CORS. Render them directly without a referrer.
+ if(error||!src)return original?<a className="wikiPhoto" href={original} referrerPolicy="no-referrer" rel="noopener noreferrer" target="_blank">
+  {caption||label||photo.caption||(en?'Open original':'打开原图')} ↗
+ </a>:null
+ const img=<img loading="lazy" alt={photo.caption} referrerPolicy="no-referrer" src={src} onError={()=>fail(true)}/>
+ return large?img:<button className="wikiPhoto" type="button" aria-label={label} onClick={show}>{img}{caption&&<span>{caption}</span>}</button>
 }
 
 function Illustration({photo,large=false,refresh=false}:{photo:Photo;large?:boolean;refresh?:boolean}){
@@ -60,7 +76,7 @@ function GuideTable({block,show}:{block:TableBlock;show:(photo:Photo)=>void}){
     {row.map((cell,j)=>{
      const Tag=cell.header?'th':'td'
      return <Tag key={j} colSpan={cell.colSpan} rowSpan={cell.rowSpan}>
-      {cell.images?.map((photo,k)=><button key={k} type="button" className="wikiPhoto" aria-label={cell.text||'Zoom'} onClick={()=>show(photo)}><Illustration photo={photo}/></button>)}
+      {cell.images?.map((photo,k)=>capabilities.web?<WebImage key={photo.thumb+k} photo={photo} label={cell.text||photo.caption} show={()=>show(photo)}/>:<button key={k} type="button" className="wikiPhoto" aria-label={cell.text||'Zoom'} onClick={()=>show(photo)}><Illustration photo={photo}/></button>)}
       {cell.text}
      </Tag>
     })}
@@ -107,6 +123,7 @@ function Reader({taskId,taskName,slug,link,expanded=false}:Props&{slug:string}){
     (en?'This page has no guide section.':'此页面暂未提供攻略章节。')}</div>}
    <div className="wikiBody" lang="en">
     {blocks.map((b,i)=>b.type==='table'?<GuideTable key={i} block={b} show={show}/>:b.type==='photo'?
+     capabilities.web?<WebImage key={i+':'+b.image.thumb+':'+revision} photo={b.image} label={b.image.caption||title+' '+(i+1)} caption={b.image.caption} show={()=>show(b.image)}/>:
      <button className="wikiPhoto" key={i+':'+b.image.thumb+':'+revision} type="button" aria-label={b.image.caption||title+' '+(i+1)} onClick={()=>show(b.image)}>
       <Illustration photo={b.image} refresh={revision>0&&result?.source==='online'}/>
       {b.image.caption&&<span>{b.image.caption}</span>}
@@ -114,7 +131,7 @@ function Reader({taskId,taskName,slug,link,expanded=false}:Props&{slug:string}){
    </div>
   </>}
   {photo&&<Dialog className="wikiZoom" title={photo.caption||title} closeLabel={en?'Close':'关闭'} onClose={()=>show(undefined)}>
-   <Illustration photo={photo} large/>
+   {capabilities.web?<WebImage photo={photo} large/>:<Illustration photo={photo} large/>}
   </Dialog>}
  </section>
 }

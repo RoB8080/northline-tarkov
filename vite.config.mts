@@ -1,7 +1,8 @@
-import {catalogue} from './scripts/map-distribution.mjs'
+import {createHash} from 'node:crypto'
+import {catalogue,offlineMarks} from './scripts/map-distribution.mjs'
 import {mapHmr} from './scripts/map-hmr.ts'
 import {qaServer} from './scripts/qa-server.ts'
-import {defineConfig,type Connect} from 'vite'
+import {defineConfig,loadEnv,type Connect} from 'vite'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
@@ -35,6 +36,31 @@ function feedbackURL(){
 }
 export default defineConfig({define:{__ISSUES__:JSON.stringify(app.plugins.updater.endpoints.find((s:string)=>s.startsWith("https://github.com/"))!.split("/releases/")[0]+"/issues/"),__FEEDBACK__:JSON.stringify(feedbackURL()),__PRODUCT_NAME__:JSON.stringify(app.productName),__APP_VERSION__:JSON.stringify(app.version),__RAID_MINUTES__:JSON.stringify(minutes)},base:'./',server:{host:'127.0.0.1',watch:{ignored:['**/maps/**','**/.qa-annotations/**','**/.local/**','**/preview/**','**/sources/**','**/src-tauri/**']},fs:{deny:['**/.qa-annotations/**','**/.env*','**/.git/**','**/.local/**','**/sources/**','**/preview/**','**/src-tauri/**','**/tests/**','**/scripts/**','**/*.{pem,crt,key,log}']}},
  plugins:[tailwind(),{
+  name:'static-pages',apply:(_,env)=>env.mode==='web',
+  config(){
+   const base=(loadEnv('web',process.cwd()).VITE_PACKS_BASE_URL||'/packs').replace(/\/+$/,'')+'/'
+   const url=new URL(base,'https://pages.invalid')
+   if(url.username||url.password||url.search||url.hash||base.includes('\\')||(!/^\/(?!\/)|^https:\/\//.test(base)&&!(url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname))))throw Error('Expected HTTPS packs directory')
+   const packs=catalogue('maps')
+   const digest=createHash('sha256').update(JSON.stringify(packs)).digest('hex')
+   return {build:{outDir:'dist-web',emptyOutDir:true,copyPublicDir:false},define:{__FEEDBACK__:'""',__WEB_PACKS__:JSON.stringify({base,version:packs.version,digest})}}
+  },
+  transformIndexHtml:{order:'pre',handler:html=>html.replace('/ui/main.tsx','/ui/platform/boot.ts')},
+  writeBundle(){
+   const packs=catalogue('maps')
+   mkdirSync('dist-web/maps',{recursive:true})
+   for(const dir of ['catalog','tarkov-icons','textures','traders','favicon.ico','logo.svg']){
+    cpSync('public/'+dir,'dist-web/'+dir,{recursive:true})
+   }
+   writeFileSync('dist-web/packs.json',JSON.stringify(packs))
+   // Allowlist global indices. Large scene files live only on R2.
+   for(const name of ['manifest','tasks','boss-spawns','transit'])cpSync('maps/'+name+'.json','dist-web/maps/'+name+'.json')
+   for(const pack of Object.values(packs.maps))for(const key of pack.keys){
+    const marks=offlineMarks(JSON.parse(readFileSync('maps/'+key+'.json','utf8')))
+    if(marks)writeFileSync('dist-web/maps/'+key+'.json',marks)
+   }
+  }
+ },{
   name:'external-game-data',enforce:'pre',apply:(_,env)=>env.mode==='store',
   config(){return {publicDir:false,build:{outDir:'.local/iso-shell',emptyOutDir:true}}},
   transformIndexHtml:{order:'pre',handler:html=>html.replace('/ui/main.tsx','/ui/store-boot.ts')},
@@ -105,7 +131,7 @@ export default defineConfig({define:{__ISSUES__:JSON.stringify(app.plugins.updat
    server.middlewares.use('/maps/progress.json',(_,res,next)=>{
    try{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(progress()))}catch{next()}
   })},
-  writeBundle(options){if(options.dir?.replaceAll('\\','/').endsWith('/iso-shell'))return;cpSync('maps','dist/maps',{recursive:true,filter:file=>!/[\\/](?:progress\.json|the-lab(?:yrinth)?\.-?\d+\.webp)$/i.test(file)})
+  writeBundle(options){if(options.dir?.replaceAll('\\','/').match(/\/(iso-shell|dist-web)$/))return;cpSync('maps','dist/maps',{recursive:true,filter:file=>!/[\\/](?:progress\.json|the-lab(?:yrinth)?\.-?\d+\.webp)$/i.test(file)})
    writeFileSync('dist/packs.json',JSON.stringify(catalogue('dist/maps')))
    writeFileSync('dist/maps/progress.json', JSON.stringify({at:'',active:[],done:[],objectives:[]}))}
  }],build:{target:'es2022',reportCompressedSize:false,rollupOptions:{onwarn(warn,notify){if(warn.code!=='MODULE_LEVEL_DIRECTIVE')notify(warn)},output:{manualChunks:{three:['three']}}}}})

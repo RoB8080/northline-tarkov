@@ -1,13 +1,14 @@
+import {storage as preferencesStore} from './platform/storage.ts'
 import {forceKeys} from './hostiles.ts'
 import {categories, type Filter} from './loot.ts'
 
 type Store=Pick<Storage,'getItem'|'setItem'>
 const prefix='northline.map.v1.'
 function read(key:string,store?:Store){
- try{return JSON.parse((store??localStorage).getItem(prefix+key)??'null')}catch{return null}
+ try{return JSON.parse((store??preferencesStore).getItem(prefix+key)??'null')}catch{return null}
 }
 function write(key:string,value:unknown,store?:Store){
- try{(store??localStorage).setItem(prefix+key,JSON.stringify(value))}catch{/* Storage may be unavailable. */}
+ try{(store??preferencesStore).setItem(prefix+key,JSON.stringify(value))}catch{/* Storage may be unavailable. */}
 }
 export function helpInitiallyOpen(store?:Store){return read('dismissed',store)!==true}
 export function dismissHelp(store?:Store){write('dismissed',true,store)}
@@ -39,10 +40,10 @@ export function saveBtr(on:boolean,store?:Store){write('btr',on,store)}
 
 const layoutKey='northline.mapLayout.v1'
 export function loadDock(store?:Store){
- try{return JSON.parse((store??localStorage).getItem(layoutKey)??'null')?.filterDockOpen===true}catch{return false}
+ try{return JSON.parse((store??preferencesStore).getItem(layoutKey)??'null')?.filterDockOpen===true}catch{return false}
 }
 export function saveDock(filterDockOpen:boolean,store?:Store){
- try{(store??localStorage).setItem(layoutKey,JSON.stringify({filterDockOpen}))}catch{/* Session only. */}
+ try{(store??preferencesStore).setItem(layoutKey,JSON.stringify({filterDockOpen}))}catch{/* Session only. */}
 }
 
 export type Dock='btr'|'layers'

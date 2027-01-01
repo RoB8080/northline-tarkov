@@ -1,3 +1,4 @@
+import {storage as preferencesStore} from './platform/storage.ts'
 export const tones={night:'#11171b',charcoal:'#292e32',grey:'#737a7e',mist:'#bdc4c8'} as const
 export type Tone=keyof typeof tones
 export type Boundary={style:'fog'|'slate'|'walnut';summer:Tone;winter:Tone}
@@ -17,7 +18,7 @@ export function parseBoundary(value:string|null):Boundary{
 }
 
 function read(){
- try{return parseBoundary(localStorage.getItem(key))}catch{return {...defaults}}
+ try{return parseBoundary(preferencesStore.getItem(key))}catch{return {...defaults}}
 }
 let value=read()
 const listeners=new Set<()=>void>()
@@ -39,6 +40,6 @@ export function subscribeBoundary(fn:()=>void){
 }
 export function setBoundary(patch:Partial<Boundary>){
  const next={...value,...patch}
- try{localStorage.setItem(key,JSON.stringify(next))}catch{/* Keep session preferences. */}
+ try{preferencesStore.setItem(key,JSON.stringify(next))}catch{/* Keep session preferences. */}
  publish(next)
 }
