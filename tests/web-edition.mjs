@@ -114,6 +114,18 @@ test('web starts on the manifest alone, missing bytes exclude cached members, va
  assert.equal((await plan()).total,4)
  assert.equal(cache.has(navKey),false)
 })
+test('web reload keeps a non-default map in the same tab and rejects obsolete keys',t=>{
+ const original=Object.getOwnPropertyDescriptor(globalThis,'sessionStorage')
+ let saved
+ Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{getItem:()=>saved,setItem:(_,value)=>{saved=value}}})
+ t.after(()=>{if(original)Object.defineProperty(globalThis,'sessionStorage',original);else delete globalThis.sessionStorage})
+ const {create}=webReader(t,()=>assert.fail('must not download'))
+ const entries=[{key:'a'},{key:'a-night'}]
+ assert.equal(create().tabMap(entries),'a')
+ create().remember('a-night')
+ assert.equal(create().tabMap(entries),'a-night')
+ assert.equal(create().tabMap(entries.slice(0,1)),'a')
+})
 test('stream counts chunks as they arrive and cancellation drops staged files and the incomplete reader',async t=>{
  let cancelled=false,seen
  const gotBytes=new Promise(resolve=>{seen=resolve})

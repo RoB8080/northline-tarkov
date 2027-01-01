@@ -81,6 +81,18 @@ async function manifest(url:URL,signal?:AbortSignal){
  if(raw.byteLength>524288)throw 'refresh'
  return raw
 }
+// Remember the selected map within this tab, without changing desktop startup.
+const tabKey='northline.web.selectedMap'
+export function tabMap(entries:readonly {key:string}[]){
+ try{
+  const key=sessionStorage.getItem(tabKey)
+  if(key&&entries.some(e=>e.key===key))return key
+ }catch{/* Storage may be disabled. */}
+ return entries[0].key
+}
+function remember(key:string){
+ try{sessionStorage.setItem(tabKey,key)}catch{/* Keep navigation usable in private browsing. */}
+}
 export function packReader(config:Edition){
  const root=new URL(config.base,location.href),endpoint=new URL('manifest.json',root)
  const snapshot=new URL('/.northline/rollover/'+config.digest,root).href
@@ -196,7 +208,7 @@ export function packReader(config:Edition){
   if(!bytes)throw 'missing_blob'
   return new Response(bytes,{headers:{'Content-Length':String(file.bytes),'Content-Type':name.endsWith('.json')?'application/json':'application/octet-stream'}})
  }
- return {read,plan,download}
+ return {read,plan,download,tabMap,remember}
 }
 const web=edition?packReader(edition):undefined
 export const packs={

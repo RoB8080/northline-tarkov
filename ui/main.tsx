@@ -111,7 +111,8 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  },[profilesByMode])
  const updates=useUpdates(shell?.core)
  const mapVisible=page==='map'
- const [selectedMap,choose]=useState(entries[0].key)
+ const [selectedMap,choose]=useState(()=>packs.web?.tabMap(entries)??entries[0].key)
+ useEffect(()=>{packs.web?.remember(selectedMap)},[selectedMap])
  const [scan,setScan]=useState<Scan>({mode:'pve',log:initial})
  const request=useRef(0),scanning=useRef(false)
  const state=localState,verified=currentLog(scan,game)
