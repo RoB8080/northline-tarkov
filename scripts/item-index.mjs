@@ -7,6 +7,7 @@ import {join} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {compileRecipes,staticCatalog,tasksFrom,save} from './sync.ts'
 import {sitesOf,matchLevel,spawnLevel} from '../ui/sections.ts'
+import {withModeExits} from './mode-exits.mjs'
 import {requirements} from './item-requirements.mjs'
 import {compileLoot} from './loot.ts'
 import {groupDoors} from '../ui/door-keys.ts'
@@ -141,24 +142,8 @@ for(const entry of manifest.maps){
  bundle.marks=marks.pve
  bundle.marksByMode={regular:marks.regular,'pvp-season':marks['pvp-season']}
  entry.points=bundle.marks.length
- // Exit IDs and polygons can change independently of loot. Only reconcile
- // surveyed exits during an explicit extraction refresh.
- if(process.argv.includes('--refresh-extracts')){
-  // Keep surveyed door, extraction and vertical overrides. Drop retired exits only.
-  bundle.extractFees={}
-  for(const p of bundle.pois)if(p.exits){
-   p.exits=p.exits.filter(e=>!e.id||!w.extracts.length||w.extracts.some(z=>z.id===e.id))
-   for(const e of p.exits)for(const mode of modes){
-    const current=modesData[mode].maps[w.id].extracts.find(a=>a.id===e.id)
-    if(!current)continue
-    if(mode==='pve')e.transferItem=current.transferItem
-    else if(JSON.stringify(e.transferItem)!==JSON.stringify(current.transferItem))
-     (bundle.extractFees[mode]??={})[e.id]=current.transferItem??null
-   }
-  }
-  if(!Object.keys(bundle.extractFees).length)delete bundle.extractFees
-  bundle.pois=bundle.pois.filter(p=>!p.exits||p.exits.length)
- }
+ const records=Object.fromEntries(modes.map(m=>[m,modesData[m].maps[w.id].extracts]))
+ const exits=withModeExits(bundle,records,itemNames,geo.elevation)
  const sites=entry.nativeOnly?sitesOf(bundle.data):[]
  // Fresh container coordinates are rounded; resolve their floors using the
  // same surveyed sections as the runtime, not exact XYZ lookup in the old loot.
@@ -217,7 +202,7 @@ for(const entry of manifest.maps){
   ;(spots[id]??=[]).push([key,count])
  }
  bundle.lootCounts=loot.counts
- output.set(path,bundle)
+ output.set(path,{...bundle,...exits})
  output.set('maps/'+key+'.loot.json',loot)
 }
 for(const r of Object.values(spots))r.sort((a,b)=>b[1]-a[1])

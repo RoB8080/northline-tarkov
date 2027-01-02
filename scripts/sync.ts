@@ -386,8 +386,13 @@ export function main(args:string[]){
   const payload=['lighthouse','customs','woods','shoreline','interchange','ground-zero','ground-zero-21','streets-of-tarkov'].includes(key)?gzipSync(mesh,{level:9}):mesh
   if(base&&!readFileSync(path).equals(payload))throw Error('Variant geometry diverged: '+key)
   if(!base)save(path,payload)
-  const prior=existsSync('maps/'+key+'.json')?read<{marksByMode?:unknown;extractFees?:unknown}>('maps/'+key+'.json'):{}
-  save('maps/'+key+'.json',{...bundle,marksByMode:prior.marksByMode,extractFees:prior.extractFees,lootCounts:loot.counts})
+  const prior=existsSync('maps/'+key+'.json')?read<{marksByMode?:unknown;extractFees?:unknown;exitsByMode?:unknown;pois?:POI[]}>('maps/'+key+'.json'):{}
+  // Geometry builds use the legacy atlas. Keep the static sync's base exits and
+  // mode patches together, including maps whose three exit lists are identical.
+  const pois=prior.pois&&!prior.extractFees
+   ?[...bundle.pois.filter(p=>p.type==='lock'),...prior.pois.filter(p=>p.type==='extract'),...bundle.pois.filter(p=>p.type==='stairs')]
+   :bundle.pois
+  save('maps/'+key+'.json',{...bundle,pois,marksByMode:prior.marksByMode,exitsByMode:prior.exitsByMode,extractFees:prior.extractFees,lootCounts:loot.counts})
   console.log(key,'loot',loot.points.length,loot.counts)
   manifest.maps=manifest.maps.filter(m=>m.key!==key).concat(entry)
   console.log(entry, 'selected',bundle.marks.filter(m=>log.active.includes(m.task)).length)

@@ -528,6 +528,10 @@
     "ex_customs_secret_voron_bunker": {
      "zh": "走私者地堡 (ZB-1012)",
      "en": "Smugglers' Bunker (ZB-1012)"
+    },
+    "ex_customs_pmc_auto_UN": {
+     "zh": "宿舍联合国车辆撤离",
+     "en": "Dorms UN V-Ex"
     }
    }
   },
@@ -786,6 +790,14 @@
     "Sandbox_VExit": {
      "zh": "警察封锁线黑车",
      "en": "Police Cordon V-Ex"
+    },
+    "Sandbox_VExit_UN": {
+     "zh": "警察封锁线联合国车辆撤离",
+     "en": "Police Cordon UN V-Ex"
+    },
+    "ex_groundzero_pmc_underground_vent": {
+     "zh": "地下通风口",
+     "en": "Underground Vent"
     }
    }
   },
@@ -1149,6 +1161,22 @@
     "Hole Exfill": {
      "zh": "围栏破洞",
      "en": "Hole in the Fence"
+    },
+    "ex_interchange_pmc_auto_UN": {
+     "zh": "发电站联合国车辆撤离",
+     "en": "Power Station UN V-Ex"
+    },
+    "ex_interchange_scav_powerstation": {
+     "zh": "发电站",
+     "en": "Power Station"
+    },
+    "ex_interchange_pmc_southwest": {
+     "zh": "西南撤离点",
+     "en": "Southwest Exit"
+    },
+    "ex_interchange_pmc_north_vent": {
+     "zh": "北部通风口",
+     "en": "North Vent"
     }
    }
   },
@@ -1704,6 +1732,18 @@
     "tunnel_shared": {
      "zh": "侧边隧道（合作）",
      "en": "Side Tunnel (Co-Op)"
+    },
+    "V-Ex_light_UN": {
+     "zh": "北部联合国车辆撤离",
+     "en": "Northern UN V-Ex"
+    },
+    "V-Ex_light": {
+     "zh": "北部车辆撤离",
+     "en": "Northern V-Ex"
+    },
+    "Shorl_free_vent": {
+     "zh": "通往海岸线的路",
+     "en": "Path to Shoreline"
     }
    }
   },
@@ -2600,6 +2640,10 @@
     "Alpinist": {
      "zh": "悬崖速降",
      "en": "Cliff Descent"
+    },
+    "Shorl_V-Ex_UN": {
+     "zh": "北部联合国车辆撤离",
+     "en": "Road to North UN V-Ex"
     }
    }
   },
@@ -3288,6 +3332,14 @@
     "scav_e6": {
      "zh": "地下室入口",
      "en": "Basement Entrance"
+    },
+    "E7_car_UN": {
+     "zh": "滨海大道联合国车辆撤离",
+     "en": "Primorsky Ave UN V-Ex"
+    },
+    "E2_vent": {
+     "zh": "污水河通风口",
+     "en": "Sewer River Vent"
     }
    }
   },
@@ -3858,6 +3910,18 @@
     "South V-Ex": {
      "zh": "大桥黑车",
      "en": "Bridge V-Ex"
+    },
+    "South V-Ex_UN": {
+     "zh": "大桥联合国车辆撤离",
+     "en": "Bridge UN V-Ex"
+    },
+    "un-sec_vent": {
+     "zh": "北部联合国路障",
+     "en": "UN Roadblock North"
+    },
+    "woods_swimmer_exit": {
+     "zh": "游泳撤离点",
+     "en": "Swimmer Exit"
     }
    }
   },

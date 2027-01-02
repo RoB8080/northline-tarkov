@@ -386,10 +386,13 @@ for(const [key,valid,holes,missing,rocks,hard,sites] of [
   // Retain coverage of the original survey, including retired pools.
   const original=Object.values(read('sources/atlas-pve.json').data.maps).find(w=>w.normalizedName===key)
   for(const {position:p} of original.lootLoose)assert.ok(Number.isFinite(r.anchor(p.x,p.z,p.y)))
-  for(const a of [...items,...pois.flatMap(p=>p.exits?.map(e=>e.position)??[])]){
+  const exits=pois.flatMap(p=>p.exits?.map(e=>({...e.position,floor:p.floor,exit:e}))??[])
+  for(const a of [...items,...exits]){
    const h=r.anchor(a.x,a.z,a.y)
-   if(h==null&&(a.group==='loose'||a.templateId)){
-    // New loot survey coordinates may lack a baked anchor. Verify the runtime fallback.
+   const fresh=a.exit&&!original.extracts.some(e=>e.name.trim()===a.exit.name)
+   if(h==null&&(a.group==='loose'||a.templateId||fresh)){
+    // New survey coordinates may lack a baked anchor. Verify the runtime fallback.
+    if(fresh)assert.ok(Number.isFinite(a.floor)&&a.exit.bottom<=a.y&&a.y<=a.exit.top)
     assert.ok(Number.isFinite(height(a.floor,a.x,a.z,a.y)))
     continue
    }

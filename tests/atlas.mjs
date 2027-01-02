@@ -265,10 +265,10 @@ test('player cone follows arrow size 3:1 and never exceeds 42m',()=>{
 
 import {compileExits} from '../scripts/extracts.ts'
 import {mapLabels,activeExits} from '../ui/extracts.ts'
-const rawExits=key=>Object.values(read('sources/atlas-pve.json').data.maps).find(m=>m.normalizedName===key).extracts
+const rawExits=key=>Object.values(read('sources/static-pve-maps.json').data.maps).find(m=>m.normalizedName===key).extracts
 const exits=key=>pack(key).pois.filter(p=>p.type==='extract')
 test('exit packets are lossless for both factions, switch IDs, fees and original geometry',()=>{
- for(const [key,total,dual,pmc,scav] of [['customs',22,6,11,16],['woods',18,2,9,10]]){
+ for(const [key,total,dual,pmc,scav] of [['customs',22,5,10,16],['woods',19,2,9,10]]){
   const source=rawExits(key),list=exits(key)
   assert.equal(list.length,total)
   assert.equal(list.filter(p=>p.exits.length===2).length,dual)
@@ -281,7 +281,7 @@ test('exit packets are lossless for both factions, switch IDs, fees and original
   }
   assert.equal(mapLabels(list,['pmc']).length,pmc)
   assert.equal(mapLabels(list,['scav']).length,scav)
-  assert.equal(mapLabels(list,['shared']).length,1)
+  assert.equal(mapLabels(list,['shared']).length,key==='woods'?2:1)
   assert.equal(mapLabels(list,['pmc','scav','shared']).length,total)
   assert.equal(mapLabels(list,[]).length,0)
   for(const p of list.filter(p=>p.exits.length===2)){
@@ -320,7 +320,9 @@ test('reject ambiguous pair, fee/switch mismatch, nonoverlap, missing side and s
   {outline:b.outline.map(q=>({...q,x:q.x+500}))},{bottom:a.top+4},{outline:[]}]){
   assert.equal(join(a,{...b,...patch}),2)
  }
- const unknown=compileExits('night-factory',rawExits('night-factory'),{})
+ // The original night survey omitted sides. The current feed supplies them.
+ const legacy=Object.values(read('sources/atlas-pve.json').data.maps).find(m=>m.normalizedName==='night-factory')
+ const unknown=compileExits('night-factory',legacy.extracts,{})
  assert.equal(mapLabels(unknown,['pmc','scav','shared']).length,0)
  assert.equal(mapLabels(unknown,['unknown']).length,9)
 })
@@ -431,7 +433,6 @@ test('pin search counts agree with both current map packets',()=>{
 
 test('Ground Zero variants preserve their own loot, goals, locks and mapped elevations',()=>{
  const worlds=Object.values(read('sources/atlas-pve.json').data.maps)
- const base=worlds.find(w=>w.normalizedName==='ground-zero')
  for(const key of ['ground-zero','ground-zero-21']){
   const raw=worlds.find(w=>w.normalizedName===key)
   const bundle=pack(key),loot=read('maps/'+key+'.loot.json')
@@ -441,12 +442,13 @@ test('Ground Zero variants preserve their own loot, goals, locks and mapped elev
   assert.deepEqual(new Set(loot.points.map(p=>p.floor)),new Set([-1,1,2,3]))
   assert.ok(bundle.marks.length>0)
   const exits=bundle.pois.flatMap(p=>p.exits||[])
-  assert.equal(exits.length,6)
+  const latest=read('sources/static-pve-maps.json').data.maps[raw.id].extracts
+  assert.equal(exits.length,7)
   for(const e of exits){
-   const original=raw.extracts.find(r=>r.id===e.id)
+   const original=latest.find(r=>r.id===e.id)
    assert.deepEqual(e.position,original.position)
    assert.deepEqual(e.transferItem,original.transferItem)
-   assert.equal(e.faction,base.extracts.find(r=>r.name===e.name).faction)
+   assert.equal(e.faction,original.faction)
   }
  }
 })
@@ -715,7 +717,7 @@ test('new regions preserve PvE extractions, independent task sets and local floo
  for(const key of ['factory','night-factory','reserve','interchange','shoreline','the-lab','the-labyrinth']){
   const region=all.find(m=>m.normalizedName===key),bundle=pack(key)
   const ids=new Set(bundle.pois.flatMap(p=>p.exits||[]).map(e=>e.id))
-  for(const exit of region.extracts)assert.ok(ids.has(exit.id),key+' '+exit.name)
+  for(const exit of rawExits(key))assert.ok(ids.has(exit.id),key+' '+exit.name)
   assert.equal(bundle.marks.length,new Set(byMap[region.id].map(p=>[p.task,p.x,p.y,p.z].join('/'))).size)
   for(const f of bundle.data.raster?.floors||[])assert.equal(readFileSync('maps/'+key+'.'+f+'.webp').toString('ascii',8,12),'WEBP')
   assert.ok(read('maps/'+key+'.loot.json').points.length>0)

@@ -14,6 +14,7 @@ import {documentURL,useDocumentIcons} from './document-icons'
 import {historicalPoints,ordinaryCount,documentGroups,documentLayers,setDocumentSelection,docKey} from './seasonal'
 import {transitsFor,type TransitPack} from './transit'
 import {refreshKey} from './map-refresh'
+import {modePois} from './extracts'
 import {applyMapCopy} from './map-copy'
 import {createPortal} from 'react-dom'
 import './atlas-controls.css'
@@ -295,10 +296,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
      readPart<Record<string,Record<string,[number,number,number,string][]>>>('boss-spawns')
     ])
     bundle.marks=bundle.marksByMode?.[game]??bundle.marks
-    const fees=bundle.extractFees?.[game]
-    if(fees)for(const p of bundle.pois)if(p.type==='extract')for(const e of p.exits){
-     if(Object.hasOwn(fees,e.id))e.transferItem=fees[e.id]??undefined
-    }
+    bundle.pois=modePois(bundle,game)
     applyMapCopy(bundle)
     bundle.bosses=bosses[game]?.[key]??[]
     bundle.transits=transitsFor(transit,key)

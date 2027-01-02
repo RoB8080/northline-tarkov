@@ -25,7 +25,7 @@ export interface Result{
  direct:{legs:(Leg&{from:number;to:number})[];meters:number}
 }
 export type MapEntry={nativeOnly?:boolean;key:string;name:string;scene:string;points:number;stairs:number}
-export type Bundle={lootCountsByMode?:Partial<Record<import('./profile').Game,Partial<import('./loot.ts').Counts>>>;extractFees?:Partial<Record<import('./profile').Game,Record<string,{item:string;count:number}|null>>>;marksByMode?:Partial<Record<import('./profile').Game,Goal[]>>;bosses?:[number,number,number,string][];seasonal?:import('./seasonal.ts').Seasonal[];transits?:ReturnType<typeof import("./transit.ts").transitsFor>;btr?:import('./btr.ts').BtrData;lootCounts:import('./loot.ts').Counts;data:World;cfg:NavConfig;marks:Goal[];spawn:Position;pois:import('./extracts.ts').POI[]}
+export type Bundle={lootCountsByMode?:Partial<Record<import('./profile').Game,Partial<import('./loot.ts').Counts>>>;exitsByMode?:Partial<Record<import('./profile').Game,import('./extracts').ExitDelta>>;extractFees?:Partial<Record<import('./profile').Game,Record<string,{item:string;count:number}|null>>>;marksByMode?:Partial<Record<import('./profile').Game,Goal[]>>;bosses?:[number,number,number,string][];seasonal?:import('./seasonal.ts').Seasonal[];transits?:ReturnType<typeof import("./transit.ts").transitsFor>;btr?:import('./btr.ts').BtrData;lootCounts:import('./loot.ts').Counts;data:World;cfg:NavConfig;marks:Goal[];spawn:Position;pois:import('./extracts.ts').POI[]}
 export type Log={active:string[];done:string[];objectives:string[];at:string|number
  failed?:string[];roots?:string[];events?:number;errors?:number
  status?:'ok'|'error'|'empty'|'missing'|'noMode'|'noEvents'|'unreadable'}

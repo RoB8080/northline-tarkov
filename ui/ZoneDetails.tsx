@@ -76,7 +76,7 @@ export function useZoneSelection(bundle:Bundle,on:string[],enabled:boolean,en:bo
    onPointerLeave={()=>{emphasize(undefined);point(null)}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))point(null)}}>
    {entries.map(e=>{
     const [title,...extra]=activeExits({...exit,exits:[e]},on,bundle.data.key,en)!.title.split('\n')
-    return <button key={e.id} type="button" data-side={e.faction} onPointerMove={()=>emphasize(e)} onPointerLeave={()=>emphasize(undefined)}
+    return <button key={e.id+':'+e.faction} type="button" data-side={e.faction} onPointerMove={()=>emphasize(e)} onPointerLeave={()=>emphasize(undefined)}
       onFocus={()=>{cancel();emphasize(e)}} onBlur={()=>emphasize(undefined)}>
       <strong data-side={e.faction}>{uiText(title)}</strong>
       {extra.filter(Boolean).map((line,j)=><span key={j}>{uiText(line)}</span>)}
