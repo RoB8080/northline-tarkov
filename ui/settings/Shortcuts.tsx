@@ -44,8 +44,8 @@ export function ShortcutSettings({en}:{en:boolean}){
   }catch{fail(true)}
   finally{wait(undefined)}
  }
- return <section className="shortcutPanel">
-  <h3>{en?'Shortcuts':'快捷方式'}</h3>
+ return <div className="shortcutPanel" role="group" aria-labelledby="shortcuts-title">
+  <h3 id="shortcuts-title">{en?'Shortcuts':'快捷方式'}</h3>
   {locations.map((key,i)=>{
    const state=states[i]
    return <SettingRow key={key} label={labels[key][lang]} badge={<span role="status" className="settingBadge" data-state={state} data-ready={state==='created'||undefined}>
@@ -58,7 +58,7 @@ export function ShortcutSettings({en}:{en:boolean}){
    </SettingRow>
   })}
   {error&&<p role="alert">{en?'Shortcut change failed. Check folder permissions.':'快捷方式操作失败，请检查目录权限。'}</p>}
- </section>
+ </div>
 }
 
 export function ShortcutChoices({en,selected,toggle,busy}:{en:boolean;selected:Location[];toggle:(value:Location[])=>void;busy:boolean}){
