@@ -1,3 +1,5 @@
+import {useState} from 'react'
+import {ShortcutChoices,changeShortcut} from './settings/Shortcuts'
 import {ArrowRight,Github,Languages,Layers3,Route,ShieldCheck,FolderOpen,Import} from 'lucide-react'
 import {useLocale} from './Language'
 import {setLocale} from './i18n'
@@ -20,7 +22,18 @@ function remember(){
 export function Welcome({enter}:{enter:()=>void}){
  const language=useLocale(),en=language==='en'
  const text=(zh:string,english:string)=>en?english:zh
+ const [selected,toggle]=useState<Parameters<typeof changeShortcut>[0][]>([])
+ const [busy,wait]=useState(false)
+ const [error,fail]=useState(false)
  function finish(){remember();enter()}
+ async function complete(){
+  if(!capabilities.desktop||!selected.length)return finish()
+  wait(true)
+  const results=await Promise.allSettled(selected.map(key=>changeShortcut(key,'save')))
+  const retry=selected.filter((_,i)=>results[i].status==='rejected')
+  if(!retry.length)return finish()
+  toggle(retry);wait(false);fail(true)
+ }
  return <div className="firstRun">
   <div className="welcomeWrap">
    <div className="welcomeBar">
@@ -37,6 +50,8 @@ export function Welcome({enter}:{enter:()=>void}){
      <p><Layers3/>{text('放大 3D 地图，逐栋查看室内楼层。','Zoom in to explore each building floor by floor.')}</p>
      <p><Route/>{text('在地图上找到任务目标，规划行动路线。','Find quest objectives and plan your route.')}</p>
      <p><ShieldCheck/>{text('开源工具。仅在本机只读解析日志和截图文件名，不读取游戏内存，不修改游戏文件。','Open source. Reads logs and screenshot filenames locally. Never reads game memory or modifies game files.')}</p>
+     {capabilities.desktop&&<ShortcutChoices {...{en,selected,toggle,busy}}/>}
+     {error&&<div role="alert">{text('未能创建勾选的快捷方式，请重试或跳过。','Could not create selected shortcuts. Retry or skip.')}</div>}
     </div>
     <div className="welcomeSetup">
      <div className="welcomeLanguage">
@@ -57,8 +72,8 @@ export function Welcome({enter}:{enter:()=>void}){
    </div>
    <div className="welcomeBottom">
     <span>{text('以上设置均可跳过，稍后可在设置中重新打开。','Everything is optional. Reopen this guide in Settings at any time.')}</span>
-    <Button variant="ghost" id="skip-guide" onClick={finish}>{text('跳过','Skip')}</Button>
-    <Button variant="primary" id="enter-map" onClick={finish}>{text('进入地图','Enter map')}<ArrowRight size={16}/></Button>
+    <Button variant="ghost" id="skip-guide" disabled={busy} onClick={finish}>{text('跳过','Skip')}</Button>
+    <Button variant="primary" id="enter-map" disabled={busy} onClick={complete}>{text('进入地图','Enter map')}<ArrowRight size={16}/></Button>
    </div>
   </div>
  </div>

@@ -11,7 +11,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 wry = { version = "0.58", default-features = false }
 webview2-com = "0.39"
-windows = "0.62"
+windows = { version = "0.62", features = ["Win32_UI_Shell","Win32_Storage_FileSystem","Win32_System_Com"] }
 minisign-verify = "0.3"
 semver = "1"
 zip= {version="9.10.1",default-features=false,features= ["deflate-flate2"] }
