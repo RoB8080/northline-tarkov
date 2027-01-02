@@ -14,7 +14,7 @@ export type ItemContext={material?:boolean;kind?:ItemKind;inMapPickup?:boolean;l
 type Part=ItemContext&{id:string;name?:string;count:number;tool?:boolean;output?:boolean;functional?:boolean}
 type Details={
  name:string;item?:Entry;price?:{avg:number|null;low:number|null;sell:number|null}
- unit?:number|null;vendor?:boolean;needs?:string[];fir?:number;inspect:()=>void;map?:()=>void
+ unit?:number|null;vendor?:boolean;direct?:{name:string;minTraderLevel:number};needs?:string[];fir?:number;inspect:()=>void;map?:()=>void
 }
 export function ItemHoverTrigger({children,...part}:Part&{children:ReactElement}){
  return <PreviewCard.Trigger payload={part} render={children} delay={190} closeDelay={240}/>
@@ -34,7 +34,10 @@ export function ItemHoverCard({details,children,hidden}:{details:(part:Part)=>De
 const cash=(n?:number|null)=>n==null?'--':'₽'+Math.round(n).toLocaleString('en-US')
 function Summary({part,info}:{part:Part;info:Details}){
  const en=useLocale()==='en'
- const {name,price,unit,needs,fir,inspect,map}=info
+ const {name,price,unit,needs,fir,inspect,map,direct}=info
+ const subtotal=direct?direct.name+' LL'+direct.minTraderLevel:
+  part.output&&unit!=null?(info.vendor?(en?'Trader total':'回收小计'):(en?'Flea net':'跳蚤净得')):
+  info.vendor?(en?'Opportunity cost':'机会成本估算'):(en?'Subtotal':'小计')
  return <>
   <div className="ipHead"><Art key={part.id} item={info.item??{id:part.id}}/><strong>{name}</strong></div>
   {part.kind==='quest'?<div className="ipQuest">
@@ -45,7 +48,7 @@ function Summary({part,info}:{part:Part;info:Details}){
    <div key={label}><dt>{label}</dt><dd>{v}</dd></div>)}</dl>
   <div className="ipTotal">×{part.count}
    {part.functional&&<span>{en?'Functional':'需完好'}</span>}
-   {part.tool?<><Wrench size={13}/>{en?'Tool kept':'工具不消耗'}</>:<b>{part.output?(info.vendor?(en?'Trader total':'回收小计'):(en?'Flea total':'跳蚤小计')):info.vendor?(en?'Opportunity cost':'机会成本估算'):(en?'Subtotal':'小计')}　{cash(unit==null?null:unit*part.count)}</b>}
+   {part.tool?<><Wrench size={13}/>{en?'Tool kept':'工具不消耗'}</>:<b>{subtotal}　{cash(unit==null?null:unit*part.count)}</b>}
   </div>
   </>}
   {!!part.sources?.length&&<section>

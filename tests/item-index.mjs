@@ -310,7 +310,7 @@ test('value and slot sort keep missing quotes last and refresh without comparing
 })
 function cache(){
  const map=new Map()
- return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)}
+ return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)}
 }
 test('warm cache, expiration, manual bypass, stale fallback, and independent modes',async()=>{
  const store=cache(),calls=[]
@@ -358,7 +358,7 @@ test('slow mode requests are deduplicated and cannot overwrite a different mode'
  assert.equal(a.read().prices[rub].low,105)
 })
 
-import {parseTraders,projectTraders,mergePrices,traderRefreshMs} from '../ui/live-prices.ts'
+import {parseTraders,projectTraders,mergePrices,traderRefreshMs,traderBatch} from '../ui/live-prices.ts'
 test('trader projection keeps highest RUB offer and preserves original flea currencies',()=>{
  const only='c'.repeat(24)
  const compact=projectTraders({data:{items:{
@@ -374,6 +374,43 @@ test('trader projection keeps highest RUB offer and preserves original flea curr
  assert.throws(()=>parseTraders(projectTraders({data:{items:{}}})))
  assert.throws(()=>parseTraders({sell:{[rub]:0}}))
 })
+test('cash and tax projection rejects non-cash, invalid gates, nonpositive prices and fractional bases',()=>{
+ const deal={trader:'5935c25fb3acc3127c3d8cd9',minTraderLevel:1,priceRUB:237,currency:'EUR',price:1,buyLimit:1000,taskUnlock:null}
+ const rates={sellOfferFeeRate:.05,sellRequirementFeeRate:.06}
+ const compact=projectTraders({data:{fleaMarket:{...rates,unused:true},items:{
+  [rub]:{basePrice:120,buyFromTrader:[{...deal,restockAmount:270000},...[
+    {currency:'GP'},{currency:'barter'},{priceRUB:0},{price:-1},{minTraderLevel:0},{taskUnlock:3}
+  ].map(x=>({...deal,...x}))]},
+  [eur]:{basePrice:42.5,buyFromTrader:[]}
+ }}})
+ assert.deepEqual(compact,{rates,sell:{},base:{[rub]:120},buy:{[rub]:[deal]}})
+ const merged=mergePrices(sample(),traderBatch(compact).prices)
+ assert.deepEqual(merged[rub].buy,[deal])
+ assert.equal(merged[rub].base,120)
+ assert.equal(merged[rub].low,sample()[rub].low)
+ assert.equal(merged[rub].sell,null)
+ assert.equal(traderBatch({...compact,rates:{...rates,sellRequirementFeeRate:0}}).rates,undefined)
+})
+test('upgrade never submits an old ETag and v3 preserves buy-only, base-only and fee data across 304',async()=>{
+ const store=cache(),calls=[],old='northline.traders.v2.pve',key='northline.traders.v3.pve'
+ const legacy=JSON.stringify({etag:'sell-only',fetchedAt:1,sell:{[rub]:50}})
+ store.setItem(old,legacy)
+ store.setItem(key,legacy)
+ const book=traderBatch({etag:'complete',sell:{[rub]:52},base:{[eur]:120},rates:{sellOfferFeeRate:.05,sellRequirementFeeRate:.05},
+  buy:{['c'.repeat(24)]:[{trader:'5935c25fb3acc3127c3d8cd9',minTraderLevel:1,priceRUB:237,currency:'EUR'}]}})
+ let time=2
+ const make=()=>marketFeed('pve',store,async(_,tag)=>{calls.push(tag);return tag?null:book},()=>time,true)
+ const first=make()
+ await first.refresh()
+ assert.equal(store.getItem(old),null)
+ const reload=make()
+ assert.deepEqual(reload.read().prices,book.prices)
+ time+=traderRefreshMs
+ await reload.refresh()
+ assert.deepEqual(calls,[undefined,'complete'])
+ assert.deepEqual(reload.read().rates,book.rates)
+ assert.deepEqual(reload.read().prices,book.prices)
+})
 test('traders revalidate daily or manually, reuse 304 and isolate ETags and failures by mode',async()=>{
  const store=cache(),calls=[]
  let now=1
@@ -385,7 +422,7 @@ test('traders revalidate daily or manually, reuse 304 and isolate ETags and fail
   return null
  },()=>now,true)
  await create('pve').refresh()
- assert.deepEqual(JSON.parse(store.getItem('northline.traders.v2.pve')),{sell:{[rub]:61},etag:'v1',fetchedAt:1})
+ assert.deepEqual(JSON.parse(store.getItem('northline.traders.v3.pve')),{sell:{[rub]:61},base:{},buy:{},etag:'v1',fetchedAt:1})
  const a=create('pve')
  now+=traderRefreshMs-1
  await a.refresh()

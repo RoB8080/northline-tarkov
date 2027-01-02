@@ -35,7 +35,7 @@ const stationIcons:Record<string,typeof Layers3>={
 
 export type HomePage='crafts'|'stations'
 type Props={
- data:Catalog;levels:Levels;save:(fn:(v:Levels)=>Levels)=>void
+ data:Catalog;levels:Levels;ll:Levels;save:(fn:(v:Levels)=>Levels)=>void
  market:ReturnType<typeof useMarket>;hidden:boolean;game:Game
  get:(id:string)=>Status;totals:Map<string,Balance>;byId:Map<string,Entry>
  spots:Record<string,[string,number,number][]>;names:Record<string,string>
@@ -94,17 +94,17 @@ export function Hideout(p:Props){
   const timer=setInterval(()=>tick(Date.now()),15000)
   return ()=>clearInterval(timer)
  },[hidden])
- const prices=quotes(market,Date.now())
+ const prices=quotes(market,Date.now(),p)
  const needs=useMemo(()=>currentNeeds(totals,plan.materials,get),[totals,plan,get])
  return <div className={'hideoutPage '+(page==='crafts'?'crafting':'')}>
   <div className="hoTop"><More p={p}/></div>
   <Tabs<HomePage> listElement={<PageHeader/>} value={page} onChange={setPage} className="stationBar" panelClassName="hoBody" label={t('藏身处','Hideout')}
     options={[[ 'crafts',<><Wrench/>{t('制作','Crafts')}</>],['stations',<><Layers3/>{t('设施升级','Stations')}</>]]}>
-   <ItemHoverCard hidden={hidden} details={({id,output,material})=>{
+   <ItemHoverCard hidden={hidden} details={({id,output,material,count})=>{
     const item=p.byId.get(id),map=p.spots[id]?.[0]?.[0],need=needs.get(id)
-    const why=reasons(p,need),sale=output?prices.sell(id):material?prices.material(id):null
+    const why=reasons(p,need),sale=output?prices.sell(id,count):material?prices.material(id):null
     return {item,name:item?.name[lang]??data.recipes?.questNames[id]?.[lang]??id,
-     price:prices.reference(id),unit:output||material?sale?.unit:prices.buy(id),vendor:sale?.trader,
+     price:prices.reference(id),unit:output||material?sale?.unit:prices.buy(id),vendor:sale?.trader,direct:sale&&'direct' in sale?sale.direct:undefined,
      needs:[...why.tasks,...why.stations],fir:need?.fir,
      inspect:()=>p.inspect(id),map:map?()=>p.showMap(map,id):undefined}
    }}>
@@ -184,8 +184,8 @@ function Board({p,prices,needs}:{p:Props;prices:Quotes;needs:Map<string,Need>}){
    <span><CircleCheck/>{t('任务所需','Quest needs')}</span>
    <span><House/>{t('藏身处升级所需','Hideout upgrades')}</span>
    <span><Wrench/>{t('工具不消耗','Tools kept')}</span>
-   {!prices.flea&&!p.market.loading&&<Button variant="ghost" size="xs" onClick={()=>void p.market.refresh(true)}>{t('刷新价格','Refresh prices')}</Button>}
-   <span>{t('按实时价估算（未计燃料与手续费）','Live estimates exclude fuel and fees')}</span>
+   {(!prices.flea||!prices.trader)&&!p.market.loading&&<Button variant="ghost" size="xs" onClick={()=>void p.market.refresh(true)}>{t('刷新价格','Refresh prices')}</Button>}
+   <span>{t('跳蚤收益已扣预估税，未计燃料与技能加成','Flea tax estimated. Fuel and skill bonuses excluded.')}</span>
   </PageFooter>
  </>
 }

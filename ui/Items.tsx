@@ -88,14 +88,14 @@ export function Items({itemJump,ll,map,data,game,home,tab,levels,save,hidden,tas
  const options=detailOptions(index,id,spots[id]??[],data.doors?.[id]?.length??0)
  const recipes=<RecipeList market={market} key={id} {...{options,data,byId,inspect,levels,ll,get,lang,t,showTask}}/>
  return <PageShell hidden={hidden} className="itemsPage" width={home&&page==='crafts'?'full':'contained'}>
-  {home&&<Hideout {...{page,setPage,station,jump,checked,check,market,hidden,data,levels,save,totals,byId,spots,get,game,names,showMap,inspect,lang,t}}/>}
-  <ItemHoverCard hidden={hidden||home} details={({id:key,name,kind,output,material})=>{
+  {home&&<Hideout {...{page,setPage,station,jump,checked,check,market,hidden,data,levels,ll,save,totals,byId,spots,get,game,names,showMap,inspect,lang,t}}/>}
+  <ItemHoverCard hidden={hidden||home} details={({id:key,name,kind,output,material,count})=>{
    const item=byId.get(key),need=totals.get(key),places=spots[key]
    const target=places?.find(([m])=>m===map)??places?.[0]
-   const prices=quotes(market,Date.now())
-   const sale=output?prices.sell(key):material?prices.material(key):null
+   const prices=quotes(market,Date.now(),{ll,levels,data,get})
+   const sale=output?prices.sell(key,count):material?prices.material(key):null
    return {item,name:item?.name[lang]??name??key,needs:keepSources(need,t),fir:need?.fir,
-    price:prices.reference(key),unit:output||material?sale?.unit:prices.buy(key),vendor:sale?.trader,
+    price:prices.reference(key),unit:output||material?sale?.unit:prices.buy(key),vendor:sale?.trader,direct:sale&&'direct' in sale?sale.direct:undefined,
     inspect:()=>inspect(key),map:target&&kind!=='quest'?()=>showMap(target[0],key):undefined}
   }}>
   <PageBody className="itemSplit" hidden={home}>
@@ -213,7 +213,7 @@ function RecipeList({options,market,...context}:RecipeContext&{options:ReturnTyp
  const {obtain,uses}=options
  const {t}=context
  const [usage,showUsage]=useState(!obtain.length)
- const prices=quotes(market,Date.now())
+ const prices=quotes(market,Date.now(),context)
  const row=(r:Recipe)=><RecipeCard key={r.id} recipe={r} prices={prices} {...context}/>
  return <div className="recipePanel">
   {obtain.length&&uses.length?<Tabs className="recipeGroups" panelClassName="recipeList" label={t('配方方向','Recipe direction')}
