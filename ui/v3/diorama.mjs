@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {perimeter,rimGeometry,surveyOutline,finishFrame,shoreContact} from './rim.mjs'
+import {perimeter,rimGeometry,surveyOutline,finishFrame,shoreContact,visualMask,visualSupport} from './rim.mjs'
 import {fogField,halfField} from './fog-field.mjs'
 import {frameRings} from './outline.mjs'
 import {elevationGuide} from './elevation.mjs'
@@ -170,7 +170,7 @@ export function fogEnvelope(extent,prepared){
   const first=Math.max(0,Math.floor((min.z-box.y)/step-.5))
   const last=Math.min(h-1,Math.ceil((max.z-box.y)/step-.5))
   for(let j=first;j<=last;j++)for(let i=left;i<=right;i++)
-   if((!coast||coast[j*w+i]>0)&&T.DataUtils.fromHalfFloat(data[j*w+i])*25.5<=margin)return false
+   if(coast?coast[j*w+i]>0:T.DataUtils.fromHalfFloat(data[j*w+i])*25.5<=margin)return false
   return true
  }
  return {texture,box,outside}
@@ -198,9 +198,10 @@ export function sandTable(options){
    if(mist){
     const field=options.field??fogField(extent)
     const {texture,box,outside}=fogEnvelope(extent,field)
-    const coast=options.land.water?.surfaces?.length
+    const contact=options.land.water?.surfaces?.length
      ? shoreContact({...field,box},options.water,waterFog.end,options.land.height) : null
-    const bank=coast?textureFor(coast,field.w,field.h,T.UnsignedByteType):null
+    const coast=visualMask({...field,box},contact,waterFog,visualSupport(options.land,options.water,options.plan))
+    const bank=coast.some(Boolean)?textureFor(coast,field.w,field.h,T.UnsignedByteType):null
     u.boardBank.value=bank
     const {fogStart,fogWidth}=fogDefaults
     const end=fogStart+fogWidth
@@ -210,7 +211,7 @@ export function sandTable(options){
     u.boardCut.value=end+.5
     outline(-Infinity)
     active={texture,box,reject:bounds=>outside(bounds,end),
-     rejectCoast:coast?bounds=>outside(bounds,waterFog.end,coast):null,
+     rejectCoast:bank?bounds=>outside(bounds,0,coast):null,
      dispose(){texture.dispose();bank?.dispose();u.boardBank.value=null}}
    }else{
     active=buildFrame(options,rings)

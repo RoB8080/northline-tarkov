@@ -1543,6 +1543,71 @@ test('a surveyed quay can stop short of the water without leaving a dark seam',a
  assert.ok(!detached.some(Boolean))
 })
 
+test('the visual flood fills enclosed lake beds and supported pockets but never an open U or a void',async()=>{
+ const {visualMask}=await import('../ui/v3/rim.mjs')
+ const {waterFog}=await import('../ui/v3/shader.mjs')
+ const {fogEnvelope}=await import('../ui/v3/diorama.mjs')
+ const w=101,h=93,at=(x,z)=>z*w+x,half=d=>T.DataUtils.toHalfFloat(d/25.5)
+ const data=new Uint16Array(w*h).fill(half(36)),wet=new Uint8Array(w*h)
+ const field={w,h,data,step:1,box:new T.Vector4(-.5,-.5,w,h)}
+ for(let x=10;x<=90;x++)for(let z=6;z<=86;z++){
+  const r=Math.min(x-10,90-x,z-6,86-z),p=at(x,z)
+  if(!r&&z!==6)data[p]=half(-1)
+  else if(r<=28){data[p]=half(r+1);wet[p]=255}
+ }
+ const snapshot=data.slice(),prior=wet.slice()
+ const supported=(x,z)=>!(z===46&&x===50)
+ const filled=visualMask(field,wet,waterFog,supported)
+ assert.equal(filled[at(50,46)],0)
+ for(const z of [7,20,32,36,47,59,68])assert.equal(filled[at(50,z)],255)
+ assert.deepEqual(data,snapshot)
+ assert.deepEqual(wet,prior)
+ const {outside,texture}=fogEnvelope({}, {...field,box:field.box.toArray()})
+ const tile=new T.Box3(new T.Vector3(-50,0,42),new T.Vector3(-49,1,43))
+ try{
+  assert.equal(outside(tile,1.8),true)
+  assert.equal(outside(tile,28,filled),false)
+ }finally{texture.dispose()}
+ // One unsupported seam to the frame keeps even a deep bay exterior.
+ const open=visualMask(field,wet,waterFog,(x,z)=>x!==50||z>35)
+ assert.equal(open[at(51,46)],0)
+ assert.equal(open[at(50,12)],0)
+})
+
+test('an exposed coast keeps its full-colour shoulder and smooth outer fade on all four edges',async()=>{
+ const {visualMask}=await import('../ui/v3/rim.mjs')
+ const {waterFog}=await import('../ui/v3/shader.mjs')
+ const w=89,h=w,data=new Uint16Array(w*h),wet=new Uint8Array(w*h).fill(255)
+ const at=(x,z)=>z*w+x
+ for(let x=0;x<w;x++)for(let z=0;z<h;z++)
+  data[at(x,z)]=T.DataUtils.toHalfFloat((Math.max(Math.abs(x-44),Math.abs(z-44))-10)/25.5)
+ const field={data,w,h,step:1,box:new T.Vector4(0,0,w,h)}
+ const weights=visualMask(field,wet,waterFog,()=>true)
+ for(const dir of [1,-1,w,-w]){
+  const value=d=>weights[at(44,44)+dir*(10+d)]
+  assert.equal(value(10),255)
+  assert.ok(Math.abs(value(19)-128)<2)
+  assert.equal(value(28),0)
+  assert.equal(value(33),0)
+ }
+})
+
+test('only a native terrain face, water polygon or transformed triangle can support a fill',async()=>{
+ const {visualSupport}=await import('../ui/v3/rim.mjs')
+ const g=new T.BufferGeometry().setIndex([0,1,2])
+ g.setAttribute('position',new T.Float32BufferAttribute([0,0,0,4,0,0,0,0,4],3))
+ const i={aabb_min:[10,2,10],aabb_max:[14,2,14]}
+ const plan={chunks:[[{g,i,mt:new T.Matrix4().makeTranslation(10,2,10)}]],facades:[],repeated:[]}
+ const land={bounds:{},height:()=>-6,surface:x=>x===1?0:null}
+ const ok=visualSupport(land,x=>x===2?0:undefined,plan)
+ try{
+  assert.ok(ok(1,3)&&ok(2,3)&&ok(11,11))
+  assert.ok(!ok(13,13)&&!ok(4,4))
+  land.queryOnly=true
+  assert.equal(ok(1,3),false)
+ }finally{g.dispose()}
+})
+
 test('water uses the existing survey field beyond the ordinary 1.8 m band',async()=>{
  const {waterFog}=await import('../ui/v3/shader.mjs')
  const {fogEnvelope}=await import('../ui/v3/diorama.mjs')

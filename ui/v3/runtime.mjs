@@ -158,7 +158,7 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  u.accessTable.value=access.texture
  let trees,signature,last=0,dirty=true,lastPlants=false,lastPeel,active
  let mounting=true
- const plinth=sandTable({field:pack.field,scene,u,land,water,buildings,datum,extent:play.extent,outline:extent.outline,
+ const plinth=sandTable({field:pack.field,plan:pack.plan,scene,u,land,water,buildings,datum,extent:play.extent,outline:extent.outline,
   change(filter,refresh,rejectCoast){
    scene.background=u.boardSky.value
    if(refresh){
