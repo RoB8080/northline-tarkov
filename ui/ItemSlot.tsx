@@ -9,11 +9,11 @@ import './item-slot.css'
 export const ItemIndex=createContext<ReadonlyMap<string,Entry>>(new Map())
 
 type Props=ItemContext&{
- variant?:'inline'|'output'|'ingredient';item?:Entry;id:string;name:string;count?:number
+ variant?:'inline'|'output'|'ingredient';output?:boolean;item?:Entry;id:string;name:string;count?:number
  tool?:boolean;functional?:boolean;detail?:boolean;showCount?:boolean;onClick:()=>void
 }
-export function ItemSlot({variant='inline',id,item,name,count=1,tool,functional,kind='regular',inMapPickup,location,detail,showCount,sources,onClick}:Props){
- const output=variant==='output',inline=variant==='inline'
+export function ItemSlot({variant='inline',output=variant==='output',id,item,name,count=1,tool,functional,kind='regular',inMapPickup,location,detail,showCount,sources,onClick}:Props){
+ const inline=variant==='inline'
  const en=locale()==='en'
  const badge=kind==='quest'&&detail?(en?'Task item':'任务栏'):''
  const pickup=inMapPickup?(en?'Found on map':'本图获取'):''

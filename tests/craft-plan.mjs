@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {upgrades,currentNeeds,quotes,earnings,groupCrafts,lanes,craftProfit,orderedInputs,craftDuration} from '../ui/craft-plan.ts'
+import {upgrades,currentNeeds,quotes,batchEarnings,earnings,groupCrafts,lanes,craftProfit,orderedInputs,craftDuration} from '../ui/craft-plan.ts'
 import {refreshMs,traderRefreshMs} from '../ui/live-prices.ts'
 
 const now=2*traderRefreshMs
@@ -26,6 +26,31 @@ test('no margin for missing costs, vendor-only inputs, mixed currencies, passive
  for(const patch of [{offline:true},{fetchedAt:now-refreshMs},{fetchedAt:0}]){
   assert.equal(earnings(recipe,quotes({...feed,...patch},now)),null)
  }
+})
+test('batch returns are identical for crafts and barters regardless of duration, tools and purchase limits',()=>{
+ const {duration,...barter}=recipe
+ const expected={cost:200,batch:500,sale:{unit:350,trader:true}}
+ assert.deepEqual(batchEarnings({...barter,limit:3},q),expected)
+ assert.deepEqual(batchEarnings(recipe,q),expected)
+ assert.equal(earnings(barter,q),null)
+ assert.equal(earnings(recipe,q).hour,1000)
+ const loss={...barter,inputs:[['input',8]]}
+ assert.equal(batchEarnings(loss,q).batch,-100)
+ assert.equal(batchEarnings({...barter,inputs:[['input',7]]},q).batch,0)
+ const avgOnly=quotes({...feed,prices:{...feed.prices,input:quote(null,180)}},now)
+ assert.equal(batchEarnings(barter,avgOnly).cost,360)
+})
+test('barters never price missing, unsupported or stale ingredients as free',()=>{
+ const {duration,...barter}=recipe
+ for(const patch of [{inputs:[]},{inputs:[['tool',1,{tool:true}]]},{inputs:[['vendor',1]]},
+   {inputs:[['input',1],['missing',1]]},{output:['missing',1]},{inputs:[['eur',1]]},
+   {output:['eur',2]},{questItems:['special']}]){
+  assert.equal(batchEarnings({...barter,...patch},q),null)
+ }
+ for(const patch of [{offline:true},{fetchedAt:now-refreshMs},{fetchedAt:0}]){
+  assert.equal(batchEarnings(barter,quotes({...feed,...patch},now)),null)
+ }
+ assert.equal(batchEarnings({...barter,output:['vendor',1]},quotes({...feed,traderCached:true},now)),null)
 })
 test('only one next level per station, shared items sum and preserve partial check requirements',()=>{
  const data={stations:{a:{levels:[1,2,3]},b:{levels:[1]},c:{levels:[1]}},rows:[

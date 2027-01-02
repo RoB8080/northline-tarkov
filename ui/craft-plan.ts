@@ -68,8 +68,9 @@ export function quotes(feed:Feed,now:number){
  return {flea,trader,buy,sell,reference}
 }
 export type Quotes=ReturnType<typeof quotes>
-export function earnings(r:Recipe,q:Quotes){
- if(!r.duration||r.duration<0||r.questItems?.length)return null
+// A barter has a batch value but no meaningful hourly rate.
+export function batchEarnings(r:Recipe,q:Quotes){
+ if(r.questItems?.length)return null
  const inputs=r.inputs.filter(i=>!i[2]?.tool)
  const sale=q.sell(r.output[0])
  if(!inputs.length||!sale)return null
@@ -80,7 +81,12 @@ export function earnings(r:Recipe,q:Quotes){
   cost+=price*n
  }
  const batch=sale.unit*r.output[1]-cost
- return {cost,batch,hour:batch*3600/r.duration,sale}
+ return {cost,batch,sale}
+}
+export function earnings(r:Recipe,q:Quotes){
+ if(!r.duration||r.duration<0||!Number.isFinite(r.duration))return null
+ const value=batchEarnings(r,q)
+ return value&&{...value,hour:value.batch*3600/r.duration}
 }
 export type Craft={recipe:Recipe;need?:Need;profit:ReturnType<typeof earnings>;gate:ReturnType<typeof recipeGate>}
 export function compareCraft(a:Craft,b:Craft,sort:Sort){
@@ -112,7 +118,7 @@ export function craftDuration(seconds:number|undefined,lang:0|1){
  const h=Math.floor(seconds/3600),m=Math.floor(seconds/60)%60,s=seconds%60
  return [h&&h+(lang?'h':'小时'),m&&m+(lang?'m':'分'),!h&&s&&s+(lang?'s':'秒')].filter(Boolean).join(' ')
 }
-function margin(value:number){
+export function margin(value:number){
  const n=Math.abs(value)
  const short=n>=1e6?(n/1e6).toFixed(1)+'m':n>=1e3?(n/1e3).toFixed(1)+'k':String(Math.round(n))
  return (value>0?'+':value<0?'−':'')+'₽'+short

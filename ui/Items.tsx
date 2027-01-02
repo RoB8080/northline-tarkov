@@ -3,7 +3,8 @@ import {FirBadge} from './FirBadge'
 import {Hideout,type HomePage} from './Hideout'
 import {ItemSlot} from './ItemSlot'
 import {ItemHoverCard} from './ItemHoverCard'
-import {quotes} from './craft-plan'
+import {batchEarnings,craftDuration,earnings,margin,quotes,type Quotes} from './craft-plan'
+import {Tooltip} from './components/ui/tooltip'
 import {Tabs} from './components/ui/tabs'
 import {Button} from './components/ui/button'
 import {useMarket} from './use-market'
@@ -12,7 +13,7 @@ import {LootCommandExplorer} from './LootCommandExplorer'
 import {needs} from './loot'
 import {LegendIcon} from './LegendIcon'
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
-import {ArrowUpRight,ArrowRight,Check,ChevronRight,ClipboardList,MapPinned,Package,PackageOpen,RotateCcw,Wrench} from 'lucide-react'
+import {ArrowUpRight,ArrowRight,ArrowLeftRight,Clock3,Info,Check,ChevronRight,ClipboardList,MapPinned,Package,PackageOpen,RotateCcw,Wrench} from 'lucide-react'
 import {useLocale} from './Language'
 import {uiText} from './i18n'
 import type {ItemJump,Log,Status,Task} from './types'
@@ -84,15 +85,16 @@ export function Items({itemJump,ll,map,data,game,home,tab,levels,save,hidden,tas
   jump(key);setPage('stations');tab(true)
  }
  const options=detailOptions(index,id,spots[id]??[],data.doors?.[id]?.length??0)
- const recipes=<RecipeCard key={id} {...{id,options,data,byId,inspect,levels,ll,get,lang,t,showTask}}/>
+ const recipes=<RecipeList market={market} key={id} {...{id,options,data,byId,inspect,levels,ll,get,lang,t,showTask}}/>
  return <PageShell hidden={hidden} className="itemsPage" width={home&&page==='crafts'?'full':'contained'}>
   {home&&<Hideout {...{page,setPage,station,jump,checked,check,market,hidden,data,levels,save,totals,byId,spots,get,game,names,showMap,inspect,lang,t}}/>}
-  <ItemHoverCard hidden={hidden||home} details={({id:key,name,kind})=>{
+  <ItemHoverCard hidden={hidden||home} details={({id:key,name,kind,output})=>{
    const item=byId.get(key),need=totals.get(key),places=spots[key]
    const target=places?.find(([m])=>m===map)??places?.[0]
    const prices=quotes(market,Date.now())
+   const sale=output?prices.sell(key):null
    return {item,name:item?.name[lang]??name??key,needs:keepSources(need,t),fir:need?.fir,
-    price:prices.reference(key),unit:prices.buy(key),
+    price:prices.reference(key),unit:output?sale?.unit:prices.buy(key),vendor:sale?.trader,
     inspect:()=>inspect(key),map:target&&kind!=='quest'?()=>showMap(target[0],key):undefined}
   }}>
   <PageBody className="itemSplit" hidden={home}>
@@ -202,56 +204,17 @@ function Decision({market,data,options,item:i,b,lang,t,showTask,showMap,names,ad
  </div>
 }
 
-type RecipeProps=Pick<Props,'data'|'levels'|'ll'|'get'|'showTask'>&{
- id:string;options:ReturnType<typeof detailOptions>;byId:Map<string,Entry>
+type RecipeContext=Pick<Props,'data'|'levels'|'ll'|'get'|'showTask'>&{
+ id:string;byId:Map<string,Entry>
  inspect:(id:string)=>void;lang:0|1;t:Tr
 }
-function RecipeCard({id,options,data,byId,inspect,levels,ll,get,showTask,lang,t}:RecipeProps){
+function RecipeList({options,market,...context}:RecipeContext&{options:ReturnType<typeof detailOptions>;market:ReturnType<typeof useMarket>}){
  const {obtain,uses}=options
+ const {t}=context
  const [usage,showUsage]=useState(!obtain.length)
- function part([key,count,a]:Ingredient){
-  const item=byId.get(key)
-  const name=item?.name[lang]??data.recipes?.questNames[key]?.[lang]??key
-  return <div className="recipeItem" data-part={key} data-current={key===id}>
-   <ItemSlot id={key} item={item} name={name} count={count||1} showCount={count>0}
-    kind={item?'regular':'quest'} detail tool={a?.tool} functional={a?.functional} onClick={()=>inspect(key)}/>
-   {(a?.tool||a?.functional||a?.foundInRaid||a?.minLevel!=null)&&<div className="partFlags">
-    {a.tool&&<small>{t('工具','Tool')}</small>}
-    {a.functional&&<small>{t('功能完好','Functional')}</small>}
-    {a.foundInRaid&&<FirBadge/>}
-    {a.minLevel!=null&&<small>{t('等级','Level')} ≥ {a.minLevel}</small>}
-   </div>}
-  </div>
- }
- function row(r:Recipe){
-  const station=r.duration!=null
-  const name=station?data.stations[r.owner]?.names[lang]??t('工作台','Station'):r.owner
-  const gate=recipeGate(r,levels,ll,get)
-  const time=r.duration
-  return <div key={r.id} className="recipeRow">
-   <div className="recipeMeta">
-    <strong>{name} {station?'Lv':'LL'}{r.level??'?'}</strong>
-    {time!=null&&<span>{[Math.floor(time/3600),Math.floor(time/60)%60,time%60].map(n=>String(n).padStart(2,'0')).join(':')}</span>}
-    {r.limit!=null&&<span>{t('限购','Limit')} {r.limit}</span>}
-    <span data-ready={gate.unlocked??'unknown'}>{gate.unlocked==null?t('待确认','Unverified'):gate.unlocked?t('已解锁','Unlocked'):t('未解锁','Locked')}</span>
-   </div>
-   {(gate.missingLevel||gate.current==null)&&<small>{gate.current==null?t('等级未设置','Level unknown'):
-    t('当前等级 ','Current level ')+gate.current+' / '+r.level}</small>}
-   {r.task&&<button className="recipeTask" onClick={()=>showTask(r.task!)}>
-    {gate.missingTask?t('需完成','Requires'):t('已完成','Completed')} {data.taskNames[r.task][lang]} <ChevronRight size={13}/>
-   </button>}
-   {r.editions&&<small>{t('限定版本','Editions')} {r.editions.join(' / ')}</small>}
-   <div className="recipeFlow">
-    <div className="recipeParts">
-     {r.inputs.map((a,i)=><div key={i}>{part(a)}</div>)}
-     {r.questItems?.map(q=><div key={q}>{part([q,0])}</div>)}
-    </div>
-    <ArrowRight size={18} aria-hidden="true"/>
-    <div className="recipeOutput">{part(r.output)}</div>
-   </div>
-  </div>
- }
- return <div className="recipeCard">
+ const prices=quotes(market,Date.now())
+ const row=(r:Recipe)=><RecipeCard key={r.id} recipe={r} prices={prices} {...context}/>
+ return <div className="recipePanel">
   {obtain.length&&uses.length?<Tabs className="recipeGroups" panelClassName="recipeList" label={t('配方方向','Recipe direction')}
    value={usage?'uses':'obtain'} onChange={key=>showUsage(key==='uses')} options={[
     ['obtain',<>{t('获取途径','Obtain')} <b>{obtain.length}</b></>],
@@ -262,5 +225,69 @@ function RecipeCard({id,options,data,byId,inspect,levels,ll,get,showTask,lang,t}
    <div className="recipeGroups"><strong>{usage?t('材料用途','Uses'):t('获取途径','Obtain')}<b>{options.total}</b></strong></div>
    <div className="recipeList">{(usage?uses:obtain).map(row)}</div>
   </>}
+ </div>
+}
+
+function RecipeCard({recipe:r,prices,id,data,byId,inspect,levels,ll,get,showTask,lang,t}:RecipeContext&{recipe:Recipe;prices:Quotes}){
+ const craft=r.duration!=null
+ const owner=craft?data.stations[r.owner]?.names[lang]??t('工作台','Station'):r.owner
+ const gate=recipeGate(r,levels,ll,get)
+ const production=craft?earnings(r,prices):null
+ const estimate=craft?production:batchEarnings(r,prices)
+ const task=r.task
+ const Source=craft?Wrench:ArrowLeftRight
+ const status=gate.unlocked==null?t('待确认','Unverified'):gate.unlocked?t('已解锁','Unlocked'):t('未解锁','Locked')
+ const breakdown=<span className="profitTip">
+  {estimate?<><span>{t('消耗材料','Materials')}<b>{cash(estimate.cost)}</b></span>
+   <span>{estimate.sale.trader?t('产出估值（商人）','Output (trader)'):t('产出估值（跳蚤）','Output (flea)')}<b>{cash(estimate.sale.unit*r.output[1])}</b></span></>:
+   <span>{t('缺少有效报价或材料成本无法确定','Prices unavailable or material cost unknown')}</span>}
+  <span>{t('按实时市场估算，未扣手续费与燃料。','Live market estimate before fees and fuel.')}</span>
+ </span>
+ function part([key,count,a]:Ingredient,output=false){
+  const item=byId.get(key)
+  const name=item?.name[lang]??data.recipes?.questNames[key]?.[lang]??key
+  return <div className="recipeItem" data-part={key} data-current={key===id}>
+   <ItemSlot id={key} item={item} name={name} count={count||1} showCount={count>0} output={output}
+    kind={item?'regular':'quest'} detail tool={a?.tool} functional={a?.functional} onClick={()=>inspect(key)}/>
+   {(a?.tool||a?.functional||a?.foundInRaid||a?.minLevel!=null)&&<div className="partFlags">
+    {a.tool&&<small>{t('工具','Tool')}</small>}
+    {a.functional&&<small>{t('功能完好','Functional')}</small>}
+    {a.foundInRaid&&<FirBadge/>}
+    {a.minLevel!=null&&<small>{t('等级','Level')} ≥ {a.minLevel}</small>}
+   </div>}
+  </div>
+ }
+ return <div className="recipeRow" data-kind={craft?'craft':'barter'}>
+  <div className="recipeHead">
+   <span><Source size={14}/>{craft?t('制作','Craft'):t('交换','Barter')}</span>
+   <Tooltip side="top" content={breakdown}>
+    <button type="button" className="recipeProfit" data-sign={estimate?Math.sign(estimate.batch):undefined}>
+     {t('预估收益','Est. profit')}<strong>{estimate?margin(estimate.batch):'—'}</strong>
+     {production&&<small>{margin(production.hour)}{t('/小时','/h')}</small>}
+     <Info size={13}/>
+    </button>
+   </Tooltip>
+  </div>
+  <div className="recipeFlow">
+   <div className="recipeParts">
+    {r.inputs.map((a,i)=><div key={i}>{part(a)}</div>)}
+    {r.questItems?.map(q=><div key={q}>{part([q,0])}</div>)}
+    {!r.inputs.length&&!r.questItems?.length&&<span>{t('无需原料','No materials')}</span>}
+   </div>
+   <ArrowRight size={18} aria-hidden="true"/>
+   <div className="recipeOutput">{part(r.output,true)}</div>
+  </div>
+  <div className="recipeMeta">
+   <span data-ready={gate.unlocked??'unknown'}>{status}</span>
+   <span data-missing={gate.missingLevel}>{owner} {craft?'Lv.':'LL'}{r.level??'?'}
+    {gate.missingLevel&&t('（当前 '+gate.current+'）',' (current '+gate.current+')')}
+    {gate.current==null&&t('（未设置）',' (not set)')}</span>
+   {craft&&<span><Clock3 size={13}/>{craftDuration(r.duration,lang)}</span>}
+   {r.limit!=null&&<span>{t('限购 ','Limit ')}{r.limit}</span>}
+   {r.editions?.length?<span>{t('限定版本 ','Editions ')}{r.editions.join(' / ')}</span>:null}
+   {task&&<button type="button" className="recipeTask" data-missing={gate.missingTask} onClick={()=>showTask(task)}>
+    {gate.missingTask?t('需完成','Requires'):t('已完成','Completed')} {data.taskNames[task][lang]} <ChevronRight size={14}/>
+   </button>}
+  </div>
  </div>
 }
