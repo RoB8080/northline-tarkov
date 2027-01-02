@@ -293,7 +293,7 @@ test('published headers, payload hashes, canonical sites, play and masks',async(
   mines+=layer.mines.length
  }
  assert.deepEqual([members,doors,classified,located],[182,3537,3434,2947])
- assert.deepEqual([buildings,levels,lockedOut],[1145,1370,44])
+ assert.deepEqual([buildings,levels,lockedOut],[1136,1360,40])
  assert.deepEqual([pmc,scav,boxes,mines],[1166,1035,160,137])
 })
 test('wrong, truncated and mismatched scenes fail closed',async()=>{
