@@ -1,8 +1,9 @@
 import * as T from 'three'
-import {perimeter,rimGeometry,surveyOutline,finishFrame} from './rim.mjs'
+import {perimeter,rimGeometry,surveyOutline,finishFrame,shoreContact} from './rim.mjs'
 import {fogField,halfField} from './fog-field.mjs'
 import {frameRings} from './outline.mjs'
 import {elevationGuide} from './elevation.mjs'
+import {waterFog} from './shader.mjs'
 import {walnutMaps} from './walnut.mjs'
 import {boundary,subscribeBoundary,tones} from '../boundary.ts'
 
@@ -147,8 +148,8 @@ const rimFragment=`
 export function distanceTexture(grid){
  return textureFor(halfField(grid.field),grid.w,grid.h)
 }
-function textureFor(data,w,h){
- const tex=new T.DataTexture(data,w,h,T.RedFormat,T.HalfFloatType)
+function textureFor(data,w,h,type=T.HalfFloatType){
+ const tex=new T.DataTexture(data,w,h,T.RedFormat,type)
  tex.minFilter=tex.magFilter=T.LinearFilter
  tex.needsUpdate=true
  return tex
@@ -195,7 +196,12 @@ export function sandTable(options){
   if(!active||mist||previous==='fog'){
    active?.dispose()
    if(mist){
-    const {texture,box,outside}=fogEnvelope(extent,options.field)
+    const field=options.field??fogField(extent)
+    const {texture,box,outside}=fogEnvelope(extent,field)
+    const bank=options.land.water?.surfaces?.length
+     ? textureFor(shoreContact({...field,box},options.water,waterFog.end,options.land.height),field.w,field.h,T.UnsignedByteType)
+     : null
+    u.boardBank.value=bank
     const {fogStart,fogWidth}=fogDefaults
     const end=fogStart+fogWidth
     u.boardMist.value.set(fogStart,end)
@@ -203,7 +209,8 @@ export function sandTable(options){
     // Reject terrain only after it has completely matched the sky.
     u.boardCut.value=end+.5
     outline(-Infinity)
-    active={texture,box,reject:bounds=>outside(bounds,end),dispose:()=>texture.dispose()}
+    active={texture,box,reject:bounds=>outside(bounds,end),
+     rejectWater:bounds=>outside(bounds,waterFog.end),dispose(){texture.dispose();bank?.dispose();u.boardBank.value=null}}
    }else{
     active=buildFrame(options,rings)
     u.boardMist.value.set(0,0)
@@ -214,7 +221,7 @@ export function sandTable(options){
    filter=active.reject
   }
   active.material?.(style)
-  change(filter,mist||!previous||previous==='fog')
+  change(filter,mist||!previous||previous==='fog',active.rejectWater)
  }
  apply()
  const unsubscribe=subscribeBoundary(apply)

@@ -1461,6 +1461,69 @@ test('fog closes small survey notches and smooths the closing corner without rou
  assert.ok(loop.some(([x,z])=>x>4&&x<30&&Math.abs(z)<.02))
 })
 
+test('water margin admits only real water in the colour stream and restores mixed rows after a pick',()=>{
+ const fx=shaders(),index=spatialIndex(fx.u,fx.solid)
+ const rows=['water','road','water','water','wall'].map((category,j)=>({
+  category,role:1,building_id:0,indices:3,aabb_min:[j*5,0,0],aabb_max:[j*5+1,1,1]
+ }))
+ const g=new T.BufferGeometry().setIndex(Array.from({length:15},(_,i)=>i))
+ const mesh=new T.Mesh(g,fx.solid)
+ mesh.layers.enable(1)
+ index.add(mesh,rows)
+ const cam=new T.OrthographicCamera(-50,50,50,-50,.1,200)
+ cam.position.set(0,5,50);cam.updateMatrixWorld()
+ const rejected=box=>box.max.x<0,water=box=>box.max.x< -12
+ const ids=()=>[...g.index.array.slice(0,g.drawRange.count)].filter(n=>n%3===0).map(n=>n/3)
+ try{
+  fx.u.boardMist.value.set(0,1.8)
+  index.setBoundary(rejected,water)
+  const update=shadow=>index.update(cam,cam.position,0,shadow)
+  assert.equal(update(false).visible,2)
+  assert.deepEqual(ids(),[0,2])
+  assert.equal(update(true).visible,1)
+  assert.deepEqual(index.withPick(ids),[0])
+  assert.deepEqual(ids(),[0,2])
+  assert.throws(()=>index.withPick(()=>{throw Error('cancelled')}),/cancelled/)
+  assert.deepEqual(ids(),[0,2])
+  fx.u.boardMist.value.set(0,0)
+  index.setBoundary(rejected)
+  assert.equal(update(false).visible,1)
+  assert.deepEqual(ids(),[0])
+ }finally{g.dispose();fx.dispose()}
+})
+
+test('water extension needs a wet bank, not a sea hidden behind a dry cliff',async()=>{
+ const {shoreContact,waterline}=await import('../ui/v3/rim.mjs')
+ const {fogField}=await import('../ui/v3/fog-field.mjs')
+ const field=fogField({playable:[[0,0],[100,0],[100,100],[0,100]]})
+ const box=new T.Vector4().fromArray(field.box)
+ const wet=waterline([{y:0,footprint:[[[[94,0],[150,0],[150,100],[108,100],[108,50],[94,50]]]]}])
+ const mask=shoreContact({...field,box},wet,28)
+ const at=(x,z)=>mask[Math.floor((z-box.y)/field.step)*field.w+Math.floor((x-box.x)/field.step)]
+ for(const x of [103,110,124]){
+  assert.equal(at(x,25),255)
+  assert.equal(at(x,75),0)
+ }
+ const cliff=shoreContact({...field,box},wet,28,()=>8)
+ assert.ok(!cliff.some(Boolean))
+})
+
+test('water uses the existing survey field beyond the ordinary 1.8 m band',async()=>{
+ const {waterFog}=await import('../ui/v3/shader.mjs')
+ const {fogEnvelope}=await import('../ui/v3/diorama.mjs')
+ const {outside,texture}=fogEnvelope({playable:[[0,0],[80,0],[80,80],[0,80]]})
+ const tile=x=>new T.Box3(new T.Vector3(-x-1,0,20),new T.Vector3(-x,1,22))
+ try{
+  assert.equal(roadSurface({category:'water'}),2)
+  assert.notEqual(roadSurface({category:'bridge'}),2)
+  assert.ok(waterFog.start>=8&&waterFog.start<=12)
+  assert.ok(waterFog.end>=24&&waterFog.end<=30)
+  assert.equal(outside(tile(90),1.8),true)
+  assert.equal(outside(tile(105),waterFog.end),false)
+  assert.equal(outside(tile(112),waterFog.end),true)
+ }finally{texture.dispose()}
+})
+
 test('fog keeps an exterior facade with its shell, without rescuing a chain of scenery',()=>{
  const fx=shaders(),s=spatialIndex(fx.u)
  const tower={alpha:1}

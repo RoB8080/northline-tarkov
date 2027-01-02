@@ -33,6 +33,45 @@ export function waterline(surfaces){
  }
 }
 
+// A bay beyond a dry cliff can share the same sea mesh as a pier.
+// Limit the extra colour to water within reach of a wet bank. A chamfer
+// distance from wet contacts handles corners without projecting a dry
+// texel into a long radial streak. The original R16F field stays immutable.
+export function shoreContact({w,h,data,step,box},water,end,ground){
+ const mask=new Uint8Array(w*h).fill(255)
+ const limit=T.DataUtils.toHalfFloat((end+2*step)/25.5)
+ const bank=T.DataUtils.toHalfFloat(1.2/25.5)
+ // The distance is in quarter cells, saturated beyond the 34 m band.
+ const far=w*h-w-1
+ for(let p=w+1;p<far;p++){
+  // Let paths cross the zero contour. Otherwise the sweep would
+  // cast stripes out to sea at concave bends and the tips of piers.
+  const abs=data[p]&0x7fff
+  if(abs>limit)continue
+  if(abs<=bank){
+   const x=box.x+(p%w+.5)*step,z=box.y+((p/w|0)+.5)*step
+   const y=water(x,z)
+   if(Number.isFinite(y)&&!(ground?.(x,z)>y+2)){
+    mask[p]=0
+    continue
+   }
+  }
+  mask[p]=Math.min(255,mask[p-1]+4,mask[p-w]+4,mask[p-w-1]+6,mask[p-w+1]+6)
+ }
+ for(let p=far-1;p>w;p--){
+  if((data[p]&0x7fff)>limit)continue
+  mask[p]=Math.min(mask[p],mask[p+1]+4,mask[p+w]+4,mask[p+w-1]+6,mask[p+w+1]+6)
+ }
+ for(let p=0;p<mask.length;p++){
+  if((data[p]&0x7fff)>limit||mask[p]===255){mask[p]=0;continue}
+  const d=T.DataUtils.fromHalfFloat(data[p])*25.5
+  // 4:6 chamfer overestimates Euclidean distance by at most sqrt(1.25).
+  const gap=mask[p]*step*.25-1.12*d
+  mask[p]=Math.round(255*(1-T.MathUtils.smoothstep(gap,1.2,6)))
+ }
+ return mask
+}
+
 // Metric distance to the union of the surveyed outer rings. Interior courtyards
 // are part of the model. Round offsets can merge nearby islands without mitres,
 // self intersections or a convex hull stretching over concave bays.

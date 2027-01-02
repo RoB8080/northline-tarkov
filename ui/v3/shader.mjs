@@ -92,8 +92,10 @@ float shellHeight(int slot,vec3 p,bool support){
  return limit;
 }
 `
+// Metres outside the survey. Stay inside the existing 34 m distance field.
+export const waterFog={start:10,end:28}
 const boardClip=`
- uniform sampler2D boardField;
+ uniform sampler2D boardField,boardBank;
  uniform vec4 boardBox;
  uniform float boardCut;
  uniform vec2 boardMist;
@@ -106,11 +108,18 @@ const boardClip=`
  // The short surveyed band buries terrain seams. Opaque architecture
  // keeps writing depth across that band, even where its colour is pure sky.
  bool fogEnabled(){return boardMist.y>boardMist.x;}
- vec3 fadeBoundary(vec3 lit,vec3 p,bool shell){
+ vec3 fadeBoundary(vec3 lit,vec3 p,bool shell,bool water){
   if(!fogEnabled())return lit;
   float d=boardDistance(p.xz);
-  // Zoom and altitude may widen only the outside of the fog band.
   if(d<=boardMist.x)return lit;
+  // Water stays opaque and depth tested. Only extend the colour of a
+  // surveyed surface, never blend with its bed or widen the terrain cut.
+  if(water){
+   vec2 uv=(vec2(-p.x,p.z)-boardBox.xy)/boardBox.zw;
+   float contact=smoothstep(.08,.92,textureLod(boardBank,uv,0.).r);
+   float fade=smoothstep(${waterFog.start.toFixed(1)},${waterFog.end.toFixed(1)},d);
+   return mix(lit,boardSky,mix(smoothstep(boardMist.x,boardMist.y,d),fade,contact));
+  }
   float rise=shell?smoothstep(4.,23.,p.y-boardAir.y):0.;
   float end=min(33.,boardMist.y+rise*mix(16.,12.,boardAir.x));
   float t=smoothstep(boardMist.x,end,d);
@@ -351,7 +360,7 @@ void main(){
   #if defined(GROUND) && !defined(DEPTH) && !defined(PICK)
    float datum=texelFetch(storeys,ivec2(opening,5),0).z;
    gl_FragDepth=1.;
-   gl_FragColor=vec4(fadeBoundary(soilTint(wp.xz),vec3(wp.x,datum,wp.z),false),1.);
+   gl_FragColor=vec4(fadeBoundary(soilTint(wp.xz),vec3(wp.x,datum,wp.z),false,false),1.);
    #include <colorspace_fragment>
    return;
   #else
@@ -591,7 +600,7 @@ void main(){
   #ifdef ALPHA_TO_COVERAGE
    alpha*=cutCoverage;
   #endif
-  gl_FragColor=vec4(fadeBoundary(lit,wp,!drape&&role>.5),alpha);
+  gl_FragColor=vec4(fadeBoundary(lit,wp,!drape&&role>.5,pavement==2.),alpha);
   #include <colorspace_fragment>
  #endif
 }`
@@ -612,6 +621,7 @@ export function shaders(msaa=false){
  u.boardAir={value:new T.Vector2()}
  u.boardSky={value:new T.Color('#11171b')}
  u.boardField={value:null}
+ u.boardBank={value:null}
  u.terrainBox={value:new T.Vector4()}
  const make=(defines,opts={})=>new T.ShaderMaterial({uniforms:u,defines,side:T.DoubleSide,vertexShader,fragmentShader,...opts})
  const edgeAA={alphaToCoverage:msaa}
@@ -786,7 +796,7 @@ const sectionFS=`
     float z=clamp(floor(4096.*log2(1.+1./gl_FragCoord.w)+.5),1.,65535.);
     gl_FragColor=vec4(mod(house,256.),floor(house/256.),mod(z,256.),floor(z/256.))/255.;
    #else
-    gl_FragColor=vec4(fadeBoundary(${charcoal},wp,true),1.);
+    gl_FragColor=vec4(fadeBoundary(${charcoal},wp,true,false),1.);
     #include <colorspace_fragment>
    #endif
   #endif
