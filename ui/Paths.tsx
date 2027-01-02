@@ -1,3 +1,4 @@
+import {ShortcutSettings} from './settings/Shortcuts'
 import {languageOptions} from './locale'
 import {ProgressData} from './settings/ProgressData'
 import {saveDock} from './map-preferences'
@@ -43,6 +44,7 @@ export function Paths({invoke,reset,updates,...manager}:ManagerProps&{updates:Up
     description={en?'Restore the toolbar to its default position. You can drag the grip to dock it on either side.':'恢复工具栏的默认位置。拖动手柄可在左右两侧停靠。'}
     id="reset-map-layout" action={<><RotateCcw/>{en?'Restore default layout':'恢复默认布局'}</>}
     run={()=>{resetLayout(mapLayoutKey);saveDock(false);nlToast(en?'Layout restored':'已恢复默认布局','success')}}/>
+   {capabilities.desktop&&<ShortcutSettings en={en}/>}
   </>}
   {page==='paths'&&<GameFolders en={en} invoke={invoke} reset={reset}/>}
   {(error||busy)&&page==='window'&&<p role="status">{uiText(error||'读取中…')}</p>}

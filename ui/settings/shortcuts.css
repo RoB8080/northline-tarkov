@@ -1,0 +1,5 @@
+.shortcutPanel .settingBadge[data-state=moved]{color:var(--warning)}
+.shortcutPanel .settingControls button{min-width:74px}
+.shortcutChoices{border:0;min-width:0;padding:0;margin:28px 0 0}
+.shortcutChoices legend{font-size:14px;color:var(--primary);padding:0;margin:0 0 6px}
+.shortcutChoices label{display:flex;align-items:center;gap:10px;min-height:34px;font-size:14px;color:var(--foreground);cursor:pointer}
