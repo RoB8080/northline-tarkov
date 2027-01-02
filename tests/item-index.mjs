@@ -456,6 +456,13 @@ test('item retention splits required quantities by source and counts FiR as a su
  assert.deepEqual(parts(0,['repair:hand']),[5,0,5,4])
  assert.deepEqual(parts(3,['repair:hand']),[0,0,0,0])
 })
+test('loaded item art removes the fallback from layout even inside a visible capture or popover',()=>{
+ const art=readFileSync('ui/ItemArt.tsx','utf8')
+ const css=readFileSync('ui/item-art.css','utf8')
+ assert.match(art,/onLoad=.*classList\.add\('loaded'\)/)
+ assert.match(css,/\.itemArt:has\(>img\.loaded\)>svg\{display:none\}/)
+})
+
 test('item cards use shared slots and only label nonempty loose sources',()=>{
  const ui=readFileSync('ui/Items.tsx','utf8')
  assert.match(ui,/className="sourceCounts">\{n>0&&/)
