@@ -56,7 +56,7 @@ export function SettingToggle({id,on,change,disabled,...row}:Row&{id?:string;on:
  return <SettingRow {...row}><Switch id={id} label={row.label} checked={on} disabled={disabled} onChange={change}/></SettingRow>
 }
 export function SettingSegmented<T extends string|number>({options,selected,change,...row}:Row&{
- options:readonly (readonly [T,string])[];selected:T;change:(value:T)=>void
+ options:readonly (readonly [T,ReactNode])[];selected:T;change:(value:T)=>void
 }){
  return <SettingRow {...row}><SegmentedControl className="settingSegments" label={row.label} options={options} value={selected} onChange={change}/></SettingRow>
 }

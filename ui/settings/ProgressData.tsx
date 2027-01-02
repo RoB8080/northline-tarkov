@@ -8,6 +8,7 @@ import {capabilities,gameSync,exportProgress,importProgress} from '../platform'
 import {saveSnapshot,snapshot} from '../platform/storage'
 import {combine,differences,type Snapshot} from '../portable-progress'
 import {modeName,modes} from '../profile'
+import {languageNames} from '../locale'
 import './progress-data.css'
 
 async function capture(){
@@ -102,7 +103,7 @@ export function ProgressData({en,onImported}:{en:boolean;onImported?:()=>void}){
      {preview.incoming.settings?<label className="transferPrefs">
       <Checkbox disabled={busy} checked={applySettings} onChange={setApplySettings} label={text('一并应用偏好设置','Apply preferences')}/>
       {text('一并应用偏好设置','Apply preferences')}
-      <small>{modeName(preview.incoming.settings.game,en)} / {preview.incoming.settings.language==='en'?'English':'简体中文'}
+      <small>{modeName(preview.incoming.settings.game,en)} / <span translate="no" lang={preview.incoming.settings.language}>{languageNames[preview.incoming.settings.language]}</span>
        {preview.incoming.settings.display&&text(' / 外观、图层和布局',' / Display, layers and layout')}</small>
      </label>:<p>{text('此码不含偏好设置，将沿用本机设置。','No preferences in this code. Local settings will stay in place.')}</p>}
      <p>{text('重新同步日志时以本机记录为准。','A new log sync uses local records.')}</p>

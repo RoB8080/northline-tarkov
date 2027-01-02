@@ -91,3 +91,28 @@ test('the first guide control changes live language before folders and import on
  finally{off();setLocale('zh-CN')}
  assert.deepEqual(seen,['zh-CN','en'])
 })
+
+test('language selectors always use the two endonyms, including the static entry page',()=>{
+ const read=file=>readFileSync(file,'utf8')
+ assert.deepEqual(languageOptions,[['zh-CN','中文'],['en','English']])
+ const group=read('home.html').match(/<div id="language"[^]*?<\/div>/)[0]
+ assert.match(group,/translate="no"/)
+ assert.deepEqual([...group.matchAll(/<button[^>]*lang="([^"]+)"[^>]*>([^<]+)<\/button>/g)].map(m=>m.slice(1)),languageOptions)
+ for(const file of ['ui/Welcome.tsx','ui/Paths.tsx']){
+  const src=read(file)
+  assert.match(src,/languageOptions\.map/)
+  assert.match(src,/translate="no"/)
+  assert.doesNotMatch(src,/简体中文|Chinese|英文/)
+ }
+})
+test('project shortcuts use a named, keyboard-accessible vector link with isolated navigation',()=>{
+ for(const file of ['home.html','ui/Welcome.tsx']){
+  const link=readFileSync(file,'utf8').match(/<a class(?:Name)?="repoLink"[^]*?<\/a>/)[0]
+  assert.match(link,/target="_blank" rel="noopener noreferrer"/)
+  assert.match(link,/aria-label="GitHub" title="GitHub"/)
+  assert.match(link,/<(?:svg|Github) [^>]*aria-hidden="true"/)
+  assert.doesNotMatch(link,/>\s*GitHub/)
+  if(file==='home.html')assert.ok(link.includes('https://github.com/RoB8080/northline-tarkov'))
+  else assert.ok(link.includes('external.follow(repository,'))
+ }
+})

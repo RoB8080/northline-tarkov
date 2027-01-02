@@ -3,6 +3,7 @@
 .welcomeWrap{max-width:1280px;min-height:100%;margin:auto;display:flex;flex-direction:column;padding:0 44px}
 .welcomeBar,.welcomeBottom,.welcomeImport,.welcomeIntro p{display:flex;gap:14px;align-items:center}
 .welcomeBar{height:84px;border-bottom:1px solid var(--border);letter-spacing:3px;font-weight:700;font-size:17px}
+.welcomeBar .repoLink{margin-left:auto;width:40px;height:40px}
 .welcomeLanguage{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid var(--border)}
 .welcomeBody{flex:1;display:grid;grid-template-columns: 2fr 3fr;align-items:center;gap:60px;padding:32px 0}
 .welcomeIntro small{color:var(--primary);letter-spacing:3px}

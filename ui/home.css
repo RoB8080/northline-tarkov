@@ -11,7 +11,7 @@ a{text-decoration:none}
 .mast{min-height:86px;gap:16px;border-bottom:1px solid var(--border);font-size:14px}
 .mast strong{margin-right:auto;letter-spacing:3px;font-size:18px}
 .mast .localeChoice button{min-width:46px;min-height:30px;padding:0 10px;font-size:13px}
-.mast a:hover,.landing footer a:hover{color:var(--primary)}
+.landing footer a:hover{color:var(--primary)}
 .hero{position:relative;display:flex;align-items:center;flex:1;min-height:460px}
 .illustration{position:absolute;inset:0 -4% 0 42%;background:url('./atlas.svg') center/contain no-repeat;pointer-events:none}
 .intro{position:relative;width:51%;z-index:1;padding:42px 0}

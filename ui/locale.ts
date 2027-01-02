@@ -1,6 +1,7 @@
 export type Locale='zh-CN'|'en'
 export const localeKey='northline.locale'
-export const languageOptions=[['zh-CN','简体中文'],['en','English']] as const
+export const languageNames={'zh-CN':'中文',en:'English'} as const
+export const languageOptions=[['zh-CN',languageNames['zh-CN']],['en',languageNames.en]] as const
 
 export function readLocale(value:unknown,language=typeof window==='undefined'?'zh-CN':navigator.language):Locale{
  if(value==='zh-CN'||value==='en')return value

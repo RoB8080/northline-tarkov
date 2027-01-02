@@ -36,7 +36,7 @@ export function Paths({invoke,reset,updates,...manager}:ManagerProps&{updates:Up
  return <SettingsShell en={en} active={page} select={select} hasUpdates={available||updates.phase==='available'}>
   {page==='window'&&<>
    <SettingActionRow label={en?'Getting started':'首次使用指南'} action={en?'Open guide':'重新打开'} id="open-welcome" run={()=>window.dispatchEvent(new Event('northline-welcome'))}/>
-   <SettingSegmented label={en?'Display language':'显示语言'} selected={language} options={languageOptions} change={setLocale}/>
+   <SettingSegmented label={en?'Display language':'显示语言'} selected={language} options={languageOptions.map(([value,label])=>[value,<span lang={value} translate="no">{label}</span>] as const)} change={setLocale}/>
    {!capabilities.web&&<SettingToggle label={en?'Minimize to tray on close':'关闭主窗时最小化到托盘'} id="close-tray" on={!!tray} disabled={busy||tray===undefined}
     description={en?'Keep Northline running in the system tray when you close its window.':'关闭窗口后，应用会继续在系统托盘运行。'} change={toggleTray}/>}
    <SettingActionRow label={en?'Map toolbar layout':'地图工具栏布局'}

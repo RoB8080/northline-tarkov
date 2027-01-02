@@ -1,8 +1,10 @@
-import {ArrowRight,Languages,Layers3,Route,ShieldCheck,FolderOpen,Import} from 'lucide-react'
+import {ArrowRight,Github,Languages,Layers3,Route,ShieldCheck,FolderOpen,Import} from 'lucide-react'
 import {useLocale} from './Language'
 import {setLocale} from './i18n'
 import {languageOptions} from './locale'
-import {capabilities,shell,storage} from './platform'
+import {capabilities,external,shell,storage} from './platform'
+import {repository} from './platform/releases'
+import {nlToast} from './motion'
 import {GameFolders} from './Paths'
 import {ProgressData} from './settings/ProgressData'
 import {Button} from './components/ui/button'
@@ -23,6 +25,10 @@ export function Welcome({enter}:{enter:()=>void}){
   <div className="welcomeWrap">
    <div className="welcomeBar">
     <img width="34" height="34" src="./logo.svg" alt=""/>NORTHLINE
+    <a className="repoLink" href={repository} target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub"
+     onClick={event=>{
+      if(external.follow(repository,()=>nlToast(text('无法打开 GitHub','Could not open GitHub'),'warning')))event.preventDefault()
+     }}><Github aria-hidden="true"/></a>
    </div>
    <div className="welcomeBody">
     <div className="welcomeIntro">
@@ -35,7 +41,7 @@ export function Welcome({enter}:{enter:()=>void}){
     <div className="welcomeSetup">
      <div className="welcomeLanguage">
       <h2 id="language-title"><Languages/>{text('选择语言','Choose your language')}</h2>
-      <div className="localeChoice" role="group" aria-labelledby="language-title">
+      <div className="localeChoice" translate="no" role="group" aria-labelledby="language-title">
        {languageOptions.map(([value,label])=><button key={value} type="button" lang={value}
         aria-pressed={language===value} onClick={()=>setLocale(value)}>{label}</button>)}
       </div>

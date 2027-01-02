@@ -3,3 +3,8 @@
 .localeChoice button:hover{background:var(--secondary);color:var(--foreground)}
 .localeChoice button[aria-pressed=true]{background:var(--primary);color:var(--primary-foreground)}
 .localeChoice button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+
+.repoLink{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;border-radius:var(--radius-popover);color:var(--foreground);background:var(--surface-slot)}
+.repoLink svg{width:20px;height:20px}
+.repoLink:hover{background:var(--secondary);color:var(--primary)}
+.repoLink:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
