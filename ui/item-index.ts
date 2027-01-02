@@ -19,7 +19,7 @@ export function materialLabel(i:Names,lang:0|1){
  return short||i.name[lang]
 }
 type Objective={id:string;optional:boolean}
-export type QuestRow={taskId:string;itemIds:string[];consumeCount:number;count:number;foundInRaid:boolean;find?:Objective;give?:Objective}
+export type QuestRow={taskId:string;itemIds:string[];consumeCount:number;count:number;foundInRaid:boolean;find?:Objective;give?:Objective;plant?:Objective}
 type Station={normalizedName:string;names:Pair;levels:number[]}
 export type Ingredient=[id:string,count:number,attributes?:{tool?:boolean;functional?:boolean;minLevel?:number;foundInRaid?:boolean}]
 export type Recipe={
@@ -100,7 +100,13 @@ export function materialFit(widths:number[],space:number,gap:number,more:number)
  }
  return fit
 }
-export type Demand={key:string;owner:string;count:number;fir:boolean;done:boolean;alternatives?:number;level?:number;optional?:boolean;findOnly?:boolean}
+export type Demand={key:string;owner:string;count:number;fir:boolean;done:boolean;alternatives?:number;level?:number;optional?:boolean;findOnly?:boolean;plant?:boolean;site?:string}
+export function demandLabel(row:Demand,en:boolean){
+ if(row.level!=null)return ''
+ if(row.plant)return en?'Plant':'放置'
+ if(row.findOnly)return en?'Find only':'仅寻找'
+ return en?'Hand in':'上交'
+}
 export type Balance={tasks:Demand[];home:Demand[];total:number;fir:number;possible:number;built:number;needed:number;homeFir:number}
 export function balance(data:Catalog,levels:Levels,get:(id:string)=>Status,objectives:string[],available:Set<string>){
  const completed={objectives:new Set(objectives)}
@@ -114,25 +120,37 @@ export function balance(data:Catalog,levels:Levels,get:(id:string)=>Status,objec
   if(r.optional)return
   if(r.done){b.built++;return}
   if(r.findOnly)return
-  // An alternative is a shared turn-in target, not a debt for each candidate.
+  // An alternative is a shared objective, not a debt for each candidate.
   if(r.alternatives){b.possible+=r.count;return}
   b.total+=r.count
   if(r.fir)b.fir+=r.count
   if(home){b.needed+=r.count;if(r.fir)b.homeFir+=r.count}
  }
  for(const q of data.quests){
-  const objective=q.give??q.find
-  if(!objective||!available.has(q.taskId)||excluded(get(q.taskId))||seen.has(objective.id))continue
-  seen.add(objective.id)
+  const consume=q.plant??q.give
+  const objective=consume??q.find
+  const key=q.taskId+':'+objective?.id
+  if(!objective||!available.has(q.taskId)||excluded(get(q.taskId))||seen.has(key))continue
+  seen.add(key)
   const ids=new Set(q.itemIds)
   const done=taskComplete(get(q.taskId))||goalDone(completed,q.taskId,objective.id)
-  for(const id of ids)add(id,{owner:q.taskId,key:objective.id,done,count:q.give?q.consumeCount:q.count,optional:objective.optional,findOnly:!q.give,
+  for(const id of ids)add(id,{owner:q.taskId,key:objective.id,done,count:consume?q.consumeCount:q.count,optional:objective.optional,findOnly:!consume,plant:!!q.plant,
    alternatives:ids.size>1?ids.size:undefined,fir:!!q.foundInRaid})
  }
  for(const [key,owner,level,id,count,fir] of data.rows){
   add(id,{key,owner,level,done:(levels[owner]||0)>=level,count,fir})
  }
- for(const b of totals.values())for(const list of [b.tasks,b.home])list.sort((a,b)=>Number(a.done)-Number(b.done)||Number(!!a.alternatives)-Number(!!b.alternatives))
+ for(const b of totals.values()){
+  // Number sites in quest order before completed objectives move to the bottom.
+  const sites=new Map<string,Demand[]>()
+  for(const row of b.tasks)if(row.plant){
+   const group=sites.get(row.owner)??[]
+   group.push(row)
+   sites.set(row.owner,group)
+  }
+  for(const group of sites.values())if(group.length>1)group.forEach((r,i)=>{r.site=(i+1)+'/'+group.length})
+  for(const list of [b.tasks,b.home])list.sort((a,b)=>Number(a.done)-Number(b.done)||Number(!!a.alternatives)-Number(!!b.alternatives))
+ }
  return totals
 }
 export function shopping(totals:Map<string,Balance>){

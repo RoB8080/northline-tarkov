@@ -19,10 +19,12 @@ import {uiText} from './i18n'
 import type {ItemJump,Log,Status,Task} from './types'
 import type {Game} from './profile'
 import {locations} from './loot-index'
-import {detailOptions,recipeGate,recipeIndex,type Recipe,type Ingredient,balance,itemSubtitle,perSlot,type Balance,type Catalog,type Demand,type Entry} from './item-index'
+import {description} from './objectives'
+import {Checkbox} from './components/ui/checkbox'
+import {demandLabel,detailOptions,recipeGate,recipeIndex,type Recipe,type Ingredient,balance,itemSubtitle,perSlot,type Balance,type Catalog,type Demand,type Entry} from './item-index'
 import './items.css'
 
-type Props={itemJump?:ItemJump;ll:Record<string,number>;map:string;home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(apply:(levels:Record<string,number>)=>Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string,door?:boolean)=>void}
+type Props={togglePlant:(goal:string,task:string)=>void;plantLocked:(goal:string,task:string)=>boolean;itemJump?:ItemJump;ll:Record<string,number>;map:string;home:boolean;tab:(home:boolean)=>void;levels:Record<string,number>;save:(apply:(levels:Record<string,number>)=>Record<string,number>)=>void;game:Game;hidden:boolean;data:Catalog;tasks:Task[];log:Log;get:(id:string)=>Status;names:Record<string,string>;showTask:(id:string)=>void;showMap:(map:string,item:string,door?:boolean)=>void}
 type Tr=(zh:string,en:string)=>string
 const num=(n:number)=>n.toLocaleString('en-US')
 const cash=(n?:number|null,currency='RUB')=>n!=null&&n>0?(currency==='EUR'?'€ ':currency==='USD'?'$ ':'₽ ')+num(n):'—'
@@ -54,7 +56,7 @@ function keepSources(b:Balance|undefined,t:Tr){
  return [task?t('任务 ','Tasks ')+num(task):'',b.needed?t('藏身处 ','Hideout ')+num(b.needed):''].filter(Boolean)
 }
 
-export function Items({itemJump,ll,map,data,game,home,tab,levels,save,hidden,tasks,log,get,names,showTask,showMap}:Props){
+export function Items({togglePlant,plantLocked,itemJump,ll,map,data,game,home,tab,levels,save,hidden,tasks,log,get,names,showTask,showMap}:Props){
  const lang=useLocale()==='en'?1:0
  const t:Tr=(zh,en)=>lang?en:zh
  const [page,setPage]=useState<HomePage>('crafts')
@@ -119,7 +121,7 @@ export function Items({itemJump,ll,map,data,game,home,tab,levels,save,hidden,tas
      </>
     }}/>
    </PageSidebar>
-   <PageMain className="itemScroll" ref={detail}>{current?<Decision key={id} {...{market,data,options,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust,recipes}}/>:special?<div className="decision">
+   <PageMain className="itemScroll" ref={detail}>{current?<Decision key={id} {...{togglePlant,plantLocked,market,data,options,item:current,b:totals.get(current.id),lang,t,showTask,showMap,names,adjust,recipes}}/>:special?<div className="decision">
     <article className="summaryCard"><div className="briefItem"><h1><ItemSlot id={id} name={special} kind="quest" detail onClick={()=>detail.current?.querySelector<HTMLElement>('.recipeItem button')?.focus()}/></h1></div></article>
     <div className="detailBody">{recipes}</div>
    </div>:<div className="itemEmpty"><PackageOpen/>{t('没有符合条件的物品','No matches')}</div>}</PageMain>
@@ -128,8 +130,8 @@ export function Items({itemJump,ll,map,data,game,home,tab,levels,save,hidden,tas
  </PageShell>
 }
 
-type Details={recipes:ReactNode;market:ReturnType<typeof useMarket>}&Pick<Props,'data'|'names'|'showTask'|'showMap'>&{options:ReturnType<typeof detailOptions>;item:Entry;b?:Balance;lang:0|1;t:Tr;adjust:(key:string)=>void}
-function Decision({market,data,options,item:i,b,lang,t,showTask,showMap,names,adjust,recipes}:Details){
+type Details={recipes:ReactNode;market:ReturnType<typeof useMarket>}&Pick<Props,'togglePlant'|'plantLocked'|'data'|'names'|'showTask'|'showMap'>&{options:ReturnType<typeof detailOptions>;item:Entry;b?:Balance;lang:0|1;t:Tr;adjust:(key:string)=>void}
+function Decision({togglePlant,plantLocked,market,data,options,item:i,b,lang,t,showTask,showMap,names,adjust,recipes}:Details){
  const {maps:sources,total,top}=options
  const [section,setSection]=useState<'places'|'recipes'>(options.initial)
  const [all,expand]=useState(false)
@@ -143,20 +145,28 @@ function Decision({market,data,options,item:i,b,lang,t,showTask,showMap,names,ad
  const sections=useRef<HTMLElement>(null)
  function row(r:Demand){
   const title=r.level?data.stations[r.owner].names[lang]+'   LV '+r.level:data.taskNames[r.owner][lang]
-  return <button key={r.key} className={'useRow'+(r.done?' satisfied':'')} onClick={()=>r.level?adjust(r.owner):showTask(r.owner)}>
-   {r.done?<Check/>:<ArrowRight/>}<span title={title}>{title}</span>
+  const key=r.owner+':'+r.key
+  const position=r.site?' '+r.site:''
+  const hint=r.plant?description(r.key,lang===1)??title:title
+  const label=demandLabel(r,lang===1)
+  const link=<button key={key} className={'useRow'+(r.done?' satisfied':'')} onClick={()=>r.level?adjust(r.owner):showTask(r.owner)}>
+   {!r.plant&&(r.done?<Check/>:<ArrowRight/>)}<span title={hint}>{title}{position}</span>
    {r.alternatives&&<small title={t('全组共享，未重复计入必留数量','Shared target, excluded from required total')}>{r.alternatives}{t(' 选项',' options')}</small>}
    {r.optional&&<small>{t('可选','Optional')}</small>}
-   {r.findOnly&&<small>{t('仅寻找','Find only')}</small>}
+   {label&&<small>{label}</small>}
    {r.fir&&<FirBadge/>}<b>×{num(r.count)}</b><ChevronRight/>
   </button>
+  return r.plant?<div key={key} className="plantRow">
+   <Checkbox label={title+position+' '+label+' ×'+num(r.count)} checked={r.done} disabled={plantLocked(r.key,r.owner)} onChange={()=>togglePlant(r.key,r.owner)}/>
+   {link}
+  </div>:link
  }
  return <div className="decision">
   <article className="summaryCard">
    <div className="briefItem">
     <div className="itemIdentity"><h1><ItemSlot id={i.id} item={i} name={i.name[lang]} onClick={()=>sections.current?.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus()}/></h1>{subtitle&&<p>{subtitle}</p>}<div className="itemMeta">{browseLabels(i).category[lang]}<span>{i.w} × {i.h}</span><span>{t('单格','Per slot')} {cash(perSlot(market.prices,i),currency)}</span></div></div>
     <div className={'keepMark'+(need?' needed':'')}>
-     <strong><Package size={16}/>{need?t('需留 '+num(need)+' 个','Keep '+num(need)):t('无强制上交','No required hand-in')}</strong>
+     <strong><Package size={16}/>{need?t('需留 '+num(need)+' 个','Keep '+num(need)):t('无需留存','Nothing to keep')}</strong>
      {need>0&&<small>{keepSources(b,t).join(' + ')}</small>}
      {!!b?.fir&&<span>{t('其中战局内找到','Of these, found in raid')}<FirBadge count={b.fir}/></span>}
     </div>
@@ -176,7 +186,7 @@ function Decision({market,data,options,item:i,b,lang,t,showTask,showMap,names,ad
      {b?.home.length?b.home.map(row):<p>{t('无建造需求','No build requirements')}</p>}
     </div>
    </div>
-   {!!b?.possible&&<footer>{t('多选任务可用任一候选交付，未计入必留数量。','Alternative items share one target and are excluded from the keep total.')}</footer>}
+   {!!b?.possible&&<footer>{t('多选任务可用任一候选物品，未计入必留数量。','Alternative items share one target and are excluded from the keep total.')}</footer>}
   </article>
   <article className="itemSections" ref={sections}>
    <Tabs<'places'|'recipes'> className="detailTabs" panelClassName="detailBody" label={t('物品详情','Item details')} value={section} onChange={setSection}
