@@ -1,3 +1,5 @@
+import {preferredLocale} from './locale'
+import {storage} from './platform/preferences'
 // Both WebViews bootstrap the same generation before importing any catalogue consumers.
 import type {MapCore} from './packs'
 async function start(){
@@ -19,7 +21,7 @@ async function start(){
 }
 start().catch(()=>{
  const retry=document.createElement('button')
- retry.textContent=navigator.language.startsWith('zh')?'游戏数据加载失败，点击重试':'Game data unavailable. Retry'
+ retry.textContent=preferredLocale(storage)==='zh-CN'?'游戏数据加载失败，点击重试':'Game data unavailable. Retry'
  retry.onclick=()=>location.reload()
  document.body.replaceChildren(retry)
 })

@@ -1,0 +1,5 @@
+.localeChoice{display:inline-flex;align-items:stretch;flex:none;background:var(--surface-slot);padding:3px;gap:2px;border-radius:var(--radius-popover)}
+.localeChoice button{display:grid;place-items:center;border:0;border-radius:var(--radius);background:transparent;color:var(--muted-foreground);font:600 14px/1.2 Arial,"Microsoft YaHei UI",sans-serif;cursor:pointer;min-height:34px;min-width:90px;padding:0 14px;white-space:nowrap}
+.localeChoice button:hover{background:var(--secondary);color:var(--foreground)}
+.localeChoice button[aria-pressed=true]{background:var(--primary);color:var(--primary-foreground)}
+.localeChoice button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}

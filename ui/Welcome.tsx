@@ -1,6 +1,7 @@
-import {ArrowRight,Layers3,Route,ShieldCheck,FolderOpen,Import} from 'lucide-react'
+import {ArrowRight,Languages,Layers3,Route,ShieldCheck,FolderOpen,Import} from 'lucide-react'
 import {useLocale} from './Language'
 import {setLocale} from './i18n'
+import {languageOptions} from './locale'
 import {capabilities,shell,storage} from './platform'
 import {GameFolders} from './Paths'
 import {ProgressData} from './settings/ProgressData'
@@ -15,14 +16,13 @@ function remember(){
 }
 
 export function Welcome({enter}:{enter:()=>void}){
- const en=useLocale()==='en'
+ const language=useLocale(),en=language==='en'
  const text=(zh:string,english:string)=>en?english:zh
  function finish(){remember();enter()}
  return <div className="firstRun">
   <div className="welcomeWrap">
    <div className="welcomeBar">
     <img width="34" height="34" src="./logo.svg" alt=""/>NORTHLINE
-    <Button variant="ghost" onClick={()=>setLocale(en?'zh-CN':'en')}>{en?'简体中文':'English'}</Button>
    </div>
    <div className="welcomeBody">
     <div className="welcomeIntro">
@@ -33,6 +33,13 @@ export function Welcome({enter}:{enter:()=>void}){
      <p><ShieldCheck/>{text('开源工具。仅在本机只读解析日志和截图文件名，不读取游戏内存，不修改游戏文件。','Open source. Reads logs and screenshot filenames locally. Never reads game memory or modifies game files.')}</p>
     </div>
     <div className="welcomeSetup">
+     <div className="welcomeLanguage">
+      <h2 id="language-title"><Languages/>{text('选择语言','Choose your language')}</h2>
+      <div className="localeChoice" role="group" aria-labelledby="language-title">
+       {languageOptions.map(([value,label])=><button key={value} type="button" lang={value}
+        aria-pressed={language===value} onClick={()=>setLocale(value)}>{label}</button>)}
+      </div>
+     </div>
      <h2><FolderOpen/>{text('同步游戏目录','Connect game folders')}</h2>
      {!capabilities.web&&<p>{text('确认下方识别结果后，点击「进入地图」即可使用。也可以手动更换目录。','Check the detected folders and enter the map to use them, or choose different folders.')}</p>}
      <GameFolders en={en} invoke={shell?.core.invoke}/>

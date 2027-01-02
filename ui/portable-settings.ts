@@ -1,3 +1,4 @@
+import {localeKey,preferredLocale} from './locale.ts'
 import {activeMode,modes,type Game} from './profile.ts'
 import {mapDefaults,mapLayoutKey} from './map-layout.ts'
 import {restore,type Placement} from './overlay-kit/layout.ts'
@@ -9,7 +10,7 @@ const categories=['safe','jacket','computer','weapon','medical','tools','cache',
 const styles=['fog','slate','walnut'],tones=['night','charcoal','grey','mist']
 const sides=['right','left','float'] as const
 const keys={
- game:'northline.game',language:'northline.locale',layers:'northline.map.v1.layers',loot:'northline.map.v1.loot',
+ game:'northline.game',language:localeKey,layers:'northline.map.v1.layers',loot:'northline.map.v1.loot',
  btr:'northline.map.v1.btr',dock:'northline.mapLayout.v1',layout:mapLayoutKey,
  coating:'northline.coating.v1',boundary:'northline.boundary.v1'
 }
@@ -34,7 +35,7 @@ export function readSettings(store:Pick<Storage,'getItem'>):Settings{
  const p=read(keys.layers),b=read(keys.boundary)
  const docs=Array.isArray(p?.pois)?p.pois.filter((id:unknown)=>typeof id==='string'&&doc.test(id)):[]
  return {
-  game:activeMode(store.getItem(keys.game)),language:store.getItem(keys.language)==='en'?'en':'zh-CN',
+  game:activeMode(store.getItem(keys.game)),language:preferredLocale(store),
   display:{
    pois:[...select(p?.pois,layers,exits),...new Set<string>(docs)],trail:p?.trail!==false,
    cutRadius:Number.isInteger(p?.cutRadius)?Math.min(25,Math.max(18,p.cutRadius)):20,
