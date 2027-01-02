@@ -468,13 +468,21 @@ test('item cards use shared slots and only label nonempty loose sources',()=>{
  assert.doesNotMatch(ui+readFileSync('ui/items.css','utf8'),/#[a-f0-9]{3,8}\b|·/i)
 })
 
-test('recipe profit follows output in the same flow with no separate craft or barter header',()=>{
+test('recipe flow uses matching slots and keeps all conditions before parameters and footer profit',()=>{
  const ui=readFileSync('ui/Items.tsx','utf8')
- assert.doesNotMatch(ui+readFileSync('ui/items.css','utf8'),/recipeHead/)
- assert.match(ui,/className="recipeOutput".*\n\s*<Tooltip[^>]*>\s*<button[^>]*className="recipeProfit"/)
+ const css=readFileSync('ui/items.css','utf8')
+ assert.doesNotMatch(css,/recipeHead|\.recipeOutput|\.recipeItem\[data-current/)
  const card=ui.slice(ui.indexOf('function RecipeCard(')).split('\nfunction ')[0]
- assert.doesNotMatch(card,/<(?:Source|Wrench|ArrowLeftRight)\b|['"](?:制作|交换|Craft|Barter)['"]/)
+ assert.doesNotMatch(card,/recipeHead|data-ready|未解锁|已解锁|<(?:Source|Wrench|ArrowLeftRight)\b|['"](?:制作|交换|Craft|Barter|Locked|Unlocked)['"]/)
  assert.match(card,/className="recipeRow"[^>]*>\s*<div className="recipeFlow"/)
+ const [flow,footer]=card.split('className="recipeFooter"')
+ assert.match(flow,/recipeParts[\s\S]*ArrowRight[\s\S]*recipeOutput/)
+ assert.doesNotMatch(flow,/recipeProfit|recipeCondition/)
+ const [conditions,...params]=footer.split('className="recipeParam"')
+ assert.equal(conditions.match(/className="recipeCondition\b/g)?.length,3)
+ assert.match(conditions,/gate\.missingLevel[\s\S]*gate\.missingTask[\s\S]*showTask\(task\)[\s\S]*r\.editions/)
+ assert.doesNotMatch(params.join(''),/recipeCondition/)
+ assert.match(params.join(''),/craftDuration[\s\S]*r\.limit[\s\S]*recipeProfit/)
 })
 
 test('custom item rows share explorer navigation while the map dialog keeps its own controls',()=>{
