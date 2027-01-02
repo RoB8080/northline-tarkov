@@ -7,6 +7,76 @@ import {localeKey,preferredLocale,readLocale,languageOptions} from '../ui/locale
 import {readSettings} from '../ui/portable-settings.ts'
 import {locale,setLocale,subscribe} from '../ui/i18n.ts'
 import {smoothRim} from '../ui/v3/display-rim.mjs'
+import {slides,mountShowcase} from '../ui/showcase.ts'
+
+test('home and both guides share four lightweight local screenshots without booting the renderer',()=>{
+ assert.equal(slides.length,4)
+ assert.equal(new Set(slides.map(s=>s.image)).size,4)
+ let total=0
+ for(const slide of slides){
+  const data=readFileSync(new URL(slide.image))
+  assert.equal(data.toString('ascii',8,12),'WEBP')
+  total+=data.length
+  for(const copy of [slide.title,slide.alt,slide.copy])assert(copy[0]&&copy[1])
+ }
+ assert(total<320*1024)
+ for(const file of ['ui/home.ts','ui/Welcome.tsx'])assert.match(readFileSync(file,'utf8'),/mountShowcase\(/)
+ assert.doesNotMatch(readFileSync('ui/showcase.ts','utf8'),/fetch\(|webgl|canvas|three|\/packs\/|\/maps\//i)
+})
+
+test('slideshow pauses on hover and focus, preserves manual choices across language changes and detaches',t=>{
+ class Element extends EventTarget{
+  children=[]
+  dataset={}
+  append(node){this.children.push(node)}
+  setAttribute(key,value){this[key]=value}
+  replaceChildren(){this.children=[]}
+  focus(){this.focused=true}
+ }
+ const doc=Object.assign(new EventTarget(),{createElement:()=>new Element()})
+ const motion=Object.assign(new EventTarget(),{matches:false})
+ let tick
+ const win={setTimeout(fn){tick=fn;return 1}}
+ for(const [key,value] of Object.entries({document:doc,window:win,matchMedia:()=>motion,clearTimeout:()=>{tick=undefined}})){
+  const orig=Object.getOwnPropertyDescriptor(globalThis,key)
+  Object.defineProperty(globalThis,key,{configurable:true,value})
+  t.after(()=>{if(orig)Object.defineProperty(globalThis,key,orig);else delete globalThis[key]})
+ }
+ const host=new Element(),view=mountShowcase(host,true)
+ view.translate(false)
+ const [tabs,panel,controls]=host.children
+ const image=panel.children[0].children[0]
+ assert.equal(image.src,slides[0].image)
+ for(const [enter,leave] of [['mouseenter','mouseleave'],['focusin','focusout']]){
+  host.dispatchEvent(new Event(enter))
+  assert.equal(tick,undefined)
+  host.dispatchEvent(new Event(leave))
+  assert.equal(typeof tick,'function')
+ }
+ tick()
+ assert.equal(image.src,slides[1].image)
+ tabs.children[1].onkeydown({key:'End',preventDefault(){}})
+ assert(tabs.children[3].focused)
+ view.translate(true)
+ assert.equal(image.alt,slides[3].alt[1])
+ assert.equal(tick,undefined)
+ controls.children[5].onclick()
+ assert.equal(image.src,slides[0].image)
+ controls.children[0].onclick()
+ assert.equal(image.src,slides[3].image)
+ controls.children[3].onclick()
+ assert.equal(tabs.children[2]['aria-selected'],'true')
+ view.destroy()
+ doc.dispatchEvent(new Event('visibilitychange'))
+ assert.equal(host.children.length,0)
+ for(const auto of [false,true]){
+  motion.matches=auto
+  const guide=mountShowcase(host,auto)
+  guide.translate(false)
+  assert.equal(tick,undefined)
+  guide.destroy()
+ }
+})
 
 test('first run skips returning profiles and respects skip even before a profile write',()=>{
  const book='northline.profilesByMode.v1'
@@ -63,7 +133,7 @@ test('home buttons translate both ways and pass only an explicit choice to the w
  const buttons=languageOptions.map(([value])=>({value,setAttribute(name,v){this[name]=v}}))
  const headline={dataset:{en:'Plan your raid in 3D'},childNodes:['3D 战术地图'],replaceChildren(text){this.text=text}}
  const html={},description={content:'中文描述'}
- const fakeDocument={documentElement:html,querySelector:s=>s.startsWith('meta')?description:{},
+ const fakeDocument={documentElement:html,querySelector:s=>s.startsWith('meta')?description:s==='#showcase'?null:{},
   querySelectorAll:s=>s==='#language button'?buttons:[headline]}
  for(const [name,value] of Object.entries({document:fakeDocument,window:{addEventListener(){}},localStorage:store})){
   const orig=Object.getOwnPropertyDescriptor(globalThis,name)

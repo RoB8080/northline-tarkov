@@ -8,6 +8,8 @@
 
 ## 数据与图标
 
+- `ui/showcase/` 中的四张 WebP 用于首页和首次引导，取自 Northline 生产前端的隔离演示场景。画面使用上述独立底图、示例进度与定位事件、[tarkov.dev](https://tarkov.dev/) 的任务、物品图标及行情快照。示例价格为拍摄时数据，图中游戏素材权利归原权利人。
+
 - 地图任务浮窗与任务页的目标说明来自 [tarkov.dev 静态数据](https://json.tarkov.dev/)。用 scripts/objective-text.mjs 按目标 ID 合并三模式双语文本，补译部分英文回退条目。
 - 首领候选点来自 [tarkov.dev 静态地图数据](https://json.tarkov.dev/)，运行 `node scripts/boss-spawns.mjs <快照目录>` 按模式提取有正概率的记录并合并同位名称。出生点使用下列 MIT 图标中的玩家图形并在运行时按类别调色。
 

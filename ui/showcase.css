@@ -1,0 +1,27 @@
+.showcase{display:grid;min-width:0;gap:14px;container-type:inline-size;color:var(--foreground)}
+.showcase button{appearance:none;display:inline-flex;justify-content:center;align-items:center;border:0;cursor:pointer;padding:0;background:transparent;color:inherit;font:inherit;position:relative}
+.showcase button:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
+.showTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--border)}
+.showTabs .showTab{white-space:nowrap;min-height:44px;font-size:clamp(13px,2.65cqw,16px);font-weight:600;color:var(--muted-foreground)}
+.showTabs .showTab[aria-selected=true]{color:var(--primary-hover);background:linear-gradient(transparent,var(--accent));box-shadow:inset 0 -2px var(--primary)}
+.showcase button:hover{color:var(--primary-hover)}
+.showFrame{position:relative;aspect-ratio:8/5;background:var(--surface-track);border-radius:var(--radius-panel);overflow:hidden;isolation:isolate}
+.showFrame:after{content:'';position:absolute;inset:0;pointer-events:none;border:1px solid var(--border-card-highlight);border-radius:inherit}
+.showFrame img{width:100%;height:100%;display:block;object-fit:contain}
+.showPanel p{margin:14px 0 0;font-size:clamp(14px,2.6cqw,16px);line-height:1.6;min-height:3.2em;color:var(--foreground);text-wrap:pretty}
+.showControls{display:flex;align-items:center;justify-content:center;position:relative;color:var(--muted-foreground)}
+.showControls button{height:34px;width:36px;border-radius:var(--radius)}
+.showControls .showPlay{position:absolute;right:0}
+.showControls button:hover{background:var(--secondary)}
+.showPrev:before,.showNext:before{content:'';height:8px;width:8px;border-top:2px solid;border-right:2px solid;transform:rotate(45deg)}
+.showPrev:before{transform:rotate(-135deg)}
+.showControls .showDot{width:27px}
+.showDot:before{content:'';width:6px;height:6px;background:var(--input);border-radius:50%}
+.showDot[aria-current=true]:before,.showDot:hover:before{background:var(--primary-hover)}
+.showPlay:before{content:'';height:12px;width:10px;box-sizing:border-box;border-inline:3px solid}
+.showPlay[data-playing=false]:before{width:0;height:0;border:7px solid transparent;border-right:none;border-left:10px solid currentColor}
+@container(max-width:520px){
+ .showPanel p{min-height:4.8em;margin-top:10px}
+ .showTabs .showTab{min-height:38px}
+}
+@media(prefers-reduced-motion:no-preference){.showcase button{transition:color .18s,background-color .18s}}

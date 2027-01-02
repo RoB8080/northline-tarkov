@@ -1,4 +1,6 @@
-import {ArrowRight,Github,Languages,Layers3,Route,ShieldCheck,FolderOpen,Import} from 'lucide-react'
+import {ArrowRight,Github,Languages,FolderOpen,Import} from 'lucide-react'
+import {useEffect,useRef} from 'react'
+import {mountShowcase} from './showcase'
 import {useLocale} from './Language'
 import {setLocale} from './i18n'
 import {languageOptions} from './locale'
@@ -15,6 +17,18 @@ import './welcome.css'
 function remember(){
  try{storage.setItem(welcomeKey,'1')}catch{/* Session-only mode */}
  dismissHelp()
+}
+
+function WelcomeShowcase({en}:{en:boolean}){
+ const host=useRef<HTMLElement>(null)
+ const carousel=useRef<ReturnType<typeof mountShowcase>|null>(null)
+ useEffect(()=>{
+  const view=mountShowcase(host.current!,false)
+  carousel.current=view
+  return ()=>view.destroy()
+ },[])
+ useEffect(()=>carousel.current?.translate(en),[en])
+ return <section className="showcase" ref={host}/>
 }
 
 export function Welcome({enter}:{enter:()=>void}){
@@ -34,9 +48,7 @@ export function Welcome({enter}:{enter:()=>void}){
     <div className="welcomeIntro">
      <small>{en?'FIELD GUIDE':'初次使用'}</small>
      <h1>{text('准备进入地图','Ready for the map')}</h1>
-     <p><Layers3/>{text('放大 3D 地图，逐栋查看室内楼层。','Zoom in to explore each building floor by floor.')}</p>
-     <p><Route/>{text('在地图上找到任务目标，规划行动路线。','Find quest objectives and plan your route.')}</p>
-     <p><ShieldCheck/>{text('开源工具。仅在本机只读解析日志和截图文件名，不读取游戏内存，不修改游戏文件。','Open source. Reads logs and screenshot filenames locally. Never reads game memory or modifies game files.')}</p>
+     <WelcomeShowcase en={en}/>
     </div>
     <div className="welcomeSetup">
      <div className="welcomeLanguage">
