@@ -149,10 +149,10 @@ test('names and eligibility are local to the current survey, not the previous nu
 test('published headers, payload hashes, canonical sites, play and masks',async()=>{
  const manifest=read('v3-manifest.json')
  const revision=createHash('sha256').update(manifest).digest('hex')
- assert.equal(revision,'713e9d5165d4f617b11c5d1875706544154b194c823ff651e0e0a7eb39e325b9')
+ assert.equal(revision,'ea5f3617d5b92f4d67cabbb13a4993399398e7ed511d01f1599e3abaca4883cc')
  const exemplars={
   reserve:[[6,'bp','黑兵'],[19,'wb','白主教'],[55,'wn','白马楼'],[32,'dome','穹顶雷达站']],
-  customs:[[65,'dorm3','三层宿舍'],[77,'dorm2','二层宿舍'],[16,'red','大红仓']]
+  customs:[[64,'dorm3','三层宿舍'],[76,'dorm2','二层宿舍'],[16,'red','大红仓']]
  }
  let buildings=0,levels=0,lockedOut=0
  let pmc=0,scav=0,boxes=0,mines=0,members=0,doors=0,classified=0,located=0
