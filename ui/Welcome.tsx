@@ -61,8 +61,6 @@ export function Welcome({enter}:{enter:()=>void}){
      <small>{en?'FIELD GUIDE':'初次使用'}</small>
      <h1>{text('准备进入地图','Ready for the map')}</h1>
      <WelcomeShowcase en={en}/>
-     {capabilities.desktop&&<ShortcutChoices {...{en,selected,toggle,busy}}/>}
-     {error&&<div role="alert">{text('未能创建勾选的快捷方式，请重试或跳过。','Could not create selected shortcuts. Retry or skip.')}</div>}
     </div>
     <div className="welcomeSetup">
      <div className="welcomeLanguage">
@@ -79,6 +77,8 @@ export function Welcome({enter}:{enter:()=>void}){
       <ProgressData en={en} onImported={remember}/>
      </div>
      <p>{text('可选导入任务、藏身处进度和偏好，确认前可预览变化。','Preview changes before importing quests, hideout progress and preferences.')}</p>
+     {capabilities.desktop&&<ShortcutChoices {...{en,selected,toggle,busy}}/>}
+     {error&&<div role="alert">{text('未能创建勾选的快捷方式，请重试或跳过。','Could not create selected shortcuts. Retry or skip.')}</div>}
     </div>
    </div>
    <div className="welcomeBottom">
