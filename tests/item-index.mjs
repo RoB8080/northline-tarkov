@@ -468,6 +468,15 @@ test('item cards use shared slots and only label nonempty loose sources',()=>{
  assert.doesNotMatch(ui+readFileSync('ui/items.css','utf8'),/#[a-f0-9]{3,8}\b|·/i)
 })
 
+test('recipe profit follows output in the same flow with no separate craft or barter header',()=>{
+ const ui=readFileSync('ui/Items.tsx','utf8')
+ assert.doesNotMatch(ui+readFileSync('ui/items.css','utf8'),/recipeHead/)
+ assert.match(ui,/className="recipeOutput".*\n\s*<Tooltip[^>]*>\s*<button[^>]*className="recipeProfit"/)
+ const card=ui.slice(ui.indexOf('function RecipeCard(')).split('\nfunction ')[0]
+ assert.doesNotMatch(card,/<(?:Source|Wrench|ArrowLeftRight)\b|['"](?:制作|交换|Craft|Barter)['"]/)
+ assert.match(card,/className="recipeRow"[^>]*>\s*<div className="recipeFlow"/)
+})
+
 test('custom item rows share explorer navigation while the map dialog keeps its own controls',()=>{
  const explorer=readFileSync('ui/LootCommandExplorer.tsx','utf8')
  const page=readFileSync('ui/Items.tsx','utf8')

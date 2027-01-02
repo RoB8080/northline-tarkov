@@ -13,7 +13,7 @@ import {LootCommandExplorer} from './LootCommandExplorer'
 import {needs} from './loot'
 import {LegendIcon} from './LegendIcon'
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
-import {ArrowUpRight,ArrowRight,ArrowLeftRight,Clock3,Info,Check,ChevronRight,ClipboardList,MapPinned,Package,PackageOpen,RotateCcw,Wrench} from 'lucide-react'
+import {ArrowUpRight,ArrowRight,Clock3,Info,Check,ChevronRight,ClipboardList,MapPinned,Package,PackageOpen,RotateCcw,Wrench} from 'lucide-react'
 import {useLocale} from './Language'
 import {uiText} from './i18n'
 import type {ItemJump,Log,Status,Task} from './types'
@@ -235,7 +235,6 @@ function RecipeCard({recipe:r,prices,id,data,byId,inspect,levels,ll,get,showTask
  const production=craft?earnings(r,prices):null
  const estimate=craft?production:batchEarnings(r,prices)
  const task=r.task
- const Source=craft?Wrench:ArrowLeftRight
  const status=gate.unlocked==null?t('待确认','Unverified'):gate.unlocked?t('已解锁','Unlocked'):t('未解锁','Locked')
  const breakdown=<span className="profitTip">
   {estimate?<><span>{t('消耗材料','Materials')}<b>{cash(estimate.cost)}</b></span>
@@ -258,16 +257,6 @@ function RecipeCard({recipe:r,prices,id,data,byId,inspect,levels,ll,get,showTask
   </div>
  }
  return <div className="recipeRow" data-kind={craft?'craft':'barter'}>
-  <div className="recipeHead">
-   <span><Source size={14}/>{craft?t('制作','Craft'):t('交换','Barter')}</span>
-   <Tooltip side="top" content={breakdown}>
-    <button type="button" className="recipeProfit" data-sign={estimate?Math.sign(estimate.batch):undefined}>
-     {t('预估收益','Est. profit')}<strong>{estimate?margin(estimate.batch):'—'}</strong>
-     {production&&<small>{margin(production.hour)}{t('/小时','/h')}</small>}
-     <Info size={13}/>
-    </button>
-   </Tooltip>
-  </div>
   <div className="recipeFlow">
    <div className="recipeParts">
     {r.inputs.map((a,i)=><div key={i}>{part(a)}</div>)}
@@ -276,6 +265,13 @@ function RecipeCard({recipe:r,prices,id,data,byId,inspect,levels,ll,get,showTask
    </div>
    <ArrowRight size={18} aria-hidden="true"/>
    <div className="recipeOutput">{part(r.output,true)}</div>
+   <Tooltip side="top" content={breakdown}>
+    <button type="button" className="recipeProfit" data-sign={estimate?Math.sign(estimate.batch):undefined}>
+     <span>{t('预估收益','Est. profit')}<Info size={12}/></span>
+     <strong>{estimate?margin(estimate.batch):'—'}</strong>
+     {production&&<small>{margin(production.hour)}{t('/小时','/h')}</small>}
+    </button>
+   </Tooltip>
   </div>
   <div className="recipeMeta">
    <span data-ready={gate.unlocked??'unknown'}>{status}</span>
