@@ -18,19 +18,18 @@
 .viewport .okWindow .tool[role=group]{display:flex;flex-wrap:nowrap;gap:2px;padding:0;height:38px;max-width:100%;overflow-x:auto;scrollbar-width:thin}
 .viewport .okWindow .tool[role=group] button{height:36px;flex-shrink:0;padding:0 10px;gap:6px;display:inline-flex}
 .okWindow .tool svg{color:#d9c297}
-/* Stable width keeps the dock and its drawer still as a screenshot arrives. */
-.viewport .okWindow .tool #screenshot-position{width:116px;padding:0 8px;gap:8px;justify-content:flex-start;line-height:15px;text-align:left;border-radius:var(--radius);background:var(--secondary);color:var(--foreground);box-shadow:none}
-html[lang=en] .viewport .okWindow .tool #screenshot-position{width:184px}
-#screenshot-position span{display:grid;gap:1px}
+/* Keep the hit area aligned with the other tools, even when the status changes. */
+.viewport .okWindow .tool #screenshot-position{position:relative;width:36px;padding:0;justify-content:center;color:var(--muted-foreground);box-shadow:none}
+.viewport .okWindow #screenshot-position svg{width:16px;height:16px;color:currentColor}
+#screenshot-position::after{content:"";position:absolute;right:5px;bottom:5px;box-sizing:border-box;width:5px;height:5px;border-radius:50%;border:1px solid var(--muted-foreground)}
+.viewport .okWindow .tool #screenshot-position[aria-checked=true]{color:var(--primary);background:var(--accent)}
+#screenshot-position[aria-checked=true]::after{background:var(--primary);border:0}
+#screenshot-position[data-state=located]::after{background:var(--text-success)}
+.viewport .okWindow .tool #screenshot-position[data-state=mismatch]{border-color:var(--text-warning)}
+#screenshot-position[data-state=mismatch]::after{background:var(--text-warning)}
 #display-panel .displayOption:has(label[for=local-position]):has(small){display:grid;grid-template-columns:1fr auto;row-gap:0}
 #display-panel .displayOption label[for=local-position]~.switch{grid-column:2;grid-row:1 / 3}
-#screenshot-position small{font-family:inherit;font-size:11px;line-height:13px;font-weight:400;color:var(--muted-foreground)}
-.viewport .okWindow #screenshot-position svg{width:17px;height:17px;color:currentColor}
-.viewport .okWindow .tool #screenshot-position[aria-checked=true]{background:var(--accent);color:var(--accent-foreground);border-color:var(--border-track-accent)}
-#screenshot-position[aria-checked=true] small{color:var(--primary)}
-#screenshot-position[data-state=located] small{color:var(--text-success)}
-#screenshot-position[data-state=mismatch] small{color:var(--text-warning)}
-.viewport .okWindow .tool #screenshot-position:hover{background:var(--secondary-hover);border-color:var(--primary)}
+.viewport .okWindow .tool #screenshot-position:hover{background:var(--secondary-hover)}
 .viewport .okWindow .tool #screenshot-position:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
 .okWindow .toolTasks small{color:#d5b67e;font:11px var(--mono)}
 .viewport .okWindow .tool .pinSlot{flex-shrink:0}

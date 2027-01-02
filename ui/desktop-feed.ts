@@ -23,6 +23,12 @@ export const locationLabels={
  off:['关闭','Off'],waiting:['等待本局截图','Awaiting screenshot'],
  located:['已定位','Located'],mismatch:['地图不匹配','Map mismatch']
 } as const
+export const locationHints={
+ off:['点击开启，仅读取截图文件名与时间。','Click to enable. Only filenames and timestamps are read.'],
+ waiting:['在本局游戏中截图，即可标记位置和朝向。','Take a screenshot in this raid to mark your position and direction.'],
+ located:['显示上次截图的位置和朝向。再次截图即可更新。','Showing your last screenshot position and direction. Take another to update it.'],
+ mismatch:['请切回本局地图再定位，当前地图不显示位置。','Return to the raid map to see your position. It is hidden on this map.']
+} as const
 export function sameCoordinates(raid:string|undefined,view:string){
  return !!raid&&primaryMap(raid)===primaryMap(view)
 }

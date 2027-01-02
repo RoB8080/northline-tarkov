@@ -39,7 +39,7 @@ import {useUpdates} from './Updates'
 import {capabilities,gameSync,packs,shell,storage as preferencesStore} from './platform'
 import {DesktopDownload} from './DesktopDownload'
 import {ResumeFolders} from './settings/WebData'
-import {readLocationEnabled,saveLocationEnabled,locationStatus,locationLabels,sameCoordinates} from './desktop-feed'
+import {readLocationEnabled,saveLocationEnabled,locationStatus,locationLabels,locationHints,sameCoordinates} from './desktop-feed'
 import {Paths} from './Paths'
 import type {Clock} from './raid-clock'
 import {BtrPanel,useBtr} from './BtrPanel'
@@ -53,6 +53,7 @@ import {startTransition,useCallback,useState,useEffect,useMemo,useRef} from 'rea
 import {ReferenceBar} from './ReferenceBar'
 import {createRoot} from 'react-dom/client'
 import {Map as MapIcon,Settings,UserRound,NotebookTabs,SlidersHorizontal,Truck,Layers3,ScanLine,Route,LocateFixed,Camera,Flag} from 'lucide-react'
+import {Tooltip} from './components/ui/tooltip'
 import {Button} from './components/ui/button'
 import {Switch} from '@base-ui/react/switch'
 import './wiki.css'
@@ -584,6 +585,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
  },[hidden,replay])
  const positionLabel=english?'Screenshot position':'截图定位'
  const positionState=locationLabels[tracking][Number(english)]
+ const positionHint=locationHints[tracking][Number(english)]
  const displayTitle=english?'Display':'视图开关'
  function option(id:string,label:string,value:boolean,change:(v:boolean)=>void,tail?:React.ReactNode){
   return <div className="displayOption"><label htmlFor={id}>{label}</label>{tail}
@@ -610,11 +612,12 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
  </Button>
  <Button id="dock" title={uiText("图层筛选")+'  ]'} aria-expanded={layers} onClick={()=>togglePanel('layers')}><Layers3/>{english?'Layers':'图层'}</Button>
  <span className="pinSlot"/>
- {capabilities.desktop&&<Button id="screenshot-position" role="switch" aria-checked={live} data-state={tracking}
-  aria-label={positionLabel} aria-describedby="screenshot-status" onClick={toggle}
-  title={live?(english?'Turn off screenshot position':'关闭截图定位'):(english?'Enable screenshot position':'开启截图定位')}>
-  <Camera aria-hidden="true"/><span>{positionLabel}<small id="screenshot-status" aria-live="polite">{positionState}</small></span>
- </Button>}
+ {capabilities.desktop&&<Tooltip side="bottom" content={<><strong>{positionLabel} / {positionState}</strong><br/>{positionHint}</>}>
+  <Button id="screenshot-position" role="switch" aria-checked={live} data-state={tracking}
+   aria-label={positionLabel+' / '+positionState} onClick={toggle}>
+   <Camera aria-hidden="true"/>
+  </Button>
+ </Tooltip>}
  <Button id="map-display" aria-expanded={!!display} aria-label={displayTitle} title={displayTitle} onClick={()=>togglePanel('display')}><SlidersHorizontal/>{english?'View':'视图'}</Button>
 </div></OverlayWindow>}
  {routeSlot&&createPortal(<Button disabled={noGraph||!!data.raster} title={uiText(noGraph?"此地图暂无路线数据":data.raster?"瓦片底图缺少可通行边界":routing?'收起路线':'规划路线')} id="plan" onClick={()=>plan(!routing)} aria-pressed={routing}><Route/>{routing?(english?'Close route':'收起路线'):(english?'Plan route':'规划路线')}</Button>,routeSlot)}
@@ -642,7 +645,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
  {capabilities.gameSync&&<>
  {option('local-position',positionLabel,live,toggle,capabilities.desktop&&<small>{positionState}</small>)}
  <small className="locationNote">{capabilities.desktop
-  ?(english?'Remembers this choice on this device. Reads only screenshot filenames and timestamps during a raid.':'本机记住开关状态。战局中仅读取截图文件名与时间。')
+  ?positionHint+(english?' This device remembers your choice.':'本机记住开关状态。')
   :(english?'Off on launch. Reads filenames only and marks your last location on this map.':'每次启动默认关闭。仅读取截图文件名，在主地图标记上次截图位置。')}</small>
  </>}
  <label className="cutRadius"><span>{english?'Cutaway radius':'透视圈半径'}</span><input type="range" min="18" max="25" value={view.cutRadius??20} onChange={e=>update({cutRadius:Number(e.target.value)})}/><output>{view.cutRadius??20} m</output></label>
