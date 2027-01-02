@@ -47,41 +47,53 @@ export function quotes(feed:Feed,now:number){
  const fresh=(time:number,ttl:number)=>time>0&&time<=now&&now-time<ttl
  const flea=!feed.offline&&fresh(feed.fetchedAt,refreshMs)
  const trader=!feed.traderCached&&fresh(feed.traderTime,traderRefreshMs)
- // Vendor sell offers are resale values, never purchase costs.
- const buy=(id:string)=>{
+ // Flea currency applies only to listings. Trader offers are always in RUB.
+ const valid=(n:number|null)=>n!=null&&Number.isFinite(n)&&n>0?n:null
+ function reference(id:string){
   const q=feed.prices[id]
-  return flea&&q?.currency==='RUB'?q.low??q.avg:null
+  if(!q)return
+  const rub=flea&&q.currency==='RUB'
+  return {low:rub?valid(q.low):null,avg:rub?valid(q.avg):null,sell:trader?valid(q.sell):null}
+ }
+ // Purchase hints outside recipes must never quote a resale value as a buy price.
+ function buy(id:string){
+  const q=reference(id)
+  return q?.low??q?.avg??null
+ }
+ function material(id:string){
+  const q=reference(id),listing=q?.low??q?.avg
+  if(listing!=null)return {unit:listing,trader:false}
+  return q?.sell!=null?{unit:q.sell,trader:true}:null
  }
  function sell(id:string){
-  const q=feed.prices[id]
-  if(!q||!flea||q.currency!=='RUB')return null
-  const listing=q.avg??q.low
-  const vendor=trader?q.sell:null
-  if(vendor!=null&&vendor>(listing??0))return {unit:vendor,trader:true}
+  const q=reference(id),listing=q?.avg??q?.low
+  if(q?.sell!=null&&q.sell>(listing??0))return {unit:q.sell,trader:true}
   return listing!=null?{unit:listing,trader:false}:null
  }
- const reference=(id:string)=>{
-  const q=feed.prices[id]
-  if(q?.currency!=='RUB')return
-  return {avg:flea?q.avg:null,low:flea?q.low:null,sell:trader?q.sell:null}
- }
- return {flea,trader,buy,sell,reference}
+ return {flea,trader,buy,material,sell,reference}
 }
 export type Quotes=ReturnType<typeof quotes>
+
+export function recipeBreakdown(r:Recipe,q:Quotes){
+ const inputs=r.inputs.map(([id,count,flags])=>{
+  const tool=!!flags?.tool
+  const price=tool?null:q.material(id)
+  return {id,count,tool,price,total:price?price.unit*count:null}
+ })
+ const [id,count]=r.output,price=q.sell(id)
+ const output={id,count,price,total:price?price.unit*count:null}
+ const consumed=inputs.filter(i=>!i.tool)
+ const missing=consumed.filter(i=>!i.price).map(i=>i.id)
+ if(!price)missing.push(id)
+ const opportunity=consumed.some(i=>i.price?.trader)
+ const cost=consumed.length&&!r.questItems?.length&&consumed.every(i=>i.total!=null)
+  ?consumed.reduce((sum,i)=>sum+i.total!,0):null
+ const estimate=price&&cost!=null?{cost,batch:price.unit*count-cost,sale:price}:null
+ return {inputs,output,missing,opportunity,cost,estimate}
+}
 // A barter has a batch value but no meaningful hourly rate.
 export function batchEarnings(r:Recipe,q:Quotes){
- if(r.questItems?.length)return null
- const inputs=r.inputs.filter(i=>!i[2]?.tool)
- const sale=q.sell(r.output[0])
- if(!inputs.length||!sale)return null
- let cost=0
- for(const [item,n] of inputs){
-  const price=q.buy(item)
-  if(!price)return null
-  cost+=price*n
- }
- const batch=sale.unit*r.output[1]-cost
- return {cost,batch,sale}
+ return recipeBreakdown(r,q).estimate
 }
 export function earnings(r:Recipe,q:Quotes){
  if(!r.duration||r.duration<0||!Number.isFinite(r.duration))return null

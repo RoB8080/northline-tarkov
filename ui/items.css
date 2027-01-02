@@ -105,7 +105,7 @@ header nav button{min-width:105px;padding-inline:15px}
 .detailBody:has(.recipePanel){display:flex;flex-direction:column}
 .recipeList{overflow-y:auto;overscroll-behavior:contain;scroll-padding:8px;display:grid;grid-template-columns:minmax(0,1fr);padding:0 16px 16px;gap:12px}
 .recipeRow{min-width:0;background:var(--surface-card);border-radius:var(--radius-panel);border:1px solid var(--border-card-highlight);font-size:12px;font-variant-numeric:tabular-nums}
-.recipeMeta,.recipeCondition,.recipeParam,.profitTip>span,.recipeProfit>span{display:flex;align-items:center;gap:5px}
+.recipeMeta,.recipeCondition,.recipeParam,.recipeProfit>span{display:flex;align-items:center;gap:5px}
 .recipeFlow>svg{color:var(--primary)}
 .recipeFooter{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 10px;color:var(--muted-foreground);background:var(--surface-card-foot)}
 .recipeFooter .recipeProfit{border-radius:var(--radius);padding:4px;gap:7px;color:var(--muted-foreground);font-size:11px;cursor:help;white-space:nowrap}
@@ -113,10 +113,6 @@ header nav button{min-width:105px;padding-inline:15px}
 .recipeProfit[data-sign="-1"]{--gain:var(--destructive)}
 .recipeProfit strong,.recipeProfit small{color:var(--gain,var(--foreground));font:600 15px var(--mono);white-space:nowrap}
 .recipeProfit small{font-size:12px;font-weight:400}
-.profitTip{display:grid;gap:5px}
-.profitTip>span{justify-content:space-between;gap:20px}
-.profitTip b{font-family:var(--mono);white-space:nowrap}
-.profitTip>span:last-child{color:var(--muted-foreground);font-size:12px}
 .recipeMeta{flex-wrap:wrap}
 .recipeMeta .recipeCondition{gap:3px;max-width:100%;min-height:26px;padding:3px 7px;border-radius:var(--radius);border:1px solid transparent;background:var(--secondary);color:var(--muted-foreground);font:inherit;line-height:18px;text-align:left;white-space:normal;overflow-wrap:anywhere}
 .recipeMeta .recipeCondition[data-missing=true]{background:var(--accent);color:var(--primary-hover);border-color:color-mix(in srgb,var(--primary) 46%,transparent)}

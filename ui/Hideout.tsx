@@ -13,6 +13,7 @@ import {Checkbox} from './components/ui/checkbox'
 import {SearchField} from './components/ui/search-field'
 import {Switch} from './components/ui/switch'
 import {Tabs,SegmentedControl} from './components/ui/tabs'
+import {RecipeProfitTip} from './RecipeProfitTip'
 import {Tooltip} from './components/ui/tooltip'
 import {normalize,terms,type Balance,type Catalog,type Entry,type Ingredient,type Levels} from './item-index'
 import {craftDuration,currentNeeds,groupCrafts,lanes,craftProfit,orderedInputs,quotes,upgrades,type Need,type Craft,type Quotes,type Sort,type Upgrade} from './craft-plan'
@@ -99,11 +100,11 @@ export function Hideout(p:Props){
   <div className="hoTop"><More p={p}/></div>
   <Tabs<HomePage> listElement={<PageHeader/>} value={page} onChange={setPage} className="stationBar" panelClassName="hoBody" label={t('藏身处','Hideout')}
     options={[[ 'crafts',<><Wrench/>{t('制作','Crafts')}</>],['stations',<><Layers3/>{t('设施升级','Stations')}</>]]}>
-   <ItemHoverCard hidden={hidden} details={({id,output})=>{
+   <ItemHoverCard hidden={hidden} details={({id,output,material})=>{
     const item=p.byId.get(id),map=p.spots[id]?.[0]?.[0],need=needs.get(id)
-    const why=reasons(p,need),sale=output?prices.sell(id):null
+    const why=reasons(p,need),sale=output?prices.sell(id):material?prices.material(id):null
     return {item,name:item?.name[lang]??data.recipes?.questNames[id]?.[lang]??id,
-     price:prices.reference(id),unit:output?sale?.unit:prices.buy(id),vendor:sale?.trader,
+     price:prices.reference(id),unit:output||material?sale?.unit:prices.buy(id),vendor:sale?.trader,
      needs:[...why.tasks,...why.stations],fir:need?.fir,
      inspect:()=>p.inspect(id),map:map?()=>p.showMap(map,id):undefined}
    }}>
@@ -175,7 +176,7 @@ function Board({p,prices,needs}:{p:Props;prices:Quotes;needs:Map<string,Need>}){
     <Button variant="ghost" aria-label={t('关闭','Dismiss')} onClick={()=>hint(false)}><X/></Button>
    </div>}
    <div className="hoLanes" ref={rail}>
-    {visible.map(l=><StationLane key={l.id} {...l} sort={sort} p={p}/>)}
+    {visible.map(l=><StationLane prices={prices} key={l.id} {...l} sort={sort} p={p}/>)}
     {!visible.length&&<p className="hoEmpty">{t('没有符合条件的配方','No matching recipes')}</p>}
    </div>
   </PageBody>
@@ -189,7 +190,7 @@ function Board({p,prices,needs}:{p:Props;prices:Quotes;needs:Map<string,Need>}){
  </>
 }
 
-function StationLane({p,id,level,rows,sort}:{p:Props;id:string;level:number;rows:Craft[];sort:Sort}){
+function StationLane({p,id,level,rows,sort,prices}:{p:Props;prices:Quotes;id:string;level:number;rows:Craft[];sort:Sort}){
  const s=p.data.stations[id],Icon=stationIcons[s.normalizedName]??Layers3
  const name=s.names[p.lang]
  return <article className="craftLane" data-unbuilt={!level}>
@@ -197,7 +198,7 @@ function StationLane({p,id,level,rows,sort}:{p:Props;id:string;level:number;rows
   <ScrollArea.Root className="craftScroll">
    <ScrollArea.Viewport className="craftList" aria-label={name}>
     <ScrollArea.Content>
-     {rows.map(c=><CraftCard key={c.recipe.id} c={c} p={p} sort={sort} preview={!level}/>)}
+     {rows.map(c=><CraftCard prices={prices} key={c.recipe.id} c={c} p={p} sort={sort} preview={!level}/>)}
      {!rows.length&&<p className="hoEmpty">{p.t('当前进度尚未解锁配方','No unlocked recipes yet')}</p>}
     </ScrollArea.Content>
    </ScrollArea.Viewport>
@@ -206,7 +207,7 @@ function StationLane({p,id,level,rows,sort}:{p:Props;id:string;level:number;rows
  </article>
 }
 
-function CraftCard({p,c,sort,preview}:{p:Props;c:Craft;sort:Sort;preview:boolean}){
+function CraftCard({p,c,sort,preview,prices}:{p:Props;prices:Quotes;c:Craft;sort:Sort;preview:boolean}){
  const {recipe:r,need,profit}=c
  const {data,t,lang}=p
  const why=reasons(p,need)
@@ -215,7 +216,7 @@ function CraftCard({p,c,sort,preview}:{p:Props;c:Craft;sort:Sort;preview:boolean
  function slot([id,count,a]:Ingredient,index:number,output=false){
   const item=p.byId.get(id),name=item?.name[lang]??data.recipes?.questNames[id]?.[lang]??id
   const tool=a?.tool
-  return <ItemSlot key={id+':'+index} variant={output?'output':'ingredient'} {...{id,item,name,count,tool,functional:a?.functional}} onClick={()=>p.inspect(id)}/>
+  return <ItemSlot material={!output} key={id+':'+index} variant={output?'output':'ingredient'} {...{id,item,name,count,tool,functional:a?.functional}} onClick={()=>p.inspect(id)}/>
  }
  const title=p.byId.get(r.output[0])!.name[lang]
  const gain=craftProfit(profit,lang)
@@ -231,9 +232,11 @@ function CraftCard({p,c,sort,preview}:{p:Props;c:Craft;sort:Sort;preview:boolean
   </div>
   <div className="craftStats">
    <Clock3/>{craftDuration(r.duration,lang)}
-   <span className="craftProfit" data-sign={gain?.sign} data-hour={sort==='hour'}>
-    {gain?<><span>{gain.batch}</span>{' '}<span>{gain.hour}</span></>:'—'}
-   </span>
+   <Tooltip side="bottom" content={<RecipeProfitTip recipe={r} byId={p.byId} {...{data,prices,lang}}/>}>
+    <span className="craftProfit" tabIndex={0} data-sign={gain?.sign} data-hour={sort==='hour'}>
+     <Info/>{gain?<><span>{gain.batch}</span>{' '}<span>{gain.hour}</span></>:'—'}
+    </span>
+   </Tooltip>
   </div>
  </div>
 }

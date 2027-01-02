@@ -1,0 +1,16 @@
+.nlTip:has(.profitTip){
+ width:min(388px,var(--available-width),calc(100vw - 20px));max-width:none;
+ padding:0;overflow:auto;max-height:min(var(--available-height),calc(100vh - 28px));
+ overscroll-behavior:contain;text-wrap:wrap;background:var(--popover);
+}
+.profitTip{display:grid;font-size:13px;line-height:1.45;gap:9px;padding:13px 16px;color:var(--popover-foreground)}
+.profitTip b{font:600 13px var(--mono);white-space:nowrap;font-variant-numeric:tabular-nums}
+.quoteHeading,.quoteLine{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:12px}
+.quoteHeading{font-weight:600;color:var(--primary)}
+.quoteHeading:not(:first-child){padding-top:10px;border-top:1px solid var(--border)}
+.quoteLine small,.quoteExcluded{color:var(--muted-foreground);font-size:12px}
+.quoteLine small{grid-column:1/-1;white-space:pre-wrap;font-variant-numeric:tabular-nums}
+.quoteLine[data-source=trader] small,.quoteNote{color:var(--primary)}
+.quoteLine[data-source=missing] small,.quoteHeading [data-sign="-1"]{color:var(--destructive)}
+.quoteHeading [data-sign="1"]{color:var(--success)}
+.quoteNote{font-size:12px;padding:7px 9px;background:color-mix(in srgb,var(--primary) 7%,transparent);border-radius:var(--radius)}

@@ -10,7 +10,7 @@ import type {Entry} from './item-index'
 import './item-hover.css'
 
 export type ItemSource={name:string;count?:number}
-export type ItemContext={kind?:ItemKind;inMapPickup?:boolean;location?:TaskPin&{map:string};sources?:ItemSource[]}
+export type ItemContext={material?:boolean;kind?:ItemKind;inMapPickup?:boolean;location?:TaskPin&{map:string};sources?:ItemSource[]}
 type Part=ItemContext&{id:string;name?:string;count:number;tool?:boolean;output?:boolean;functional?:boolean}
 type Details={
  name:string;item?:Entry;price?:{avg:number|null;low:number|null;sell:number|null}
@@ -45,7 +45,7 @@ function Summary({part,info}:{part:Part;info:Details}){
    <div key={label}><dt>{label}</dt><dd>{v}</dd></div>)}</dl>
   <div className="ipTotal">×{part.count}
    {part.functional&&<span>{en?'Functional':'需完好'}</span>}
-   {part.tool?<><Wrench size={13}/>{en?'Tool kept':'工具不消耗'}</>:<b>{part.output?(info.vendor?(en?'Trader total':'回收小计'):(en?'Flea total':'跳蚤小计')):(en?'Subtotal':'小计')}　{cash(unit==null?null:unit*part.count)}</b>}
+   {part.tool?<><Wrench size={13}/>{en?'Tool kept':'工具不消耗'}</>:<b>{part.output?(info.vendor?(en?'Trader total':'回收小计'):(en?'Flea total':'跳蚤小计')):info.vendor?(en?'Opportunity cost':'机会成本估算'):(en?'Subtotal':'小计')}　{cash(unit==null?null:unit*part.count)}</b>}
   </div>
   </>}
   {!!part.sources?.length&&<section>
