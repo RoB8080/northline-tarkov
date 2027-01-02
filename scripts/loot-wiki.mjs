@@ -28,7 +28,12 @@ export function parsePage(page){
 async function sync(){
  mkdirSync(cache,{recursive:true})
  const templates=JSON.parse(readFileSync(process.argv.find(s=>s.startsWith('--source='))?.slice(9)??'sources/atlas-pve.json')).data.lootContainers
- const tables=Object.fromEntries(Object.keys(templates).sort().map(id=>[id,null]))
+ const idsInUse=new Set(Object.keys(templates))
+ for(const {key} of JSON.parse(readFileSync('maps/manifest.json')).maps){
+  const loot=JSON.parse(readFileSync('maps/'+key+'.loot.json'))
+  for(const p of [...loot.points,...Object.values(loot.containersByMode??{}).flatMap(d=>d.add)])if(p.templateId)idsInUse.add(p.templateId)
+ }
+ const tables=Object.fromEntries([...idsInUse].sort().map(id=>[id,null]))
  const ids=[]
  let next={}
  do{

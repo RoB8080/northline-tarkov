@@ -303,6 +303,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
     bundle.bosses=bosses[game]?.[key]??[]
     bundle.transits=transitsFor(transit,key)
     bundle.seasonal??=historicalPoints(key)
+    Object.assign(bundle.lootCounts,bundle.lootCountsByMode?.[game])
     bundle.lootCounts.loose=ordinaryCount(bundle.lootCounts.loose,bundle.seasonal)
     if(id!==revision)return
     if(bundle.data.key!==key||!binary.byteLength||(!prepared(binary)&&(binary.byteLength%32||entry&&entry.vertexCount*32!==binary.byteLength))||!Array.isArray(bundle.data.features))throw Error('Map version mismatch')
@@ -455,7 +456,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
  const native=prepared(binary)
  const btr=useBtr(bundle.btr,clock?.raidMapId===key?clock:null,key,scope)
  const network=btr.data
- const loot=useLoot(key,tasks,log,get,pack.revision,items?.items)
+ const loot=useLoot(key,quests.game,tasks,log,get,pack.revision,items?.items)
  const [[a,b],[c,d]]=data.bounds
  const home=key==='the-labyrinth'?{x:0,z:26,range:116,pitch:62,yaw:Math.PI,follow:false}:key==='the-lab'?{x:-180,z:-312,range:276,pitch:58,yaw:Math.PI,follow:false}:{x:(a+c)/2,z:(b+d)/2+Math.abs(b-d)*.135,range:Math.max(Math.abs(c-a)*.9,Math.abs(d-b)*1.1),pitch:45,yaw:Math.PI,follow:false}
  const [view,setView]=useState<View>(()=>{

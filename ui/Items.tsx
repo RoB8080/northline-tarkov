@@ -63,7 +63,7 @@ export function Items({itemJump,ll,map,data,game,home,tab,levels,save,hidden,tas
  const [checked,check]=useState(new Set<string>())
  const detail=useRef<HTMLDivElement>(null)
  const {items}=data
- const spots=useMemo(()=>locations(data.spots),[data.spots])
+ const spots=useMemo(()=>locations(data.spots,data.containerCounts,data.containerDelta),[data])
  const byId=useMemo(()=>new Map(items.map(i=>[i.id,i])),[items])
  const available=useMemo(()=>new Set(tasks.map(i=>i.id)),[tasks])
  const status=tasks.map(i=>get(i.id)).join(',')

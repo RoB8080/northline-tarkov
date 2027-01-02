@@ -12,6 +12,12 @@ const labels:Record<string,Label>={
  drawer:['drawer','文件柜抽屉'],'duffle-bag':['bags','旅行包'],'plastic-suitcase':['bags','行李箱'],
  'ration-supply-crate':['other','口粮补给箱'],'cash-register':['other','收银机'],'bank-cash-register':['other','银行收银机'],
  'dead-scav':['other','Scav 遗体'],'scav-body':['other','Scav 遗体'],'pmc-body':['other','PMC 遗体'],
+ 'outdated-pc-block':['computer','旧电脑机箱'],'gaming-pc':['computer','游戏电脑'],
+ 'unlocked-medical-supply-crate':['medical','医疗补给箱'],'opened-technical-supply-crate':['tools','技术补给箱'],
+ 'unlocked-ration-supply-crate':['other','口粮补给箱'],'luggage-suitcase':['bags','行李箱'],
+ 'safe-ammo-compartment':['safe','保险箱弹药隔间'],'unlocked-wooden-crate':['tools','木箱'],
+ 'cash-register-tar2-2':['other','收银机'],'black-weapon-crate':['weapon','黑色武器箱'],
+ corpse:['other','遗体'],'soldier-body':['other','士兵遗体'],'usec-body':['other','USEC 遗体'],
  'civilian-body':['other','平民遗体'],'lab-technician-body':['other','实验员遗体']
 }
 export interface LootSource{

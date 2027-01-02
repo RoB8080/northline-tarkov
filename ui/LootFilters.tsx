@@ -1,3 +1,4 @@
+import {pointsForMode} from './loot'
 import {packs} from './platform/packs'
 import {loadLootPrefs,saveLootPrefs} from './map-preferences'
 import {useLocale} from './Language'
@@ -15,7 +16,7 @@ import {ordinaryLoot} from './seasonal'
 import {off,categories,groups,filterLoot,needs,questItems,type Counts,type Group,type Filter,type LootPack} from './loot'
 import type {Task,Status,Log} from './types'
 
-export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status,revision=0,items?:Entry[]){
+export function useLoot(key:string,game:Catalog['game'],tasks:Task[],log:Log,get:(id:string)=>Status,revision=0,items?:Entry[]){
  const [local,set]=useState<Filter>(()=>loadLootPrefs()),[loaded,save]=useState<LootPack>(),[error,fail]=useState(false)
  const pack=loaded?.key===key?loaded:undefined
  const filter=local
@@ -41,7 +42,7 @@ export function useLoot(key:string,tasks:Task[],log:Log,get:(id:string)=>Status,
   return ()=>ctrl.abort()
  },[key,enabled,pack,revision])
  const language=useLocale()
- const ordinary=useMemo(()=>pack&&ordinaryLoot(pack.points),[pack])
+ const ordinary=useMemo(()=>pack&&ordinaryLoot(pointsForMode(pack,game)),[pack,game])
  const points=useMemo(()=>language==='en'?ordinary?.map(p=>({...p,name:uiText(p.name),items:p.items.map(i=>({...i,name:uiText(i.name)}))})):ordinary,[ordinary,language])
  const entries=useMemo(()=>new Map(items?.map(i=>[i.id,i])),[items])
  const taskNotes=useMemo(()=>{
@@ -101,7 +102,7 @@ export function LootBar({control,open}:{control:Control;open:()=>void}){
 }
 
 export function LootModal({map,data,names,levels,control,close,apply,tasks,get,log}:{tasks:Task[];get:(id:string)=>Status;log:Log;map:string;data:Catalog;names:Record<string,string>;levels:Record<string,number>;control:Control;close:()=>void;apply:(ids:string[])=>void}){
- const spots=useMemo(()=>locations(data.spots),[data])
+ const spots=useMemo(()=>locations(data.spots,data.containerCounts,data.containerDelta),[data])
  const status=tasks.map(t=>get(t.id)).join(',')
  const totals=useMemo(()=>balance(data,levels,get,log.objectives,new Set(tasks.map(t=>t.id))),[data,levels,status,tasks,log.objectives])
  return <LootCommandExplorer mode="map-modal" pins={control.filter.pins} {...{map,data,names,totals,spots,required:control.required,close,apply}}/>

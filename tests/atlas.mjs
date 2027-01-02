@@ -150,13 +150,11 @@ test('tree filters and zoom preserve pointer focus; detail keeps objective FIR, 
 import {looseCatalog,suggestions,filterLoot,needs,playerSymbol,visible,off} from '../ui/loot.ts'
 import {compileLoot} from '../scripts/loot.ts'
 test('loot packets preserve coordinates, quantities, item IDs and normalized container groups',()=>{
- const raw=read('.local/downloads.json'),maps=Object.values(read(raw.pve).data.maps)
  for(const id of ['customs','woods']){
-  const w=maps.find(x=>x.normalizedName===id)
   const latest=Object.values(read('sources/static-pve-maps.json').data.maps).find(x=>x.normalizedName===id)
   const {points,counts}=read('maps/'+id+'.loot.json')
   assert.deepEqual(counts,pack(id).lootCounts)
-  assert.equal(points.reduce((n,p)=>n+p.count,0),w.lootContainers.length+latest.lootLoose.length)
+  assert.equal(points.reduce((n,p)=>n+p.count,0),latest.lootContainers.length+latest.lootLoose.length)
   const loose=points.filter(p=>p.group==='loose')
   assert.deepEqual(loose.map(p=>p.items.map(i=>i.itemId)),latest.lootLoose.map(p=>p.items))
   assert.deepEqual(loose.map(({x,y,z})=>[x,y,z]),latest.lootLoose.map(({position:p})=>[p.x,p.y,p.z]))

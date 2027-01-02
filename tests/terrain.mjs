@@ -388,8 +388,8 @@ for(const [key,valid,holes,missing,rocks,hard,sites] of [
   for(const {position:p} of original.lootLoose)assert.ok(Number.isFinite(r.anchor(p.x,p.z,p.y)))
   for(const a of [...items,...pois.flatMap(p=>p.exits?.map(e=>e.position)??[])]){
    const h=r.anchor(a.x,a.z,a.y)
-   if(h==null&&a.group==='loose'){
-    // New samples have no surveyed snap. Use the actual terrain/section fallback.
+   if(h==null&&(a.group==='loose'||a.templateId)){
+    // New loot survey coordinates may lack a baked anchor. Verify the runtime fallback.
     assert.ok(Number.isFinite(height(a.floor,a.x,a.z,a.y)))
     continue
    }

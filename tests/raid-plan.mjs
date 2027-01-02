@@ -40,7 +40,7 @@ test('no transit inferred from map count, mixed exit statuses, other actions or 
  assert.deepEqual(uniqueChain([b,a]),['a','b','c'])
  for(const edge of [{from:'a',to:'c'},{from:'c',to:'a'},{from:'d',to:'e'}])assert.equal(uniqueChain([a,b,edge]),undefined)
 })
-for(const [mode,n,chains] of [['pve',20,13],['regular',21,14],['pvp-season',20,13]]){
+for(const [mode,n,chains] of [['pve',20,13],['regular',23,15],['pvp-season',20,13]]){
  test(mode+' transit chains and mismatched destinations survive offline serialization',()=>{
   const {tasks}=JSON.parse(gunzipSync(readFileSync('public/catalog/'+mode+'.pack')))
   const expected=structuredClone(tasks)

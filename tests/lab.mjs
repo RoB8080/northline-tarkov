@@ -34,7 +34,7 @@ test('Lab vector topology, independent floors, props and shafts',()=>{
 })
 test('Lab world anchors use original coordinates on the elevation grid',()=>{
  const exits=lab.pois.filter(p=>p.exits),points=read('the-lab.loot.json').points
- assert.deepEqual([exits.length,lab.marks.length,points.filter(p=>p.type!=='loose').length,points.filter(p=>p.type==='loose').length],[7,20,283,472])
+ assert.deepEqual([exits.length,lab.marks.length,points.filter(p=>p.type!=='loose').length,points.filter(p=>p.type==='loose').length],[7,20,286,472])
  for(const p of [...exits,...lab.marks,...points]){
   assert.equal(p.floor,geo.elevation(p))
   assert.equal(geo.byPoint([p.x,p.z])?.id,1)

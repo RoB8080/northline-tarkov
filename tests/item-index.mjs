@@ -189,7 +189,7 @@ test('Wiki uses an exact Infobox node, only item templates inside the loot secti
  const content=['{{Infobox item','|node = '+id,'}}','{{'+other+'}}','==Loot Table==','{{'+item+'}}','<!--{{'+other+'}}-->','==Trivia==','{{'+other+'}}'].join('\n')
  const row=parsePage({title:'Crate',pageid:2,revisions:[{revid:3,timestamp:'2026-12-01',slots:{main:{content}}}]})
  assert.deepEqual(row,{title:'Crate',pageid:2,revid:3,timestamp:'2026-12-01',id,items:[item],weight:null})
- assert.equal(Object.keys(tables).length,43)
+ assert.equal(Object.keys(tables).length,70)
  assert.ok(Object.values(tables).filter(Boolean).length>=30)
  for(const table of Object.values(tables).filter(Boolean)){
   assert.ok(table.pageid&&table.revid&&Date.parse(table.timestamp))
@@ -198,7 +198,7 @@ test('Wiki uses an exact Infobox node, only item templates inside the loot secti
  }
 })
 test('map and inventory share precise loose and template sources with independent switches',()=>{
- const index=locations(data.spots)
+ const index=locations(data.spots,data.containerCounts)
  const items=new Map(data.items.map(i=>[i.id,i]))
  const cable='5d0375ff86f774186372f685',gas=data.items.find(i=>i.name[1]==='Gas analyzer').id
  const pc=Object.keys(tables).find(id=>tables[id]?.title==='PC block')
@@ -217,9 +217,9 @@ test('map and inventory share precise loose and template sources with independen
  }
  const points=ordinaryLoot(read('customs.loot').points)
  const union=filterLoot(points,{...off,pins:[cable,gas],enabled:['loose']},new Map())
- assert.equal(union.length,399)
- assert.equal(union.filter(h=>h.pinned.length===2).length,213)
- for(const [id,n,m] of [[cable,19,308],[gas,0,285]]){
+ assert.equal(union.length,412)
+ assert.equal(union.filter(h=>h.pinned.length===2).length,215)
+ for(const [id,n,m] of [[cable,19,313],[gas,0,295]]){
   const lookup={id,name:items.get(id).name}
   const hits=filterLoot(points,{...off,lookup},new Map())
   assert.deepEqual(hits,filterLoot(points,{...off,pins:[id]},new Map()).map(h=>({...h,pinned:h.pinned.map(i=>i.name===id?{...i,name:lookup.name[0]}:i)})))
@@ -271,7 +271,7 @@ test('recipe gates respect task completion, station level, trader LL and missing
  assert.equal(recipeGate(b,{},{Prapor:2},done).unlocked,false)
  assert.equal(recipeGate(b,{},{Prapor:3},done).unlocked,true)
 })
-for(const [mode,n,craftTasks,barterTasks] of [['regular',856,31,62],['pve',856,33,62],['pvp-season',833,42,57]]){
+for(const [mode,n,craftTasks,barterTasks] of [['regular',856,33,62],['pve',856,33,62],['pvp-season',834,42,57]]){
  test(mode+' recipes have complete local references and bidirectional lookup',()=>{
   const {recipes,taskNames}=load(mode),idx=recipeIndex(recipes),ids=new Set(base.items.map(i=>i.id))
   for(const [rows,out,used,size,gates] of [[recipes.crafts,idx.craftsFor,idx.craftsUsing,243,craftTasks],[recipes.barters,idx.bartersFor,idx.bartersUsing,n,barterTasks]]){

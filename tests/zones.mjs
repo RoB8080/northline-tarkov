@@ -98,8 +98,11 @@ test('zones: every installed mode can enable the overlay without inventing point
 test('zones: full mode catalogs join the correct pins and retain disjoint areas with repeated IDs',()=>{
  const read=key=>JSON.parse(readFileSync('maps/'+key+'.json'))
  const packets=read('manifest').maps.map(m=>read(m.key))
- for(const [mode,total,light] of [['regular',577,0],['pve',611,15],['pvp-season',599,15]]){
+ for(const [mode,total,light] of [['regular',615,15],['pve',615,15],['pvp-season',603,15]]){
   const {tasks}=JSON.parse(gunzipSync(readFileSync('public/catalog/'+mode+'.pack')))
+  const unlisted=tasks.flatMap(t=>t.goals.flatMap(g=>g.zones??[])).filter(z=>!packets.some(b=>b.data.id===z.map))
+  assert.equal(unlisted.length,12)
+  assert.ok(unlisted.every(z=>z.map==='6a294a5b5eb5f9a1700417b7'))
   let count=0,chain=0
   for(const b of packets){
    const marks=b.marksByMode?.[mode]??b.marks

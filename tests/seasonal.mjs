@@ -50,7 +50,7 @@ test('EOL pools are unique, preserve XYZ, local levels and every candidate',()=>
  const points=seasonalPoints(src,sites)
  assert.equal(points.length,47)
  assert.deepEqual(points,map.seasonal)
- assert.deepEqual(points,json('maps/end-of-the-line.loot.json').points)
+ assert.deepEqual(points,json('maps/end-of-the-line.loot.json').points.filter(p=>p.type==='seasonal'))
  assert.deepEqual(Object.fromEntries(Object.entries(Object.groupBy(points,p=>p.floor_label)).map(([k,v])=>[k,v.length])),{'1F':30,'2F':9,'3F':6,B1:1,M3:1})
  for(const p of points){
   assert.deepEqual(p.items.map(i=>i.itemId),p.item_ids)
@@ -146,7 +146,8 @@ test('All 16 entries retain every ordinary item while separating seasonal pools'
   assert.equal(new Set(docs.map(x=>x.id)).size,docs.length)
   assert.equal(ordinaryCount(pack.counts.loose,docs),ordinary.filter(p=>p.group==='loose').length)
   if(key==='end-of-the-line'){
-   assert.equal(ordinary.length,0)
+   assert.equal(ordinary.reduce((n,p)=>n+p.count,0),377)
+   assert.ok(ordinary.every(p=>p.templateId))
    assert.ok(docs.every(p=>p.season===2))
    continue
   }

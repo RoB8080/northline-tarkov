@@ -57,7 +57,7 @@ function TaskItems({props,children}:{props:Props;children:ReactNode}){
   if(!data)return
   const totals=balance(data,hideout,get,log.objectives,new Set(tasks.map(t=>t.id)))
   const needs=currentNeeds(totals,upgrades(data,hideout,new Set()).materials,get)
-  return {needs,byId:new Map(data.items.map(i=>[i.id,i])),spots:locations(data.spots)}
+  return {needs,byId:new Map(data.items.map(i=>[i.id,i])),spots:locations(data.spots,data.containerCounts,data.containerDelta)}
  },[data,hideout,get,log.objectives,tasks])
  const lang=locale()==='en'?1:0
  return <ItemIndex.Provider value={index?.byId??new Map()}><ItemHoverCard hidden={props.hidden} details={({id,name:fallback,kind,location})=>{
