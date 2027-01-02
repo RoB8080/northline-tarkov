@@ -63,7 +63,6 @@
 #filter-panel .exitOptions .legendIcon{width:16px;height:17px}
 #filter-panel .lootOptions button{min-width:0;padding-inline:5px;gap:4px;white-space:normal;font-size:12px}
 #filter-panel .lootOptions small{margin-left:auto}
-#local-position{color:#dec38e}
 .viewport .questSummary{position:absolute;left:16px;bottom:16px;height:36px;display:flex;align-items:center;padding:0 12px;color:#e2ca9d;font-weight:600;font-size:13px}
 .viewport .navbox{left:16px;bottom:60px}
 .viewport .inspect{left:16px;top:64px}

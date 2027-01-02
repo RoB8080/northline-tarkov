@@ -6,7 +6,7 @@ Northline is an independent Windows tactical map and quest journal for Escape fr
 
 Northline has no floating overlay or global hotkeys. It does not monitor game windows, inject code into processes, read game memory, modify game files, intercept network traffic or track other players.
 
-**Screenshot position is off at each launch.** To opt in, open View on the tactical map. During a raid, with the map page open, Northline reads coordinates and heading only from filenames in Screenshots. It checks timestamps to select the latest capture for the raid. It does not read image pixels for positioning. The marker appears on the main 3D map and updates on a new screenshot. New positions are not saved to raid history.
+**Screenshot position is off by default.** Toggle it in View or on the desktop map toolbar. The desktop app remembers your choice on this device. The web app starts with positioning off each time. During a raid, with the map page open, Northline reads coordinates and heading only from filenames in Screenshots. It checks timestamps to select the latest capture for the raid. It does not read image pixels for positioning. The marker appears on the main 3D map and updates on a new screenshot. New positions are not saved to raid history.
 
 The x64 installer runs per user. Remove it through Windows Settings → Apps → Installed apps. The standalone executable requires WebView2. The external-data edition downloads verified data on first use and map packs as needed. Back up local progress before removing NorthlineData.
 

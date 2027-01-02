@@ -81,7 +81,7 @@ export function MapHelp({close,hasBtr}:{hasBtr:boolean;close:()=>void}){
  return <div data-drawer="map-tools" id="map-guide" inert={useExiting()} role="region" aria-label={title}>
    <div className="guideTitle">{title}<button type="button" aria-label={en?'Close':'关闭'} onClick={()=>{close();document.getElementById('map-help')?.focus()}}>×</button></div>
    {rows.map(([keys,label],i)=><div className="guideRow" key={i}>
-    <span>{keys.map((k,j)=>k==='/'?<small key={k}>/</small>:<kbd key={j} title={i===rows.length-1?(en?'Enable Screenshot position under View first. Northline reads filenames only.':'先在「视图」开启截图定位，再用游戏截图键。仅读取截图文件名。'):undefined}>{k}</kbd>)}</span>
+    <span>{keys.map((k,j)=>k==='/'?<small key={k}>/</small>:<kbd key={j} title={i===rows.length-1?(en?'Enable Screenshot position first. Northline reads only filenames and timestamps.':'先开启截图定位，再用游戏截图键。仅读取截图文件名与时间。'):undefined}>{k}</kbd>)}</span>
     <span>{label}{i===rows.length-1&&<small>{en?'Opt in under View':'需在视图开启'}</small>}</span>
    </div>)}
  </div>

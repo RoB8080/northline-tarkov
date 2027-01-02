@@ -1,4 +1,4 @@
-import {desktopFeed,screenshotInterval,locationDefault,sameCoordinates} from '../ui/desktop-feed.ts'
+import {desktopFeed,screenshotInterval,readLocationEnabled,saveLocationEnabled,locationStatus,locationLabels,sameCoordinates} from '../ui/desktop-feed.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {appendFile,mkdir,mkdtemp,writeFile} from 'node:fs/promises'
@@ -105,9 +105,34 @@ test('Sandbox and Sandbox_high resolve to separate maps without relying on the v
  }
 })
 
-test('screenshot positioning requires an explicit opt-in on every startup',()=>{
+test('desktop remembers only explicit screenshot consent across restarts, failing closed',()=>{
  assert.equal(screenshotInterval,500)
- assert.equal(locationDefault,false)
+ const saved=new Map()
+ const restart=()=>({getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)})
+ assert.equal(readLocationEnabled(restart()),false)
+ assert.equal(saved.size,0)
+ for(const enabled of [true,false]){
+  assert.equal(saveLocationEnabled(restart(),enabled),true)
+  assert.equal(readLocationEnabled(restart()),enabled)
+  assert.equal(saved.size,1)
+ }
+ assert.equal(readLocationEnabled({getItem:()=>'bad'}),false)
+ assert.equal(readLocationEnabled({getItem(){throw Error('blocked')}}),false)
+ assert.equal(saveLocationEnabled({setItem(){throw Error('blocked')}},true),false)
+})
+test('position status follows the current raid, map and consent without leaking stale fixes',()=>{
+ const clock={id:'now',raidMapId:'factory'},sample={raid:'now',point:{x:1,z:3}}
+ assert.equal(locationStatus(false,clock,'factory',sample),'off')
+ assert.equal(locationStatus(false,clock,'woods',sample),'off')
+ assert.equal(locationStatus(true,null,'factory',sample),'waiting')
+ assert.equal(locationStatus(true,clock,'factory'),'waiting')
+ assert.equal(locationStatus(true,clock,'factory',{...sample,raid:'old'}),'waiting')
+ assert.equal(locationStatus(true,clock,'woods',sample),'mismatch')
+ assert.equal(locationStatus(true,clock,'factory',{...sample,point:null}),'mismatch')
+ assert.equal(locationStatus(true,clock,'night-factory',sample),'located')
+ assert.equal(locationStatus(true,clock,'factory',sample),'located')
+ assert.deepEqual(Object.values(locationLabels).map(x=>x[0]),['关闭','等待本局截图','已定位','地图不匹配'])
+ assert.equal(new Set(Object.values(locationLabels).map(x=>x[1])).size,4)
 })
 test('only the two Ground Zero variants share coordinates across maps',()=>{
  for(const a of ['ground-zero','ground-zero-21']){

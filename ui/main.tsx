@@ -39,7 +39,7 @@ import {useUpdates} from './Updates'
 import {capabilities,gameSync,packs,shell,storage as preferencesStore} from './platform'
 import {DesktopDownload} from './DesktopDownload'
 import {ResumeFolders} from './settings/WebData'
-import {locationDefault,sameCoordinates} from './desktop-feed'
+import {readLocationEnabled,saveLocationEnabled,locationStatus,locationLabels,sameCoordinates} from './desktop-feed'
 import {Paths} from './Paths'
 import type {Clock} from './raid-clock'
 import {BtrPanel,useBtr} from './BtrPanel'
@@ -52,7 +52,7 @@ import {effectiveLog,toggleObjective,currentGoal} from './objectives'
 import {startTransition,useCallback,useState,useEffect,useMemo,useRef} from 'react'
 import {ReferenceBar} from './ReferenceBar'
 import {createRoot} from 'react-dom/client'
-import {Map as MapIcon,Settings,UserRound,NotebookTabs,SlidersHorizontal,Truck,Layers3,ScanLine,Route,LocateFixed,Flag} from 'lucide-react'
+import {Map as MapIcon,Settings,UserRound,NotebookTabs,SlidersHorizontal,Truck,Layers3,ScanLine,Route,LocateFixed,Camera,Flag} from 'lucide-react'
 import {Button} from './components/ui/button'
 import {Switch} from '@base-ui/react/switch'
 import './wiki.css'
@@ -163,7 +163,16 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  },[])
  const {tasks:Tasks,items:Items,profile:ProfilePage,hints,waiting,retry:retryPanel}=usePanels(page,loader,game,warmCatalog)
  const [retry,reload]=useState(0)
- const [live,listen]=useState(locationDefault),[sample,setFix]=useState<{raid:string;point:Position;capturedAt?:number}>()
+ const [live,listen]=useState(()=>capabilities.desktop&&readLocationEnabled(preferencesStore))
+ const [sample,setFix]=useState<{raid:string;point:Position|null;capturedAt?:number}>()
+ function toggleLocation(){
+  const next=!live
+  if(capabilities.desktop&&!saveLocationEnabled(preferencesStore,next)){
+   nlToast(language==='en'?'Could not save screenshot preference':'截图定位偏好未能保存','warning')
+  }
+  listen(next)
+  setFix(undefined)
+ }
  const [target,focus]=useState<MapTarget>()
  const clock=useRaidClock()
  const session=clock?.id
@@ -184,9 +193,10 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const webGate=useWebMap(key)
  const pendingPack=!!webGate
  useEffect(()=>{resetPins()},[selectedMap,game,session])
- const fix=live&&sameCoordinates(clock?.raidMapId,key)&&sample?.raid===session?sample?.point:undefined
+ const tracking=locationStatus(live,clock,key,sample)
+ const fix=tracking==='located'?sample?.point??undefined:undefined
  const [flash,notify]=useState('')
- const [message,note]=useState('')
+ const message=capabilities.web&&live&&session?locationLabels[tracking][Number(language==='en')]:''
  useEffect(()=>{
   if(!capabilities.gameSync)return
   void readLogs(false)
@@ -194,7 +204,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
   return ()=>{request.current++;scanning.current=false;stop()}
  },[game])
  useEffect(()=>{
-  if(!live||!capabilities.gameSync||!mapVisible||replay)return
+  if(!live||!capabilities.gameSync||!mapVisible||replay||!session||!clock)return
   let busy=false,stopped=false
   const readPosition=async()=>{
    if(busy)return
@@ -202,22 +212,22 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
    try{
     const r=await gameSync.observe(live,session)
     if(stopped)return
-    if(r.position?.length!==4||!r.position.every(Number.isFinite)||r.phase!=='战局中'){
-     note(r.phase==='战局中'?'等待坐标':'');setFix(undefined);return
-    }
-    if(r.mapId&&entries.some(m=>m.scene===r.scene&&m.key!==r.mapId)){setFix(undefined);note('地图版本不一致');return}
-    const [x,y,z,yaw]=r.position
     const raid=r.raid
-    if(!raid)return
-    setFix(prev=>prev?.raid===raid&&prev.capturedAt===r.capturedAt&&prev.point.x===x&&prev.point.y===y&&prev.point.z===z&&prev.point.yaw===yaw
+    if(raid!==session||r.phase!=='战局中'){setFix(undefined);return}
+    if(r.mapId&&!sameCoordinates(r.mapId,clock.raidMapId)){
+     setFix(prev=>prev?.raid===raid&&prev.point===null?prev:{raid,point:null})
+     return
+    }
+    if(r.position?.length!==4||!r.position.every(Number.isFinite)){setFix(undefined);return}
+    const [x,y,z,yaw]=r.position
+    setFix(prev=>prev?.raid===raid&&prev.capturedAt===r.capturedAt&&prev.point?.x===x&&prev.point.y===y&&prev.point.z===z&&prev.point.yaw===yaw
      ?prev:{raid,capturedAt:r.capturedAt,point:{x,y,z,yaw}})
-    note('本地坐标')
-   }catch{if(!stopped){setFix(undefined);note('未取得本地坐标')}}finally{busy=false}
+   }catch{if(!stopped)setFix(undefined)}finally{busy=false}
   }
   void readPosition()
   const stop=gameSync.subscribe(readPosition,'screens')
   return ()=>{stopped=true;stop()}
- },[live,session,mapVisible,!!replay])
+ },[live,session,clock?.raidMapId,mapVisible,!!replay])
  useEffect(()=>{
   if(pendingPack){setPack(undefined);setLoader(undefined);return}
   let controller:AbortController|undefined
@@ -300,7 +310,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
     if(id!==revision)return
     controller.abort()
     if(loaded||existing)setLoader(undefined)
-    if(!loaded&&existing){choose(existing.bundle.data.key);note(uiText('地图版本不一致'))}
+    if(!loaded&&existing){choose(existing.bundle.data.key);show(uiText('地图版本不一致'))}
     else if(!loaded)progress?.fail(typeof reason==='string'?reason:undefined)
     else show(locale()==='en'?'Map update failed':'地图更新失败')
    }
@@ -354,7 +364,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
     options={modes.map(g=>({value:g,label:modeName(g,language==='en'),detail:uiText(profilesByMode[g].profile.side)}))}/>
    <Feedback core={shell?.core} game={game} en={language==='en'} map={key} name={regionName(entries,key,language==='en')} visible={mapVisible} issue={loader?.snapshot().issue}/>
    <button id="settings-tab" aria-label={uiText('设置')} title={uiText('设置')} aria-pressed={page==='settings'} onClick={()=>setPage('settings')}><Settings/></button>
-  {(saveFailed||!replay&&message&&mapVisible)&&<span role="status" className="mapNotice">{saveFailed?(language==='en'?'Progress could not be saved':'进度未能保存'):uiText(message)}</span>}
+  {(saveFailed||!replay&&message&&mapVisible)&&<span role="status" className="mapNotice">{saveFailed?(language==='en'?'Progress could not be saved':'进度未能保存'):message}</span>}
  </div>
  </header>
  {/* Keep stable hosts mounted. Mode-scoped siblings must never share a React key. */}
@@ -371,8 +381,8 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {<Raids key={`raids:${game}`} book={book} tasks={tasks} visible={page==='raids'} showTask={id=>{journal({id});setPage('tasks')}} enter={(r,focusPoint)=>{book.play({...r,focusPoint});setPage('map')}}/>}
  <main key="page:map" hidden={!mapVisible} className="atlas">
  {flash&&<div key="map:notice" role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'var(--primary)',borderRadius:'var(--radius-panel)',fontSize:13}}>{flash}</div>}
- {!pendingPack&&pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage levels={hideout} exit={()=>{book.play(undefined);setPage('raids')}} back={back} book={book} quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={`scene:${primaryMap(key)}`} side={side} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,live,fix,target,session,clock}}
-  toggle={()=>{listen(!live);setFix(undefined);note(live?'':'等待坐标')}}
+ {!pendingPack&&pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage levels={hideout} exit={()=>{book.play(undefined);setPage('raids')}} back={back} book={book} quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={`scene:${primaryMap(key)}`} side={side} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,tracking,fix,target,session,clock}}
+  toggle={toggleLocation}
 /> : <OverlayLayoutManager key="map:placeholder" className="viewport" storageKey={mapLayoutKey} defaults={mapDefaults} en={language==='en'} active={mapVisible}>
   {<OverlayWindow label={language==='en'?'Map tools':'地图工具'}>
    <div className="mapRegion"><Region current={key} entries={entries} en={language==='en'} open={open}/></div>
@@ -389,7 +399,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
 
 type MapTarget={map:string;pin?:TaskPin;preview?:string;uid?:string;item?:string;door?:string}
 type ReturnView={map:string;view:View;routing:boolean;pin?:Goal}
-type Props={levels:Record<string,number>;exit:()=>void;book:Records;back:{current:ReturnView|undefined};quests:Journal;items?:Catalog;side:Side;sync:Sync;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:ManualStatus)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;live:boolean;toggle:()=>void;fix?:Position}
+type Props={levels:Record<string,number>;exit:()=>void;book:Records;back:{current:ReturnView|undefined};quests:Journal;items?:Catalog;side:Side;sync:Sync;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:ManualStatus)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;tracking:ReturnType<typeof locationStatus>;toggle:()=>void;fix?:Position}
 import {WikiGuide} from './WikiGuide'
 function DocumentFilters({points,pois,toggle,reference,selectAll}:{
  points:NonNullable<Bundle['seasonal']>;pois:string[];toggle:(key:string)=>void
@@ -420,7 +430,7 @@ function DocumentFilters({points,pois,toggle,reference,selectAll}:{
   </div>)}
  </div>
 }
-function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,target,session,pack,entries,tasks,get,log,state,open,hidden,live,toggle,fix}:Props){
+function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,target,session,pack,entries,tasks,get,log,state,open,hidden,tracking,toggle,fix}:Props){
  const replay=book.replay
  const {bundle,binary}=pack,{data,marks}=bundle,key=data.key
  const forces=useMemo(()=>forceRows(bundle.bosses??[],quests.game).counts,[bundle,quests.game])
@@ -479,6 +489,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
   .filter(g=>g.preview||get(g.task)==='active'),[marks,log,state,tasks,muted,preview,priority,get])
  const pin=currentGoal(goals,localPin)
  useEffect(()=>{if(localPin&&!pin)focusPin(undefined)},[localPin,pin])
+ const live=tracking!=='off'
  const pos=fix
  const geo=useMemo(()=>model(data),[data])
  const actor=useMemo(()=>pos?{...observation(geo,pos),...(native&&Number.isFinite(pos.y)?{h:pos.y}:{})}:null,[geo,pos,native])
@@ -571,6 +582,8 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
   window.addEventListener('keydown',shortcut)
   return ()=>window.removeEventListener('keydown',shortcut)
  },[hidden,replay])
+ const positionLabel=english?'Screenshot position':'截图定位'
+ const positionState=locationLabels[tracking][Number(english)]
  const displayTitle=english?'Display':'视图开关'
  function option(id:string,label:string,value:boolean,change:(v:boolean)=>void,tail?:React.ReactNode){
   return <div className="displayOption"><label htmlFor={id}>{label}</label>{tail}
@@ -597,6 +610,11 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
  </Button>
  <Button id="dock" title={uiText("图层筛选")+'  ]'} aria-expanded={layers} onClick={()=>togglePanel('layers')}><Layers3/>{english?'Layers':'图层'}</Button>
  <span className="pinSlot"/>
+ {capabilities.desktop&&<Button id="screenshot-position" role="switch" aria-checked={live} data-state={tracking}
+  aria-label={positionLabel} aria-describedby="screenshot-status" onClick={toggle}
+  title={live?(english?'Turn off screenshot position':'关闭截图定位'):(english?'Enable screenshot position':'开启截图定位')}>
+  <Camera aria-hidden="true"/><span>{positionLabel}<small id="screenshot-status" aria-live="polite">{positionState}</small></span>
+ </Button>}
  <Button id="map-display" aria-expanded={!!display} aria-label={displayTitle} title={displayTitle} onClick={()=>togglePanel('display')}><SlidersHorizontal/>{english?'View':'视图'}</Button>
 </div></OverlayWindow>}
  {routeSlot&&createPortal(<Button disabled={noGraph||!!data.raster} title={uiText(noGraph?"此地图暂无路线数据":data.raster?"瓦片底图缺少可通行边界":routing?'收起路线':'规划路线')} id="plan" onClick={()=>plan(!routing)} aria-pressed={routing}><Route/>{routing?(english?'Close route':'收起路线'):(english?'Plan route':'规划路线')}</Button>,routeSlot)}
@@ -622,8 +640,10 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
  <div className="displayHome">
  <h2>{displayTitle}</h2>
  {capabilities.gameSync&&<>
- {option('local-position',english?'Screenshot position':'截图定位',live,toggle)}
- <small className="locationNote">{english?'Off on launch. Reads filenames only and marks your last location on this map.':'每次启动默认关闭。仅读取截图文件名，在主地图标记上次截图位置。'}</small>
+ {option('local-position',positionLabel,live,toggle,capabilities.desktop&&<small>{positionState}</small>)}
+ <small className="locationNote">{capabilities.desktop
+  ?(english?'Remembers this choice on this device. Reads only screenshot filenames and timestamps during a raid.':'本机记住开关状态。战局中仅读取截图文件名与时间。')
+  :(english?'Off on launch. Reads filenames only and marks your last location on this map.':'每次启动默认关闭。仅读取截图文件名，在主地图标记上次截图位置。')}</small>
  </>}
  <label className="cutRadius"><span>{english?'Cutaway radius':'透视圈半径'}</span><input type="range" min="18" max="25" value={view.cutRadius??20} onChange={e=>update({cutRadius:Number(e.target.value)})}/><output>{view.cutRadius??20} m</output></label>
  {option('trail',english?'Trail':'足迹',view.trail,trail=>update({trail}),history.length>0&&<Button id="clear-trail" onClick={()=>trail([])}>{english?'Clear':'清空'} {history.length}</Button>)}
