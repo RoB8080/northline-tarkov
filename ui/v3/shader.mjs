@@ -92,8 +92,10 @@ float shellHeight(int slot,vec3 p,bool support){
  return limit;
 }
 `
+// Metres outside the survey. Stay inside the existing 34 m distance field.
+export const waterFog={start:10,end:28}
 const boardClip=`
- uniform sampler2D boardField;
+ uniform sampler2D boardField,boardBank;
  uniform vec4 boardBox;
  uniform float boardCut;
  uniform vec2 boardMist;
@@ -106,18 +108,26 @@ const boardClip=`
  // The short surveyed band buries terrain seams. Opaque architecture
  // keeps writing depth across that band, even where its colour is pure sky.
  bool fogEnabled(){return boardMist.y>boardMist.x;}
- vec3 fadeBoundary(vec3 lit,vec3 p,bool shell){
+ float coastalWeight(vec2 p){
+  vec2 uv=(vec2(-p.x,p.y)-boardBox.xy)/boardBox.zw;
+  return textureLod(boardBank,uv,0.).r;
+ }
+ vec3 fadeBoundary(vec3 lit,vec3 p,bool shell,bool water){
   if(!fogEnabled())return lit;
   float d=boardDistance(p.xz);
-  // Zoom and altitude may widen only the outside of the fog band.
   if(d<=boardMist.x)return lit;
+  // A rock above the water still writes opaque depth. Fade both at the
+  // same world position so the sky cannot silhouette the nearer surface.
+  float contact=coastalWeight(p.xz);
+  if(contact>=1.)return lit;
+  if(water)return mix(mix(lit,boardSky,smoothstep(boardMist.x,boardMist.y,d)),lit,contact);
   float rise=shell?smoothstep(4.,23.,p.y-boardAir.y):0.;
   float end=min(33.,boardMist.y+rise*mix(16.,12.,boardAir.x));
   float t=smoothstep(boardMist.x,end,d);
   t+=t*(1.-t)*(.15+.40*boardAir.x);
   // Diffuse sky tint in linear light, exactly zero at both endpoints.
   vec3 light=vec3(.22,.27,.32)*(1.-boardSky);
-  return mix(lit,boardSky,t)+light*(t*(1.-t));
+  return mix(mix(lit,boardSky,t)+light*(t*(1.-t)),lit,contact);
  }
  bool offBoard(vec2 p){
   return boardCut>=0.&&boardDistance(p)>boardCut;
@@ -274,12 +284,18 @@ void main(){
   gl_FragDepth=gl_FragCoord.z;
  #endif
  #ifdef GROUND
-  // A near-vertical survey edge beyond the play line is not a wall. Clip
-  // only the terrain in the colour, pick and shadow passes alike.
+  // Extend only visible coastal relief. Pick and shadow retain the dry cut.
   vec3 groundFace=cross(dFdx(wp),dFdy(wp));
   if(boardCut>=0.){
    float d=boardDistance(wp.xz);
-   if(d>boardCut||(boardMist.y<=boardMist.x&&d>.08&&abs(groundFace.y)<.5*length(groundFace)))discard;
+   if(d>boardCut){
+    #if defined(PICK) || defined(DEPTH)
+     discard;
+    #else
+     if(!fogEnabled()||coastalWeight(wp.xz)<=0.)discard;
+    #endif
+   }
+   if(!fogEnabled()&&d>.08&&abs(groundFace.y)<.5*length(groundFace))discard;
   }
  #else
   if(!fogEnabled()&&offBoard(wp.xz))discard;
@@ -351,7 +367,7 @@ void main(){
   #if defined(GROUND) && !defined(DEPTH) && !defined(PICK)
    float datum=texelFetch(storeys,ivec2(opening,5),0).z;
    gl_FragDepth=1.;
-   gl_FragColor=vec4(fadeBoundary(soilTint(wp.xz),vec3(wp.x,datum,wp.z),false),1.);
+   gl_FragColor=vec4(fadeBoundary(soilTint(wp.xz),vec3(wp.x,datum,wp.z),false,false),1.);
    #include <colorspace_fragment>
    return;
   #else
@@ -591,7 +607,7 @@ void main(){
   #ifdef ALPHA_TO_COVERAGE
    alpha*=cutCoverage;
   #endif
-  gl_FragColor=vec4(fadeBoundary(lit,wp,!drape&&role>.5),alpha);
+  gl_FragColor=vec4(fadeBoundary(lit,wp,!drape&&role>.5,pavement==2.),alpha);
   #include <colorspace_fragment>
  #endif
 }`
@@ -612,6 +628,7 @@ export function shaders(msaa=false){
  u.boardAir={value:new T.Vector2()}
  u.boardSky={value:new T.Color('#11171b')}
  u.boardField={value:null}
+ u.boardBank={value:null}
  u.terrainBox={value:new T.Vector4()}
  const make=(defines,opts={})=>new T.ShaderMaterial({uniforms:u,defines,side:T.DoubleSide,vertexShader,fragmentShader,...opts})
  const edgeAA={alphaToCoverage:msaa}
@@ -786,7 +803,7 @@ const sectionFS=`
     float z=clamp(floor(4096.*log2(1.+1./gl_FragCoord.w)+.5),1.,65535.);
     gl_FragColor=vec4(mod(house,256.),floor(house/256.),mod(z,256.),floor(z/256.))/255.;
    #else
-    gl_FragColor=vec4(fadeBoundary(${charcoal},wp,true),1.);
+    gl_FragColor=vec4(fadeBoundary(${charcoal},wp,true,false),1.);
     #include <colorspace_fragment>
    #endif
   #endif

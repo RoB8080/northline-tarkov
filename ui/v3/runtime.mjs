@@ -158,11 +158,13 @@ export function nativeScene(bin,renderer,overlay,invalidate){
  u.accessTable.value=access.texture
  let trees,signature,last=0,dirty=true,lastPlants=false,lastPeel,active
  let mounting=true
- const plinth=sandTable({field:pack.field,scene,u,land,water,buildings,datum,extent:play.extent,outline:extent.outline,
-  change(filter,refresh){
+ const plinth=sandTable({field:pack.field,plan:pack.plan,scene,u,land,water,buildings,datum,extent:play.extent,outline:extent.outline,
+  change(filter,refresh,rejectCoast){
    scene.background=u.boardSky.value
    if(refresh){
-    for(const index of [world.spatial,land.spatial,trees?.spatial])index?.setBoundary(filter)
+    world.spatial.setBoundary(filter,rejectCoast)
+    land.spatial?.setBoundary(filter,rejectCoast)
+    trees?.spatial.setBoundary(filter)
     dirty=true
    }
    if(!mounting)invalidate()
@@ -391,7 +393,9 @@ export function nativeScene(bin,renderer,overlay,invalidate){
   paint(camera,true)
  }
  function pick(cam,x,y){
-  const {id,depth}=fx.pick(renderer,scene,cam,x*renderer.domElement.clientWidth,y*renderer.domElement.clientHeight)
+  const sample=()=>fx.pick(renderer,scene,cam,
+   x*renderer.domElement.clientWidth,y*renderer.domElement.clientHeight)
+  const {id,depth}=world.spatial.withPick(()=>land.spatial?land.spatial.withPick(sample):sample())
   if(!depth)return
   const pos=new T.Vector3(2*x-1,1-2*y,.5).unproject(cam).sub(cam.position)
   pos.multiplyScalar(depth/pos.dot(cam.getWorldDirection(new T.Vector3()))).add(cam.position)

@@ -536,7 +536,7 @@ export function spatialIndex(uniforms,solid){
    scanned+=entries.length
    const before=visible,small=culledSmall,level=culledLevel,indoor=culledIndoor
    for(const r of entries){
-    if(r.outside||(!full&&!frustum.intersectsBox(r.box)))continue
+    if((r.outside&&(shadow||!r.colourOnly))||(!full&&!frustum.intersectsBox(r.box)))continue
     // Mirror only definite whole-object discards, in both shadow and colour passes.
     // Lower storeys remain visible through atria. Never clip a prop on its top Y.
     if(cut&&r.owner===focus&&(
@@ -571,6 +571,10 @@ export function spatialIndex(uniforms,solid){
     for(const r of entries)if(r.shown!==(r.stamp===stamp))markChanged(r,!r.shown)
    }
   }
+  const changed=compact(shadow,depth)
+  return {active,scanned,total:buckets.length,visible,culledSmall,culledLevel,culledIndoor,changed}
+ }
+ function compact(shadow,depth){
   let changed=false
   for(const batch of batches){
    if(shadow&&!batch.mesh.layers.isEnabled(1))continue
@@ -582,7 +586,7 @@ export function spatialIndex(uniforms,solid){
      if(batch.blending[i]!==blend){batch.dirty=true;batch.blending[i]=blend}
     }
     if(!batch.dirty){
-     if(bounds&&batch.mesh.visible)orderOpaque(batch.mesh,depth(bounds))
+     if(depth&&bounds&&batch.mesh.visible)orderOpaque(batch.mesh,depth(bounds))
      continue
     }
     if(bounds)bounds.makeEmpty()
@@ -627,7 +631,7 @@ export function spatialIndex(uniforms,solid){
    if(mesh.visible!==!!count)changed=true
    mesh.visible=count>0
    if(!count)continue
-   if(bounds)orderOpaque(mesh,depth(bounds))
+   if(depth&&bounds)orderOpaque(mesh,depth(bounds))
    let offset=0,start=Infinity,end=0,old=0,blockIndex=0
    for(let j=0;j<records.length;j++){
     if(blocks&&blockIndex<blocks.length&&j===blocks[blockIndex].begin){
@@ -662,14 +666,33 @@ export function spatialIndex(uniforms,solid){
     attr.needsUpdate=true
    }
   }
-  return {active,scanned,total:buckets.length,visible,culledSmall,culledLevel,culledIndoor,changed}
+  return changed
  }
- function setBoundary(reject){
+ // Hide the colour-only coastal fringe for the one-pixel ID pass.
+ // Keep the original order even in mixed pages.
+ const fringe=[]
+ function withPick(draw){
+  if(!fringe.length)return draw()
+  const shown=fringe.filter(r=>r.colourOnly&&r.shown)
+  if(!shown.length)return draw()
+  try{
+   for(const r of shown)markChanged(r,false)
+   compact(false)
+   return draw()
+  }finally{
+   for(const r of shown)markChanged(r,true)
+   compact(false)
+  }
+ }
+ function setBoundary(reject,rejectCoast){
   const mist=uniforms?.boardMist?.value
   const fog=reject&&mist&&mist.y>mist.x
+  fringe.length=0
   const shells=new Set(),outer=[],walls=new Map()
   for(const {entries} of cells.values())for(const r of entries){
    r.outside=reject?.(r.box)
+   r.colourOnly=false
+   if(r.outside&&rejectCoast&&!rejectCoast(r.box))fringe.push(r)
    if(!fog||!r.role)continue
    // Never use a component's AABB alone to remove the far wall of a
    // crossing shell. Keep related parts together in eye and light streams.
@@ -696,9 +719,12 @@ export function spatialIndex(uniforms,solid){
    if(shells.has(r.tower)||shells.has(r.owner)||
       (!r.owner&&visit(r.box,key=>walls.get(key)?.some(box=>box.intersectsBox(r.box)))))r.outside=false
   }
+  // Run after shell preservation: coastal scenery must never rescue an
+  // unrelated facade, nor participate in shadow or picking streams.
+  for(const r of fringe)r.colourOnly=r.outside
   generation++
  }
- return {add,update,casters,setBoundary}
+ return {add,update,casters,setBoundary,withPick}
 }
 
 // Three's default sort uses the centre of the entire (often map-wide) batch.

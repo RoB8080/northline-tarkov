@@ -33,6 +33,146 @@ export function waterline(surfaces){
  }
 }
 
+// Two distance fields in quarter cells. A wet survey contact authorizes
+// the extension, nearby exposed water limits it on the dry side of a bend.
+// Only the combined R8 weight is uploaded. The survey SDF stays immutable.
+function spread(mask,w,barrier){
+ // A row boundary must never connect the left and right sides.
+ for(let y=w;y<mask.length-w;y+=w)for(let p=y+1;p<y+w-1;p++)if(!barrier?.(p))
+  mask[p]=Math.min(mask[p],mask[p-1]+4,mask[p-w]+4,mask[p-w-1]+6,mask[p-w+1]+6)
+ for(let y=mask.length-2*w;y>=w;y-=w)for(let p=y+w-2;p>y;p--)if(!barrier?.(p))
+  mask[p]=Math.min(mask[p],mask[p+1]+4,mask[p+w]+4,mask[p+w-1]+6,mask[p+w+1]+6)
+}
+export function shoreContact({w,h,data,step,box},water,end,ground){
+ const mask=new Uint8Array(w*h).fill(255),wet=mask.slice()
+ const limit=T.DataUtils.toHalfFloat((end+2*step)/25.5)
+ const bank=T.DataUtils.toHalfFloat(1.2/25.5)
+ for(let p=0;p<mask.length;p++){
+  const abs=data[p]&0x7fff
+  if(abs>limit||((data[p]&0x8000)&&abs>bank))continue
+  const x=box.x+(p%w+.5)*step,z=box.y+((p/w|0)+.5)*step
+  const y=water(x,z)
+  if(!Number.isFinite(y)||ground?.(x,z)>y+2)continue
+  wet[p]=0
+  if(abs<=bank)mask[p]=0
+ }
+ spread(wet,w)
+ // On a quay or rocky apron the survey can stop several metres short
+ // of the actual shoreline. Bridge this gap only with DEM-validated
+ // exposed water. Without height data require direct survey contact.
+ if(ground)for(let p=0;p<mask.length;p++){
+  if((data[p]&0x7fff)<=bank&&wet[p]*step*.25<=18)mask[p]=0
+ }
+ spread(mask,w)
+ for(let p=0;p<mask.length;p++){
+  if((data[p]&0x7fff)>limit||mask[p]===255){mask[p]=0;continue}
+  const d=T.DataUtils.fromHalfFloat(data[p])*25.5
+  // 4:6 chamfer overestimates Euclidean distance by at most sqrt(1.25).
+  const gap=mask[p]*step*.25-1.12*d
+  const contact=1-T.MathUtils.smoothstep(gap,1.2,6)
+  // The sum stays nearly constant on the path from the survey to the
+  // sea, but grows twice as fast on a dry spur pointing away from it.
+  const bankDistance=wet[p]*step*.25
+  const apron=ground?1-T.MathUtils.smoothstep(d+bankDistance,14,22):0
+  const shore=Math.max(apron,1-T.MathUtils.smoothstep(bankDistance,3,7))
+  mask[p]=Math.round(255*contact*shore)
+ }
+ return mask
+}
+
+// A camera DEM fallback is not a surface. For mesh-only cells, use the
+// same transformed triangles as the colour pass, not the instance box.
+export function visualSupport(land,water,plan){
+ const tiles=new Map(),key=(x,z)=>Math.floor(x/16)*65536+Math.floor(z/16)
+ const a=new T.Vector3(),b=a.clone(),c=a.clone(),hit=a.clone(),ray=new T.Ray()
+ ray.direction.set(0,-1,0)
+ let indexed=false
+ function index(){
+  indexed=true
+  if(!plan)return
+  for(const group of [plan.chunks,plan.facades,plan.repeated])for(const rows of group)for(const row of rows){
+   const {aabb_min:lo,aabb_max:hi}=row.i
+   if(row.i.category==='water')continue
+   for(let i=Math.floor(lo[0]/16);i<=Math.floor(hi[0]/16);i++)
+    for(let j=Math.floor(lo[2]/16);j<=Math.floor(hi[2]/16);j++){
+     const k=i*65536+j
+     if(!tiles.has(k))tiles.set(k,[])
+     tiles.get(k).push(row)
+    }
+  }
+ }
+ return (x,z)=>{
+  if(!land.queryOnly&&land.bounds.draw_terrain!==false&&Number.isFinite(land.surface?.(x,z)))return true
+  if(Number.isFinite(water(x,z)))return true
+  if(!indexed)index()
+  for(const {i,g,mt} of tiles.get(key(x,z))??[]){
+   const lo=i.aabb_min,hi=i.aabb_max
+   if(x<lo[0]||x>hi[0]||z<lo[2]||z>hi[2])continue
+   ray.origin.set(x,hi[1]+1,z)
+   const pos=g.attributes.position,ix=g.index.array
+   for(let k=0;k<ix.length;k+=3){
+    a.fromBufferAttribute(pos,ix[k]).applyMatrix4(mt)
+    b.fromBufferAttribute(pos,ix[k+1]).applyMatrix4(mt)
+    c.fromBufferAttribute(pos,ix[k+2]).applyMatrix4(mt)
+    if(ray.intersectTriangle(a,b,c,false,hit))return true
+   }
+  }
+  return false
+ }
+}
+
+// Four-connected exterior of the survey + supported coastal band. Keep
+// the survey field immutable: only the existing R8 colour texture changes.
+export function visualMask({w,h,step,data,box},coast,{start,end},supported){
+ const n=w*h,weight=new Uint8Array(n),state=new Uint8Array(n)
+ const survey=1,shore=2,exterior=3
+ const exists=p=>supported(box.x+(p%w+.5)*step,box.y+((p/w|0)+.5)*step)
+ for(let p=0;p<n;p++){
+  if(!data[p]||(data[p]&0x8000))state[p]=survey
+  if(!coast||coast[p]<=.08*255)continue
+  const d=T.DataUtils.fromHalfFloat(data[p])*25.5
+  if(d>=end)continue
+  if(d>0){
+   if(!exists(p))continue
+   state[p]=shore
+  }
+  const contact=T.MathUtils.smoothstep(coast[p]/255,.08,.92)
+  weight[p]=Math.round(255*contact*(1-T.MathUtils.smoothstep(d,start,end)))
+ }
+ const queue=new Uint32Array(n)
+ let tail=0
+ function visit(p){
+  if(state[p]===0){state[p]=exterior;queue[tail++]=p}
+ }
+ for(let x=0;x<w;x++){visit(x);visit(n-w+x)}
+ for(let z=0;z<n;z+=w){visit(z);visit(z+w-1)}
+ for(let head=0;head<tail;head++){
+  const p=queue[head],x=p%w
+  if(x)visit(p-1)
+  if(x+1<w)visit(p+1)
+  if(p>=w)visit(p-w)
+  if(p<n-w)visit(p+w)
+ }
+ // Measure the fade back from the true exterior. Otherwise a fully lit
+ // lake centre would still have a dark ring around it. Reuse BFS memory.
+ const distance=new Uint8Array(queue.buffer,0,n)
+ for(let p=0;p<n;p++){
+  distance[p]=state[p]===exterior?0:255
+  if(!state[p]&&exists(p))weight[p]=255
+ }
+ if(coast){
+  // Do not leak exterior fog through solid land or a full-colour bank.
+  spread(distance,w,p=>state[p]===survey||weight[p]===255)
+  for(let p=0;p<n;p++)if(state[p]===shore){
+   // Discount the chamfer error so straight open coasts keep their
+   // original analytic 10–28 m ramp, even on oblique edges.
+   const depth=Math.max(0,distance[p]*.25/1.12-1)*step
+   weight[p]=Math.max(weight[p],Math.round(255*T.MathUtils.smoothstep(depth,0,end-start)))
+  }
+ }
+ return weight
+}
+
 // Metric distance to the union of the surveyed outer rings. Interior courtyards
 // are part of the model. Round offsets can merge nearby islands without mitres,
 // self intersections or a convex hull stretching over concave bays.

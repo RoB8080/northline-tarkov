@@ -1,8 +1,9 @@
 import * as T from 'three'
-import {perimeter,rimGeometry,surveyOutline,finishFrame} from './rim.mjs'
+import {perimeter,rimGeometry,surveyOutline,finishFrame,shoreContact,visualMask,visualSupport} from './rim.mjs'
 import {fogField,halfField} from './fog-field.mjs'
 import {frameRings} from './outline.mjs'
 import {elevationGuide} from './elevation.mjs'
+import {waterFog} from './shader.mjs'
 import {walnutMaps} from './walnut.mjs'
 import {boundary,subscribeBoundary,tones} from '../boundary.ts'
 
@@ -147,8 +148,8 @@ const rimFragment=`
 export function distanceTexture(grid){
  return textureFor(halfField(grid.field),grid.w,grid.h)
 }
-function textureFor(data,w,h){
- const tex=new T.DataTexture(data,w,h,T.RedFormat,T.HalfFloatType)
+function textureFor(data,w,h,type=T.HalfFloatType){
+ const tex=new T.DataTexture(data,w,h,T.RedFormat,type)
  tex.minFilter=tex.magFilter=T.LinearFilter
  tex.needsUpdate=true
  return tex
@@ -163,13 +164,13 @@ export function fogEnvelope(extent,prepared){
  const texture=textureFor(data,w,h)
  // A coarse eight-cell rejection alone can admit detached towers several
  // metres outside the line. Inspect the texels supporting the actual box.
- function outside({min,max},margin){
+ function outside({min,max},margin,coast){
   const left=Math.max(0,Math.floor((-max.x-box.x)/step-.5))
   const right=Math.min(w-1,Math.ceil((-min.x-box.x)/step-.5))
   const first=Math.max(0,Math.floor((min.z-box.y)/step-.5))
   const last=Math.min(h-1,Math.ceil((max.z-box.y)/step-.5))
   for(let j=first;j<=last;j++)for(let i=left;i<=right;i++)
-   if(T.DataUtils.fromHalfFloat(data[j*w+i])*25.5<=margin)return false
+   if(coast?coast[j*w+i]>0:T.DataUtils.fromHalfFloat(data[j*w+i])*25.5<=margin)return false
   return true
  }
  return {texture,box,outside}
@@ -195,15 +196,23 @@ export function sandTable(options){
   if(!active||mist||previous==='fog'){
    active?.dispose()
    if(mist){
-    const {texture,box,outside}=fogEnvelope(extent,options.field)
+    const field=options.field??fogField(extent)
+    const {texture,box,outside}=fogEnvelope(extent,field)
+    const contact=options.land.water?.surfaces?.length
+     ? shoreContact({...field,box},options.water,waterFog.end,options.land.height) : null
+    const coast=visualMask({...field,box},contact,waterFog,visualSupport(options.land,options.water,options.plan))
+    const bank=coast.some(Boolean)?textureFor(coast,field.w,field.h,T.UnsignedByteType):null
+    u.boardBank.value=bank
     const {fogStart,fogWidth}=fogDefaults
     const end=fogStart+fogWidth
     u.boardMist.value.set(fogStart,end)
     u.boardAir.value.y=datum
-    // Reject terrain only after it has completely matched the sky.
+    // Keep the original interaction and shadow limit, even on a wet bank.
     u.boardCut.value=end+.5
     outline(-Infinity)
-    active={texture,box,reject:bounds=>outside(bounds,end),dispose:()=>texture.dispose()}
+    active={texture,box,reject:bounds=>outside(bounds,end),
+     rejectCoast:bank?bounds=>outside(bounds,0,coast):null,
+     dispose(){texture.dispose();bank?.dispose();u.boardBank.value=null}}
    }else{
     active=buildFrame(options,rings)
     u.boardMist.value.set(0,0)
@@ -214,7 +223,7 @@ export function sandTable(options){
    filter=active.reject
   }
   active.material?.(style)
-  change(filter,mist||!previous||previous==='fog')
+  change(filter,mist||!previous||previous==='fog',active.rejectCoast)
  }
  apply()
  const unsubscribe=subscribeBoundary(apply)
