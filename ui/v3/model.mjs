@@ -425,7 +425,7 @@ export function spatialIndex(uniforms,solid){
    // Shadow eligibility is independent of camera culling and building focus.
    const tier=i.cut_role==='interior_prop'&&i.category!=='vehicle'?(extent<=1.5?1:extent<=3.5?2:0):0
    const entry={box,tier,first,tower:i.tower,cover:i.cover,count:inst?1:i.indices,stamp:0,owner:i.building_id,
-    water:i.category==='water',part:i.part,deck:i.deck,role:i.role,wall:i.category==='wall'||i.category==='structure',storey:i.cut_floor??-1,origin:i.cut_floor_y??y,
+    part:i.part,deck:i.deck,role:i.role,wall:i.category==='wall'||i.category==='structure',storey:i.cut_floor??-1,origin:i.cut_floor_y??y,
     batch,shown:false,ratio:pixels?extent/pixels:0,far:false}
    first+=entry.count
    cell.box.union(box);cell.entries.push(entry);cell.generation=-1;cell.outside=false
@@ -536,7 +536,7 @@ export function spatialIndex(uniforms,solid){
    scanned+=entries.length
    const before=visible,small=culledSmall,level=culledLevel,indoor=culledIndoor
    for(const r of entries){
-    if((r.outside&&(shadow||!r.waterOnly))||(!full&&!frustum.intersectsBox(r.box)))continue
+    if((r.outside&&(shadow||!r.colourOnly))||(!full&&!frustum.intersectsBox(r.box)))continue
     // Mirror only definite whole-object discards, in both shadow and colour passes.
     // Lower storeys remain visible through atria. Never clip a prop on its top Y.
     if(cut&&r.owner===focus&&(
@@ -668,12 +668,12 @@ export function spatialIndex(uniforms,solid){
   }
   return changed
  }
- // Only detached water patches newly admitted for colour need removal
- // for the one-pixel ID pass. Keep the original order even in mixed pages.
+ // Hide the colour-only coastal fringe for the one-pixel ID pass.
+ // Keep the original order even in mixed pages.
  const fringe=[]
  function withPick(draw){
   if(!fringe.length)return draw()
-  const shown=fringe.filter(r=>r.waterOnly&&r.shown)
+  const shown=fringe.filter(r=>r.colourOnly&&r.shown)
   if(!shown.length)return draw()
   try{
    for(const r of shown)markChanged(r,false)
@@ -684,17 +684,15 @@ export function spatialIndex(uniforms,solid){
    compact(false)
   }
  }
- function setBoundary(reject,rejectWater){
+ function setBoundary(reject,rejectCoast){
   const mist=uniforms?.boardMist?.value
   const fog=reject&&mist&&mist.y>mist.x
   fringe.length=0
   const shells=new Set(),outer=[],walls=new Map()
   for(const {entries} of cells.values())for(const r of entries){
    r.outside=reject?.(r.box)
-   if(r.water){
-    r.waterOnly=false
-    if(fog&&r.outside&&rejectWater&&!rejectWater(r.box))fringe.push(r)
-   }
+   r.colourOnly=false
+   if(r.outside&&rejectCoast&&!rejectCoast(r.box))fringe.push(r)
    if(!fog||!r.role)continue
    // Never use a component's AABB alone to remove the far wall of a
    // crossing shell. Keep related parts together in eye and light streams.
@@ -721,9 +719,9 @@ export function spatialIndex(uniforms,solid){
    if(shells.has(r.tower)||shells.has(r.owner)||
       (!r.owner&&visit(r.box,key=>walls.get(key)?.some(box=>box.intersectsBox(r.box)))))r.outside=false
   }
-  // Run after shell preservation: extra water must never rescue an
+  // Run after shell preservation: coastal scenery must never rescue an
   // unrelated facade, nor participate in shadow or picking streams.
-  for(const r of fringe)r.waterOnly=r.outside
+  for(const r of fringe)r.colourOnly=r.outside
   generation++
  }
  return {add,update,casters,setBoundary,withPick}

@@ -164,13 +164,13 @@ export function fogEnvelope(extent,prepared){
  const texture=textureFor(data,w,h)
  // A coarse eight-cell rejection alone can admit detached towers several
  // metres outside the line. Inspect the texels supporting the actual box.
- function outside({min,max},margin){
+ function outside({min,max},margin,coast){
   const left=Math.max(0,Math.floor((-max.x-box.x)/step-.5))
   const right=Math.min(w-1,Math.ceil((-min.x-box.x)/step-.5))
   const first=Math.max(0,Math.floor((min.z-box.y)/step-.5))
   const last=Math.min(h-1,Math.ceil((max.z-box.y)/step-.5))
   for(let j=first;j<=last;j++)for(let i=left;i<=right;i++)
-   if(T.DataUtils.fromHalfFloat(data[j*w+i])*25.5<=margin)return false
+   if((!coast||coast[j*w+i]>0)&&T.DataUtils.fromHalfFloat(data[j*w+i])*25.5<=margin)return false
   return true
  }
  return {texture,box,outside}
@@ -198,19 +198,20 @@ export function sandTable(options){
    if(mist){
     const field=options.field??fogField(extent)
     const {texture,box,outside}=fogEnvelope(extent,field)
-    const bank=options.land.water?.surfaces?.length
-     ? textureFor(shoreContact({...field,box},options.water,waterFog.end,options.land.height),field.w,field.h,T.UnsignedByteType)
-     : null
+    const coast=options.land.water?.surfaces?.length
+     ? shoreContact({...field,box},options.water,waterFog.end,options.land.height) : null
+    const bank=coast?textureFor(coast,field.w,field.h,T.UnsignedByteType):null
     u.boardBank.value=bank
     const {fogStart,fogWidth}=fogDefaults
     const end=fogStart+fogWidth
     u.boardMist.value.set(fogStart,end)
     u.boardAir.value.y=datum
-    // Reject terrain only after it has completely matched the sky.
+    // Keep the original interaction and shadow limit, even on a wet bank.
     u.boardCut.value=end+.5
     outline(-Infinity)
     active={texture,box,reject:bounds=>outside(bounds,end),
-     rejectWater:bounds=>outside(bounds,waterFog.end),dispose(){texture.dispose();bank?.dispose();u.boardBank.value=null}}
+     rejectCoast:coast?bounds=>outside(bounds,waterFog.end,coast):null,
+     dispose(){texture.dispose();bank?.dispose();u.boardBank.value=null}}
    }else{
     active=buildFrame(options,rings)
     u.boardMist.value.set(0,0)
@@ -221,7 +222,7 @@ export function sandTable(options){
    filter=active.reject
   }
   active.material?.(style)
-  change(filter,mist||!previous||previous==='fog',active.rejectWater)
+  change(filter,mist||!previous||previous==='fog',active.rejectCoast)
  }
  apply()
  const unsubscribe=subscribeBoundary(apply)

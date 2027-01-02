@@ -1461,9 +1461,9 @@ test('fog closes small survey notches and smooths the closing corner without rou
  assert.ok(loop.some(([x,z])=>x>4&&x<30&&Math.abs(z)<.02))
 })
 
-test('water margin admits only real water in the colour stream and restores mixed rows after a pick',()=>{
+test('wet margin admits water and reefs only in the colour stream and restores mixed rows after a pick',()=>{
  const fx=shaders(),index=spatialIndex(fx.u,fx.solid)
- const rows=['water','road','water','water','wall'].map((category,j)=>({
+ const rows=['water','road','water','water','rock'].map((category,j)=>({
   category,role:1,building_id:0,indices:3,aabb_min:[j*5,0,0],aabb_max:[j*5+1,1,1]
  }))
  const g=new T.BufferGeometry().setIndex(Array.from({length:15},(_,i)=>i))
@@ -1472,19 +1472,19 @@ test('water margin admits only real water in the colour stream and restores mixe
  index.add(mesh,rows)
  const cam=new T.OrthographicCamera(-50,50,50,-50,.1,200)
  cam.position.set(0,5,50);cam.updateMatrixWorld()
- const rejected=box=>box.max.x<0,water=box=>box.max.x< -12
+ const rejected=box=>box.max.x<0,dry=box=>box.max.x===-5||box.max.x===-15
  const ids=()=>[...g.index.array.slice(0,g.drawRange.count)].filter(n=>n%3===0).map(n=>n/3)
  try{
   fx.u.boardMist.value.set(0,1.8)
-  index.setBoundary(rejected,water)
+  index.setBoundary(rejected,dry)
   const update=shadow=>index.update(cam,cam.position,0,shadow)
-  assert.equal(update(false).visible,2)
-  assert.deepEqual(ids(),[0,2])
+  assert.equal(update(false).visible,3)
+  assert.deepEqual(ids(),[0,2,4])
   assert.equal(update(true).visible,1)
   assert.deepEqual(index.withPick(ids),[0])
-  assert.deepEqual(ids(),[0,2])
+  assert.deepEqual(ids(),[0,2,4])
   assert.throws(()=>index.withPick(()=>{throw Error('cancelled')}),/cancelled/)
-  assert.deepEqual(ids(),[0,2])
+  assert.deepEqual(ids(),[0,2,4])
   fx.u.boardMist.value.set(0,0)
   index.setBoundary(rejected)
   assert.equal(update(false).visible,1)
@@ -1506,6 +1506,41 @@ test('water extension needs a wet bank, not a sea hidden behind a dry cliff',asy
  }
  const cliff=shoreContact({...field,box},wet,28,()=>8)
  assert.ok(!cliff.some(Boolean))
+})
+
+test('coastal relief needs nearby exposed water as well as a wet survey edge',async()=>{
+ const {shoreContact}=await import('../ui/v3/rim.mjs')
+ const {fogField}=await import('../ui/v3/fog-field.mjs')
+ const {fogEnvelope}=await import('../ui/v3/diorama.mjs')
+ const extent={playable:[[0,0],[100,0],[100,100],[0,100]]}
+ const field=fogField(extent),original=field.data.slice()
+ const {box,texture,outside}=fogEnvelope(extent,field)
+ try{
+  // Sea plane continues underneath a dry headland.
+  const coast=shoreContact({...field,box},()=>0,28,(x,z)=>x>106?6:0)
+  const at=x=>coast[Math.floor((50-box.y)/field.step)*field.w+Math.floor((x-box.x)/field.step)]
+  const tile=x=>new T.Box3(new T.Vector3(-x-1,0,49),new T.Vector3(-x,1,51))
+  assert.equal(at(108),255)
+  assert.ok(at(111)>0&&at(111)<255)
+  assert.equal(at(116),0)
+  assert.equal(outside(tile(108),1.8),true)
+  assert.equal(outside(tile(108),28,coast),false)
+  assert.equal(outside(tile(116),28,coast),true)
+  assert.deepEqual(field.data,original)
+ }finally{texture.dispose()}
+})
+
+test('a surveyed quay can stop short of the water without leaving a dark seam',async()=>{
+ const {shoreContact}=await import('../ui/v3/rim.mjs')
+ const {fogField}=await import('../ui/v3/fog-field.mjs')
+ const field=fogField({playable:[[0,0],[100,0],[100,100],[0,100]]})
+ const box=new T.Vector4().fromArray(field.box)
+ const water=x=>x>=106?0:undefined
+ const mask=shoreContact({...field,box},water,28,x=>106-x)
+ const at=x=>mask[Math.floor((50-box.y)/field.step)*field.w+Math.floor((x-box.x)/field.step)]
+ for(const x of [101,104,106,112,125])assert.equal(at(x),255)
+ const detached=shoreContact({...field,box},x=>x>=124?0:undefined,28,x=>124-x)
+ assert.ok(!detached.some(Boolean))
 })
 
 test('water uses the existing survey field beyond the ordinary 1.8 m band',async()=>{

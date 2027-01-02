@@ -33,41 +33,49 @@ export function waterline(surfaces){
  }
 }
 
-// A bay beyond a dry cliff can share the same sea mesh as a pier.
-// Limit the extra colour to water within reach of a wet bank. A chamfer
-// distance from wet contacts handles corners without projecting a dry
-// texel into a long radial streak. The original R16F field stays immutable.
+// Two distance fields in quarter cells. A wet survey contact authorizes
+// the extension, nearby exposed water limits it on the dry side of a bend.
+// Only the combined R8 weight is uploaded. The survey SDF stays immutable.
+function spread(mask,w){
+ const far=mask.length-w-1
+ for(let p=w+1;p<far;p++)
+  mask[p]=Math.min(mask[p],mask[p-1]+4,mask[p-w]+4,mask[p-w-1]+6,mask[p-w+1]+6)
+ for(let p=far-1;p>w;p--)
+  mask[p]=Math.min(mask[p],mask[p+1]+4,mask[p+w]+4,mask[p+w-1]+6,mask[p+w+1]+6)
+}
 export function shoreContact({w,h,data,step,box},water,end,ground){
- const mask=new Uint8Array(w*h).fill(255)
+ const mask=new Uint8Array(w*h).fill(255),wet=mask.slice()
  const limit=T.DataUtils.toHalfFloat((end+2*step)/25.5)
  const bank=T.DataUtils.toHalfFloat(1.2/25.5)
- // The distance is in quarter cells, saturated beyond the 34 m band.
- const far=w*h-w-1
- for(let p=w+1;p<far;p++){
-  // Let paths cross the zero contour. Otherwise the sweep would
-  // cast stripes out to sea at concave bends and the tips of piers.
+ for(let p=0;p<mask.length;p++){
   const abs=data[p]&0x7fff
-  if(abs>limit)continue
-  if(abs<=bank){
-   const x=box.x+(p%w+.5)*step,z=box.y+((p/w|0)+.5)*step
-   const y=water(x,z)
-   if(Number.isFinite(y)&&!(ground?.(x,z)>y+2)){
-    mask[p]=0
-    continue
-   }
-  }
-  mask[p]=Math.min(255,mask[p-1]+4,mask[p-w]+4,mask[p-w-1]+6,mask[p-w+1]+6)
+  if(abs>limit||((data[p]&0x8000)&&abs>bank))continue
+  const x=box.x+(p%w+.5)*step,z=box.y+((p/w|0)+.5)*step
+  const y=water(x,z)
+  if(!Number.isFinite(y)||ground?.(x,z)>y+2)continue
+  wet[p]=0
+  if(abs<=bank)mask[p]=0
  }
- for(let p=far-1;p>w;p--){
-  if((data[p]&0x7fff)>limit)continue
-  mask[p]=Math.min(mask[p],mask[p+1]+4,mask[p+w]+4,mask[p+w-1]+6,mask[p+w+1]+6)
+ spread(wet,w)
+ // On a quay or rocky apron the survey can stop several metres short
+ // of the actual shoreline. Bridge this gap only with DEM-validated
+ // exposed water. Without height data require direct survey contact.
+ if(ground)for(let p=0;p<mask.length;p++){
+  if((data[p]&0x7fff)<=bank&&wet[p]*step*.25<=18)mask[p]=0
  }
+ spread(mask,w)
  for(let p=0;p<mask.length;p++){
   if((data[p]&0x7fff)>limit||mask[p]===255){mask[p]=0;continue}
   const d=T.DataUtils.fromHalfFloat(data[p])*25.5
   // 4:6 chamfer overestimates Euclidean distance by at most sqrt(1.25).
   const gap=mask[p]*step*.25-1.12*d
-  mask[p]=Math.round(255*(1-T.MathUtils.smoothstep(gap,1.2,6)))
+  const contact=1-T.MathUtils.smoothstep(gap,1.2,6)
+  // The sum stays nearly constant on the path from the survey to the
+  // sea, but grows twice as fast on a dry spur pointing away from it.
+  const bankDistance=wet[p]*step*.25
+  const apron=ground?1-T.MathUtils.smoothstep(d+bankDistance,14,22):0
+  const shore=Math.max(apron,1-T.MathUtils.smoothstep(bankDistance,3,7))
+  mask[p]=Math.round(255*contact*shore)
  }
  return mask
 }

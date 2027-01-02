@@ -108,25 +108,28 @@ const boardClip=`
  // The short surveyed band buries terrain seams. Opaque architecture
  // keeps writing depth across that band, even where its colour is pure sky.
  bool fogEnabled(){return boardMist.y>boardMist.x;}
+ float coastalWeight(vec2 p){
+  vec2 uv=(vec2(-p.x,p.y)-boardBox.xy)/boardBox.zw;
+  return smoothstep(.08,.92,textureLod(boardBank,uv,0.).r);
+ }
  vec3 fadeBoundary(vec3 lit,vec3 p,bool shell,bool water){
   if(!fogEnabled())return lit;
   float d=boardDistance(p.xz);
   if(d<=boardMist.x)return lit;
-  // Water stays opaque and depth tested. Only extend the colour of a
-  // surveyed surface, never blend with its bed or widen the terrain cut.
-  if(water){
-   vec2 uv=(vec2(-p.x,p.z)-boardBox.xy)/boardBox.zw;
-   float contact=smoothstep(.08,.92,textureLod(boardBank,uv,0.).r);
-   float fade=smoothstep(${waterFog.start.toFixed(1)},${waterFog.end.toFixed(1)},d);
-   return mix(lit,boardSky,mix(smoothstep(boardMist.x,boardMist.y,d),fade,contact));
-  }
+  // A rock above the water still writes opaque depth. Fade both at the
+  // same world position so the sky cannot silhouette the nearer surface.
+  float contact=d<${waterFog.end.toFixed(1)}?coastalWeight(p.xz):0.;
+  float fade=smoothstep(${waterFog.start.toFixed(1)},${waterFog.end.toFixed(1)},d);
+  vec3 shore=mix(lit,boardSky,fade);
+  if(contact>=1.)return shore;
+  if(water)return mix(mix(lit,boardSky,smoothstep(boardMist.x,boardMist.y,d)),shore,contact);
   float rise=shell?smoothstep(4.,23.,p.y-boardAir.y):0.;
   float end=min(33.,boardMist.y+rise*mix(16.,12.,boardAir.x));
   float t=smoothstep(boardMist.x,end,d);
   t+=t*(1.-t)*(.15+.40*boardAir.x);
   // Diffuse sky tint in linear light, exactly zero at both endpoints.
   vec3 light=vec3(.22,.27,.32)*(1.-boardSky);
-  return mix(lit,boardSky,t)+light*(t*(1.-t));
+  return mix(mix(lit,boardSky,t)+light*(t*(1.-t)),shore,contact);
  }
  bool offBoard(vec2 p){
   return boardCut>=0.&&boardDistance(p)>boardCut;
@@ -283,12 +286,18 @@ void main(){
   gl_FragDepth=gl_FragCoord.z;
  #endif
  #ifdef GROUND
-  // A near-vertical survey edge beyond the play line is not a wall. Clip
-  // only the terrain in the colour, pick and shadow passes alike.
+  // Extend only visible coastal relief. Pick and shadow retain the dry cut.
   vec3 groundFace=cross(dFdx(wp),dFdy(wp));
   if(boardCut>=0.){
    float d=boardDistance(wp.xz);
-   if(d>boardCut||(boardMist.y<=boardMist.x&&d>.08&&abs(groundFace.y)<.5*length(groundFace)))discard;
+   if(d>boardCut){
+    #if defined(PICK) || defined(DEPTH)
+     discard;
+    #else
+     if(!fogEnabled()||d>=${waterFog.end.toFixed(1)}||coastalWeight(wp.xz)<=0.)discard;
+    #endif
+   }
+   if(!fogEnabled()&&d>.08&&abs(groundFace.y)<.5*length(groundFace))discard;
   }
  #else
   if(!fogEnabled()&&offBoard(wp.xz))discard;
