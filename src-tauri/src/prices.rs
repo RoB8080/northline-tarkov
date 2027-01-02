@@ -49,36 +49,83 @@ struct Envelope {
 #[derive(serde::Deserialize)]
 struct Items {
     items: std::collections::HashMap<String, Item>,
+    #[serde(rename = "fleaMarket")]
+    rates: Option<Rates>,
+}
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Rates {
+    sell_offer_fee_rate: Option<f64>,
+    sell_requirement_fee_rate: Option<f64>,
 }
 #[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Item {
-    #[serde(rename = "sellToTrader")]
-    offers: Option<Vec<Offer>>,
+    sell_to_trader: Option<Vec<Offer>>,
+    buy_from_trader: Option<Vec<Cash>>,
+    base_price: Option<f64>,
 }
 #[derive(serde::Deserialize)]
 struct Offer {
     #[serde(rename = "priceRUB")]
     price: Option<f64>,
 }
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Cash {
+    #[serde(rename = "priceRUB")]
+    price_rub: Option<f64>,
+    price: Option<f64>,
+    currency: Option<String>,
+    trader: Option<String>,
+    min_trader_level: Option<u32>,
+    task_unlock: Option<String>,
+    buy_limit: Option<u32>,
+}
 
 fn project(raw: &[u8], etag: Option<String>) -> Result<Vec<u8>, ()> {
-    let envelope: Envelope = serde_json::from_slice(raw).map_err(|_| ())?;
-    let mut sell = std::collections::BTreeMap::new();
-    for (id, item) in envelope.data.items {
+    use std::collections::BTreeMap;
+    let Items { items, rates } = serde_json::from_slice::<Envelope>(raw)
+        .map_err(|_| ())?
+        .data;
+    let mut sell = BTreeMap::new();
+    let mut buy = BTreeMap::new();
+    let mut base = BTreeMap::new();
+    for (id, item) in items {
+        if id.len() != 24 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+            continue;
+        }
+        if let Some(b) = item.base_price.filter(|b| *b > 0.0 && b.fract() == 0.0) {
+            base.insert(id.clone(), b);
+        }
+        let mut cash = item.buy_from_trader.unwrap_or_default();
+        cash.retain(|o| {
+            matches!(o.currency.as_deref(), Some("RUB" | "USD" | "EUR"))
+                && o.price_rub.is_some_and(|p| p > 0.0)
+                && o.price.is_none_or(|p| p > 0.0)
+                && o.min_trader_level.is_some_and(|l| l > 0)
+                && o.trader.is_some()
+        });
+        if !cash.is_empty() {
+            buy.insert(id.clone(), cash);
+        }
         let price = item
-            .offers
+            .sell_to_trader
             .into_iter()
             .flatten()
             .filter_map(|o| o.price)
             .fold(0.0, f64::max);
-        if price > 0.0 && id.len() == 24 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        if price > 0.0 {
             sell.insert(id, price);
         }
     }
-    if sell.is_empty() {
+    if sell.is_empty() && buy.is_empty() && base.is_empty() {
         return Err(());
     }
-    serde_json::to_vec(&serde_json::json!({"sell":sell,"etag":etag})).map_err(|_| ())
+    serde_json::to_vec(&serde_json::json!({
+        "sell":sell, "buy":buy, "base":base, "rates":rates, "etag":etag
+    }))
+    .map_err(|_| ())
 }
 
 #[tauri::command]
@@ -170,9 +217,27 @@ mod tests {
             serde_json::from_slice(&project(raw, Some(tag.to_owned())).unwrap()).unwrap();
         assert_eq!(
             doc,
-            serde_json::json!({"sell":{"aaaaaaaaaaaaaaaaaaaaaaaa":42.0},"etag":tag})
+            serde_json::json!({"sell":{"aaaaaaaaaaaaaaaaaaaaaaaa":42.0},"etag":tag,"buy":{},"base":{},"rates":null})
         );
         assert!(project(br#"{"data":{"items":{}}}"#, None).is_err());
+    }
+    #[test]
+    fn cash_and_tax_inputs_survive_without_a_resale_bid() {
+        let raw = br#"{"data":{"fleaMarket":{"sellOfferFeeRate":0.05,"sellRequirementFeeRate":0.06},
+           "items":{"aaaaaaaaaaaaaaaaaaaaaaaa":{"basePrice":120,"buyFromTrader":[
+              {"currency":"EUR","priceRUB":237,"price":1,"trader":"5935c25fb3acc3127c3d8cd9","minTraderLevel":1,"taskUnlock":"cccccccccccccccccccccccc","buyLimit":100},
+              {"currency":"GP","priceRUB":1,"trader":"x","minTraderLevel":1},
+              {"currency":"USD","priceRUB":0,"trader":"x","minTraderLevel":1}]},
+              "bbbbbbbbbbbbbbbbbbbbbbbb":{"basePrice":0.5}}}}"#;
+        let doc: serde_json::Value = serde_json::from_slice(&project(raw, None).unwrap()).unwrap();
+        let id = "aaaaaaaaaaaaaaaaaaaaaaaa";
+        assert_eq!(doc["base"][id], 120.0);
+        assert_eq!(doc["base"].as_object().unwrap().len(), 1);
+        assert_eq!(doc["buy"][id].as_array().unwrap().len(), 1);
+        assert_eq!(doc["buy"][id][0]["priceRUB"], 237.0);
+        assert_eq!(doc["buy"][id][0]["buyLimit"], 100);
+        assert_eq!(doc["buy"][id][0]["taskUnlock"], "cccccccccccccccccccccccc");
+        assert_eq!(doc["rates"]["sellRequirementFeeRate"], 0.06);
     }
     #[test]
     fn bounded_gzip_and_identity() {

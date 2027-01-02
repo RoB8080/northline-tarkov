@@ -1,5 +1,5 @@
 import type {Game} from '../profile.ts'
-import {parseFlea,projectTraders,parseTraders} from '../live-prices.ts'
+import {parseFlea,projectTraders,traderBatch} from '../live-prices.ts'
 import {followReference} from '../inapp.ts'
 type Info={url:string;thumburl?:string;width:number;height:number}
 type ResponseData={parse?:{sections?:{index:string;line:string}[];text?:string;images?:string[]};query?:{pages?:{title:string;imageinfo?:Info[]}[]}}
@@ -35,7 +35,7 @@ async function prices(game:Game,traders:boolean,etag?:string){
   const bytes=await core.invoke<ArrayBuffer>('item_prices',{game,traders,etag:etag??null})
   const body=JSON.parse(new TextDecoder().decode(bytes))
   if(traders&&body.unchanged)return null
-  return traders?{prices:parseTraders(body),etag:body.etag??undefined}:{prices:parseFlea(body)}
+  return traders?traderBatch(body):{prices:parseFlea(body)}
  }
  // CORS does not expose ETag or allow If-None-Match. Let the browser revalidate.
  const response=await fetch('https://json.tarkov.dev/'+game+(traders?'/items':'/prices'),{
@@ -44,7 +44,7 @@ async function prices(game:Game,traders:boolean,etag?:string){
  })
  if(!response.ok)throw Error('Prices unavailable')
  const body=await response.json()
- return {prices:traders?parseTraders(projectTraders(body)):parseFlea(body)}
+ return traders?traderBatch(projectTraders(body)):{prices:parseFlea(body)}
 }
 async function bossPortrait(slug:string){
  const core=desktop()

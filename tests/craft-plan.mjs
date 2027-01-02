@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {upgrades,currentNeeds,quotes,batchEarnings,earnings,groupCrafts,lanes,craftProfit,orderedInputs,craftDuration} from '../ui/craft-plan.ts'
+import {upgrades,currentNeeds,quotes,fleaFee,recipeBreakdown,batchEarnings,earnings,groupCrafts,lanes,craftProfit,orderedInputs,craftDuration} from '../ui/craft-plan.ts'
 import {refreshMs,traderRefreshMs} from '../ui/live-prices.ts'
 
 const now=2*traderRefreshMs
@@ -12,19 +12,124 @@ const feed={fetchedAt:now,traderTime:now,offline:false,traderCached:false,prices
 }}
 const q=quotes(feed,now)
 const recipe={owner:'bench',id:'one',level:1,inputs:[['input',2],['tool',1,{tool:true}]],output:['result',2],duration:1800}
+const rates={sellOfferFeeRate:.05,sellRequirementFeeRate:.05}
+const cash={priceRUB:80,currency:'EUR',price:1,trader:'5935c25fb3acc3127c3d8cd9',minTraderLevel:2,taskUnlock:'unlock',buyLimit:1}
+const progress=(ll,status,level=2)=>({ll:{Peacekeeper:ll},get:()=>status,levels:{intel:level},data:{stations:{intel:{normalizedName:'intelligence-center'}}}})
+const priced={...feed,rates,prices:{
+ ...feed.prices,input:{...feed.prices.input,buy:[cash]},
+ vendor:{...feed.prices.vendor,buy:[cash]},result:{...quote(280,300,190),base:300}
+}}
+test('cash quotes require known loyalty and completed task; cheaper flea wins, resale is never a purchase',()=>{
+ for(const [ll,status] of [[undefined,'done'],[1,'done'],[2,'skipped'],[3,'active']]){
+  const locked=quotes(priced,now,progress(ll,status))
+  assert.equal(locked.material('input').unit,100)
+  assert.equal(locked.material('vendor').trader,true)
+ }
+ const buyer=progress(2,'done')
+ const unlocked=quotes(priced,now,buyer)
+ assert.equal(unlocked.material('input').direct.name,'Peacekeeper')
+ assert.equal(unlocked.material('vendor').unit,80)
+ assert.equal(unlocked.buy('vendor'),null)
+ assert.equal(quotes({...priced,offline:true},now,buyer).material('input').unit,80)
+ assert.equal(quotes({...priced,traderCached:true},now,buyer).material('input').unit,100)
+ const cheaper={...priced,prices:{input:{...priced.prices.input,low:65}}}
+ assert.equal(quotes(cheaper,now,buyer).material('input').unit,65)
+ assert.equal(earnings(recipe,unlocked).batch,380)
+ const multiple={...priced,prices:{input:{...priced.prices.input,buy:[cash,{...cash,priceRUB:30,minTraderLevel:4},{...cash,priceRUB:60}]}}}
+ assert.equal(quotes(multiple,now,buyer).material('input').unit,60)
+ assert.equal(quotes(priced,now,progress(2,'inferredDone')).material('input').unit,80)
+})
+test('batch fee uses both log branches and rounds once after intelligence center discount',()=>{
+ assert.equal(fleaFee(750000,1447364,1,rates,false),128767)
+ assert.equal(fleaFee(20244,10088,1,rates,false),1813)
+ assert.equal(fleaFee(5,5,3,rates,false),2)
+ assert.equal(fleaFee(5,5,3,rates,true),1)
+ const normal=quotes(priced,now,progress(2,'done'))
+ const bonus=quotes(priced,now,progress(2,'done',3))
+ assert.equal(normal.sell('result',2).fee,60)
+ assert.equal(bonus.sell('result',2).fee,42)
+ assert.equal(earnings(recipe,bonus).batch,398)
+ const flip={...priced,prices:{...priced.prices,result:{...quote(10088,10088,8907),base:20244}}}
+ assert.equal(quotes(flip,now).sell('result').trader,true)
+ assert.equal(quotes(flip,now).sell('result').net,8275)
+ assert.equal(quotes(flip,now).sell('result').unit,8907)
+ assert.equal(batchEarnings({...recipe,output:['result',1]},quotes(flip,now)).batch,8707)
+})
+test('a missing base or missing tax schedule never turns a gross listing into income',()=>{
+ for(const base of [undefined,0,1.5,-100]){
+  const f={...priced,prices:{a:{...quote(100),base},b:{...quote(100,100,75),base}}}
+  assert.equal(quotes(f,now).sell('a'),null)
+  assert.equal(quotes(f,now).sell('b').unit,75)
+ }
+ assert.equal(quotes({...priced,rates:undefined},now).sell('result').unit,190)
+ assert.equal(quotes({...priced,traderTime:0},now).sell('result'),null)
+})
 test('cost uses flea low, keeps tools, credits best sale price for every output',()=>{
  assert.deepEqual(earnings(recipe,q),{batch:500,hour:1000,cost:200,sale:{unit:350,trader:true}})
- assert.equal(earnings(recipe,quotes({...feed,traderTime:now-traderRefreshMs},now)).batch,400)
- assert.equal(earnings(recipe,quotes({...feed,traderCached:true},now)).batch,400)
+ assert.equal(earnings(recipe,quotes({...feed,traderTime:now-traderRefreshMs},now)),null)
+ assert.equal(earnings(recipe,quotes({...feed,traderCached:true},now)),null)
  assert.equal(earnings({...recipe,output:['vendor',1]},q).batch,0)
 })
-test('no margin for missing costs, vendor-only inputs, mixed currencies, passive production or quest items',()=>{
- for(const patch of [{inputs:[]},{inputs:[['tool',1,{tool:true}]]},{inputs:[['missing',1]]},{inputs:[['vendor',1]]},
-  {inputs:[['eur',1]]},{output:['eur',1]},{output:['missing',1]},{duration:0},{questItems:['special']}]){
-  assert.equal(earnings({...recipe,...patch},q),null)
+test('vendor-only ingredients use the highest resale value as opportunity cost in both views',()=>{
+ const r={...recipe,inputs:[['vendor',3],...recipe.inputs]}
+ const view=recipeBreakdown(r,q)
+ assert.deepEqual(view.inputs.map(i=>[i.id,i.count,i.price?.trader,i.total]),[
+  ['vendor',3,true,600],['input',2,false,200],['tool',1,undefined,null]])
+ assert.equal(view.opportunity,true)
+ assert.equal(view.cost,800)
+ assert.equal(view.output.total,700)
+ assert.equal(earnings(r,q).batch,-100)
+ assert.equal(batchEarnings(r,q).batch,-100)
+ assert.equal(q.buy('vendor'),null)
+ assert.equal(recipeBreakdown(recipe,q).opportunity,false)
+})
+test('feed freshness is independent and only RUB values enter recipe math',()=>{
+ for(const patch of [{offline:true},{fetchedAt:now-refreshMs},{fetchedAt:0},{fetchedAt:now+1}]){
+  const cached=quotes({...feed,...patch},now)
+  assert.equal(earnings(recipe,cached).batch,660)
+  assert.equal(batchEarnings(recipe,cached).cost,40)
+  assert.equal(cached.sell('result').unit,350)
+  assert.equal(cached.material('input').trader,true)
+  assert.equal(earnings(recipe,quotes({...feed,...patch,traderCached:true},now)),null)
  }
- for(const patch of [{offline:true},{fetchedAt:now-refreshMs},{fetchedAt:0}]){
-  assert.equal(earnings(recipe,quotes({...feed,...patch},now)),null)
+ assert.equal(q.material('eur').unit,1) // sell is always priceRUB even with a EUR listing
+ assert.equal(q.sell('eur').trader,true)
+ for(const patch of [{traderCached:true},{traderTime:now-traderRefreshMs},{traderTime:0}]){
+  const fleaOnly=quotes({...feed,...patch},now)
+  assert.equal(fleaOnly.material('vendor'),null)
+  assert.equal(fleaOnly.sell('eur'),null)
+  assert.equal(earnings(recipe,fleaOnly),null)
+ }
+ const zero=quotes({...feed,prices:{...feed.prices,input:quote(0,NaN,0)}},now)
+ assert.deepEqual(recipeBreakdown(recipe,zero).missing,['input'])
+ assert.equal(earnings(recipe,zero),null)
+})
+test('profit tooltip itemizes sources, quantities and named gaps without valuing tools or quest inputs',async t=>{
+ const {createServer}=await import('vite')
+ const {createElement:h}=await import('react')
+ const {renderToStaticMarkup}=await import('react-dom/server')
+ const server=await createServer({configFile:false,server:{middlewareMode:true,hmr:false,watch:null},
+  esbuild:{jsx:'automatic'},optimizeDeps:{noDiscovery:true},appType:'custom'})
+ t.after(()=>server.close())
+ const {RecipeProfitTip}=await server.ssrLoadModule('/ui/RecipeProfitTip.tsx')
+ const byId=new Map([['missing',{name:['无价物品','Missing part']}],['vendor',{name:['红球','Red ball']}]])
+ const render=(r,lang=0,prices=q)=>renderToStaticMarkup(h(RecipeProfitTip,{prices,recipe:r,byId,lang,data:{recipes:{questNames:{quest:['任务卡','Card']}}}}))
+ const r={...recipe,inputs:[['vendor',3],...recipe.inputs]}
+ assert.match(render(r),/红球.*₽600.*商人回收估算.*₽200 × 3.*跳蚤.*工具不消耗.*产出估值.*₽700.*商人回收.*机会成本.*未计燃料与技能加成/)
+ assert.match(render(r,1),/Red ball.*Trader estimate.*Flea.*Tool kept.*Trader resale.*opportunity cost.*fuel and skill bonuses/)
+ const unavailable={...r,inputs:[['missing',1]],output:['absent',1]}
+ assert.deepEqual(recipeBreakdown(unavailable,q).missing,['missing','absent'])
+ assert.match(render(unavailable),/无价物品.*缺报价.*absent.*缺报价.*每批预估收益.*—/)
+ assert.match(render({...recipe,questItems:['quest']}),/任务卡.*任务专材.*每批预估收益.*—/)
+ assert.doesNotMatch(render(recipe),/机会成本/)
+ const tip=render(recipe,0,quotes(priced,now,progress(2,'done',3)))
+ assert.match(tip,/商人直购 Peacekeeper LL2.*限购 1，需分批购买.*预计跳蚤税.*₽42.*情报中心 3 级已减免 30%/)
+ assert.match(render(recipe,1,quotes(priced,now,progress(2,'done'))),/Buy from Peacekeeper.*Est. flea tax.*No Intel Center discount/)
+})
+test('no margin for missing costs, passive production or quest items',()=>{
+ for(const patch of [{inputs:[]},{inputs:[['tool',1,{tool:true}]]},{inputs:[['missing',1]]},
+  {output:['missing',1]},{duration:0},{questItems:['special']}]){
+  assert.equal(earnings({...recipe,...patch},q),null)
  }
 })
 test('batch returns are identical for crafts and barters regardless of duration, tools and purchase limits',()=>{
@@ -42,13 +147,9 @@ test('batch returns are identical for crafts and barters regardless of duration,
 })
 test('barters never price missing, unsupported or stale ingredients as free',()=>{
  const {duration,...barter}=recipe
- for(const patch of [{inputs:[]},{inputs:[['tool',1,{tool:true}]]},{inputs:[['vendor',1]]},
-   {inputs:[['input',1],['missing',1]]},{output:['missing',1]},{inputs:[['eur',1]]},
-   {output:['eur',2]},{questItems:['special']}]){
+ for(const patch of [{inputs:[]},{inputs:[['tool',1,{tool:true}]]},
+   {inputs:[['input',1],['missing',1]]},{output:['missing',1]},{questItems:['special']}]){
   assert.equal(batchEarnings({...barter,...patch},q),null)
- }
- for(const patch of [{offline:true},{fetchedAt:now-refreshMs},{fetchedAt:0}]){
-  assert.equal(batchEarnings(barter,quotes({...feed,...patch},now)),null)
  }
  assert.equal(batchEarnings({...barter,output:['vendor',1]},quotes({...feed,traderCached:true},now)),null)
 })
@@ -117,7 +218,7 @@ test('craft slots place tools last without mutation, keep counts and quote expir
  assert.equal(r.inputs[0][0],'tool')
  assert.deepEqual(q.reference('result'),{avg:300,low:240,sell:350})
  assert.equal(quotes({...feed,offline:true},now).reference('result').avg,null)
- assert.equal(q.reference('eur'),undefined)
+ assert.deepEqual(q.reference('eur'),{avg:null,low:null,sell:1})
 })
 test('craft duration keeps the two most useful units in the selected language',()=>{
  for(const [s,zh,en] of [[6960,'1小时 56分','1h 56m'],[2100,'35分','35m'],[3400,'56分 40秒','56m 40s'],[3600,'1小时','1h'],[27,'27秒','27s'],[0,'—','—']]){

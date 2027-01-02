@@ -4,6 +4,7 @@ import {Hideout,type HomePage} from './Hideout'
 import {ItemSlot} from './ItemSlot'
 import {ItemHoverCard} from './ItemHoverCard'
 import {batchEarnings,craftDuration,earnings,margin,quotes,type Quotes} from './craft-plan'
+import {RecipeProfitTip} from './RecipeProfitTip'
 import {Tooltip} from './components/ui/tooltip'
 import {Tabs} from './components/ui/tabs'
 import {Button} from './components/ui/button'
@@ -89,14 +90,14 @@ export function Items({togglePlant,plantLocked,itemJump,ll,map,data,game,home,ta
  const options=detailOptions(index,id,spots[id]??[],data.doors?.[id]?.length??0)
  const recipes=<RecipeList market={market} key={id} {...{options,data,byId,inspect,levels,ll,get,lang,t,showTask}}/>
  return <PageShell hidden={hidden} className="itemsPage" width={home&&page==='crafts'?'full':'contained'}>
-  {home&&<Hideout {...{page,setPage,station,jump,checked,check,market,hidden,data,levels,save,totals,byId,spots,get,game,names,showMap,inspect,lang,t}}/>}
-  <ItemHoverCard hidden={hidden||home} details={({id:key,name,kind,output})=>{
+  {home&&<Hideout {...{page,setPage,station,jump,checked,check,market,hidden,data,levels,ll,save,totals,byId,spots,get,game,names,showMap,inspect,lang,t}}/>}
+  <ItemHoverCard hidden={hidden||home} details={({id:key,name,kind,output,material,count})=>{
    const item=byId.get(key),need=totals.get(key),places=spots[key]
    const target=places?.find(([m])=>m===map)??places?.[0]
-   const prices=quotes(market,Date.now())
-   const sale=output?prices.sell(key):null
+   const prices=quotes(market,Date.now(),{ll,levels,data,get})
+   const sale=output?prices.sell(key,count):material?prices.material(key):null
    return {item,name:item?.name[lang]??name??key,needs:keepSources(need,t),fir:need?.fir,
-    price:prices.reference(key),unit:output?sale?.unit:prices.buy(key),vendor:sale?.trader,
+    price:prices.reference(key),unit:output||material?sale?.unit:prices.buy(key),vendor:sale?.trader,direct:sale&&'direct' in sale?sale.direct:undefined,
     inspect:()=>inspect(key),map:target&&kind!=='quest'?()=>showMap(target[0],key):undefined}
   }}>
   <PageBody className="itemSplit" hidden={home}>
@@ -222,7 +223,7 @@ function RecipeList({options,market,...context}:RecipeContext&{options:ReturnTyp
  const {obtain,uses}=options
  const {t}=context
  const [usage,showUsage]=useState(!obtain.length)
- const prices=quotes(market,Date.now())
+ const prices=quotes(market,Date.now(),context)
  const row=(r:Recipe)=><RecipeCard key={r.id} recipe={r} prices={prices} {...context}/>
  return <div className="recipePanel">
   {obtain.length&&uses.length?<Tabs className="recipeGroups" panelClassName="recipeList" label={t('配方方向','Recipe direction')}
@@ -245,17 +246,12 @@ function RecipeCard({recipe:r,prices,data,byId,inspect,levels,ll,get,showTask,la
  const production=craft?earnings(r,prices):null
  const estimate=craft?production:batchEarnings(r,prices)
  const task=r.task
- const breakdown=<span className="profitTip">
-  {estimate?<><span>{t('消耗材料','Materials')}<b>{cash(estimate.cost)}</b></span>
-   <span>{estimate.sale.trader?t('产出估值（商人）','Output (trader)'):t('产出估值（跳蚤）','Output (flea)')}<b>{cash(estimate.sale.unit*r.output[1])}</b></span></>:
-   <span>{t('缺少有效报价或材料成本无法确定','Prices unavailable or material cost unknown')}</span>}
-  <span>{t('按实时市场估算，未扣手续费与燃料。','Live market estimate before fees and fuel.')}</span>
- </span>
+ const breakdown=<RecipeProfitTip recipe={r} {...{prices,data,byId,lang}}/>
  function part([key,count,a]:Ingredient,output=false){
   const item=byId.get(key)
   const name=item?.name[lang]??data.recipes?.questNames[key]?.[lang]??key
   return <div className="recipeItem" data-part={key}>
-   <ItemSlot id={key} item={item} name={name} count={count||1} showCount={count>0} output={output}
+   <ItemSlot material={!output} id={key} item={item} name={name} count={count||1} showCount={count>0} output={output}
     kind={item?'regular':'quest'} detail tool={a?.tool} functional={a?.functional} onClick={()=>inspect(key)}/>
    {(a?.tool||a?.functional||a?.foundInRaid||a?.minLevel!=null)&&<div className="partFlags">
     {a.tool&&<small>{t('工具','Tool')}</small>}

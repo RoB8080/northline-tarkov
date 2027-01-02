@@ -36,6 +36,6 @@ export function useMarket(game:Game,active:boolean){
  const traders=useFeed(game,active,true)
  const prices=useMemo(()=>mergePrices(offers.prices,traders.prices),[offers.prices,traders.prices])
  return {...offers,prices,loading:offers.loading||traders.loading,
-  fleaLoading:offers.loading,traderLoading:traders.loading,traderTime:traders.fetchedAt,traderCached:traders.offline,
+  fleaLoading:offers.loading,traderLoading:traders.loading,rates:traders.rates,traderTime:traders.fetchedAt,traderCached:traders.offline,
   refresh:(force=false)=>Promise.all([offers.refresh(force),traders.refresh(force)])}
 }

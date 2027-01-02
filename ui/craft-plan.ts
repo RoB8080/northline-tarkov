@@ -1,5 +1,6 @@
 import {recipeGate,type Balance,type Catalog,type Levels,type Recipe} from './item-index.ts'
-import {refreshMs,traderRefreshMs,type Prices} from './live-prices.ts'
+import {refreshMs,traderRefreshMs,type Prices,type FeeRates,type Cash} from './live-prices.ts'
+import {completed} from './relations.ts'
 import type {Status} from './types.ts'
 
 export type Sort='need'|'hour'|'batch'
@@ -42,46 +43,95 @@ export function currentNeeds(totals:Map<string,Balance>,materials:Map<string,Nee
  return needs
 }
 
-type Feed={prices:Prices;offline:boolean;traderCached:boolean;fetchedAt:number;traderTime:number}
-export function quotes(feed:Feed,now:number){
+type Feed={prices:Prices;offline:boolean;traderCached:boolean;fetchedAt:number;traderTime:number;rates?:FeeRates}
+type Progress={ll:Levels;levels:Levels;data:Pick<Catalog,'stations'>;get:(id:string)=>Status}
+const traderNames:Record<string,string>={
+ '54cb50c76803fa8b248b4571':'Prapor','54cb57776803fa99248b456e':'Therapist',
+ '58330581ace78e27b8b10cee':'Skier','5935c25fb3acc3127c3d8cd9':'Peacekeeper',
+ '5a7c2eca46aef81a7ca2145d':'Mechanic','5ac3b934156ae10c4430e83c':'Ragman',
+ '5c0647fdd443bc2504c2d371':'Jaeger','6617beeaa9cfa777ca915b7c':'Ref'
+}
+type Purchase={unit:number;trader:boolean;direct?:Cash&{name:string}}
+type Sale={unit:number;trader:true}|{unit:number;trader:boolean;listing:number;fee:number;discounted:boolean;net:number}
+
+// Both components use batch quantity. Round the tax once, after the station bonus.
+export function fleaFee(base:number|undefined,price:number,count:number,rates:FeeRates|undefined,discounted:boolean){
+ if(!base||!Number.isSafeInteger(base)||base<1||!rates||![price,count].every(n=>Number.isFinite(n)&&n>0))return null
+ const {sellOfferFeeRate:offer,sellRequirementFeeRate:requirement}=rates
+ if(![offer,requirement].every(n=>n>0&&n<=1))return null
+ const g=(x:number)=>x>0?x**1.08:x
+ const tax=Math.round(count*(discounted?0.7:1)*(
+  base*offer*4**g(Math.log10(base/price))+price*requirement*4**g(Math.log10(price/base))))
+ return Number.isSafeInteger(tax)?tax:null
+}
+export function quotes(feed:Feed,now:number,progress?:Progress){
+ const discounted=!!progress&&Object.entries(progress.data.stations).some(([id,s])=>
+  s.normalizedName==='intelligence-center'&&progress.levels[id]>=3)
  const fresh=(time:number,ttl:number)=>time>0&&time<=now&&now-time<ttl
  const flea=!feed.offline&&fresh(feed.fetchedAt,refreshMs)
  const trader=!feed.traderCached&&fresh(feed.traderTime,traderRefreshMs)
- // Vendor sell offers are resale values, never purchase costs.
- const buy=(id:string)=>{
+ // Flea currency applies only to listings. Trader offers are always in RUB.
+ const valid=(n:number|null)=>n!=null&&Number.isFinite(n)&&n>0?n:null
+ function reference(id:string){
   const q=feed.prices[id]
-  return flea&&q?.currency==='RUB'?q.low??q.avg:null
+  if(!q)return
+  const rub=flea&&q.currency==='RUB'
+  return {low:rub?valid(q.low):null,avg:rub?valid(q.avg):null,sell:trader?valid(q.sell):null}
  }
- function sell(id:string){
-  const q=feed.prices[id]
-  if(!q||!flea||q.currency!=='RUB')return null
-  const listing=q.avg??q.low
-  const vendor=trader?q.sell:null
-  if(vendor!=null&&vendor>(listing??0))return {unit:vendor,trader:true}
-  return listing!=null?{unit:listing,trader:false}:null
+ // Purchase hints outside recipes must never quote a resale value as a buy price.
+ function buy(id:string){
+  const q=reference(id)
+  return q?.low??q?.avg??null
  }
- const reference=(id:string)=>{
-  const q=feed.prices[id]
-  if(q?.currency!=='RUB')return
-  return {avg:flea?q.avg:null,low:flea?q.low:null,sell:trader?q.sell:null}
+ function material(id:string):Purchase|null{
+  const q=reference(id),listing=q?.low??q?.avg
+  let best:Purchase|null=listing==null?null:{unit:listing,trader:false}
+  if(progress&&trader)for(const offer of feed.prices[id]?.buy??[]){
+   const name=traderNames[offer.trader]
+   if(!name||!(progress.ll[name]>=offer.minTraderLevel)||!valid(offer.priceRUB))continue
+   if(offer.taskUnlock&&!completed(progress.get(offer.taskUnlock)))continue
+   if(!best||offer.priceRUB<best.unit)best={unit:offer.priceRUB,trader:false,direct:{...offer,name}}
+  }
+  return best??(q?.sell!=null?{unit:q.sell,trader:true}:null)
  }
- return {flea,trader,buy,sell,reference}
+ function sell(id:string,count=1):Sale|null{
+  const q=reference(id),listing=q?.avg??q?.low
+  const resale:Sale|null=q?.sell==null?null:{unit:q.sell,trader:true}
+  // The 24h feed supplies both the base and the rates; never use an untaxed listing.
+  if(!listing||!trader)return resale
+  const fee=fleaFee(feed.prices[id]?.base,listing,count,feed.rates,discounted)
+  if(fee==null)return resale
+  const net=listing*count-fee
+  if(resale&&resale.unit*count>=net){
+   return resale.unit<listing?{...resale,listing,fee,discounted,net}:resale
+  }
+  return {unit:net/count,trader:false,listing,fee,discounted,net}
+ }
+ return {flea,trader,buy,material,sell,reference}
 }
 export type Quotes=ReturnType<typeof quotes>
+
+export function recipeBreakdown(r:Recipe,q:Quotes){
+ const inputs=r.inputs.map(([id,count,flags])=>{
+  const tool=!!flags?.tool
+  const price=tool?null:q.material(id)
+  return {id,count,tool,price,total:price?price.unit*count:null}
+ })
+ const [id,count]=r.output,price=q.sell(id,count)
+ const total=price?(price.trader?price.unit*count:price.net):null
+ const output={id,count,price,total}
+ const consumed=inputs.filter(i=>!i.tool)
+ const missing=consumed.filter(i=>!i.price).map(i=>i.id)
+ if(!price)missing.push(id)
+ const opportunity=consumed.some(i=>i.price?.trader)
+ const cost=consumed.length&&!r.questItems?.length&&consumed.every(i=>i.total!=null)
+  ?consumed.reduce((sum,i)=>sum+i.total!,0):null
+ const estimate=price&&total!=null&&cost!=null?{cost,batch:total-cost,sale:price}:null
+ return {inputs,output,missing,opportunity,cost,estimate}
+}
 // A barter has a batch value but no meaningful hourly rate.
 export function batchEarnings(r:Recipe,q:Quotes){
- if(r.questItems?.length)return null
- const inputs=r.inputs.filter(i=>!i[2]?.tool)
- const sale=q.sell(r.output[0])
- if(!inputs.length||!sale)return null
- let cost=0
- for(const [item,n] of inputs){
-  const price=q.buy(item)
-  if(!price)return null
-  cost+=price*n
- }
- const batch=sale.unit*r.output[1]-cost
- return {cost,batch,sale}
+ return recipeBreakdown(r,q).estimate
 }
 export function earnings(r:Recipe,q:Quotes){
  if(!r.duration||r.duration<0||!Number.isFinite(r.duration))return null
