@@ -36,7 +36,7 @@ import {firstVisit} from './entry'
 import {locale,taskName,uiText} from './i18n'
 import {loadRelief,reliefKey,reliefFor} from './relief.ts'
 import {useUpdates} from './Updates'
-import {capabilities,gameSync,packs,shell,storage as preferencesStore} from './platform'
+import {capabilities,gameSync,packs,shell,storage as preferencesStore,watchScreenAccess,type ScreenAccess} from './platform'
 import {DesktopDownload} from './DesktopDownload'
 import {ResumeFolders} from './settings/WebData'
 import {readLocationEnabled,saveLocationEnabled,locationStatus,locationLabels,locationHints,sameCoordinates} from './desktop-feed'
@@ -52,7 +52,7 @@ import {effectiveLog,toggleObjective,currentGoal} from './objectives'
 import {startTransition,useCallback,useState,useEffect,useMemo,useRef} from 'react'
 import {ReferenceBar} from './ReferenceBar'
 import {createRoot} from 'react-dom/client'
-import {Map as MapIcon,Settings,UserRound,NotebookTabs,SlidersHorizontal,Truck,Layers3,ScanLine,Route,LocateFixed,Camera,Flag} from 'lucide-react'
+import {Map as MapIcon,Settings,UserRound,NotebookTabs,SlidersHorizontal,Truck,Layers3,ScanLine,Route,LocateFixed,Flag} from 'lucide-react'
 import {Tooltip} from './components/ui/tooltip'
 import {Button} from './components/ui/button'
 import {Switch} from '@base-ui/react/switch'
@@ -164,10 +164,25 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  },[])
  const {tasks:Tasks,items:Items,profile:ProfilePage,hints,waiting,retry:retryPanel}=usePanels(page,loader,game,warmCatalog)
  const [retry,reload]=useState(0)
- const [live,listen]=useState(()=>capabilities.desktop&&readLocationEnabled(preferencesStore))
+ const [requested,listen]=useState(()=>!capabilities.desktop||readLocationEnabled(preferencesStore))
+ const [access,setAccess]=useState<ScreenAccess>('unavailable')
+ const ready=access!=='unavailable'
+ const live=requested&&ready
  const [sample,setFix]=useState<{raid:string;point:Position|null;capturedAt?:number}>()
+ const checkAccess=capabilities.web||capabilities.desktop&&mapVisible
+ useEffect(()=>{
+  if(!checkAccess)return
+  // Only a new grant resumes a manually paused web session, never an ordinary poll.
+  let previous:ScreenAccess='unavailable'
+  return watchScreenAccess(next=>{
+   if(capabilities.web&&previous==='unavailable'&&next!=='unavailable')listen(true)
+   if(next==='unavailable')setFix(undefined)
+   previous=next
+   setAccess(next)
+  })
+ },[checkAccess])
  function toggleLocation(){
-  const next=!live
+  const next=!requested
   if(capabilities.desktop&&!saveLocationEnabled(preferencesStore,next)){
    nlToast(language==='en'?'Could not save screenshot preference':'截图定位偏好未能保存','warning')
   }
@@ -194,10 +209,9 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  const webGate=useWebMap(key)
  const pendingPack=!!webGate
  useEffect(()=>{resetPins()},[selectedMap,game,session])
- const tracking=locationStatus(live,clock,key,sample)
+ const tracking=locationStatus(requested,ready,clock,key,sample)
  const fix=tracking==='located'?sample?.point??undefined:undefined
  const [flash,notify]=useState('')
- const message=capabilities.web&&live&&session?locationLabels[tracking][Number(language==='en')]:''
  useEffect(()=>{
   if(!capabilities.gameSync)return
   void readLogs(false)
@@ -365,13 +379,13 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
     options={modes.map(g=>({value:g,label:modeName(g,language==='en'),detail:uiText(profilesByMode[g].profile.side)}))}/>
    <Feedback core={shell?.core} game={game} en={language==='en'} map={key} name={regionName(entries,key,language==='en')} visible={mapVisible} issue={loader?.snapshot().issue}/>
    <button id="settings-tab" aria-label={uiText('设置')} title={uiText('设置')} aria-pressed={page==='settings'} onClick={()=>setPage('settings')}><Settings/></button>
-  {(saveFailed||!replay&&message&&mapVisible)&&<span role="status" className="mapNotice">{saveFailed?(language==='en'?'Progress could not be saved':'进度未能保存'):message}</span>}
+  {saveFailed&&<span role="status" className="mapNotice">{language==='en'?'Progress could not be saved':'进度未能保存'}</span>}
  </div>
  </header>
  {/* Keep stable hosts mounted. Mode-scoped siblings must never share a React key. */}
  {waiting&&<div key="status:panel" className="pad" role="status">{retryPanel?<Button onClick={retryPanel}>{language==='en'?'Retry':'重新加载'}</Button>:(language==='en'?'Loading…':'正在加载…')}</div>}
  {page==='profile'&&ProfilePage&&<ProfilePage key={`profile:${game}`} game={game} choose={chooseGame} value={profile} save={config} reset={()=>update(emptyProgress)} identity={info} inferred={progress.sources.size} log={log} sync={sync}/>}
- {page==='settings'&&<Paths key="page:settings" entries={entries} core={shell?.core} updated={id=>{if((id==='*'||id===primaryMap(key))&&loader?.snapshot().status==='error')reload(n=>n+1)}} updates={updates} invoke={shell?.core.invoke} reset={()=>{setFix(undefined);nlToast(uiText('路径已更新'),'success');void readLogs(true)}}/>}
+ {page==='settings'&&<Paths key="page:settings" entries={entries} core={shell?.core} updated={id=>{if((id==='*'||id===primaryMap(key))&&loader?.snapshot().status==='error')reload(n=>n+1)}} updates={updates} invoke={shell?.core.invoke} reset={()=>{setAccess('unavailable');setFix(undefined);nlToast(uiText('路径已更新'),'success');void readLogs(true)}}/>}
  {items&&Items&&<Items key={`items:${game}`} itemJump={itemJump} ll={profile.ll} map={key} data={items} {...{game,tasks,get,log,names}} hidden={!showIndex} home={page==='hideout'} tab={openIndex}
   levels={hideout} save={apply=>update(slot=>({...slot,hideout:apply(slot.hideout)}))}
   showTask={id=>{journal({id});setPage('tasks')}}
@@ -382,7 +396,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
  {<Raids key={`raids:${game}`} book={book} tasks={tasks} visible={page==='raids'} showTask={id=>{journal({id});setPage('tasks')}} enter={(r,focusPoint)=>{book.play({...r,focusPoint});setPage('map')}}/>}
  <main key="page:map" hidden={!mapVisible} className="atlas">
  {flash&&<div key="map:notice" role="status" style={{position:'absolute',top:60,left:'50%',transform:'translateX(-50%)',zIndex:60,pointerEvents:'none',padding:'6px 14px',background:'#181a1cef',border:'1px solid #524934',color:'var(--primary)',borderRadius:'var(--radius-panel)',fontSize:13}}>{flash}</div>}
- {!pendingPack&&pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage levels={hideout} exit={()=>{book.play(undefined);setPage('raids')}} back={back} book={book} quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={`scene:${primaryMap(key)}`} side={side} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,tracking,fix,target,session,clock}}
+ {!pendingPack&&pack&&sameCoordinates(pack.bundle.data.key,key)?<MapPage levels={hideout} exit={()=>{book.play(undefined);setPage('raids')}} back={back} book={book} quests={{game,tasks,get,verified,toggleGoal,log,show:id=>{journal({id,fromMap:true});setPage('tasks')}}} items={items} key={`scene:${primaryMap(key)}`} side={side} sync={sync} {...{pack,entries,tasks,get,change,log,state,setState,open,hidden:!mapVisible,tracking,access,fix,target,session,clock}}
   toggle={toggleLocation}
 /> : <OverlayLayoutManager key="map:placeholder" className="viewport" storageKey={mapLayoutKey} defaults={mapDefaults} en={language==='en'} active={mapVisible}>
   {<OverlayWindow label={language==='en'?'Map tools':'地图工具'}>
@@ -400,7 +414,7 @@ function Session({entries,tasks:catalog,initial,page,setPage,game,chooseGame}:In
 
 type MapTarget={map:string;pin?:TaskPin;preview?:string;uid?:string;item?:string;door?:string}
 type ReturnView={map:string;view:View;routing:boolean;pin?:Goal}
-type Props={levels:Record<string,number>;exit:()=>void;book:Records;back:{current:ReturnView|undefined};quests:Journal;items?:Catalog;side:Side;sync:Sync;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:ManualStatus)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;tracking:ReturnType<typeof locationStatus>;toggle:()=>void;fix?:Position}
+type Props={levels:Record<string,number>;exit:()=>void;book:Records;back:{current:ReturnView|undefined};quests:Journal;items?:Catalog;side:Side;sync:Sync;clock:Clock|null;target?:MapTarget;session?:string;pack:Pack;entries:MapEntry[];tasks:Task[];get:(id:string)=>Status;change:(id:string,s:ManualStatus)=>void;log:Log;state:State;setState:React.Dispatch<React.SetStateAction<State>>;open:(k:string)=>void;hidden:boolean;tracking:ReturnType<typeof locationStatus>;access:ScreenAccess;toggle:()=>void;fix?:Position}
 import {WikiGuide} from './WikiGuide'
 function DocumentFilters({points,pois,toggle,reference,selectAll}:{
  points:NonNullable<Bundle['seasonal']>;pois:string[];toggle:(key:string)=>void
@@ -431,7 +445,7 @@ function DocumentFilters({points,pois,toggle,reference,selectAll}:{
   </div>)}
  </div>
 }
-function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,target,session,pack,entries,tasks,get,log,state,open,hidden,tracking,toggle,fix}:Props){
+function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,target,session,pack,entries,tasks,get,log,state,open,hidden,tracking,access,toggle,fix}:Props){
  const replay=book.replay
  const {bundle,binary}=pack,{data,marks}=bundle,key=data.key
  const forces=useMemo(()=>forceRows(bundle.bosses??[],quests.game).counts,[bundle,quests.game])
@@ -490,7 +504,7 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
   .filter(g=>g.preview||get(g.task)==='active'),[marks,log,state,tasks,muted,preview,priority,get])
  const pin=currentGoal(goals,localPin)
  useEffect(()=>{if(localPin&&!pin)focusPin(undefined)},[localPin,pin])
- const live=tracking!=='off'
+ const live=tracking!=='off'&&tracking!=='unavailable'
  const pos=fix
  const geo=useMemo(()=>model(data),[data])
  const actor=useMemo(()=>pos?{...observation(geo,pos),...(native&&Number.isFinite(pos.y)?{h:pos.y}:{})}:null,[geo,pos,native])
@@ -585,11 +599,15 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
  },[hidden,replay])
  const positionLabel=english?'Screenshot position':'截图定位'
  const positionState=locationLabels[tracking][Number(english)]
- const positionHint=locationHints[tracking][Number(english)]
+ const positionHint=access==='snapshot'&&live&&tracking!=='mismatch'
+  ?(english?'One-time import. Select the folder again to update your position.':'本次为单次读取，重新选择截图目录即可更新位置。')
+  :locationHints[tracking][Number(english)]
+ const locateLabel=english?'Locate me':'定位到我'
+ const locateHint=actor?`${english?'Last screenshot':'上次截图'} / X ${actor.x.toFixed(1)}  Z ${actor.z.toFixed(1)}`:positionState+' / '+positionHint
  const displayTitle=english?'Display':'视图开关'
- function option(id:string,label:string,value:boolean,change:(v:boolean)=>void,tail?:React.ReactNode){
+ function option(id:string,label:string,value:boolean,change:(v:boolean)=>void,tail?:React.ReactNode,disabled=false){
   return <div className="displayOption"><label htmlFor={id}>{label}</label>{tail}
-   <Switch.Root id={id} className="switch" checked={value} onCheckedChange={change} aria-label={label}><Switch.Thumb/></Switch.Root>
+   <Switch.Root id={id} disabled={disabled} className="switch" checked={value} onCheckedChange={change} aria-label={label}><Switch.Thumb/></Switch.Root>
   </div>
  }
  const overview:View={...view,...home,pois:[],trail:true,door:undefined,replayCuts:undefined}
@@ -597,7 +615,12 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
  return <>
  <OverlayLayoutManager className="viewport" storageKey={mapLayoutKey} defaults={mapDefaults} en={english} active={!hidden&&!replay}>
  <MapCanvas regionTitle={regionName(entries,key,english)} routeSlot={setRouteSlot} cameraControls={!replay&&<div className="cameraControls">
- <Button aria-label={english?'Locate me':'定位到我'} title={actor?`${english?'Last screenshot':'上次截图'} / X ${actor.x.toFixed(1)}  Z ${actor.z.toFixed(1)}`:english?'Locate me':'定位到我'} disabled={!actor} aria-pressed={view.follow} onClick={()=>actor&&update({x:actor.x,z:actor.z,follow:true,range:Math.min(80,view.range)})}><LocateFixed/></Button>
+ <Tooltip side="bottom" content={locateHint}>
+  <Button id="locate-me" data-state={tracking} aria-label={locateLabel+' / '+locateHint} aria-pressed={!!actor&&view.follow}
+   onClick={()=>actor?update({x:actor.x,z:actor.z,follow:true,range:Math.min(80,view.range)}):nlToast(locateHint)}>
+   <LocateFixed/>
+  </Button>
+ </Tooltip>
  <Button title={english?'Reset view':'重置视角'} onClick={()=>{focusPin(undefined);update({...home,door:undefined,replayCuts:undefined})}}><ScanLine/></Button>
  <Button id="map-help" aria-controls="map-guide" aria-label={english?'Map controls':'地图操作'} title={english?'Map controls  ?':'地图操作  ?'} aria-expanded={helpOpen} onClick={()=>togglePanel('help')}>?</Button>
  </div>} keyNames={keyNames} load={pack.load} quests={quests} tools={tools} calibrate={btr.mark} onNavStatus={setNavStatus} replay={replay} locks={replay?[]:locks} btr={replay?undefined:btr.layer} station={id=>{btr.choose(id);if(!btrOpen)togglePanel('btr')}} loot={replay?[]:loot.matches} required={loot.required} lootEntries={loot.entries} taskNotes={loot.taskNotes} {...{bundle,binary,hidden}} {...(replay?{
@@ -612,12 +635,6 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
  </Button>
  <Button id="dock" title={uiText("图层筛选")+'  ]'} aria-expanded={layers} onClick={()=>togglePanel('layers')}><Layers3/>{english?'Layers':'图层'}</Button>
  <span className="pinSlot"/>
- {capabilities.desktop&&<Tooltip side="bottom" content={<><strong>{positionLabel} / {positionState}</strong><br/>{positionHint}</>}>
-  <Button id="screenshot-position" role="switch" aria-checked={live} data-state={tracking}
-   aria-label={positionLabel+' / '+positionState} onClick={toggle}>
-   <Camera aria-hidden="true"/>
-  </Button>
- </Tooltip>}
  <Button id="map-display" aria-expanded={!!display} aria-label={displayTitle} title={displayTitle} onClick={()=>togglePanel('display')}><SlidersHorizontal/>{english?'View':'视图'}</Button>
 </div></OverlayWindow>}
  {routeSlot&&createPortal(<Button disabled={noGraph||!!data.raster} title={uiText(noGraph?"此地图暂无路线数据":data.raster?"瓦片底图缺少可通行边界":routing?'收起路线':'规划路线')} id="plan" onClick={()=>plan(!routing)} aria-pressed={routing}><Route/>{routing?(english?'Close route':'收起路线'):(english?'Plan route':'规划路线')}</Button>,routeSlot)}
@@ -643,10 +660,8 @@ function MapPage({levels,exit:leave,book,back,quests,items,side,sync,clock,targe
  <div className="displayHome">
  <h2>{displayTitle}</h2>
  {capabilities.gameSync&&<>
- {option('local-position',positionLabel,live,toggle,capabilities.desktop&&<small>{positionState}</small>)}
- <small className="locationNote">{capabilities.desktop
-  ?positionHint+(english?' This device remembers your choice.':'本机记住开关状态。')
-  :(english?'Off on launch. Reads filenames only and marks your last location on this map.':'每次启动默认关闭。仅读取截图文件名，在主地图标记上次截图位置。')}</small>
+ {option('local-position',positionLabel,live,toggle,<small id="location-status" data-state={tracking} role="status">{positionState}</small>,tracking==='unavailable')}
+ <small className="locationNote">{positionHint}</small>
  </>}
  <label className="cutRadius"><span>{english?'Cutaway radius':'透视圈半径'}</span><input type="range" min="18" max="25" value={view.cutRadius??20} onChange={e=>update({cutRadius:Number(e.target.value)})}/><output>{view.cutRadius??20} m</output></label>
  {option('trail',english?'Trail':'足迹',view.trail,trail=>update({trail}),history.length>0&&<Button id="clear-trail" onClick={()=>trail([])}>{english?'Clear':'清空'} {history.length}</Button>)}

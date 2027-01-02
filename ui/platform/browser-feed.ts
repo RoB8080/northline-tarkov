@@ -106,6 +106,10 @@ async function connect(field:Folder,h:Directory){
  }catch{input.status='error'}
  emit()
 }
+export function screenAccess(status:Status){
+ if(status==='snapshot')return 'snapshot'
+ return status==='watching'||status==='volatile'?'watching':'unavailable'
+}
 export const browserFeed={
  supportsPicker:()=>typeof picker()==='function',status:(field:Folder)=>data[field],
  subscribe(fn:()=>void,source?:Folder){

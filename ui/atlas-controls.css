@@ -8,7 +8,7 @@ header.flex .right #save-mode:is(:hover,[data-popup-open]),header.flex .right #f
 .viewport .mapBearing{gap:8px}
 .cameraControls{display:flex;align-items:center;gap:2px;border-right:1px solid var(--border-card-highlight);padding-right:6px}
 .cameraControls button{height:30px;width:30px;padding:0;background:none;border:0;color:var(--foreground);border-radius:var(--radius)}
-.cameraControls button:disabled{opacity:.45}
+.cameraControls #locate-me[aria-pressed=true]{background:var(--accent);color:var(--accent-foreground)}
 .cameraControls #map-help{font:600 16px var(--mono)}
 .atlas .viewport #map-guide{top:auto;bottom:64px;right:max(clamp(16px,20vw,300px),var(--guide-clearance,0px));transform-origin:bottom right;--nl-from:translateY(6px) scale(.98)}
 /* Leave 12px between the camera guide and the innermost open dock. */

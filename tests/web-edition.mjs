@@ -62,7 +62,12 @@ test('Static build uses browser boot and contains no local directory or dev midd
 
 import {packReader} from '../ui/platform/packs.ts'
 import {latest,downloads,releaseInfo} from '../ui/platform/releases.ts'
-import {browserFeed} from '../ui/platform/browser-feed.ts'
+import {browserFeed,screenAccess} from '../ui/platform/browser-feed.ts'
+test('screenshot source activates only after a successful grant or one-time import',()=>{
+ for(const state of ['idle','restore','reading','error'])assert.equal(screenAccess(state),'unavailable')
+ for(const state of ['watching','volatile'])assert.equal(screenAccess(state),'watching')
+ assert.equal(screenAccess('snapshot'),'snapshot')
+})
 const digest=v=>createHash('sha256').update(v).digest('hex')
 function indexFor(bytes,nav=''){
  const navigation={schema:'NNV1',version:bytes}

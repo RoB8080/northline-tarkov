@@ -153,4 +153,4 @@
 .lootDialog .cmdFoot .cmdApply{min-width:112px;background:var(--primary);color:var(--primary-foreground)}
 .lootDialog .cmdFoot .cmdApply:enabled:hover{background:var(--primary-hover)}
 
-.displayHome .locationNote{display:block;padding:0 12px 8px;font-size:12px;line-height:1.5;color:var(--muted-foreground)}
+.displayHome .locationNote{display:block;padding-bottom:8px;font-size:12px;line-height:1.5;color:var(--muted-foreground)}

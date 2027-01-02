@@ -1,5 +1,5 @@
 import {desktopEvidence} from './storage'
-import {browserFeed,type Folder} from './browser-feed'
+import {browserFeed,screenAccess,type Folder} from './browser-feed'
 import {nativeShell,webEdition} from './native'
 import {desktopFeed,screenshotInterval} from '../desktop-feed'
 import type {Game} from '../profile'
@@ -35,3 +35,27 @@ const nativeFeed={
 }
 export const gameSync:Sync=webEdition?browserFeed:nativeFeed
 export const directories=webEdition?{kind:'browser' as const,...browserFeed}:{kind:'native' as const,...nativeFeed}
+
+// Checking access must never request browser permissions or start a screenshot reader.
+export type ScreenAccess=ReturnType<typeof screenAccess>
+export function watchScreenAccess(set:(access:ScreenAccess)=>void){
+ if(webEdition){
+  const check=()=>set(screenAccess(browserFeed.status('screens').status))
+  check()
+  return browserFeed.subscribe(check)
+ }
+ let stopped=false,busy=false
+ async function check(){
+  if(busy)return
+  busy=true
+  try{
+   const info=await nativeFeed.paths()
+   if(!stopped)set(info.screensReady?'watching':'unavailable')
+  }catch{if(!stopped)set('unavailable')}
+  finally{busy=false}
+ }
+ void check()
+ const timer=setInterval(check,15000)
+ window.addEventListener('focus',check)
+ return ()=>{stopped=true;clearInterval(timer);window.removeEventListener('focus',check)}
+}

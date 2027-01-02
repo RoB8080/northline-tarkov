@@ -6,7 +6,7 @@
 
 Northline 在本机运行，无需注册账号，不做账号追踪、行为遥测或自动崩溃上报。进度、标点、偏好、缓存和用户主动录制的性能跟踪保存在本机。导出文件可能含地图、坐标和设备信息，分享前请检查。
 
-应用仅在你授权的系统访问范围内只读使用游戏明文日志和截图文件名。桌面端会自动查找可访问的游戏目录，也可在设置中指定目录。日志用于判断战局、模式与任务进度。截图定位首次默认关闭。桌面端可在地图工具栏或「视图」中切换，仅在本机记住开关状态，不随进度码传输。网页端每次启动默认关闭。开启后，战局中打开主地图时仅从截图文件名读取坐标和朝向，用文件时间筛选本局截图，不读取截图像素。关闭后停止定位。新坐标不写入战局历史。应用不读取游戏内存，不修改游戏文件。
+应用仅在你授权的系统访问范围内只读使用游戏明文日志和截图文件名。桌面端会自动查找可访问的游戏目录，也可在设置中指定目录。日志用于判断战局、模式与任务进度。桌面端检测到可用截图目录后默认开启截图定位，可在「视图」中关闭或重新开启，选择仅保存在本机，不随进度码传输。网页端仅在你授权截图目录后自动开启，单次导入不会持续监听。开启后，战局中打开主地图时仅从截图文件名读取坐标和朝向，用文件时间筛选本局截图，不读取截图像素。关闭后停止定位。新坐标不写入战局历史。应用不读取游戏内存，不修改游戏文件。
 
 ## 网络与分享
 
@@ -20,7 +20,7 @@ Northline 在本机运行，无需注册账号，不做账号追踪、行为遥�
 
 Northline runs locally. It has no account requirement, account tracking, usage telemetry or automatic crash reporting. Progress, pins, preferences, caches and manually recorded performance traces stay local. Review exported files for coordinates and device details before sharing.
 
-Within the access you grant on your system, the desktop app automatically discovers readable game folders or uses directories you select. It reads plain-text game logs for raid state, mode and quest progress. Screenshot position starts off. On desktop, the map toolbar and View share one switch. The choice stays on this device and is excluded from sync codes. The web app starts with positioning off each time. When enabled during a raid, the main map reads coordinates and heading from screenshot filenames and checks timestamps without reading pixels. Turning it off stops polling. New positions are not saved in raid history. Northline does not read game memory or modify game files.
+Within the access you grant on your system, the desktop app automatically discovers readable game folders or uses directories you select. It reads plain-text game logs for raid state, mode and quest progress. Screenshot position starts automatically when a screenshot folder is available on desktop. Toggle it in View. Your choice stays on this device and is excluded from sync codes. The web app starts positioning only after you grant folder access. A one-time import does not watch for changes. When enabled during a raid, the main map reads coordinates and heading from screenshot filenames and checks timestamps without reading pixels. Turning it off stops polling. New positions are not saved in raid history. Northline does not read game memory or modify game files.
 
 Viewing items or sorting by value requests public flea prices and item lists by mode from json.tarkov.dev. The app extracts the best trader offers locally and caches only quotes, retrieval times and server validators. Price requests contain no searches, inventory or save data.
 
