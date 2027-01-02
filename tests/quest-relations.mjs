@@ -17,7 +17,7 @@ const resolve=(tasks,done=[],failed=[],active=[],manual={})=>resolveProgress(tas
 const [a,b,c,d,e]=['化学品 - 3','化学品 - 4','大客户','出于好奇','收买人心'].map(byName)
 
 test('mode snapshots preserve directed failure conditions, including non-task and retry flags',()=>{
- for(const [mode,edges,retry,other] of [['pve',37,20,18],['regular',35,16,13],['pvp-season',31,18,16]]){
+ for(const [mode,edges,retry,other] of [['pve',37,20,18],['regular',37,20,18],['pvp-season',31,18,16]]){
   const tasks=read(mode),ids=new Set(tasks.map(t=>t.id))
   assert.equal(tasks.flatMap(t=>t.failsOn).length,edges)
   assert.equal(tasks.filter(t=>t.restartable).length,retry)
@@ -132,7 +132,7 @@ test('focus ranks active components first, filters by gate and collapses unrelat
 
 test('all mode packs retain logical conditions independently from graph edges',()=>{
  for(const [mode,failCount,failedTasks,other,targets,delayed] of [
-  ['pve',61,43,180,10,13],['regular',48,36,180,9,10],['pvp-season',53,38,181,7,13]
+  ['pve',61,43,180,10,13],['regular',61,43,180,10,13],['pvp-season',53,38,181,7,13]
  ]){
   const tasks=read(mode),ids=new Set(tasks.map(t=>t.id))
   assert.equal(tasks.flatMap(t=>t.failConditions??[]).length,failCount)

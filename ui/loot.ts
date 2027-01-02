@@ -6,7 +6,15 @@ export type Group=keyof typeof groups
 export type Counts=Record<Group,number>
 export type Item={itemId:string;name:string}
 export type LootPoint=Position&{bid:number;floor:number;templateId?:string;group:Group;type:string;name:string;count:number;items:Item[]}
-export type LootPack={key:string;points:LootPoint[];counts:Counts}
+type ContainerPatch={drop:number[];add:LootPoint[]}
+export type LootPack={key:string;points:LootPoint[];counts:Counts;containersByMode?:Partial<Record<import('./profile.ts').Game,ContainerPatch>>}
+export function pointsForMode(pack:LootPack,game:import('./profile.ts').Game){
+ const patch=pack.containersByMode?.[game]
+ if(!patch)return pack.points
+ const removed=new Set(patch.drop)
+ // Containers are the leading block. Keep common loose and seasonal pools intact.
+ return pack.points.filter((p,i)=>!p.templateId||!removed.has(i)).concat(patch.add)
+}
 export type Filter={disabled?:Record<string,number>;lookup?:{id:string;name:[string,string]};enabled:Group[];query:string;pins:string[]}
 export const off:Filter={enabled:[],query:'',pins:[]}
 export const categories=Object.keys(groups) as Group[]

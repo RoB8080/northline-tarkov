@@ -1,5 +1,5 @@
 import snapshot from './loot-tables.json' with {type:'json'}
-import type {Entry,Balance} from './item-index.ts'
+import type {Entry,Balance,TemplateCounts} from './item-index.ts'
 import type {LootPoint,Listing} from './loot.ts'
 
 type Table={title:string;items:string[];pageid:number;revid:number;timestamp:string;weight:null}
@@ -39,13 +39,13 @@ export function lootRank(modal:boolean,source:[string,number,number]|undefined,t
  return tier*16+Number(task)*8+Number(!!source)*4+Number(home)*2+Number(anyMap)
 }
 
-export function locations(spots:Record<string,[string,number][]>){
+export function locations(spots:Record<string,[string,number][]>,base:TemplateCounts=snapshot.counts,delta?:TemplateCounts){
  const result:Record<string,[string,number,number][] >={}
  for(const [id,list] of Object.entries(spots))result[id]=list.map(([key,n])=>[key,n,0])
  for(const [id,refs] of byItem){
   const rows=result[id]??=[]
-  for(const [key,counts] of Object.entries(snapshot.counts)){
-   const n=refs.reduce((v,r)=>v+((counts as Record<string,number>)[r]??0),0)
+  for(const [key,counts] of Object.entries(base)){
+   const n=refs.reduce((v,r)=>v+(counts[r]??0)+(delta?.[key]?.[r]??0),0)
    if(!n)continue
    const row=rows.find(x=>x[0]===key)
    if(row)row[2]=n

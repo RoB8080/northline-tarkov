@@ -1564,12 +1564,12 @@
   "Eliminate any target at the train depot on Reserve (In one raid)"
  ],
  "6a45208043b8d7604d00b8d9": [
-  "在灯塔火车站发射一枚黄色信号弹",
-  "Launch a yellow signal flare at the train station on Lighthouse"
+  "在灯塔火车站发射一枚黄色信号弹（在同场战局中完成）",
+  "Launch a yellow signal flare at the train station on Lighthouse (In one raid)"
  ],
  "6a45208043b8d7604d00b8d7": [
-  "在灯塔火车站范围内消灭任意目标",
-  "Eliminate any target at the train station territory on Lighthouse"
+  "在灯塔火车站范围内消灭任意目标（在同场战局中完成）",
+  "Eliminate any target at the train station territory on Lighthouse (In one raid)"
  ],
  "657b0567ec71635f16471dd2": [
   "使用栓动式步枪消灭任意敌对目标",
@@ -1736,12 +1736,12 @@
   "Mark the fourth BMP-2 with an MS2000 Marker"
  ],
  "61952308aa0f643f9a0ae20f": [
-  "在灯塔找到第一辆BRDM装甲车，并使用MS2000指示器标记",
-  "Locate and mark the first BRDM with an MS2000 Marker on Lighthouse"
+  "在灯塔找到任意一辆BRDM装甲车，并使用MS2000指示器标记",
+  "Locate and mark any of the BRDM cars with an MS2000 Marker on Lighthouse"
  ],
  "61952325aa0f643f9a0ae212": [
-  "在灯塔找到第一辆斯特赖克轮式突击炮，并使用MS2000指示器标记",
-  "Locate and mark the first Stryker with an MS2000 Marker on Lighthouse"
+  "在灯塔找到任意一辆斯特赖克轮式突击炮，并使用MS2000指示器标记",
+  "Locate and mark any of the Stryker vehicles with an MS2000 Marker on Lighthouse"
  ],
  "6a5cd2178fd7c2b201032f41": [
   "在储备站使用 7.62x51 口径的突击步枪或精确射手步枪爆头消灭任意敌对目标",
@@ -2392,28 +2392,28 @@
   "Reach the required Health skill level"
  ],
  "5c0e6876d09282029e2fffe0": [
-  "以“幸存”状态撤离森林或立交桥",
-  "Survive and extract from Woods or Interchange with the \"Survived\" exit status"
+  "以“幸存”状态撤离森林或立交桥（任务期间不得阵亡）",
+  "Survive and extract from Woods or Interchange with the \"Survived\" exit status (Without dying)"
  ],
  "5c13982286f774365a69cc4d": [
-  "以“幸存”状态撤离海岸线或储备站",
-  "Survive and extract from Shoreline or Reserve with the \"Survived\" exit status"
+  "以“幸存”状态撤离海岸线或储备站（任务期间不得阵亡）",
+  "Survive and extract from Shoreline or Reserve with the \"Survived\" exit status (Without dying)"
  ],
  "5c13989886f7747878361a50": [
-  "以“幸存”状态撤离工厂或海关",
-  "Survive and extract from Factory or Customs with the \"Survived\" exit status"
+  "以“幸存”状态撤离工厂或海关（任务期间不得阵亡）",
+  "Survive and extract from Factory or Customs with the \"Survived\" exit status (Without dying)"
  ],
  "5c1931e686f7747ce71bcbea": [
-  "以“幸存”状态撤离实验室或灯塔",
-  "Survive and extract from The Lab or Lighthouse with the \"Survived\" exit status"
+  "以“幸存”状态撤离实验室或灯塔（任务期间不得阵亡）",
+  "Survive and extract from The Lab or Lighthouse with the \"Survived\" exit status (Without dying)"
  ],
  "6a5cdc97790159682d2bc19e": [
-  "消灭任意敌对目标",
-  "Eliminate any target"
+  "消灭任意敌对目标（任务期间不得阵亡）",
+  "Eliminate any target (Without dying)"
  ],
  "65e08b7a2f82d184fcf9ef61": [
-  "以“幸存”状态撤离中心区或塔科夫街区",
-  "Survive and extract from Ground Zero or Streets of Tarkov with the \"Survived\" exit status"
+  "以“幸存”状态撤离中心区或塔科夫街区（任务期间不得阵亡）",
+  "Survive and extract from Ground Zero or Streets of Tarkov with the \"Survived\" exit status (Without dying)"
  ],
  "626c317e05f287031503c7fd": [
   "在同场战局中找到并消灭 Knight",
@@ -2836,8 +2836,8 @@
   "Eliminate PMC operatives from over 100 meters away"
  ],
  "639879addecada40426d3449": [
-  "按照要求改装HK 416A5",
-  "Modify an HK 416A5 to comply with the given specifications"
+  "按照要求改装一支黑色的 HK 416A5",
+  "Modify a black HK 416A5 to comply with the given specifications"
  ],
  "6942b48e6998a45a7b90cd5b": [
   "不穿戴任何护甲、头盔或插板胸挂，仅佩戴耳机消灭 PMC 行动人员",
@@ -3080,7 +3080,7 @@
   "Hand over the found in raid item: Tigzresq splint"
  ],
  "6a68c0143bc6154298306d6d": [
-  "上交战局中找到的物品：GigaBeef 牛肉罐头",
+  "上交战局中找到的物品：GigaBeef 咸牛肉罐头",
   "Hand over the found in raid item: Can of GigaBeef meat"
  ],
  "60e827faf09904268a4dbc40": [
@@ -3101,7 +3101,7 @@
  ],
  "6a68c0540358801696d6c0e4": [
   "上交战局中找到的物品：油墨香车瓶装水",
-  "Hand over the found in raid item: Bottle of YXMC water"
+  "Hand over the found in raid item: Bottle of YMXC water"
  ],
  "60d074211bdece56c249cc13": [
   "上交WZ钱包",
@@ -3157,7 +3157,7 @@
  ],
  "65b10c6a8511b7ef8694e060": [
   "上交战局中找到的物品：Glorious E轻型防弹面具",
-  "Hand over the found in raid item: Glorious E lightweight armored mask"
+  "Hand over the found in raid item: Glorious E mask"
  ],
  "66b4bcc0e6d7bc4faf7f817c": [
   "上交战局中找到的物品：Inseq 燃气扳手",
@@ -3268,15 +3268,15 @@
   "Locate and neutralize any Boss (excluding The Goons, The Wedge and Partisan) while using any Goons Edition tactical rig"
  ],
  "6669acb8c4d34bd547a4d2ac": [
-  "上交物品：实体比特币",
-  "Hand over the item: Physical Bitcoin"
+  "上交实体比特币",
+  "Hand over Physical Bitcoin"
  ],
  "68406fd3b614b3db64e6097d": [
   "在储备站找到并获取 AK-50 枪管",
   "Locate and obtain the AK-50 barrel on Reserve"
  ],
  "6840711071516aad97bd9156": [
-  "在储备站找到格鲁哈的车间",
+  "在储备站找到 Glukhar 的车间",
   "Locate Glukhar's workshop on Reserve"
  ],
  "684070a1a550c194cf2f833a": [
@@ -4124,7 +4124,7 @@
   "Hand over the first book"
  ],
  "5ae9c10686f774703201f146": [
-  "上交服装设计手册（一）",
+  "上交服装设计手册（二）",
   "Hand over the second book"
  ],
  "5ae9c29386f77427153c7fb0": [
@@ -4780,12 +4780,12 @@
   "Eliminate Raiders or Black Division operatives on Reserve or The Lab"
  ],
  "60e8174d0367e10a450f7818": [
-  "上交战局中找到的物品：BEAR 狗牌（转生 1 级或更高）",
-  "Hand over the found in raid item: Dogtag BEAR (Prestige 1 or higher)"
+  "上交物品：20 级及以上的 BEAR 狗牌",
+  "Hand over the item: Dogtag BEAR (Level 20 or higher)"
  ],
  "60e81795479eef59b01b0bdf": [
-  "上交战局中找到的物品：USEC 狗牌（转生 1 级或更高）",
-  "Hand over the found in raid item: Dogtag USEC (Prestige 1 or higher)"
+  "上交物品：20 级及以上的 USEC 狗牌",
+  "Hand over the item: Dogtag USEC (Level 20 or higher)"
  ],
  "6ab4f1aeeb4a3127eba52703": [
   "消灭 PMC 行动人员",
@@ -5001,7 +5001,7 @@
  ],
  "6a5a95f70cfa2d5efcf39d77": [
   "在塔科夫街区找到老赖",
-  "Locate the debtor on Streets of tarkov"
+  "Locate the debtor on Streets of Tarkov"
  ],
  "6a5a962ba945960673b0e2d2": [
   "上交物品：Chekannaya 15 公寓钥匙",
@@ -5084,7 +5084,7 @@
   "Survive and extract from Interchange through Power Station V-Ex"
  ],
  "6397a5cbdcdd126fef173f36": [
-  "在塔科夫街区幸存，并通过“Primorsky大道出租车”载具撤离点撤离",
+  "在塔科夫街区幸存，并通过 Primorsky 大道载具撤离点撤离",
   "Survive and extract from Streets of Tarkov through Primorsky Ave Taxi V-Ex"
  ],
  "65e09d3f0d1442c78274027e": [
@@ -5096,7 +5096,7 @@
   "Survive and extract from Lighthouse through Road to Military Base V-Ex"
  ],
  "6a87327649a8cc114421ca8c": [
-  "在灯塔幸存，并通过“通往北方的路”载具撤离点撤离",
+  "在海岸线幸存，并通过“通往北方的路”载具撤离点撤离",
   "Survive and extract from Shoreline through Road to North V-Ex"
  ],
  "63a7cee004d3dc28a52a20f8": [
@@ -5132,56 +5132,56 @@
   "Bring the original intelligence to Lightkeeper"
  ],
  "6397ae22e301557ae24cbfe7": [
-  "在储备站找到并消灭 Glukhar 或他的保镖（在同一场战斗中完成）",
-  "Locate and neutralize Glukhar or his guards on Reserve (In one raid)"
+  "找到并消灭Glukhar",
+  "Locate and neutralize Glukhar"
  ],
  "6397ae672e519e69d2139b28": [
   "消灭Glukhar的保镖",
   "Eliminate Glukhar's guards"
  ],
  "63a9ad4cc31b00242d28a99d": [
-  "在储备站雷达站发射一枚黄色信号弹（在同一场战斗中完成）",
-  "Shoot a yellow signal flare at the radar station on Reserve (In one raid)"
+  "在雷达站发射一枚黄色信号弹",
+  "Shoot a yellow signal flare at the radar station"
  ],
  "6397af5cf376f0344e457120": [
-  "在储备站以幸存状态通过“峭壁斜坡”撤离点撤离（在同一场战斗中完成）",
-  "Survive and extract from Reserve through Cliff Descent (In one raid)"
+  "在储备站幸存，并从峭壁斜坡撤离",
+  "Survive and extract from Reserve through Cliff Descent"
  ],
  "639914b61c712b1e1d4dafcb": [
-  "在森林击杀 PMC 行动人员",
-  "Eliminate PMC operatives on Woods"
+  "在森林的山区附近击杀PMC",
+  "Eliminate PMC operatives around the mountain area on Woods"
  ],
  "639915f339cb4711771bedc6": [
-  "将 TerraGroup“蓝色文件夹”藏匿在森林 USEC 营地的黑色 SUV 内",
-  "Hide the TerraGroup \"Blue Folders\" materials inside the black SUV at the USEC camp on Woods"
+  "将TerraGroup \"蓝色文件夹\"藏匿在森林USEC营地的黑色SUV里面",
+  "Hide the TerraGroup \"Blue Folders\" materials inside the black SUV in the USEC camp on Woods"
  ],
  "63991601deadb12b2d7c6027": [
-  "将 TerraGroup“蓝色文件夹”藏匿在森林 USEC 营地的卫星天线附近的箱子内",
-  "Hide the TerraGroup \"Blue Folders\" materials in the crates near the satellite antenna at the USEC camp on Woods"
+  "将TerraGroup \"蓝色文件夹\"藏匿在USEC营地卫星天线附近的箱子里",
+  "Hide the TerraGroup \"Blue Folders\" materials in the crates near the satellite antenna in the USEC camp on Woods"
  ],
  "639a76e3e4aa7349085cb6e3": [
-  "在立交桥 ULTRA 商场内使用 ASh-12 突击步枪消灭任意目标",
-  "Eliminate any target inside the ULTRA Mall with an ASh-12 assault rifle on Interchange"
+  "在立交桥使用Ash-12击杀任何位于Kiba Arms商店附近的敌人",
+  "Eliminate any target around the Kiba Arms store while using an ASh-12 on Interchange"
  ],
  "639a77b97cb1a8023d49f683": [
-  "在立交桥将咸狗牛肉肠藏匿在 Kiba Arms 商店里",
-  "Stash a Salty Dog beef sausage inside the Kiba Arms store on Interchange"
+  "将咸狗牛肉肠藏匿在Kiba Arms商店里",
+  "Stash a Salty Dog beef sausage inside the Kiba Arms store"
  ],
  "639a78046402c537c15d012f": [
-  "在立交桥将一瓶“凶狠跑刀崽”私酒藏匿在安全屋撤离点内",
-  "Stash a Bottle of Fierce Hatchling moonshine inside the Saferoom Exfil on Interchange"
+  "将一瓶“凶狠跑刀崽”月光藏匿在秘密安全屋里",
+  "Stash a Bottle of Fierce Hatchling moonshine inside the secret secure hideout"
  ],
  "639a78c27cb1a8023d49f684": [
-  "在立交桥将厕纸藏匿在秘密物资箱里",
-  "Stash a Toilet paper inside the secret container stash on Interchange"
+  "将厕纸藏匿在秘密物资箱里",
+  "Stash a Toilet paper inside the secret container stash"
  ],
  "639a79785e3c9b787264d672": [
   "以幸存状态撤离该区域",
   "Survive and extract from the location"
  ],
  "639adf3edbf1d842d260cda6": [
-  "在实验室消灭任意目标",
-  "Eliminate any target in The Lab"
+  "击杀掠夺者",
+  "Eliminate Raiders"
  ],
  "63a7cf9f04d3dc28a52a20fa": [
   "搜索实验室的武器测试区域",
@@ -5224,24 +5224,24 @@
   "Reach the required Bolt-action Rifles skill level"
  ],
  "6397ac912e519e69d2139b26": [
-  "从 200 米外消灭狙击 Scav",
-  "Eliminate Sniper Scavs from over 200 meters away"
+  "从350开外击杀狙击Scav",
+  "Eliminate Sniper Scavs from over 350 meters away"
  ],
  "63bd64552803ffbfad0e3e48": [
-  "在塔科夫街区找到装有货物的装甲车队",
-  "Locate the armored convoy holding the cargo on Streets of Tarkov"
+  "在塔科夫街区找到装有货物的载具",
+  "Locate the transport holding the cargo on Streets of Tarkov"
  ],
  "639ae7423174277743234bb7": [
-  "在塔科夫街区消灭 PMC 行动人员",
-  "Eliminate PMC operatives on Streets of Tarkov"
+  "清理区域内的PMC",
+  "Secure the area from hostile PMC operatives"
  ],
  "639aea2228d8a21b593a3491": [
   "使用MS2000指示器标记货物所在区域",
   "Mark the cargo area with an MS2000 Marker"
  ],
  "63bd64ba3d34b0e64b0d0a17": [
-  "在装甲车队附近发射一枚黄色信号弹",
-  "Launch a yellow flare near the armored convoy"
+  "在装甲车队附近发射黄色信号弹以表明任务完成",
+  "Launch a yellow flare near the armored convoy to confirm that the job is done"
  ],
  "639b002fda859817035a344b": [
   "以幸存状态撤离该区域",
@@ -5324,7 +5324,7 @@
   "Locate and obtain the ambulance paramedic's smartphone on Streets of Tarkov"
  ],
  "64f4fdfa67e11a7c6206de72": [
-  "通过Primorsky大道出租车载具撤离点撤离",
+  "通过 Primorsky 大道载具撤离点离开塔科夫街区",
   "Extract from Streets of Tarkov through Primorsky Ave Taxi V-Ex"
  ],
  "64f3176921045e77405d63bb": [
@@ -5364,8 +5364,8 @@
   "Hand over any found in raid medicine items"
  ],
  "6a5b8db01dc53f0f3ec7f0d9": [
-  "在塔科夫街区使用 MS2000 指示器标记 Klimov 大道上的任意一台 ATM 机",
-  "Mark any ATM on Klimov Street with an MS2000 Marker on Streets of Tarkov"
+  "在塔科夫街区使用 MS2000 指示器标记 Klimov 大道上 Unity Credit 银行内的任意一台 ATM 机",
+  "Mark any ATM inside Unity Credit Bank on Klimov Street with an MS2000 Marker on Streets of Tarkov"
  ],
  "6572e876dc0d635f633a5718": [
   "在塔科夫街区的Klimov大街找到第一批ATM机",
@@ -6200,8 +6200,8 @@
   "Obtain the item: Bottle of Fierce Hatchling moonshine"
  ],
  "67dc393c6089aa48050efa02": [
-  "前往森林或塔科夫街区",
-  "Go to Woods or Streets of Tarkov"
+  "前往森林、灯塔或塔科夫街区",
+  "Go to Woods, Lighthouse or Streets of Tarkov"
  ],
  "67dc294d681db91b2fa3b279": [
   "上交“凶狠跑刀崽”私酒给 BTR 司机",
@@ -6547,10 +6547,6 @@
   "转生 6 级狗牌",
   "Dogtag (Prestige 6)"
  ],
- "5a68764c86f77474c4269f3c": [
-  "以幸存状态撤离该区域",
-  "Survive and extract from the location"
- ],
  "6606b709f7ce34bb26221cab": [
   "将竞技场广告海报安放在海关 Scav 营地",
   "Plant the Arena advertisement poster in the living quarters at the Scav base on Customs"
@@ -6678,14 +6674,6 @@
  "664ef3c238dad5c6686a6d1e": [
   "以幸存状态撤离海关",
   "Survive and extract from the location"
- ],
- "6195231dd07bdc6de57b40a5": [
-  "在灯塔找到第二辆BRDM装甲车，并使用MS2000指示器标记",
-  "Locate and mark the second BRDM with an MS2000 Marker on Lighthouse"
- ],
- "6195232a1e972a652931edb6": [
-  "在灯塔找到第二辆斯特赖克轮式突击炮，并使用MS2000指示器标记",
-  "Locate and mark the second Stryker with an MS2000 Marker on Lighthouse"
  ],
  "6761f93bc757eb8c228fa754": [
   "消灭 Scav",
@@ -6818,26 +6806,6 @@
  "68481881f43abfdda205837a": [
   "上交任意在战局中找到的 商人 玩偶",
   "Hand over any found in raid Trader figurine"
- ],
- "5f04983ffbed7a08077b4367": [
-  "以幸存状态撤离该区域",
-  "Survive and extract from the location"
- ],
- "6a8735fd06a97914ea936857": [
-  "将一枚黄色信号弹带入战局",
-  "Bring a yellow signal flare into raid"
- ],
- "6a873af3498d10cbc7991405": [
-  "将一个 MS2000 标记器带入战局",
-  "Bring an MS2000 Marker into raid"
- ],
- "6a873b146d658e33f8c105c8": [
-  "将一枚黄色信号弹带入战局",
-  "Bring a yellow signal flare into raid"
- ],
- "6a8739e3690e17bca39a4664": [
-  "在塔科夫街区找到并消灭任意 Boss 或其保镖",
-  "Locate and neutralize any Boss or their guards on Streets of Tarkov"
  ],
  "6b1476bd0403e5faa9011923 Name": [
   "装有Ragman货物的箱子",

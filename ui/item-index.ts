@@ -61,7 +61,9 @@ export function recipeGate(r:Recipe,levels:Levels,ll:Levels,get:(id:string)=>Sta
  const unlocked=missingTask||missingLevel?false:current==null||!Number.isFinite(r.level)||r.editions?.length?null:true
  return {current,missingTask,missingLevel,unlocked}
 }
+export type TemplateCounts=Record<string,Record<string,number>>
 export type Catalog={
+ containerCounts?:TemplateCounts;containerDelta?:TemplateCounts
  recipes?:Recipes
  doors?:import('./door-keys.ts').DoorIndex
  items:Entry[];stations:Record<string,Station>;rows:[string,string,number,string,number,boolean][]

@@ -1,8 +1,8 @@
 // npm run sync:static -- <snapshot> [--fetch]. No live progress or geometry writes.
 import assert from 'node:assert/strict'
-import {readFileSync,mkdirSync} from 'node:fs'
+import {existsSync,readFileSync,mkdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {gzipSync} from 'node:zlib'
+import {gzipSync,gunzipSync} from 'node:zlib'
 import {join} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {compileRecipes,staticCatalog,tasksFrom,save} from './sync.ts'
@@ -11,6 +11,7 @@ import {compileLoot} from './loot.ts'
 import {groupDoors} from '../ui/door-keys.ts'
 import {looseCatalog} from '../ui/loot.ts'
 import {ordinaryLoot} from '../ui/seasonal.ts'
+import {primaryMap} from '../ui/map-modes.ts'
 import {model,markers} from '../ui/model.ts'
 
 const root=process.argv[2]
@@ -60,6 +61,7 @@ const home=Object.values(source('pve/hideout')),station=names('pve','hideout')
 const stations=dict(home,s=>({names:station(s.name),normalizedName:s.normalizedName,levels:s.levels.map(l=>l.level)}))
 const rows=home.flatMap(s=>s.levels.flatMap(l=>l.itemRequirements.map(r=>[r.id,s.id,l.level,r.item,r.count,!!r.attributes?.foundInRaid])))
 const english=read('ui/content-en.json')
+Object.assign(english,{'旧电脑机箱':'Outdated PC block','游戏电脑':'Gaming PC','保险箱弹药隔间':'Safe ammo compartment','黑色武器箱':'Black weapon crate','遗体':'Corpse','士兵遗体':'Soldier body','USEC 遗体':'USEC body'})
 function requirements(tasks){
  const rows=[]
  for(const task of tasks){
@@ -80,9 +82,9 @@ function requirements(tasks){
 }
 const modesData={}
 for(const mode of modes){
- const maps=source(mode+'/maps').maps
- // One geometry/loot layer is shared only while all modes agree.
- for(const w of worlds)for(const k of ['lootLoose','lootContainers'])assert.deepEqual(maps[w.id][k],w[k],mode+'/'+w.normalizedName+'/'+k)
+ const {maps,lootContainers}=source(mode+'/maps')
+ // Loose pools are shared. Container templates and placements belong to each mode.
+ for(const w of worlds)for(const k of ['lootLoose'])assert.deepEqual(maps[w.id][k],w[k],mode+'/'+w.normalizedName+'/'+k)
  const raw=source(mode+'/tasks'),title=names(mode,'tasks')
  const taskNames=dict(Object.values(raw.tasks),t=>title(t.name))
  for(const [id,[zh,en]] of Object.entries(taskNames)){
@@ -92,22 +94,41 @@ for(const mode of modes){
  const labels={...itemNames,...dict(Object.values(raw.questItems),q=>title(q.name)[0])}
  const cat=staticCatalog(raw,source(mode+'/tasks_zh'),labels)
  const {tasks,byMap}=tasksFrom(cat,Object.values(maps))
- modesData[mode]={maps,byMap}
+ modesData[mode]={maps,byMap,lootContainers,containerDelta:{}}
  const recipes=compileRecipes(source(mode+'/crafts'),source(mode+'/barters'),id=>title(raw.questItems[id].name))
  for(const r of [...recipes.crafts,...recipes.barters]){
   if(r.duration!=null)assert(stations[r.owner],r.id)
   if(r.task)assert(taskNames[r.task],r.id)
   for(const [id] of [...r.inputs,r.output])assert(index.items[id],id)
  }
- pack(mode,{tasks,taskNames,quests:requirements(cat.tasks),recipes})
+ modesData[mode].catalog={tasks,taskNames,quests:requirements(cat.tasks),recipes}
  if(mode==='pve'){
   output.set('maps/tasks.json',tasks)
   output.set('sources/static-pve-catalog.json',cat)
  }
  console.log(mode,tasks.length,'tasks',Object.values(byMap).flat().length,'anchors')
 }
+// Missing Wiki tables have no inferred contents, even for namesakes.
+const wiki=read('ui/loot-tables.json')
+for(const {lootContainers} of Object.values(modesData)){
+ for(const id of Object.keys(lootContainers))wiki.tables[id]??=null
+}
+output.set('ui/loot-tables.json',Buffer.from(JSON.stringify(wiki)+'\n'))
 const manifest=read('maps/manifest.json'),history=read('overrides/seasonal-s1.json')
-const spots={},doors={}
+const spots={},doors={},containerCounts={}
+function frequencies(points){
+ const row={}
+ for(const {templateId:id} of points)row[id]=(row[id]??0)+1
+ return row
+}
+// Positions are not stable across surveys. Compare compiled records, including
+// drawer multiplicity, template, location and floor, never a display name.
+function difference(base,next){
+ const remaining=new Map(base.map((p,i)=>[JSON.stringify(p),i]))
+ const add=next.filter(p=>!remaining.delete(JSON.stringify(p)))
+ const drop=[...remaining.values()]
+ return add.length||drop.length?{drop,add}:undefined
+}
 const templates=new Set(Object.keys(history.items))
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)
 for(const entry of manifest.maps){
@@ -137,36 +158,65 @@ for(const entry of manifest.maps){
  bundle.marks=marks.pve
  bundle.marksByMode={regular:marks.regular,'pvp-season':marks['pvp-season']}
  entry.points=bundle.marks.length
- // Keep surveyed door, extraction and vertical overrides. Drop retired exits only.
- bundle.extractFees={}
- for(const p of bundle.pois)if(p.exits){
-  p.exits=p.exits.filter(e=>!e.id||!w.extracts.length||w.extracts.some(z=>z.id===e.id))
-  for(const e of p.exits)for(const mode of modes){
-   const current=modesData[mode].maps[w.id].extracts.find(a=>a.id===e.id)
-   if(!current)continue
-   if(mode==='pve')e.transferItem=current.transferItem
-   else if(JSON.stringify(e.transferItem)!==JSON.stringify(current.transferItem))
-    (bundle.extractFees[mode]??={})[e.id]=current.transferItem??null
+ // Exit IDs and polygons can change independently of loot. Only reconcile
+ // surveyed exits during an explicit extraction refresh.
+ if(process.argv.includes('--refresh-extracts')){
+  // Keep surveyed door, extraction and vertical overrides. Drop retired exits only.
+  bundle.extractFees={}
+  for(const p of bundle.pois)if(p.exits){
+   p.exits=p.exits.filter(e=>!e.id||!w.extracts.length||w.extracts.some(z=>z.id===e.id))
+   for(const e of p.exits)for(const mode of modes){
+    const current=modesData[mode].maps[w.id].extracts.find(a=>a.id===e.id)
+    if(!current)continue
+    if(mode==='pve')e.transferItem=current.transferItem
+    else if(JSON.stringify(e.transferItem)!==JSON.stringify(current.transferItem))
+     (bundle.extractFees[mode]??={})[e.id]=current.transferItem??null
+   }
   }
+  if(!Object.keys(bundle.extractFees).length)delete bundle.extractFees
+  bundle.pois=bundle.pois.filter(p=>!p.exits||p.exits.length)
  }
- if(!Object.keys(bundle.extractFees).length)delete bundle.extractFees
- bundle.pois=bundle.pois.filter(p=>!p.exits||p.exits.length)
- // Retain surveyed container IDs and coordinates used by the Wiki index.
- const loot=read('maps/'+key+'.loot.json')
- const loose=compileLoot(bundle.data,{...w,lootContainers:[]},atlas.lootContainers,itemNames)
  const sites=entry.nativeOnly?sitesOf(bundle.data):[]
- for(const p of loose.points){
+ // Fresh container coordinates are rounded; resolve their floors using the
+ // same surveyed sections as the runtime, not exact XYZ lookup in the old loot.
+ const relief='maps/'+primaryMap(key)+'.relief.bin'
+ const survey=existsSync(relief)?model({...bundle.data,relief:Uint8Array.from(gunzipSync(readFileSync(relief))).buffer}):geo
+ function locate(p){
   if(sites.length===1)Object.assign(p,{bid:sites[0].id,floor:matchLevel(sites[0],p.y,undefined,p)})
   else if(sites.length){
    const {bid,floor}=spawnLevel(sites,p)
    Object.assign(p,{bid:bid??0,floor})
   }else{
-   const level=geo.sectionAt(p.x,p.z,undefined,p.y)
+   const resolver=p.templateId?survey:geo
+   if(p.templateId)p.floor=resolver.elevation(p)
+   const level=resolver.sectionAt(p.x,p.z,undefined,p.y)
    if(level&&Math.abs(level.y-p.y)<3.5)Object.assign(p,{bid:level.id,floor:level.floor})
   }
  }
- loot.points=loot.points.filter(p=>p.group!=='loose').concat(loose.points,bundle.seasonal??[])
- loot.counts.loose=loose.points.length+(bundle.seasonal?.length??0)
+ const loot=compileLoot(bundle.data,w,atlas.lootContainers,itemNames)
+ const base=loot.points.filter(p=>p.templateId)
+ containerCounts[key]=frequencies(base)
+ delete bundle.lootCountsByMode
+ for(const mode of modes.slice(1)){
+  const source=modesData[mode]
+  const next=compileLoot(bundle.data,{...source.maps[w.id],lootLoose:[]},source.lootContainers,itemNames)
+  const patch=difference(base,next.points)
+  if(!patch)continue
+  patch.add.forEach(locate)
+  ;(loot.containersByMode??={})[mode]=patch
+  const counts=frequencies(next.points),delta={}
+  for(const id of new Set([...Object.keys(containerCounts[key]),...Object.keys(counts)])){
+   const n=(counts[id]??0)-(containerCounts[key][id]??0)
+   if(n)delta[id]=n
+  }
+  if(Object.keys(delta).length)source.containerDelta[key]=delta
+  const changed={}
+  for(const [group,n] of Object.entries(next.counts))if(group!=='loose'&&n!==loot.counts[group])changed[group]=n
+  if(Object.keys(changed).length)(bundle.lootCountsByMode??={})[mode]=changed
+ }
+ loot.points.forEach(locate)
+ loot.points.push(...bundle.seasonal??[])
+ loot.counts.loose+=bundle.seasonal?.length??0
  const previous=history.maps[key]??[]
  const docs=[]
  for(const [i,p] of loot.points.entries()){
@@ -190,7 +240,11 @@ for(const entry of manifest.maps){
 for(const r of Object.values(spots))r.sort((a,b)=>b[1]-a[1])
 // Keep non-playable variants separate, never project tutorial/dark loot onto a normal map.
 const variants=Object.fromEntries(worlds.filter(w=>!manifest.maps.some(e=>e.key===w.normalizedName)).map(w=>[w.normalizedName,w.lootLoose]))
-pack('shared',{digest,items,spots,doors,rows,stations,variants})
+pack('shared',{digest,items,spots,doors,rows,stations,variants,containerCounts})
+for(const [key,{catalog,containerDelta}] of Object.entries(modesData)){
+ if(Object.keys(containerDelta).length)catalog.containerDelta=containerDelta
+ pack(key,catalog)
+}
 output.set('maps/manifest.json',manifest)
 output.set('sources/static-pve-maps.json',readFileSync(join(root,'pve/maps.json')))
 output.set('overrides/seasonal-s1.json',Buffer.from(JSON.stringify(history,null,1)+'\n'))
