@@ -63,6 +63,8 @@ header nav button{min-width:105px;padding-inline:15px}
 .uses h4{gap:8px;color:var(--gold);height:30px;margin-bottom:4px;padding-inline:16px}
 .uses h4 button{color:var(--primary);font-size:12px;margin-left:auto;gap:4px}
 .uses .useRow{width:100%;padding:6px 16px;min-height:35px;gap:9px;border-top:1px solid var(--border);text-align:left}
+.uses .plantRow{display:flex;align-items:center;gap:9px;padding-left:16px;border-top:1px solid var(--border)}
+.uses .plantRow button.useRow{min-width:0;flex:1;padding-left:0;border-top:0}
 .useRow :is(b,small){white-space:nowrap}
 .useRow span{display:block;min-width:0;flex:1;white-space:normal;overflow-wrap:anywhere}
 .market svg{color:var(--primary)}
@@ -144,6 +146,7 @@ header nav button{min-width:105px;padding-inline:15px}
  .decision .uses{max-height:129px}
  .decision .uses>div{padding:5px 0 8px}
  .decision .uses :is(p,h4,.useRow){padding:5px 12px}
+ .decision .plantRow{padding-left:12px}
  .decision .useRow{min-height:30px}
  .itemsPage .decision h2{min-height:36px;padding-inline:12px}
  .decision footer{padding:6px 12px}

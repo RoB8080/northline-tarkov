@@ -7,6 +7,7 @@ import {join} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {compileRecipes,staticCatalog,tasksFrom,save} from './sync.ts'
 import {sitesOf,matchLevel,spawnLevel} from '../ui/sections.ts'
+import {requirements} from './item-requirements.mjs'
 import {compileLoot} from './loot.ts'
 import {groupDoors} from '../ui/door-keys.ts'
 import {looseCatalog} from '../ui/loot.ts'
@@ -62,24 +63,6 @@ const stations=dict(home,s=>({names:station(s.name),normalizedName:s.normalizedN
 const rows=home.flatMap(s=>s.levels.flatMap(l=>l.itemRequirements.map(r=>[r.id,s.id,l.level,r.item,r.count,!!r.attributes?.foundInRaid])))
 const english=read('ui/content-en.json')
 Object.assign(english,{'旧电脑机箱':'Outdated PC block','游戏电脑':'Gaming PC','保险箱弹药隔间':'Safe ammo compartment','黑色武器箱':'Black weapon crate','遗体':'Corpse','士兵遗体':'Soldier body','USEC 遗体':'USEC body'})
-function requirements(tasks){
- const rows=[]
- for(const task of tasks){
-  const found=task.objectives.filter(o=>o.type==='findItem'&&o.items?.length)
-  const ref=o=>o&&({id:o.id,optional:!!o.optional})
-  function add(find,give){
-   const o=give??find
-   rows.push({taskId:task.id,kind:'item',itemIds:o.items,count:o.count,consumeCount:give?.count??0,
-    foundInRaid:!!(give?.foundInRaid||find?.foundInRaid),find:ref(find),give:ref(give)})
-  }
-  for(const give of task.objectives.filter(o=>o.type==='giveItem'&&o.items?.length)){
-   const i=found.findIndex(o=>o.count===give.count&&o.items.length===give.items.length&&o.items.every(id=>give.items.includes(id)))
-   add(i<0?undefined:found.splice(i,1)[0],give)
-  }
-  for(const find of found)add(find)
- }
- return rows
-}
 const modesData={}
 for(const mode of modes){
  const {maps,lootContainers}=source(mode+'/maps')
@@ -101,7 +84,7 @@ for(const mode of modes){
   if(r.task)assert(taskNames[r.task],r.id)
   for(const [id] of [...r.inputs,r.output])assert(index.items[id],id)
  }
- modesData[mode].catalog={tasks,taskNames,quests:requirements(cat.tasks),recipes}
+ modesData[mode].catalog={tasks,taskNames,quests:requirements(tasks),recipes}
  if(mode==='pve'){
   output.set('maps/tasks.json',tasks)
   output.set('sources/static-pve-catalog.json',cat)

@@ -7,7 +7,8 @@ import {ordinaryLoot} from '../ui/seasonal.ts'
 import {lootRank,matchesDemand,canSelectResults,toggleResults} from '../ui/loot-index.ts'
 import {looseCatalog,filterLoot,off,needs} from '../ui/loot.ts'
 import {parseFlea,marketFeed,refreshMs} from '../ui/live-prices.ts'
-import {reference,compareValues,balance,compactCost,materialFit,itemSubtitle,materialLabel,shopping,levelKey,readLevels,listSlice,perSlot,photo,normalize,terms} from '../ui/item-index.ts'
+import {requirements} from '../scripts/item-requirements.mjs'
+import {demandLabel,reference,compareValues,balance,compactCost,materialFit,itemSubtitle,materialLabel,shopping,levelKey,readLevels,listSlice,perSlot,photo,normalize,terms} from '../ui/item-index.ts'
 
 const load=k=>JSON.parse(gunzipSync(readFileSync('public/catalog/'+k+'.pack')))
 const base=load('shared'),data={...base,...load('pve')}
@@ -501,4 +502,34 @@ test('custom item rows share explorer navigation while the map dialog keeps its 
  assert.match(explorer,/!modal&&p\.renderRow\?p\.renderRow/)
  assert.match(explorer,/modal&&<Checkbox /)
  assert.match(explorer,/<\/Button>\}\s*\{!modal&&best&&<Button [^>]+className="cmdMap"/)
+})
+
+test('plant sites consume independently, share alternatives and respect objective progress',()=>{
+ const site={id:'s',itemIds:['a','a'],count:2,type:'plantItem'}
+ const quests=requirements([{id:'t',goals:[site,site,{...site,id:'other',fir:true},
+  {...site,id:'pool',itemIds:['a','b','a']},{...site,id:'optional',optional:true}]}])
+ assert.equal(quests.length,4)
+ assert.deepEqual(quests[2].itemIds,['a','b'])
+ const read=ids=>balance({quests,rows:[]},{},idle,ids,new Set(['t']))
+ const a=read([]).get('a')
+ assert.deepEqual([a.total,a.fir,a.possible],[4,2,2])
+ assert.equal(read([]).get('b').total,0)
+ for(const id of ['t:other','other']){
+  const updated=read([id,'t:pool']).get('a')
+  assert.deepEqual([updated.total,updated.fir,updated.possible],[2,0,0])
+  assert.equal(updated.tasks.find(r=>r.key==='other').site,'2/4')
+ }
+ assert.deepEqual([false,true].map(en=>demandLabel(a.tasks[0],en)),['放置','Plant'])
+ assert.equal(demandLabel({findOnly:true},true),'Find only')
+ assert.equal(demandLabel({},false),'上交')
+})
+test('shipped catalogs include Broadcast 5 and every plant objective without changing find/hand-in pairing',()=>{
+ for(const mode of ['pve','regular','pvp-season']){
+  const {quests,tasks}=load(mode)
+  assert.deepEqual(JSON.parse(JSON.stringify(requirements(tasks))),quests)
+  const plants=quests.filter(q=>q.plant)
+  assert.equal(plants.length,tasks.flatMap(t=>t.goals).filter(g=>g.type==='plantItem'&&g.itemIds.length).length)
+  const knife=plants.find(q=>q.taskId==='64ee99639878a0569d6ec8c9'&&q.itemIds.includes('5fc64ea372b0dd78d51159dc'))
+  assert.deepEqual([knife.consumeCount,knife.foundInRaid,knife.give],[1,false,undefined])
+ }
 })
