@@ -1,16 +1,18 @@
 @import "./locale-choice.css";
+@import "./showcase.css";
 .firstRun{height:100dvh;overflow:auto;background:radial-gradient(ellipse at 15% 30%,var(--surface-card-head),transparent 62%),var(--background)}
-.welcomeWrap{max-width:1280px;min-height:100%;margin:auto;display:flex;flex-direction:column;padding:0 44px}
-.welcomeBar,.welcomeBottom,.welcomeImport,.welcomeIntro p{display:flex;gap:14px;align-items:center}
+.welcomeWrap{max-width:1490px;min-height:100%;margin:auto;display:flex;flex-direction:column;padding:0 40px}
+.welcomeBar,.welcomeBottom,.welcomeImport{display:flex;gap:14px;align-items:center}
 .welcomeBar{height:84px;border-bottom:1px solid var(--border);letter-spacing:3px;font-weight:700;font-size:17px}
 .welcomeBar .repoLink{margin-left:auto;width:40px;height:40px}
 .welcomeLanguage{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid var(--border)}
-.welcomeBody{flex:1;display:grid;grid-template-columns: 2fr 3fr;align-items:center;gap:60px;padding:32px 0}
+.welcomeBody{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;gap:clamp(28px,3vw,60px);padding:22px 0}
 .welcomeIntro small{color:var(--primary);letter-spacing:3px}
-.welcomeIntro h1{font-size:clamp(34px,3.25vw,48px);font-weight:700;margin:10px 0 32px;line-height:1.2}
-.welcomeIntro p{align-items:start;font-size:16px;line-height:1.7;margin:20px 0;color:var(--foreground)}
+.welcomeIntro h1{font-size:clamp(30px,2.6vw,42px);font-weight:700;margin:6px 0 14px;line-height:1.2}
+.welcomeIntro .showcase{padding:0;border:0;gap:9px}
+.welcomeIntro .showPanel p{font-size:14px;margin-top:10px}
 .firstRun svg{flex:none}
-.welcomeIntro svg,.welcomeSetup h2 svg{color:var(--primary);width:20px}
+.welcomeSetup h2 svg{color:var(--primary);width:20px}
 .welcomeSetup{background:var(--surface-card);border:1px solid var(--border-card);border-radius:var(--radius);padding:28px}
 .welcomeSetup h2{font-size:18px;gap:10px;color:var(--foreground);margin:0;font-weight:600}
 .welcomeSetup p,.welcomeBottom span,.welcomeSetup .folderHelp{font-size:14px;line-height:1.6;color:var(--muted-foreground)}
@@ -23,4 +25,5 @@
 .welcomeBottom{padding:24px 0;border-top:1px solid var(--border)}
 .welcomeBottom span{margin-right:auto}
 #enter-map{height:42px;padding-inline:28px}
-@media(max-width:1000px){.welcomeBody{display:block}.welcomeIntro h1{margin-bottom:12px}.welcomeIntro p{margin:10px 0}.welcomeWrap{padding:0 18px}.welcomeSetup{padding:16px}.welcomeBottom,.welcomeImport{flex-wrap:wrap}.welcomeSetup .settingControls{max-width:100%}}
+@media(max-height:860px){.welcomeBar{height:62px}.welcomeBottom{padding:14px 0}.welcomeBody{padding:14px 0}.welcomeIntro{max-width:580px}.welcomeSetup{padding:20px}}
+@media(max-width:1000px){.welcomeBody{display:block}.welcomeIntro{margin:0 auto 16px}.welcomeWrap{padding:0 18px}.welcomeSetup{padding:16px}.welcomeBottom,.welcomeImport{flex-wrap:wrap}.welcomeSetup .settingControls{max-width:100%}}

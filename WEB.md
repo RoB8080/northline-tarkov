@@ -2,7 +2,7 @@
 
 Use Node 24 with the checked-in `maps/` and `public/catalog/` data. From the repository root, run `npm ci` followed by `npm run build:web`. Only publish `dist-web/` to Cloudflare Pages. No desktop build, private log service, Worker API or user credentials are needed to run the site.
 
-The static overview lives at `/`. Bookmark `/app` for the workspace. Pages serves `app.html` at that path. Keep the empty top-level `404.html` to prevent SPA fallback for missing assets and map packs. Do not add a catch-all rewrite. The home illustration in `ui/atlas.svg` is an original diagram, not survey data.
+The static overview lives at `/`. Bookmark `/app` for the workspace. Pages serves `app.html` at that path. Keep the empty top-level `404.html` to prevent SPA fallback for missing assets and map packs. Do not add a catch-all rewrite. The homepage and first-run guide share four static WebP previews from `ui/showcase/`. The homepage requests the selected preview only and never starts the map renderer.
 
 ## Map distribution
 
